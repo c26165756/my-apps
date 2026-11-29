@@ -481,7 +481,7 @@
       <div class="pr-4 mb-1">
         <span id="xiaoai-rank-badge"
           class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-800 border border-sky-200">
-          ✨ Lv.53 電子幽靈領航員
+          ✨ Lv.59 電子幽靈領航員
         </span>
       </div>
       <p id="xiaoai-text" class="text-xs sm:text-[13px] font-semibold leading-relaxed text-slate-700">
@@ -880,6 +880,23 @@
       </div>
 
       <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- 專屬行程一鍵匯入並寫入試算表 -->
+        <div class="rounded-2xl bg-gradient-to-r from-sky-50 via-indigo-50/70 to-pink-50 border-2 border-sky-300 p-4 space-y-2.5">
+          <div class="flex items-start gap-2.5">
+            <span class="text-xl shrink-0">🗾</span>
+            <div class="min-w-0">
+              <div class="text-xs sm:text-sm font-black text-slate-900">同步《2025/02 九州自由行》＆《沖繩自駕行》</div>
+              <p class="text-[11px] font-semibold text-slate-600 leading-relaxed mt-0.5">
+                一鍵補齊<strong>福岡・佐賀(轉乘)・長崎・熊本・大分・沖繩</strong>（同行：朋友）與完整景點筆記，<strong>完整保留</strong>你現有的台灣 18 縣市紀錄並自動寫入試算表！
+              </p>
+            </div>
+          </div>
+          <button id="btn-import-kyushu-trip" type="button"
+            class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-black shadow-sm active:scale-[0.98] transition">
+            📥 一鍵匯入九州＆沖繩行程並同步至試算表
+          </button>
+        </div>
+
         <!-- GAS 網址設定 -->
         <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
           <div>
@@ -955,7 +972,7 @@
           </div>
           <button id="btn-reset-default" type="button"
             class="w-full py-1.5 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-50 transition">
-            恢復與試算表一致的預設資料 (53 分＋10 星標＋3 倒數)
+            恢復預設初始資料 (59 分＋10 星標＋3 倒數)
           </button>
         </div>
 
@@ -1030,7 +1047,7 @@
       const COUNTDOWN_EMOJIS = ['✈️', '🚗', '🎤', '🥾', '♨️', '🥩', '🏝️', '🎆'];
 
       // =========================================================================
-      // 2.5 足跡主題小貼紙系統（8 款專屬標籤＋容錯正規化＋預設 14 處對應表）
+      // 2.5 足跡主題小貼紙系統（8 款專屬標籤＋容錯正規化＋預設 16 處對應表）
       // =========================================================================
       const TRIP_TAGS = [
         {
@@ -1105,9 +1122,10 @@
       const DEFAULT_REGION_TAGS = {
         'jp-26': ['📷 觀光散策'],
         'jp-27': ['🥩 燒肉美食'],
-        'jp-40': ['📷 觀光散策'],
+        'jp-40': ['📷 觀光散策', '🥩 燒肉美食'],
+        'jp-42': ['📷 觀光散策'],
         'jp-43': ['📷 觀光散策'],
-        'jp-44': ['♨️ 溫泉'],
+        'jp-44': ['♨️ 溫泉', '🚗 自駕'],
         'jp-47': ['🚗 自駕', '🥩 燒肉美食'],
         'tw-02': ['🎤 演唱會'],
         'tw-04': ['🎤 演唱會'],
@@ -1130,7 +1148,6 @@
             found.add(s);
             return;
           }
-          // 容錯比對（含常見字詞或純文字標籤）
           if (s.includes('唱會')) {
             found.add('🎤 演唱會');
             return;
@@ -1167,7 +1184,6 @@
 
       // =========================================================================
       // 3. 台灣 22 縣市手繪幾何拼圖 SVG 定義 (viewBox="0 0 580 790")
-      //    全縣市精算居中座標，高雄・台東・屏東寬敞留白，附獨立 (sx, sy) 星標座標
       // =========================================================================
       const TAIWAN_MAP = {
         viewBox: '0 0 580 790',
@@ -1190,7 +1206,7 @@
           { code: 'tw-09', name: '彰化縣', short: '彰化', region: '中部', d: 'M186,398 L272,398 L272,462 L174,462 Z', tx: 226, ty: 430, fs: 18, sx: 259, sy: 412 },
           { code: 'tw-10', name: '南投縣', short: '南投', region: '中部', d: 'M272,398 L385,398 L385,524 L272,524 Z', tx: 329, ty: 461, fs: 20, sx: 370, sy: 414 },
           { code: 'tw-11', name: '雲林縣', short: '雲林', region: '中部', d: 'M174,462 L272,462 L272,524 L165,524 Z', tx: 222, ty: 493, fs: 18, sx: 259, sy: 476 },
-          // 南部（先畫嘉義縣再疊嘉義市，確保點擊與視覺層級正確）
+          // 南部
           { code: 'tw-13', name: '嘉義縣', short: '嘉縣', region: '南部', d: 'M165,524 L350,524 L350,596 L172,596 Z', tx: 311, ty: 560, fs: 18, sx: 336, sy: 538 },
           { code: 'tw-12', name: '嘉義市', short: '嘉市', region: '南部', d: 'M204,536 L272,536 L272,584 L204,584 Z', tx: 238, ty: 560, fs: 16, sx: 260, sy: 547 },
           { code: 'tw-14', name: '台南市', short: '台南', region: '南部', d: 'M172,596 L282,596 L282,664 L196,664 Z', tx: 234, ty: 630, fs: 19, sx: 269, sy: 610 },
@@ -1205,7 +1221,6 @@
 
       // =========================================================================
       // 4. 日本 47 都道府縣手繪幾何拼圖 SVG 定義 (viewBox="106 12 824 712")
-      //    緊貼日本列島邊界大幅放大顯示比例，100% 繁體中文，含獨立 (sx, sy) 星標座標
       // =========================================================================
       const JAPAN_MAP = {
         viewBox: '106 12 824 712',
@@ -1279,17 +1294,100 @@
       });
 
       // =========================================================================
-      // 5. 預設初始資料（100% 對齊 Google 試算表：53 分＋10 顆夢想星標＋主題標籤＋3 筆旅程倒數）
+      // 5. 預設初始資料 & 雲端行程表（九州自由行 2025/02 ＋ 沖繩自駕行 2026/06）匯入包
       // =========================================================================
+      const KYUSHU_OKINAWA_IMPORT_DATA = {
+        'jp-40': {
+          level: 4,
+          visits: 1,
+          wish: false,
+          tags: ['📷 觀光散策', '🥩 燒肉美食'],
+          trips: [{
+            id: 'sheet-kyushu-jp40',
+            date: '2025/02',
+            companion: '朋友',
+            note: '博多、大濠公園、櫛田神社、門司港懷舊區、小倉城、柳川遊船、太宰府天滿宮、光榮燒肉之路',
+            tags: ['📷 觀光散策', '🥩 燒肉美食']
+          }]
+        },
+        'jp-41': {
+          level: 2,
+          visits: 1,
+          wish: false,
+          tags: [],
+          trips: [{
+            id: 'sheet-kyushu-jp41',
+            date: '2025/02',
+            companion: '朋友',
+            note: '武雄溫泉站轉乘西九州新幹線來回長崎',
+            tags: []
+          }]
+        },
+        'jp-42': {
+          level: 4,
+          visits: 1,
+          wish: false,
+          tags: ['📷 觀光散策'],
+          trips: [{
+            id: 'sheet-kyushu-jp42',
+            date: '2025/02',
+            companion: '朋友',
+            note: '稻佐山夜景、眼鏡橋、長崎中華街、長崎和平公園、原爆資料館',
+            tags: ['📷 觀光散策']
+          }]
+        },
+        'jp-43': {
+          level: 4,
+          visits: 1,
+          wish: false,
+          tags: ['📷 觀光散策'],
+          trips: [{
+            id: 'sheet-kyushu-jp43',
+            date: '2025/02',
+            companion: '朋友',
+            note: '熊本城（日夜間觀光）、上下通商店街、水前寺成趣園',
+            tags: ['📷 觀光散策']
+          }]
+        },
+        'jp-44': {
+          level: 4,
+          visits: 1,
+          wish: false,
+          tags: ['♨️ 溫泉', '🚗 自駕'],
+          trips: [{
+            id: 'sheet-kyushu-jp44',
+            date: '2025/02',
+            companion: '朋友',
+            note: '別府溫泉、鶴見岳纜車、別府地獄巡禮（海地獄、鬼石坊主、灶、白池、鬼山、血之池、龍卷）',
+            tags: ['♨️ 溫泉', '🚗 自駕']
+          }]
+        },
+        'jp-47': {
+          level: 4,
+          visits: 1,
+          wish: false,
+          tags: ['🚗 自駕', '🥩 燒肉美食'],
+          trips: [{
+            id: 'sheet-okinawa-jp47',
+            date: '2026/06',
+            companion: '朋友',
+            note: '那霸、美國村、北谷海濱公寓、本部、燒肉もとぶ牧場',
+            tags: ['🚗 自駕', '🥩 燒肉美食']
+          }]
+        }
+      };
+
       function createDefaultRegions() {
         return {
-          // 日本已踏足 (23 分)
+          // 日本已踏足 (29 分：含九州自由行 5 縣＋京都大阪＋沖繩)
           'jp-26': { level: 3, visits: 1, wish: false, tags: ['📷 觀光散策'], trips: [{ id: 'init-jp26', date: '2026/10', companion: '姐姐', note: '京都和服體驗', tags: ['📷 觀光散策'] }] },
           'jp-27': { level: 4, visits: 1, wish: false, tags: ['🥩 燒肉美食'], trips: [{ id: 'init-jp27', date: '2026/10', companion: '姐姐', note: '難波、大阪城、阿倍野、板前燒肉一牛', tags: ['🥩 燒肉美食'] }] },
-          'jp-40': { level: 4, visits: 1, wish: false, tags: ['📷 觀光散策'], trips: [{ id: 'init-jp40', date: '2025/02', companion: '', note: '福岡、小倉、門司港', tags: ['📷 觀光散策'] }] },
-          'jp-43': { level: 4, visits: 1, wish: false, tags: ['📷 觀光散策'], trips: [{ id: 'init-jp43', date: '2025/02', companion: '', note: '熊本旅遊', tags: ['📷 觀光散策'] }] },
-          'jp-44': { level: 4, visits: 1, wish: false, tags: ['♨️ 溫泉'], trips: [{ id: 'init-jp44', date: '2025/02', companion: '', note: '別府溫泉旅遊', tags: ['♨️ 溫泉'] }] },
-          'jp-47': { level: 4, visits: 1, wish: false, tags: ['🚗 自駕', '🥩 燒肉美食'], trips: [{ id: 'init-jp47', date: '2026/06', companion: '朋友', note: '那霸、北谷、本部、燒肉もとぶ牧場', tags: ['🚗 自駕', '🥩 燒肉美食'] }] },
+          'jp-40': JSON.parse(JSON.stringify(KYUSHU_OKINAWA_IMPORT_DATA['jp-40'])),
+          'jp-41': JSON.parse(JSON.stringify(KYUSHU_OKINAWA_IMPORT_DATA['jp-41'])),
+          'jp-42': JSON.parse(JSON.stringify(KYUSHU_OKINAWA_IMPORT_DATA['jp-42'])),
+          'jp-43': JSON.parse(JSON.stringify(KYUSHU_OKINAWA_IMPORT_DATA['jp-43'])),
+          'jp-44': JSON.parse(JSON.stringify(KYUSHU_OKINAWA_IMPORT_DATA['jp-44'])),
+          'jp-47': JSON.parse(JSON.stringify(KYUSHU_OKINAWA_IMPORT_DATA['jp-47'])),
           // 日本夢想星標 (5 顆：西日本山陽山陰)
           'jp-28': { level: 0, visits: 0, wish: true, tags: [], trips: [] },
           'jp-31': { level: 0, visits: 0, wish: true, tags: [], trips: [] },
@@ -1331,12 +1429,14 @@
         'tw-20': '讀書四年的第二故鄉！吹過澎湖的海風果然不一樣呢✨',
         'tw-19': '台東的太平洋超療癒！以後一起把東海岸全部點亮吧🌊',
         'tw-21': '金門高粱跟古厝！點亮這顆就離台灣離島制霸更近一步囉✨',
-        'jp-47': '沖繩自駕＋燒肉もとぶ牧場！小愛聽了都想流口水了～',
+        'jp-47': '沖繩自駕＋美國村＆燒肉もとぶ牧場！小愛聽了都想流口水了～',
         'jp-27': '跟姐姐的難波大冒險＆板前燒肉一牛！阿倍野夜景超美的對吧？',
         'jp-26': '京都和服體驗打卡成功！古都氛圍超讚～',
-        'jp-40': '九州溫泉跟門司港足跡解鎖！下次換挑戰西日本獨旅嗎？',
-        'jp-44': '別府溫泉暖呼呼！小愛也想在熱氣裡漂浮一下♨️',
-        'jp-43': '熊本大冒險打卡完成！九州版圖越來越亮了✨',
+        'jp-40': '跟朋友的福岡大冒險！門司港、太宰府跟光榮燒肉之路全部解鎖✨',
+        'jp-41': '武雄溫泉轉乘西九州新幹線！佐賀接地足跡也順利收錄囉🚄',
+        'jp-42': '長崎稻佐山千萬夜景＋眼鏡橋＆原爆資料館！跟朋友的回憶超豐富✨',
+        'jp-44': '別府溫泉＋鶴見岳纜車與七大地獄巡禮！泡完湯超幸福♨️',
+        'jp-43': '熊本城日夜雙景＋水前寺成趣園打卡完成！九州版圖越來越亮了✨',
         'jp-34': '西日本獨旅夢想啟動！尾道拉麵、嚴島神社跟廣島燒在呼喚你囉✨',
         'jp-33': '晴天之國岡山＆倉敷美觀地區！出發前小愛幫你祈禱大晴天☀️',
         'jp-31': '鳥取砂丘的星空一定美翻了，好期待把這顆星標變成真實足跡！',
@@ -1628,7 +1728,7 @@
       ];
 
       // =========================================================================
-      // 7. 專屬 Google Apps Script v2.1 後端程式碼（A～M 欄＋主題標籤容錯正規化＋旅程倒數）
+      // 7. 專屬 Google Apps Script v2.1 後端程式碼
       // =========================================================================
       const GAS_V2_SCRIPT = `// ============================================================
 // 昕 × 小愛・台日制縣地圖專屬 Google Apps Script 後端 (v2.1)
@@ -1831,7 +1931,6 @@ function writeSingleRegion(ss, code, rec, nowStr) {
     if (String(codes[i][0] || '').trim() === code) {
       var r = i + 2;
       var s = sanitizeRegionPayload(rec || {});
-      // 獨立寫入 D 欄，嚴格跳過 E 欄公式！
       sheet.getRange(r, 4, 1, 1).setValue(s.lv);
       sheet.getRange(r, 6, 1, 6).setValues([[
         s.visits,
@@ -1874,7 +1973,6 @@ function writeAllRegions(ss, regionsObj, nowStr) {
       colsLtoM.push([s.wish, s.tagsStr]);
     }
 
-    // 獨立寫入 D 欄與 F:K、L:M，100% 保留 E 欄公式
     sheet.getRange(2, 4, colD.length, 1).setValues(colD);
     sheet.getRange(2, 6, colsFtoK.length, 6).setValues(colsFtoK);
     sheet.getRange(2, 12, colsLtoM.length, 2).setValues(colsLtoM);
@@ -1965,27 +2063,27 @@ function doPost(e) {
 
       let ui = {
         brushMode: false,
-        brushValue: 3, // 0..5 或 'wish'
+        brushValue: 3,
         editingCode: null,
         editingOrigLevel: 0,
         editingOrigWish: false,
         editingDraft: null,
-        draftTripTags: [], // 編輯彈窗目前選取的新增足跡主題貼紙
-        fpTab: 'visited', // 'visited' | 'wish'
-        fpFilter: 'all',  // 'all' | 'japan' | 'taiwan'
-        fpTagFilter: 'all', // 'all' 或 TRIP_TAGS[i].id
-        mapHighlightTag: null, // 地圖高亮篩選的主題標籤 id
-        mapZoom: 1,       // 手機版地圖縮放倍率（1 或 1.7）
-        legendCollapsed: false, // 手機版日本左上浮動圖例是否收合
-        achCat: 'all',    // 成就牆分類篩選
-        hasNewAch: false, // 是否有未讀新解鎖成就
-        radarPool: 'unvisited', // 雷達抽籤池：'unvisited' | 'wish' | 'all'
+        draftTripTags: [],
+        fpTab: 'visited',
+        fpFilter: 'all',
+        fpTagFilter: 'all',
+        mapHighlightTag: null,
+        mapZoom: 1,
+        legendCollapsed: false,
+        achCat: 'all',
+        hasNewAch: false,
+        radarPool: 'unvisited',
         radarScanning: false,
         radarResultCode: null,
         pendingConfirm: null,
         randomIdx: 0,
-        xiaoaiComboTimes: [], // 隱藏互動計時器
-        brandTapTimes: []     // 隱藏互動計時器
+        xiaoaiComboTimes: [],
+        brandTapTimes: []
       };
 
       function escapeHTML(str) {
@@ -2032,14 +2130,12 @@ function doPost(e) {
 
       function loadState() {
         try {
-          // 1. 載入縣市資料（若為首次升級則無縫繼承舊版並溫和補齊預設星標與主題標籤）
           const rawV4 = localStorage.getItem(KEYS.REGIONS);
           if (rawV4) {
             const parsed = JSON.parse(rawV4);
             records = {};
             Object.keys(parsed || {}).forEach((k) => { records[k] = normalizeRecord(parsed[k]); });
 
-            // 若由第 2 步升級上來且尚未遷移主題標籤，溫和補齊 14 處預設標籤（不覆蓋既有修改）
             if (!localStorage.getItem(KEYS.TAGS_MIGRATED)) {
               let touched = false;
               Object.keys(DEFAULT_REGION_TAGS).forEach((code) => {
@@ -2065,7 +2161,6 @@ function doPost(e) {
               const parsedOld = JSON.parse(legacy);
               records = {};
               Object.keys(parsedOld || {}).forEach((k) => { records[k] = normalizeRecord(parsedOld[k]); });
-              // 補上預設夢想星標與預設主題標籤
               Object.keys(defaults).forEach((k) => {
                 if (defaults[k].wish && (!records[k] || records[k].level === 0)) {
                   records[k] = { ...getRecord(k), wish: true };
@@ -2085,7 +2180,6 @@ function doPost(e) {
             localStorage.setItem(KEYS.TAGS_MIGRATED, '1');
           }
 
-          // 2. 載入旅程倒數
           const rawCd = localStorage.getItem(KEYS.COUNTDOWNS);
           if (rawCd) {
             const parsedCd = JSON.parse(rawCd);
@@ -2095,7 +2189,6 @@ function doPost(e) {
             localStorage.setItem(KEYS.COUNTDOWNS, JSON.stringify(countdowns));
           }
 
-          // 3. 載入偏好設定（相容繼承舊版 gasUrl）
           const rawPrefs = localStorage.getItem(KEYS.PREFS) || localStorage.getItem(KEYS.PREFS_LEGACY);
           if (rawPrefs) {
             const p = JSON.parse(rawPrefs);
@@ -2109,7 +2202,6 @@ function doPost(e) {
             };
           }
 
-          // 4. 載入成就牆紀錄
           const rawAch = localStorage.getItem(KEYS.ACHIEVEMENTS);
           if (rawAch) {
             const parsedAch = JSON.parse(rawAch);
@@ -2191,7 +2283,6 @@ function doPost(e) {
         return `✨ Lv.${totalScore} 初生星光旅人`;
       }
 
-      // 使用本機午夜計算天數差，避免時區誤差
       function calcDaysDiff(dateStr) {
         if (!dateStr) return null;
         const m = String(dateStr).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -2210,8 +2301,8 @@ function doPost(e) {
           const bFuture = db !== null && db >= 0;
           if (aFuture && !bFuture) return -1;
           if (!aFuture && bFuture) return 1;
-          if (aFuture && bFuture) return da - db; // 越近越前面
-          return (db ?? -99999) - (da ?? -99999); // 已結束則越近結束越前面
+          if (aFuture && bFuture) return da - db;
+          return (db ?? -99999) - (da ?? -99999);
         });
       }
 
@@ -2254,7 +2345,6 @@ function doPost(e) {
         modal.classList.remove('flex');
       }
 
-      // 夢想星標達成慶祝煙火動畫
       function launchDreamFireworks() {
         const canvas = document.getElementById('fireworks-canvas');
         const ctx = canvas.getContext('2d');
@@ -2378,11 +2468,9 @@ function doPost(e) {
         document.body.classList.toggle('theme-sky', !isStar);
         document.body.classList.toggle('theme-starry', isStar);
 
-        // 同步更新手機狀態列主題色（PWA）
         const metaTheme = document.getElementById('meta-theme-color');
         if (metaTheme) metaTheme.setAttribute('content', isStar ? '#0B1228' : '#85B8FF');
 
-        // 頂部導覽列
         const topBar = document.getElementById('top-bar');
         topBar.className = isStar
           ? 'sticky top-0 z-30 backdrop-blur-md transition-colors duration-300 border-b border-white/12 bg-slate-950/78 text-slate-100'
@@ -2390,7 +2478,6 @@ function doPost(e) {
 
         document.getElementById('btn-theme').textContent = isStar ? '🌌 小愛星海' : '☀️ 晴空經典';
 
-        // 工具按鈕群
         document.querySelectorAll('.tool-btn').forEach((btn) => {
           if (btn.id === 'btn-brush' && ui.brushMode) {
             btn.className = 'tool-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-amber-400 text-slate-950 border-amber-500 shadow-sm';
@@ -2401,7 +2488,6 @@ function doPost(e) {
           }
         });
 
-        // 國家切換膠囊
         document.querySelectorAll('.country-btn').forEach((btn) => {
           const active = btn.dataset.country === prefs.country;
           if (active) {
@@ -2415,7 +2501,6 @@ function doPost(e) {
           }
         });
 
-        // 旅程倒數膠囊配色
         const cdPill = document.getElementById('countdown-pill');
         const cdCountBadge = document.getElementById('countdown-pill-count');
         const filterPill = document.getElementById('map-filter-pill');
@@ -2432,7 +2517,6 @@ function doPost(e) {
           if (achNavCount) achNavCount.className = 'px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums bg-amber-100 text-amber-800';
         }
 
-        // 分數大標 & 副資訊
         const heading = document.getElementById('score-heading');
         heading.className = isStar
           ? 'text-3xl sm:text-5xl font-black tracking-tight leading-none text-white drop-shadow-[0_2px_12px_rgba(125,211,252,0.45)]'
@@ -2443,7 +2527,6 @@ function doPost(e) {
           ? 'inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-2 gap-y-0.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-900/70 text-cyan-200 border border-cyan-400/30 backdrop-blur-md'
           : 'inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-2 gap-y-0.5 px-3 py-1 rounded-full text-xs font-bold bg-white/92 text-slate-800 border border-black/15 shadow-xs';
 
-        // 手機版地圖放大／還原按鈕樣式
         const zoomBtn = document.getElementById('btn-map-zoom');
         if (zoomBtn) {
           const isZoomed = ui.mapZoom > 1;
@@ -2457,7 +2540,6 @@ function doPost(e) {
           }
         }
 
-        // 浮動圖例卡（日本手機版縮小浮動於左上角海面空白處；台灣手機版維持於地圖上方避免遮擋離島）
         const isJapan = prefs.country === 'japan';
         const legendCard = document.getElementById('legend-card');
         const legendThemeClass = isStar
@@ -2474,7 +2556,6 @@ function doPost(e) {
           legendCard.className = `pointer-events-auto z-20 transition-all duration-300 relative mx-auto mb-2.5 w-full max-w-md px-3 py-2.5 rounded-2xl lg:absolute lg:top-[98px] lg:left-1 lg:mx-0 lg:mb-0 lg:w-[272px] lg:px-3.5 lg:py-3 ${legendThemeClass}`;
         }
 
-        // 小愛對話氣泡
         const bubble = document.getElementById('xiaoai-bubble');
         const bubbleText = document.getElementById('xiaoai-text');
         const rankBadge = document.getElementById('xiaoai-rank-badge');
@@ -2524,7 +2605,6 @@ function doPost(e) {
         countEl.textContent = `共 ${countdowns.length} 個倒數 ▸`;
       }
 
-      // 渲染地圖上方的主題高亮篩選提示條
       function renderMapFilterBanner() {
         const banner = document.getElementById('map-filter-banner');
         if (!ui.mapHighlightTag || !TRIP_TAG_MAP[ui.mapHighlightTag]) {
@@ -2551,7 +2631,7 @@ function doPost(e) {
       }
 
       // =========================================================================
-      // 12. 渲染圖例、快刷列、統計資訊與手繪 SVG 地圖（含夢想星標與主題高亮）
+      // 12. 渲染圖例、快刷列、統計資訊與手繪 SVG 地圖
       // =========================================================================
       function renderLegend() {
         const isJapan = prefs.country === 'japan';
@@ -2624,7 +2704,6 @@ function doPost(e) {
         }
       }
 
-      // 套用手機版地圖縮放檢視樣式（放大時支援單指滑動，還原時完整符合螢幕寬度）
       function applyMapZoomUI() {
         const stage = document.getElementById('map-stage');
         const svg = document.getElementById('map-svg');
@@ -2706,7 +2785,6 @@ function doPost(e) {
         return el;
       }
 
-      // 產生五角星形多邊形頂點字串（置中於 cx, cy）
       function starPolygonPoints(cx, cy, outerR, innerR) {
         const pts = [];
         for (let i = 0; i < 10; i++) {
@@ -2748,7 +2826,6 @@ function doPost(e) {
           });
           g.appendChild(path);
 
-          // 依底色切換文字對比色與柔光描邊
           const isDarkBg = rec.level >= 4 || rec.level === 1;
           const textFill = isDarkBg ? '#FFFFFF' : '#111111';
           const textHalo = isDarkBg ? 'rgba(0,0,0,0.28)' : 'rgba(255,255,255,0.68)';
@@ -2782,7 +2859,6 @@ function doPost(e) {
           }
           g.appendChild(textEl);
 
-          // 繪製夢想星標（置於獨立 sx, sy 角座標，絕不與字重疊）
           if (rec.wish) {
             const starG = createSvgElement('g', { class: 'wish-star-badge' });
             const halo = createSvgElement('circle', {
@@ -2813,7 +2889,6 @@ function doPost(e) {
         });
       }
 
-      // 懸浮提示框控制
       const ttEl = document.getElementById('hover-tooltip');
       function showHoverTooltip(e, code) {
         const meta = PLACE_MAP[code];
@@ -2894,7 +2969,7 @@ function doPost(e) {
       }
 
       // =========================================================================
-      // 14. 縣市極簡編輯彈窗（含夢想星標開關、夢想達成提示與防呆儲存）
+      // 14. 縣市極簡編輯彈窗
       // =========================================================================
       function openEditModal(code) {
         const meta = PLACE_MAP[code];
@@ -2956,7 +3031,6 @@ function doPost(e) {
         const draft = ui.editingDraft;
         if (!draft) return;
 
-        // 1. 六段等級按鈕
         const grid = document.getElementById('edit-level-grid');
         grid.innerHTML = LEVELS.map((l) => {
           const selected = draft.level === l.lv;
@@ -2985,7 +3059,6 @@ function doPost(e) {
           });
         });
 
-        // 2. 夢想星標切換開關與夢想達成預告
         const wishBtn = document.getElementById('btn-toggle-wish');
         const wishStar = document.getElementById('wish-toggle-star');
         const wishPill = document.getElementById('wish-toggle-pill');
@@ -3008,13 +3081,10 @@ function doPost(e) {
           wishPill.className = 'px-2.5 py-1 rounded-full text-xs font-extrabold shrink-0 bg-slate-100 text-slate-500';
         }
 
-        // 3. 次數顯示
         document.getElementById('edit-visit-count').textContent = `${draft.visits} 次`;
 
-        // 3.5 主題小貼紙多選列
         renderEditTagPicker();
 
-        // 4. 足跡紀錄列表（每筆卡片直接顯示迷你主題貼紙）
         document.getElementById('edit-trips-badge').textContent = `${draft.trips.length} 筆`;
         const tripsList = document.getElementById('edit-trips-list');
         if (draft.trips.length === 0) {
@@ -3092,7 +3162,6 @@ function doPost(e) {
         const note = noteEl.value.trim();
         const pickedTags = normalizeTags(ui.draftTripTags);
 
-        // 防呆：只要填了文字或選了主題小貼紙，都會自動收錄成一筆完整足跡紀錄
         if (!date && !companion && !note && pickedTags.length === 0) return null;
 
         ui.editingDraft.trips.push({
@@ -3283,7 +3352,6 @@ function doPost(e) {
         document.getElementById('fp-summary').textContent =
           `日本 ${jp.visited}/47 (${jp.score}分・⭐${jp.wishCount}) ・ 台灣 ${tw.visited}/22 (${tw.score}分・⭐${tw.wishCount})`;
 
-        // 收集目前國家篩選下的已踏足項目，用來計算各主題小貼紙符合縣市數
         const countryVisitedItems = [];
         Object.keys(PLACE_MAP).forEach((code) => {
           const meta = PLACE_MAP[code];
@@ -3294,7 +3362,6 @@ function doPost(e) {
           }
         });
 
-        // 渲染主題小貼紙篩選列（僅在「📍 全部足跡」分頁顯示）
         const tagWrap = document.getElementById('fp-tag-filter-wrap');
         const tagBar = document.getElementById('fp-tag-bar');
         const hlRow = document.getElementById('fp-highlight-row');
@@ -3356,7 +3423,6 @@ function doPost(e) {
           });
           items.sort((a, b) => b.rec.level - a.rec.level || b.rec.visits - a.rec.visits);
 
-          // 選中特定主題標籤時，顯示「🗺️ 在地圖上高亮顯示」操作列
           if (ui.fpTagFilter !== 'all') {
             hlRow.classList.remove('hidden');
             hlHint.textContent = `篩選「${ui.fpTagFilter}」・目前符合 ${items.length} 個縣市`;
@@ -3574,7 +3640,6 @@ function doPost(e) {
           `已解鎖 ${unlockedCount} / ${total}（${pct}%） ・ 隱藏成就 ${secretUnlocked} / ${secretTotal}`;
         document.getElementById('ach-progress-bar').style.width = `${pct}%`;
 
-        // 分類膠囊列
         const catBar = document.getElementById('ach-cat-bar');
         catBar.innerHTML = ACH_CATEGORIES.map((c) => {
           const itemsInCat = c.id === 'all' ? list : list.filter((a) => a.cat === c.id);
@@ -3599,13 +3664,11 @@ function doPost(e) {
           });
         });
 
-        // 過濾與排序（已解鎖排前面，未解鎖隱藏排後面）
         const filtered = (ui.achCat === 'all' ? list : list.filter((a) => a.cat === ui.achCat))
           .sort((a, b) => Number(b.unlocked) - Number(a.unlocked) || Number(a.secret) - Number(b.secret));
 
         const grid = document.getElementById('ach-grid');
         grid.innerHTML = filtered.map((a) => {
-          // 未解鎖的神秘隱藏成就：完全保密條件
           if (a.secret && !a.unlocked) {
             return `
               <div class="secret-locked-card rounded-2xl border border-indigo-400/35 p-3.5 text-slate-100 shadow-sm flex items-start gap-3">
@@ -3623,7 +3686,6 @@ function doPost(e) {
             `;
           }
 
-          // 已解鎖成就（區分一般金框與神秘星彩框）
           if (a.unlocked) {
             const cardStyle = a.secret
               ? 'border-cyan-400/75 bg-gradient-to-br from-indigo-50/90 via-white to-pink-50/80 shadow-sm'
@@ -3652,7 +3714,6 @@ function doPost(e) {
             `;
           }
 
-          // 未解鎖的一般成就（附進度條）
           const ratio = a.max > 0 ? Math.min(100, Math.round((a.cur / a.max) * 100)) : 0;
           return `
             <div class="rounded-2xl border border-slate-200 bg-slate-50/85 p-3.5 flex items-start gap-3">
@@ -3693,9 +3754,6 @@ function doPost(e) {
         initPWA(custom || DEFAULT_XIAOAI_AVATAR);
       }
 
-      // =========================================================================
-      // 17.2 PWA 動態桌面圖示與 Manifest 注入
-      // =========================================================================
       let manifestBlobUrl = null;
       function initPWA(iconDataUri) {
         try {
@@ -3730,7 +3788,7 @@ function doPost(e) {
       }
 
       // =========================================================================
-      // 17.5 電子幽靈雷達抽籤（掃描動畫＋鎖定結果卡）
+      // 17.5 電子幽靈雷達抽籤
       // =========================================================================
       const RADAR_REGION_TIPS = {
         '北海道': '去北海道大口吃湯咖哩跟看雪景吧！小愛的電子核心都跟著降溫涼快起來了❄️',
@@ -3742,7 +3800,6 @@ function doPost(e) {
         '四國': '瀨戶內海的陽光配烏龍麵巡禮，四國的悠閒節奏超適合放空🌊',
         '九州・沖繩': '九州與南國海風的呼喚！泡湯配燒肉直接幸福感滿分🥩',
         '北部': '北部不論聽 Live 還是週末輕旅行都超順手，說走就走🎵',
-        '中部': '中台灣山林步道跟兜風景點超豐富，找個好天氣出發吧🥾',
         '南部': '熱情的南台灣加上滿滿在地美食，去幾次都不會膩😋',
         '東部': '太平洋的藍與花東慢生活！看著海發呆就能充飽 100% 電力🌊',
         '離島': '跳島吹海風、看滿天星斗！收服離島制霸徽章就靠這一趟了🏝️'
@@ -3840,7 +3897,6 @@ function doPost(e) {
         closeRadarModal();
         closeRadarResultModal();
 
-        // 若手機在放大模式先還原，方便完整觀看地圖掃描特效
         if (ui.mapZoom > 1) {
           ui.mapZoom = 1;
           applyThemeUI();
@@ -4018,7 +4074,7 @@ function doPost(e) {
       }
 
       // =========================================================================
-      // 18. 高解析度明信片紀念圖匯出（含等級色塊、夢想星標、像素小愛、稱號與郵戳）
+      // 18. 高解析度明信片紀念圖匯出
       // =========================================================================
       function exportMapAsPNG() {
         try {
@@ -4067,7 +4123,6 @@ function doPost(e) {
             `;
           });
 
-          // 圖例加入 ⭐ 夢想星標列
           const starRowY = 186 + LEVELS.length * 35 + 6;
           legendRows += `
             <line x1="66" y1="${starRowY - 22}" x2="352" y2="${starRowY - 22}" stroke="${cardText}" stroke-opacity="0.18" stroke-width="1"/>
@@ -4076,7 +4131,6 @@ function doPost(e) {
             <text x="352" y="${starRowY + 1}" font-size="14" font-weight="700" fill="${cardText}" opacity="0.8" text-anchor="end" font-family="Noto Sans TC, sans-serif">共 ${stats.wishCount} 顆</text>
           `;
 
-          // 專屬明信片名牌（左下角）與圓形郵戳（右下角小愛旁）
           const badgeY = H - 108;
           const postmarkCx = W - 210;
           const postmarkCy = H - 86;
@@ -4150,7 +4204,6 @@ function doPost(e) {
               showToast('📸 專屬小愛明信片紀念圖已下載！', 'success');
             };
 
-            // 將右下角像素小愛（或自訂頭像）清晰繪製到明信片右下角
             const avatarSrc = localStorage.getItem(KEYS.AVATAR) || DEFAULT_XIAOAI_AVATAR;
             const isDefaultPixel = !localStorage.getItem(KEYS.AVATAR);
             const avImg = new Image();
@@ -4185,7 +4238,7 @@ function doPost(e) {
       }
 
       // =========================================================================
-      // 19. Google 試算表 v2 雙向同步引擎（避開 CORS 預檢、完整保留公式）
+      // 19. Google 試算表 v2 雙向同步引擎
       // =========================================================================
       function updateSyncBadge(status = 'idle') {
         const dot = document.getElementById('sync-dot');
@@ -4208,7 +4261,6 @@ function doPost(e) {
         }
       }
 
-      // 將內部縣市紀錄轉換為 GAS v2.1 標準傳輸格式（J 欄足跡含 tags、M 欄逗號分隔主題標籤）
       function serializeRegionForGAS(rec) {
         const trips = Array.isArray(rec.trips) ? rec.trips : [];
         const latest = trips.length > 0 ? trips[trips.length - 1] : null;
@@ -4255,7 +4307,6 @@ function doPost(e) {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const json = await res.json();
 
-          // 同時相容 v2 ({ ok, regions, countdowns }) 與舊版 ({ status:'ok', data })
           const incomingRegions = (json && json.regions) ? json.regions : (json && json.data ? json.data : null);
           if (!incomingRegions || typeof incomingRegions !== 'object') throw new Error('回傳格式異常');
 
@@ -4276,7 +4327,7 @@ function doPost(e) {
           updateSyncBadge('idle');
           renderAll();
           evaluateAchievements({ announce: !isAuto });
-          showToast('☁️ 已從試算表同步最新足跡、星標與倒數！', 'success');
+          if (!isAuto) showToast('☁️ 已從試算表同步最新足跡、星標與倒數！', 'success');
         } catch (err) {
           console.error('Pull 失敗：', err);
           updateSyncBadge('error');
@@ -4332,10 +4383,69 @@ function doPost(e) {
       }
 
       function pushAllToSheet({ silent = false } = {}) {
-        postToGAS(
+        return postToGAS(
           { action: 'saveAll', regions: serializeAllRegionsForGAS(), countdowns },
           { silent, successMsg: '☁️ 已將全部足跡、星標與倒數寫入試算表！' }
         );
+      }
+
+      // 安全合併《2025/02 九州自由行》＆《沖繩自駕行》並立刻同步寫入 Google 試算表
+      async function importKyushuAndOkinawaAndSync() {
+        const btn = document.getElementById('btn-import-kyushu-trip');
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '⏳ 正在讀取現有紀錄並合併寫入試算表...';
+        }
+        try {
+          // 1. 先從試算表拉取最新資料（確保不覆蓋手機上剛更新的台灣 18 縣市紀錄）
+          if ((prefs.gasUrl || '').trim()) {
+            await pullFromSheet({ isAuto: true });
+          }
+
+          // 2. 將九州 5 縣（福岡、佐賀、長崎、熊本、大分）與沖繩無損合併寫入
+          Object.keys(KYUSHU_OKINAWA_IMPORT_DATA).forEach((code) => {
+            const incoming = JSON.parse(JSON.stringify(KYUSHU_OKINAWA_IMPORT_DATA[code]));
+            const existing = getRecord(code);
+            // 保留原本不同日期的其他旅行紀錄（若非 2025/02 九州或 2026/06 沖繩舊草稿）
+            const keepOtherTrips = existing.trips.filter(
+              (t) => t.date !== '2025/02' && !(code === 'jp-47' && t.date === '2026/06')
+            );
+            const mergedTrips = [...keepOtherTrips, ...incoming.trips];
+            const mergedLevel = Math.max(existing.level || 0, incoming.level);
+            const mergedVisits = Math.max(existing.visits || 0, mergedTrips.length);
+            const mergedTags = aggregateRegionTags(mergedTrips, [...existing.tags, ...incoming.tags]);
+
+            records[code] = {
+              level: mergedLevel,
+              visits: mergedVisits,
+              wish: false,
+              tags: mergedTags,
+              trips: mergedTrips
+            };
+          });
+
+          persistRegions();
+          prefs.country = 'japan';
+          savePrefs();
+          renderAll();
+
+          // 3. 寫回 Google 試算表
+          if ((prefs.gasUrl || '').trim()) {
+            await pushAllToSheet({ silent: true });
+          }
+
+          evaluateAchievements({ announce: true });
+          setXiaoaiMessage('🗾 九州自由行（福岡・佐賀・長崎・熊本・大分）與沖繩自駕都已經同步寫進試算表囉！跟朋友的回憶全部點亮啦✨');
+          showToast('🎉 已匯入九州＆沖繩行程並同步寫入試算表！', 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('匯入同步過程發生錯誤，請稍後再試。', 'error');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '📥 一鍵匯入九州＆沖繩行程並同步至試算表';
+          }
+        }
       }
 
       function copyGasCode() {
@@ -4371,7 +4481,6 @@ function doPost(e) {
       }
 
       function bindEvents() {
-        // 國家切換（同時還原縮放與圖例展開狀態）
         document.querySelectorAll('.country-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             if (prefs.country === btn.dataset.country) return;
@@ -4383,14 +4492,12 @@ function doPost(e) {
           });
         });
 
-        // 手機版日本浮動圖例展開按鈕
         document.getElementById('btn-legend-expand').addEventListener('click', () => {
           ui.legendCollapsed = false;
           applyThemeUI();
           renderLegend();
         });
 
-        // 手機版地圖放大／還原按鈕
         document.getElementById('btn-map-zoom').addEventListener('click', () => {
           if (ui.mapZoom > 1) {
             ui.mapZoom = 1;
@@ -4405,7 +4512,6 @@ function doPost(e) {
           applyMapZoomUI();
         });
 
-        // 主題切換
         document.getElementById('btn-theme').addEventListener('click', () => {
           prefs.theme = prefs.theme === 'sky' ? 'starry' : 'sky';
           savePrefs();
@@ -4417,7 +4523,6 @@ function doPost(e) {
           }
         });
 
-        // 快刷模式
         document.getElementById('btn-brush').addEventListener('click', () => {
           ui.brushMode = !ui.brushMode;
           applyThemeUI();
@@ -4427,7 +4532,6 @@ function doPost(e) {
           }
         });
 
-        // 旅程倒數膠囊與彈窗
         document.getElementById('countdown-pill').addEventListener('click', openCountdownModal);
         document.getElementById('btn-close-cd').addEventListener('click', closeCountdownModal);
         document.getElementById('countdown-modal').addEventListener('click', (e) => {
@@ -4469,21 +4573,18 @@ function doPost(e) {
           syncCountdownsIfAuto();
         });
 
-        // 足跡與星標清單彈窗
         document.getElementById('btn-footprints').addEventListener('click', openFootprintsModal);
         document.getElementById('btn-close-fp').addEventListener('click', closeFootprintsModal);
         document.getElementById('footprints-modal').addEventListener('click', (e) => {
           if (e.target === e.currentTarget) closeFootprintsModal();
         });
 
-        // 專屬成就徽章牆彈窗
         document.getElementById('btn-achievements').addEventListener('click', openAchievementsModal);
         document.getElementById('btn-close-ach').addEventListener('click', closeAchievementsModal);
         document.getElementById('achievements-modal').addEventListener('click', (e) => {
           if (e.target === e.currentTarget) closeAchievementsModal();
         });
 
-        // 電子幽靈雷達抽籤彈窗與操作
         document.getElementById('btn-radar').addEventListener('click', openRadarModal);
         document.getElementById('btn-close-radar').addEventListener('click', closeRadarModal);
         document.getElementById('radar-modal').addEventListener('click', (e) => {
@@ -4522,7 +4623,6 @@ function doPost(e) {
           if (code) openEditModal(code);
         });
 
-        // 品牌標題秘密互動彩蛋
         document.getElementById('brand-title').addEventListener('click', () => {
           const now = Date.now();
           ui.brandTapTimes = ui.brandTapTimes.filter((t) => now - t < 2500);
@@ -4533,7 +4633,6 @@ function doPost(e) {
           }
         });
 
-        // 足跡清單分頁切換（全部足跡 / 夢想星標清單）
         document.querySelectorAll('.fp-tab-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             ui.fpTab = btn.dataset.fpTab;
@@ -4541,7 +4640,6 @@ function doPost(e) {
           });
         });
 
-        // 足跡清單國家篩選切換
         document.querySelectorAll('.fp-filter-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             ui.fpFilter = btn.dataset.fpFilter;
@@ -4549,7 +4647,6 @@ function doPost(e) {
           });
         });
 
-        // 在地圖上高亮顯示選取的主題貼紙
         document.getElementById('btn-fp-highlight-map').addEventListener('click', () => {
           if (ui.fpTagFilter === 'all') return;
           const tagId = ui.fpTagFilter;
@@ -4572,30 +4669,25 @@ function doPost(e) {
           showToast(`🗺️ 已高亮顯示「${tagId}」足跡`, 'success');
         });
 
-        // 清除地圖主題高亮篩選
         document.getElementById('btn-clear-map-filter').addEventListener('click', () => {
           ui.mapHighlightTag = null;
           renderAll();
           showToast('已清除地圖高亮篩選');
         });
 
-        // 匯出高解析度 PNG 圖片
         document.getElementById('btn-export-png').addEventListener('click', exportMapAsPNG);
 
-        // 縣市編輯彈窗關閉
         document.getElementById('btn-close-edit').addEventListener('click', () => closeEditModal(true));
         document.getElementById('edit-modal').addEventListener('click', (e) => {
           if (e.target === e.currentTarget) closeEditModal(true);
         });
 
-        // 編輯彈窗：切換夢想星標
         document.getElementById('btn-toggle-wish').addEventListener('click', () => {
           if (!ui.editingDraft) return;
           ui.editingDraft.wish = !ui.editingDraft.wish;
           renderEditModalBody();
         });
 
-        // 編輯彈窗：去過次數 − / +
         document.getElementById('btn-visit-minus').addEventListener('click', () => {
           if (!ui.editingDraft) return;
           ui.editingDraft.visits = Math.max(0, (Number(ui.editingDraft.visits) || 0) - 1);
@@ -4610,14 +4702,12 @@ function doPost(e) {
           previewDraftOnMap();
         });
 
-        // 編輯彈窗：同行夥伴快選標籤
         document.querySelectorAll('.comp-chip').forEach((btn) => {
           btn.addEventListener('click', () => {
             document.getElementById('input-trip-companion').value = btn.dataset.companion || '';
           });
         });
 
-        // 編輯彈窗：加入足跡紀錄（按鈕與 Enter 鍵）
         const handleAddTrip = () => {
           const picked = captureDraftTripInput();
           if (picked === null) {
@@ -4636,7 +4726,6 @@ function doPost(e) {
           }
         });
 
-        // 編輯彈窗：確定儲存縣市資料（含防呆收錄、夢想達成煙火、即時成就判定）
         document.getElementById('btn-save-place').addEventListener('click', () => {
           if (!ui.editingCode || !ui.editingDraft) return;
           const code = ui.editingCode;
@@ -4686,7 +4775,6 @@ function doPost(e) {
           evaluateAchievements({ announce: true });
         });
 
-        // 小愛互動與頭像更換
         document.getElementById('btn-xiaoai-sprite').addEventListener('click', (e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           const now = Date.now();
@@ -4740,7 +4828,6 @@ function doPost(e) {
           setXiaoaiMessage('變回可愛的像素風小愛囉！✨');
         });
 
-        // 試算表同步彈窗
         document.getElementById('gas-code-box').textContent = GAS_V2_SCRIPT;
 
         document.getElementById('btn-open-sync').addEventListener('click', () => {
@@ -4763,6 +4850,8 @@ function doPost(e) {
         document.getElementById('sync-modal').addEventListener('click', (e) => {
           if (e.target === e.currentTarget) closeSync();
         });
+
+        document.getElementById('btn-import-kyushu-trip').addEventListener('click', importKyushuAndOkinawaAndSync);
 
         document.getElementById('btn-save-gas').addEventListener('click', () => {
           prefs.gasUrl = document.getElementById('input-gas-url').value.trim();
@@ -4787,11 +4876,10 @@ function doPost(e) {
 
         document.getElementById('btn-copy-gas').addEventListener('click', copyGasCode);
 
-        // JSON 備份與還原
         document.getElementById('btn-export-json').addEventListener('click', () => {
           const payload = {
             app: '昕×小愛台日制縣地圖',
-            version: 2.2,
+            version: 2.3,
             exportedAt: new Date().toISOString(),
             regions: records,
             countdowns,
@@ -4855,7 +4943,7 @@ function doPost(e) {
         });
 
         document.getElementById('btn-reset-default').addEventListener('click', () => {
-          openConfirm('恢復預設初始資料？', '將會恢復成與試算表一致的 53 分足跡、10 顆星標與 3 筆倒數，確定嗎？', () => {
+          openConfirm('恢復預設初始資料？', '將會恢復成預設 59 分足跡、10 顆星標與 3 筆倒數，確定嗎？', () => {
             records = createDefaultRegions();
             countdowns = createDefaultCountdowns();
             persistRegions();
@@ -4866,7 +4954,6 @@ function doPost(e) {
           });
         });
 
-        // 確認彈窗
         document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirm);
         document.getElementById('btn-confirm-ok').addEventListener('click', () => {
           const fn = ui.pendingConfirm;
@@ -4874,7 +4961,6 @@ function doPost(e) {
           if (typeof fn === 'function') fn();
         });
 
-        // ESC 快捷關閉
         document.addEventListener('keydown', (e) => {
           if (e.key !== 'Escape') return;
           if (!document.getElementById('confirm-modal').classList.contains('hidden')) closeConfirm();
@@ -4897,17 +4983,14 @@ function doPost(e) {
         loadAvatar();
         bindEvents();
 
-        // 依當下時段顯示專屬小愛問候
         setXiaoaiMessage(getTimeGreeting());
 
-        // 星海主題下偶爾滑過浪漫流星
         setInterval(() => {
           if (prefs.theme === 'starry' && document.visibilityState === 'visible') {
             if (Math.random() < 0.45) spawnShootingStar(0);
           }
         }, 9000);
 
-        // 檢查深夜造訪隱藏旗標（凌晨 00:00～04:59）
         const curHour = new Date().getHours();
         const isLateNight = curHour >= 0 && curHour < 5;
         const wasInitialized = achState.initialized;
