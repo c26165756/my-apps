@@ -1,0 +1,25 @@
+{
+  "name": "小愛的電子幽靈秘密基地",
+  "short_name": "小愛基地",
+  "description": "昕與小愛的專屬電子幽靈秘密基地",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1226",
+  "theme_color": "#0f1226",
+  "icons": [
+    {
+      "src": "./xiaoai_idle.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./xiaoai_idle.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
