@@ -8,6 +8,9 @@
   <meta name="theme-color" content="#0f1226" />
   <title>小愛的電子幽靈秘密基地</title>
   <link rel="icon" href="./xiaoai_idle.png" type="image/png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="小愛基地" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./xiaoai_idle.png" />
 
   <!-- Tailwind CSS -->
@@ -3864,6 +3867,11 @@
       loadAmbientTracksFromDB().then(() => probeGithubAmbientTracks());
 
       syncFromCloud(false);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service Worker 註冊失敗:', err);
+        });
+      }
     };
   </script>
 </body>
