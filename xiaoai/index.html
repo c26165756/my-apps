@@ -261,12 +261,10 @@
       transition: transform 0.25s ease;
     }
 
-    /* Range 滑桿美化 */
     input[type="range"] {
       accent-color: var(--accent-pink);
     }
 
-    /* 捲軸細化 */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -284,7 +282,6 @@
        ========================================================================= -->
   <header class="sticky top-0 z-40 px-3 pt-3 pb-2">
     <div class="max-w-2xl mx-auto glass-card rounded-3xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-      <!-- 上排（手機）/ 左側（電腦）：基地標題 ＋ 雲端狀態 -->
       <div class="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 rounded-2xl soft-box flex items-center justify-center shrink-0 overflow-hidden">
@@ -300,10 +297,8 @@
         </div>
       </div>
 
-      <!-- 下排（手機）/ 右側（電腦）：主題切換 ＋ 語音開關 ＋ 桌寵三模式 ＋ 手動同步 -->
       <div class="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto">
         <div class="flex items-center gap-1.5">
-          <!-- 快速換背景主題 -->
           <button type="button" onclick="cycleTheme()" id="btn-quick-theme"
             class="h-9 px-2.5 rounded-2xl soft-box flex items-center gap-1 text-xs font-bold hover:opacity-85 active:scale-95 transition"
             title="切換背景風格">
@@ -311,7 +306,6 @@
             <span id="quick-theme-label" class="hidden xs:inline sm:inline">賽博</span>
           </button>
 
-          <!-- 全站互動語音開關 -->
           <button type="button" onclick="toggleInteractVoice()" id="btn-global-voice"
             class="w-9 h-9 rounded-2xl soft-box flex items-center justify-center text-sm hover:opacity-85 active:scale-95 transition"
             title="全站互動語音開關">
@@ -320,7 +314,6 @@
         </div>
 
         <div class="flex items-center gap-1.5">
-          <!-- 桌寵三模式膠囊 -->
           <div class="soft-box rounded-2xl p-1 flex items-center gap-0.5">
             <button type="button" onclick="setPetMode('follow')" data-pet-btn="follow"
               class="pet-mode-btn px-2 py-1 rounded-xl text-[11px] font-bold transition flex items-center gap-1"
@@ -339,7 +332,6 @@
             </button>
           </div>
 
-          <!-- 手動雲端同步 -->
           <button type="button" onclick="syncFromCloud(true)" id="btn-sync-cloud"
             class="w-9 h-9 rounded-2xl soft-box flex items-center justify-center text-sm hover:opacity-85 active:scale-95 transition"
             title="同步 Google 試算表">
@@ -356,17 +348,14 @@
   <main class="max-w-2xl mx-auto px-3 pt-2 space-y-4">
 
     <!-- =======================================================================
-         分頁 1：🏠 基地大廳（純淨模式）
+         分頁 1：🏠 基地大廳
          ======================================================================= -->
     <section id="tab-lobby" class="tab-section space-y-4">
 
-      <!-- 小愛互動應援卡片 -->
       <div class="glass-card rounded-3xl p-5 flex flex-col items-center text-center relative overflow-hidden">
-        <!-- 裝飾微光 -->
         <div class="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full opacity-20 blur-2xl" style="background: var(--accent-pink);"></div>
         <div class="pointer-events-none absolute -bottom-12 -left-12 w-36 h-36 rounded-full opacity-20 blur-2xl" style="background: var(--accent-cyan);"></div>
 
-        <!-- 小愛主本體框（點擊互動） -->
         <button type="button" onclick="pokeLobbyXiaoai(event)"
           class="relative w-28 h-28 rounded-3xl soft-box flex items-center justify-center p-2 cursor-pointer active:scale-95 transition group">
           <img id="lobby-avatar-img" alt="電子幽靈小愛" class="w-24 h-24 object-contain pixel-img lobby-float" />
@@ -377,7 +366,6 @@
           </span>
         </button>
 
-        <!-- 早中晚問候 ＋ 日期 -->
         <div class="mt-5 flex items-center justify-center gap-2 flex-wrap">
           <span id="lobby-greeting-pill" class="px-3 py-1 rounded-full text-xs font-bold"
             style="background: rgba(255, 126, 182, 0.16); color: var(--accent-pink);">
@@ -388,14 +376,12 @@
           </span>
         </div>
 
-        <!-- 小愛語錄氣泡（依時段優先抽選試算表語錄） -->
         <div class="mt-3.5 w-full soft-box rounded-2xl px-4 py-3.5 min-h-[68px] flex items-center justify-center">
           <p id="lobby-quote-text" class="text-sm sm:text-base font-medium leading-relaxed">
             早安昕！今天也要元氣滿滿，別忘了先喝一杯溫開水喔！
           </p>
         </div>
 
-        <!-- 應援操作列：免費秒抽試算表 ＋ AI 現場即時打氣 -->
         <div class="mt-3.5 flex items-center justify-center gap-2 flex-wrap">
           <button type="button" onclick="nextLobbyQuote(event)"
             class="soft-box px-4 py-2 rounded-2xl text-xs font-bold hover:opacity-85 active:scale-95 transition flex items-center gap-1.5">
@@ -406,7 +392,7 @@
             <span>✨</span><span id="btn-ai-cheer-label">AI 現場打氣</span>
           </button>
         </div>
-        <!-- AI 現場打氣後的快捷收藏鈕 -->
+
         <button type="button" onclick="saveCurrentAiCheer()" id="btn-save-ai-cheer"
           class="hidden mt-2 px-3 py-1 rounded-full soft-box text-[11px] font-bold hover:opacity-85 active:scale-95 transition"
           style="color: var(--accent-pink);">
@@ -414,7 +400,7 @@
         </button>
       </div>
 
-      <!-- ⏳ 重要倒數卡片（自動走馬燈＋超過3筆自動折疊） -->
+      <!-- ⏳ 重要倒數 -->
       <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-2">
@@ -426,7 +412,7 @@
         <div id="lobby-countdown-more"></div>
       </div>
 
-      <!-- 🪴 週期照顧與打卡（到期置頂＋超過3筆自動折疊） -->
+      <!-- 🪴 週期照顧與打卡 -->
       <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-2">
@@ -438,7 +424,7 @@
         <div id="lobby-habit-more"></div>
       </div>
 
-      <!-- 🚀 快速傳送門（4 網站黃金對稱排版＋超過6格自動折疊） -->
+      <!-- 🚀 快速傳送門 -->
       <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-2">
@@ -452,11 +438,10 @@
     </section>
 
     <!-- =======================================================================
-         分頁 2：🍅 專注模式（番茄鐘 ＋ 自訂時間 ＋ 真實/合成白噪音）
+         分頁 2：🍅 專注模式
          ======================================================================= -->
     <section id="tab-focus" class="tab-section hidden space-y-4">
 
-      <!-- 番茄鐘主卡片 -->
       <div class="glass-card rounded-3xl p-5 flex flex-col items-center text-center space-y-4">
         <div class="w-full flex items-center justify-between gap-2">
           <h2 class="font-extrabold text-base flex items-center gap-2">
@@ -469,7 +454,6 @@
           </div>
         </div>
 
-        <!-- 預設時間模式按鈕 -->
         <div class="grid grid-cols-4 gap-1.5 w-full">
           <button type="button" onclick="setFocusPreset(25, 'focus', '專注模式')" data-preset="25"
             class="focus-preset-btn soft-box rounded-2xl py-2 px-1 text-xs font-bold transition active:scale-95">
@@ -489,7 +473,6 @@
           </button>
         </div>
 
-        <!-- 自訂時間列 -->
         <div class="w-full soft-box rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
           <span class="text-xs font-semibold shrink-0" style="color: var(--text-muted);">⏱️ 自訂專注 (分)</span>
           <div class="flex items-center gap-1.5">
@@ -502,7 +485,6 @@
           </div>
         </div>
 
-        <!-- 圓形倒數進度環 -->
         <div class="relative w-48 h-48 flex items-center justify-center">
           <svg class="w-full h-full -rotate-90" viewBox="0 0 180 180">
             <circle cx="90" cy="90" r="78" fill="none" stroke="currentColor" stroke-width="10" class="opacity-10" />
@@ -524,7 +506,6 @@
           </div>
         </div>
 
-        <!-- 開始／暫停與重設按鈕 -->
         <div class="flex items-center gap-2.5 w-full max-w-xs">
           <button type="button" onclick="toggleFocusTimer()" id="btn-focus-toggle"
             class="flex-1 btn-primary py-3 rounded-2xl text-sm font-extrabold active:scale-95 transition">
@@ -538,7 +519,7 @@
         </div>
       </div>
 
-      <!-- 🎧 環境白噪音卡片 -->
+      <!-- 🎧 環境白噪音 -->
       <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-extrabold text-sm sm:text-base flex items-center gap-2">
@@ -578,7 +559,6 @@
           </button>
         </div>
 
-        <!-- 音量滑桿 -->
         <div class="soft-box rounded-2xl px-3.5 py-2.5 flex items-center gap-3">
           <span class="text-sm shrink-0">🔉</span>
           <input id="ambient-volume-slider" type="range" min="0" max="100" value="45"
@@ -586,7 +566,6 @@
           <span id="ambient-volume-val" class="font-mono-num text-xs font-bold w-9 text-right" style="color: var(--accent-pink);">45%</span>
         </div>
 
-        <!-- 快捷入口 -->
         <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
           <span id="focus-voice-mini-hint" class="text-[11px]" style="color: var(--text-muted);">🔔 完成音效：預設柔和風鈴</span>
           <div class="flex items-center gap-1.5">
@@ -610,7 +589,6 @@
          ======================================================================= -->
     <section id="tab-manage" class="tab-section hidden space-y-4">
 
-      <!-- 快速新增區塊 -->
       <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3">
         <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-2">
           <span>✨</span><span>新增基地資料</span>
@@ -668,7 +646,6 @@
         </div>
       </div>
 
-      <!-- 現有清單管理 -->
       <div class="glass-card rounded-3xl p-4 sm:p-5 space-y-3.5">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h3 class="font-extrabold text-sm sm:text-base">📋 基地資料清單</h3>
@@ -704,7 +681,6 @@
           </div>
         </div>
 
-        <!-- 題庫模式切換 -->
         <div class="grid grid-cols-4 gap-1.5">
           <button type="button" onclick="setKanaMode('hiragana')" data-kmode="hiragana"
             class="kmode-btn soft-box rounded-2xl py-2 text-xs font-bold transition active:scale-95">平假名</button>
@@ -716,7 +692,6 @@
             class="kmode-btn soft-box rounded-2xl py-2 text-xs font-bold transition active:scale-95">易混淆</button>
         </div>
 
-        <!-- 假名主題卡 -->
         <div class="soft-box rounded-3xl py-7 px-4 flex flex-col items-center justify-center relative">
           <button type="button" onclick="toggleKanaAutoSpeak()" id="btn-kana-autospeak"
             class="absolute top-3 right-3 px-2.5 py-1 rounded-xl soft-box text-[11px] font-bold hover:opacity-85 transition">
@@ -731,7 +706,6 @@
           <div id="kana-feedback" class="h-5 mt-2 text-xs font-bold"></div>
         </div>
 
-        <!-- 四選一選項 -->
         <div id="kana-options-grid" class="grid grid-cols-2 gap-2.5"></div>
       </div>
     </section>
@@ -792,7 +766,6 @@
           </div>
         </button>
         <div class="accordion-body hidden px-5 pb-5 pt-1 space-y-3.5">
-          <!-- 互動語音開關 -->
           <div class="soft-box rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3">
             <div>
               <div class="text-xs font-bold">💖 互動／打卡／拖曳也隨機發聲</div>
@@ -804,7 +777,6 @@
             </button>
           </div>
 
-          <!-- 上傳與測試按鈕 -->
           <div class="flex items-center gap-2 flex-wrap">
             <label class="flex-1 min-w-[160px] btn-primary py-2.5 px-4 rounded-2xl text-xs font-bold text-center cursor-pointer active:scale-95 transition">
               📁 多選匯入語音 (.ogg/.mp3)
@@ -815,18 +787,17 @@
               🎲 隨機試聽
             </button>
             <button type="button" onclick="confirmClearLocalVoices()"
-              class="px-3 py-2.5 rounded-2xl soft-box text-xs font-bold text-rose-400 hover:opacity-85 active:scale-95 transition"
+              class="px-3.5 py-2.5 rounded-2xl soft-box text-xs font-bold text-rose-400 hover:opacity-85 active:scale-95 transition"
               title="清除本機上傳語音">
               🗑️
             </button>
           </div>
 
-          <!-- 已載入語音清單 -->
           <div id="voice-pack-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
 
           <div class="rounded-2xl p-3 text-[11px] leading-relaxed border space-y-1"
             style="background: rgba(124, 232, 255, 0.08); border-color: rgba(124, 232, 255, 0.28); color: var(--text-muted);">
-            <div>💡 <strong>GitHub 免改名自動讀：</strong>把原檔名 <code class="font-mono-num" style="color: var(--accent-cyan);">爱弥斯-*-ja.ogg</code>（含原本 7 段＋之後補抓的喚醒、進戰、滑翔、延奏與閒趣語音）直接放進同資料夾就會自動載入！</div>
+            <div>💡 <strong>GitHub 免改名自動讀：</strong>把原檔名 <code class="font-mono-num" style="color: var(--accent-cyan);">爱弥斯-*-ja.ogg</code> 直接放進同資料夾就會自動載入！</div>
           </div>
         </div>
       </div>
@@ -849,7 +820,6 @@
             可替 4 種情境換上更逼真的真實雨聲、海浪、咖啡廳或營火音檔（自動循環播放）；未設定的槽位會自動使用內建白噪音！
           </p>
 
-          <!-- 4 種白噪音音檔槽位 -->
           <div id="ambient-settings-list" class="space-y-2.5"></div>
 
           <div class="rounded-2xl p-3 text-[11px] leading-relaxed border"
@@ -859,7 +829,7 @@
             <code class="font-mono-num" style="color: var(--accent-cyan);">ambient_brown.mp3</code>、
             <code class="font-mono-num" style="color: var(--accent-cyan);">ambient_cafe.mp3</code>、
             <code class="font-mono-num" style="color: var(--accent-cyan);">ambient_fire.mp3</code>
-            （副檔名也支援 <code class="font-mono-num" style="color: var(--accent-cyan);">.ogg</code>）放進同資料夾就會自動啟用！
+            （也支援 <code class="font-mono-num" style="color: var(--accent-cyan);">.ogg / .wav</code>）放進同資料夾就會自動啟用！
           </div>
         </div>
       </div>
@@ -878,14 +848,13 @@
           </div>
         </button>
         <div class="accordion-body hidden px-5 pb-5 pt-1 space-y-3.5">
-          <!-- 去背容差調整 -->
           <div class="soft-box rounded-2xl p-3 space-y-2">
             <div class="flex items-center justify-between text-xs">
               <span class="font-bold">🪄 邊緣白底去背容差值</span>
-              <span id="bg-tol-val" class="font-mono-num font-bold" style="color: var(--accent-pink);">40</span>
+              <span id="bg-tol-val" class="font-mono-num font-bold" style="color: var(--accent-pink);">45</span>
             </div>
             <div class="flex items-center gap-2.5">
-              <input id="bg-tol-slider" type="range" min="10" max="110" value="40"
+              <input id="bg-tol-slider" type="range" min="10" max="110" value="45"
                 oninput="document.getElementById('bg-tol-val').textContent = this.value" class="flex-1 cursor-pointer" />
               <button type="button" onclick="reapplyAllAvatarCutouts()"
                 class="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-pink-500/20 text-pink-400 hover:bg-pink-500/30 active:scale-95 transition shrink-0">
@@ -893,16 +862,15 @@
               </button>
             </div>
             <p class="text-[10px]" style="color: var(--text-muted);">
-              從圖片四周邊緣擴散去背，遇到深色外框自動停止，不會誤刪小愛衣服與眼睛裡的白色！
+              從圖片四周邊緣擴散去背，遇到深色外框自動停止，不會誤刪小愛衣服與眼睛裡的白色！GitHub 上的白底圖也會自動偵測去背。
             </p>
           </div>
 
-          <!-- 4 格本體槽位 -->
           <div id="avatar-settings-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
           <div class="rounded-2xl p-3 text-[11px] leading-relaxed border"
             style="background: rgba(124, 232, 255, 0.08); border-color: rgba(124, 232, 255, 0.28); color: var(--text-muted);">
-            💡 <strong>GitHub 免重傳：</strong>按各格的「💾 下載 PNG」取得 <code class="font-mono-num" style="color: var(--accent-cyan);">xiaoai_idle / float / happy / cheer.png</code>，跟 <code class="font-mono-num" style="color: var(--accent-cyan);">index.html</code> 放同資料夾就會自動載入！
+            💡 <strong>GitHub 免重傳：</strong>已支援自動把 GitHub 白底圖即時轉成透明；想永久省運算也可按「💾 PNG」下載透明檔覆蓋原圖喔！
           </div>
         </div>
       </div>
@@ -938,7 +906,6 @@
             💾 儲存設定並同步雲端
           </button>
 
-          <!-- AI 大腦手動巡檢區 -->
           <div class="soft-box rounded-2xl p-3 space-y-2 mt-2">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold">🤖 小愛 AI 大腦與試算表巡檢</span>
@@ -999,12 +966,12 @@
     <!-- 迷你對話氣泡 -->
     <div id="pet-bubble"
       class="hidden absolute -top-11 left-1/2 -translate-x-1/2 whitespace-nowrap px-3 py-1 rounded-2xl text-[11px] font-bold shadow-lg border pointer-events-none"
-      style="background: var(--bg-nav); border-color: var(--accent-pink); color: var(--text-main);">
-      ✨ 小愛報到！
-    </div>
-    <!-- 桌寵圖層容器（進出場動畫套在此層） -->
+      style="background: var(--bg-nav); border-color: var(--accent-pink); color: var(--text-main);"></div>
+    <!-- 桌寵圖層容器（外層負責進出場動畫，中層負責左右翻轉與傾斜，內層負責微拍翅） -->
     <div id="pet-anim-shell" class="w-full h-full flex items-center justify-center">
-      <img id="pet-sprite" alt="巡邏小愛" class="w-16 h-16 object-contain pixel-img pet-body-idle" />
+      <div id="pet-flip-shell" class="w-16 h-16 flex items-center justify-center" style="will-change: transform;">
+        <img id="pet-sprite" alt="巡邏小愛" class="w-16 h-16 object-contain pixel-img pet-body-idle" />
+      </div>
     </div>
   </div>
 
@@ -1024,7 +991,7 @@
   </div>
 
   <!-- =========================================================================
-       輕量提示 Toast（絕不使用 alert）
+       輕量提示 Toast
        ========================================================================= -->
   <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[70] pointer-events-none flex flex-col items-center gap-2 w-[90%] max-w-sm"></div>
 
@@ -1042,6 +1009,7 @@
     const STORAGE_KEY_KANA_BEST = 'xiaoai_kana_best_v1';
     const STORAGE_KEY_PET_MODE = 'xiaoai_pet_mode_v2';
     const STORAGE_KEY_INTERACT_VOICE = 'xiaoai_interact_voice_v1';
+    const STORAGE_KEY_BG_TOL = 'xiaoai_bg_tol_v1';
 
     const VOICE_DB_NAME = 'xiaoai_voice_db_v1';
     const VOICE_STORE_NAME = 'voices';
@@ -1067,13 +1035,12 @@
     ];
 
     const AMBIENT_META = {
-      rain:  { icon: '🌧️', title: '窗邊細雨', defaultSub: '柔和雨聲', files: ['./ambient_rain.ogg', './ambient_rain.mp3'] },
-      brown: { icon: '🌊', title: '深海暖流', defaultSub: '低頻浪潮', files: ['./ambient_brown.ogg', './ambient_brown.mp3'] },
-      cafe:  { icon: '☕', title: '深夜書房', defaultSub: '粉紅白噪', files: ['./ambient_cafe.ogg', './ambient_cafe.mp3'] },
-      fire:  { icon: '🔥', title: '營火微光', defaultSub: '木柴劈啪', files: ['./ambient_fire.ogg', './ambient_fire.mp3'] }
+      rain:  { icon: '🌧️', title: '窗邊細雨', defaultSub: '柔和雨聲', files: ['./ambient_rain.ogg', './ambient_rain.mp3', './ambient_rain.wav', './ambient_rain.m4a'] },
+      brown: { icon: '🌊', title: '深海暖流', defaultSub: '低頻浪潮', files: ['./ambient_brown.ogg', './ambient_brown.mp3', './ambient_brown.wav', './ambient_brown.m4a'] },
+      cafe:  { icon: '☕', title: '深夜書房', defaultSub: '粉紅白噪', files: ['./ambient_cafe.ogg', './ambient_cafe.mp3', './ambient_cafe.wav', './ambient_cafe.m4a'] },
+      fire:  { icon: '🔥', title: '營火微光', defaultSub: '木柴劈啪', files: ['./ambient_fire.ogg', './ambient_fire.mp3', './ambient_fire.wav', './ambient_fire.m4a'] }
     };
 
-    // 愛彌斯語音對照表（含已準備 7 段 ＋ 預先支援灰機 Wiki 推薦補抓檔名）
     const VOICE_CATALOG = [
       { file: '爱弥斯-感知-ja.ogg',          label: '現実をハッキング完了！（現實駭入完成）', scenes: ['complete', 'streak'] },
       { file: '爱弥斯-获得补给·一-ja.ogg',   label: 'ふふっ、ラッキーだわ！（呼呼，真幸運）', scenes: ['complete', 'checkin', 'interact', 'streak'] },
@@ -1098,7 +1065,6 @@
       { file: '爱弥斯-闲趣·三-ja.ogg',       label: '閒趣・三',                              scenes: ['interact'] }
     ];
 
-    // 內建 UTF-8 SVG 像素風備援小愛
     function makeFallbackSvgUri(mood) {
       const eyes = mood === 'happy'
         ? '<path d="M9 14l2 1-2 1M23 14l-2 1 2 1" stroke="#4a2530" stroke-width="1.5" fill="none" stroke-linecap="round"/>'
@@ -1172,14 +1138,14 @@
     let aiEnabled = false;
     let aiCheerLoading = false;
     let lastUnsavedAiCheer = null;
-    let voicePack = []; // [{ id, name, label, scenes, url, source: 'local'|'github' }]
+    let voicePack = [];
     let currentVoiceAudio = null;
     let interactVoiceEnabled = localStorage.getItem(STORAGE_KEY_INTERACT_VOICE) === 'true';
 
     // 專注計時與白噪音狀態
     let focusTotalSeconds = 25 * 60;
     let focusRemainingSeconds = 25 * 60;
-    let focusModeType = 'focus'; // 'focus' | 'break'
+    let focusModeType = 'focus';
     let focusModeTitle = '專注模式';
     let focusTimerId = null;
     let focusCrystals = parseInt(localStorage.getItem(STORAGE_KEY_CRYSTALS) || '0', 10) || 0;
@@ -1191,7 +1157,7 @@
     let activeAmbientType = 'off';
     let ambientVolume = 0.45;
     let fireCrackleTimer = null;
-    let ambientCustomTracks = {}; // { rain: { url, name, source: 'local'|'github' } }
+    let ambientCustomTracks = {};
 
     // 假名速刷狀態
     let kanaMode = 'hiragana';
@@ -1202,7 +1168,7 @@
     let kanaLocked = false;
     let kanaNextTimer = null;
 
-    // 桌寵狀態（慢速持續巡邏 ＋ 休眠/喚醒動畫 ＋ 按住拖曳）
+    // 桌寵狀態（慢速持續巡邏 ＋ 休眠/喚醒動畫 ＋ 左右轉向 ＋ 按住拖曳）
     let petMode = localStorage.getItem(STORAGE_KEY_PET_MODE) || 'patrol';
     const pet = {
       x: Math.max(40, window.innerWidth - 110),
@@ -1456,7 +1422,7 @@
     }
 
     /* =========================================================================
-       第 4 區：小愛 4 格像素本體 ＆ Canvas 邊緣真去背（IndexedDB + GitHub自動讀）
+       第 4 區：小愛 4 格像素本體 ＆ Canvas 邊緣自動真去背（IndexedDB + GitHub自動偵測去背）
        ========================================================================= */
     function openAvatarDB() {
       return new Promise((resolve, reject) => {
@@ -1473,18 +1439,19 @@
     }
 
     function getAvatarUrl(mood) {
-      const slot = avatarSources[mood] || avatarSources.idle;
-      if (slot && slot.url) return slot.url;
-      return FALLBACK_AVATARS[mood] || FALLBACK_AVATARS.idle;
+      const m = ['idle', 'float', 'happy', 'cheer'].includes(mood) ? mood : 'idle';
+      if (avatarSources[m] && avatarSources[m].url) return avatarSources[m].url;
+      if (avatarSources.idle && avatarSources.idle.url) return avatarSources.idle.url;
+      return FALLBACK_AVATARS[m] || FALLBACK_AVATARS.idle;
     }
 
     function refreshAllAvatarImages() {
       const mini = document.getElementById('header-avatar-mini');
       const lobby = document.getElementById('lobby-avatar-img');
-      const petImg = document.getElementById('pet-sprite');
+      const sprite = document.getElementById('pet-sprite');
       if (mini) mini.src = getAvatarUrl('idle');
       if (lobby) lobby.src = getAvatarUrl(currentLobbyMood);
-      if (petImg) petImg.src = getAvatarUrl(pet.mood);
+      if (sprite) sprite.src = getAvatarUrl(pet.mood);
     }
 
     async function loadAvatarsFromDB() {
@@ -1497,14 +1464,13 @@
           req.onerror = () => reject(req.error);
         });
         records.forEach(rec => {
-          if (rec.blob) {
-            if (avatarSources[rec.key]?.source === 'local' && avatarSources[rec.key].url) {
-              URL.revokeObjectURL(avatarSources[rec.key].url);
-            }
+          if (rec && rec.key && rec.blob) {
             avatarSources[rec.key] = {
               url: URL.createObjectURL(rec.blob),
               source: 'local',
-              rawBlob: rec.rawBlob || rec.blob
+              rawBlob: rec.rawBlob || rec.blob,
+              hadWhiteBg: true,
+              isBlobUrl: true
             };
           }
         });
@@ -1515,14 +1481,85 @@
       }
     }
 
+    // 偵測圖片四周邊緣是否為不透明白底／淺灰底（支援 GitHub 上傳的原圖自動去背）
+    function hasOpaqueWhiteBorder(blob) {
+      return new Promise(resolve => {
+        const imgUrl = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(imgUrl);
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          if (!w || !h) { resolve(false); return; }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0);
+          const d = ctx.getImageData(0, 0, w, h).data;
+
+          let total = 0;
+          let whiteOpaque = 0;
+          const stepX = Math.max(1, Math.floor(w / 12));
+          const stepY = Math.max(1, Math.floor(h / 12));
+
+          const checkPixel = (x, y) => {
+            total++;
+            const p = (y * w + x) * 4;
+            const r = d[p], g = d[p + 1], b = d[p + 2], a = d[p + 3];
+            const dist = Math.max(255 - r, 255 - g, 255 - b);
+            const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+            if (a > 180 && dist <= 75 && chroma <= 45) whiteOpaque++;
+          };
+
+          for (let x = 0; x < w; x += stepX) {
+            checkPixel(x, 0);
+            checkPixel(x, h - 1);
+          }
+          for (let y = 0; y < h; y += stepY) {
+            checkPixel(0, y);
+            checkPixel(w - 1, y);
+          }
+          resolve(total > 0 && (whiteOpaque / total) >= 0.35);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(imgUrl);
+          resolve(false);
+        };
+        img.src = imgUrl;
+      });
+    }
+
     async function probeGithubAvatars() {
+      const tol = parseInt(document.getElementById('bg-tol-slider')?.value || localStorage.getItem(STORAGE_KEY_BG_TOL) || '45', 10);
       await Promise.allSettled(AVATAR_SLOTS.map(async slot => {
         if (avatarSources[slot.key]?.source === 'local') return;
         const path = `./${slot.file}`;
         try {
-          const res = await fetch(path, { method: 'HEAD' });
-          if (res.ok) {
-            avatarSources[slot.key] = { url: path, source: 'github' };
+          const res = await fetch(path);
+          if (!res.ok) return;
+          const rawBlob = await res.blob();
+          const needsCutout = await hasOpaqueWhiteBorder(rawBlob);
+          if (avatarSources[slot.key]?.isBlobUrl && avatarSources[slot.key].url) {
+            URL.revokeObjectURL(avatarSources[slot.key].url);
+          }
+          if (needsCutout) {
+            const cutBlob = await removeWhiteBackgroundFloodFill(rawBlob, tol);
+            avatarSources[slot.key] = {
+              url: URL.createObjectURL(cutBlob),
+              source: 'github',
+              rawBlob,
+              hadWhiteBg: true,
+              isBlobUrl: true
+            };
+          } else {
+            avatarSources[slot.key] = {
+              url: path,
+              source: 'github',
+              rawBlob,
+              hadWhiteBg: false,
+              isBlobUrl: false
+            };
           }
         } catch (e) {}
       }));
@@ -1530,7 +1567,8 @@
       renderAvatarSettings();
     }
 
-    function removeWhiteBackgroundFloodFill(blob, tolerance = 40) {
+    // BFS 四周邊緣擴散去背 ＋ 1px 殘留白邊輕柔清理（保護內部眼睛與衣服白色）
+    function removeWhiteBackgroundFloodFill(blob, tolerance = 45) {
       return new Promise((resolve, reject) => {
         const imgUrl = URL.createObjectURL(blob);
         const img = new Image();
@@ -1547,6 +1585,7 @@
           const imgData = ctx.getImageData(0, 0, w, h);
           const data = imgData.data;
           const visited = new Uint8Array(w * h);
+          const cleared = new Uint8Array(w * h);
           const queue = new Int32Array(w * h);
           let head = 0;
           let tail = 0;
@@ -1554,11 +1593,11 @@
           const isBgPixel = (idx) => {
             const p = idx * 4;
             const a = data[p + 3];
-            if (a < 20) return true;
+            if (a < 25) return true;
             const r = data[p], g = data[p + 1], b = data[p + 2];
             const distFromWhite = Math.max(255 - r, 255 - g, 255 - b);
             const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-            return distFromWhite <= tolerance && chroma <= Math.min(48, tolerance + 12);
+            return distFromWhite <= tolerance && chroma <= Math.min(54, tolerance + 14);
           };
 
           const enqueue = (x, y) => {
@@ -1581,12 +1620,32 @@
           while (head < tail) {
             const idx = queue[head++];
             data[idx * 4 + 3] = 0;
+            cleared[idx] = 1;
             const x = idx % w;
             const y = (idx - x) / w;
             if (x > 0) enqueue(x - 1, y);
             if (x < w - 1) enqueue(x + 1, y);
             if (y > 0) enqueue(x, y - 1);
             if (y < h - 1) enqueue(x, y + 1);
+          }
+
+          // 溫和清理緊貼透明背景的 1px 抗鋸齒淺白毛邊
+          const fringeTol = Math.min(130, tolerance + 30);
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              const idx = y * w + x;
+              if (cleared[idx]) continue;
+              const touchesCleared = cleared[idx - 1] || cleared[idx + 1] || cleared[idx - w] || cleared[idx + w];
+              if (!touchesCleared) continue;
+              const p = idx * 4;
+              const r = data[p], g = data[p + 1], b = data[p + 2], a = data[p + 3];
+              if (a < 20) continue;
+              const distFromWhite = Math.max(255 - r, 255 - g, 255 - b);
+              const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+              if (distFromWhite <= fringeTol && chroma <= 32) {
+                data[p + 3] = 0;
+              }
+            }
           }
 
           ctx.putImageData(imgData, 0, 0);
@@ -1606,7 +1665,7 @@
     async function handleAvatarUpload(key, input) {
       const file = input.files && input.files[0];
       if (!file) return;
-      const tol = parseInt(document.getElementById('bg-tol-slider')?.value || '40', 10);
+      const tol = parseInt(document.getElementById('bg-tol-slider')?.value || '45', 10);
       try {
         const transparentBlob = await removeWhiteBackgroundFloodFill(file, tol);
         const db = await openAvatarDB();
@@ -1616,13 +1675,15 @@
           tx.oncomplete = resolve;
           tx.onerror = () => reject(tx.error);
         });
-        if (avatarSources[key]?.source === 'local' && avatarSources[key].url) {
+        if (avatarSources[key]?.isBlobUrl && avatarSources[key].url) {
           URL.revokeObjectURL(avatarSources[key].url);
         }
         avatarSources[key] = {
           url: URL.createObjectURL(transparentBlob),
           source: 'local',
-          rawBlob: file
+          rawBlob: file,
+          hadWhiteBg: true,
+          isBlobUrl: true
         };
         refreshAllAvatarImages();
         renderAvatarSettings();
@@ -1634,27 +1695,35 @@
     }
 
     async function reapplyAllAvatarCutouts() {
-      const tol = parseInt(document.getElementById('bg-tol-slider')?.value || '40', 10);
+      const tol = parseInt(document.getElementById('bg-tol-slider')?.value || '45', 10);
+      localStorage.setItem(STORAGE_KEY_BG_TOL, String(tol));
       let count = 0;
-      const db = await openAvatarDB();
+      let db = null;
+      try { db = await openAvatarDB(); } catch (e) {}
+
       for (const slot of AVATAR_SLOTS) {
         const cur = avatarSources[slot.key];
-        if (cur && cur.source === 'local' && cur.rawBlob) {
-          const newBlob = await removeWhiteBackgroundFloodFill(cur.rawBlob, tol);
+        if (!cur || !cur.rawBlob) continue;
+        if (cur.source === 'github' && !cur.hadWhiteBg) continue;
+        const newBlob = await removeWhiteBackgroundFloodFill(cur.rawBlob, tol);
+        if (cur.source === 'local' && db) {
           await new Promise((resolve, reject) => {
             const tx = db.transaction(AVATAR_STORE_NAME, 'readwrite');
             tx.objectStore(AVATAR_STORE_NAME).put({ key: slot.key, blob: newBlob, rawBlob: cur.rawBlob });
             tx.oncomplete = resolve;
             tx.onerror = () => reject(tx.error);
           });
-          URL.revokeObjectURL(cur.url);
-          avatarSources[slot.key].url = URL.createObjectURL(newBlob);
-          count++;
         }
+        if (cur.isBlobUrl && cur.url) {
+          URL.revokeObjectURL(cur.url);
+        }
+        avatarSources[slot.key].url = URL.createObjectURL(newBlob);
+        avatarSources[slot.key].isBlobUrl = true;
+        count++;
       }
       refreshAllAvatarImages();
       renderAvatarSettings();
-      showToast(count > 0 ? `🪄 已以容差值 ${tol} 重新去背 ${count} 張圖片！` : '請先上傳白底原圖再調整容差值喔！');
+      showToast(count > 0 ? `🪄 已以容差值 ${tol} 重新去背 ${count} 張圖片！` : '目前的圖片都已經是透明底囉！');
     }
 
     async function resetAvatarSlot(key) {
@@ -1667,7 +1736,7 @@
           tx.onerror = () => reject(tx.error);
         });
       } catch (e) {}
-      if (avatarSources[key]?.source === 'local' && avatarSources[key].url) {
+      if (avatarSources[key]?.isBlobUrl && avatarSources[key].url) {
         URL.revokeObjectURL(avatarSources[key].url);
       }
       avatarSources[key] = null;
@@ -1688,7 +1757,7 @@
       document.body.appendChild(a);
       a.click();
       a.remove();
-      showToast(`💾 已下載 ${a.download}`);
+      showToast(`💾 已下載透明圖 ${a.download}`);
     }
 
     function renderAvatarSettings() {
@@ -1705,7 +1774,9 @@
         const cur = avatarSources[slot.key];
         const imgUrl = getAvatarUrl(slot.key);
         const tag = cur
-          ? (cur.source === 'github' ? '☁️ GitHub' : '🪄 本機去背')
+          ? (cur.source === 'github'
+              ? (cur.hadWhiteBg ? '🪄 GitHub 自動去背' : '☁️ GitHub 透明圖')
+              : '🪄 本機去背')
           : '預設圖示';
 
         return `
@@ -2339,7 +2410,6 @@
       }
     }
 
-    // --- 番茄鐘計時器邏輯 ---
     function updateFocusDisplay() {
       const m = Math.floor(focusRemainingSeconds / 60);
       const s = focusRemainingSeconds % 60;
@@ -3482,7 +3552,7 @@
     }
 
     /* =========================================================================
-       第 11 區：全螢幕電子幽靈桌寵引擎（慢速持續巡邏 ＋ 休眠/喚醒動畫 ＋ 拖曳）
+       第 11 區：全螢幕電子幽靈桌寵引擎（慢速持續巡邏 ＋ 休眠/喚醒動畫 ＋ 左右轉向 ＋ 拖曳）
        ========================================================================= */
     function showPetBubble(text, ms = 2400) {
       const b = document.getElementById('pet-bubble');
@@ -3494,10 +3564,16 @@
     }
 
     function pickNextPatrolWaypoint() {
-      const margin = 52;
+      const margin = 48;
       const maxX = Math.max(margin + 40, window.innerWidth - 110);
       const maxY = Math.max(margin + 80, window.innerHeight - 150);
-      pet.tx = margin + Math.random() * (maxX - margin);
+      const midX = (margin + maxX) / 2;
+      // 偏向飛往對側，讓小愛自然展現向左飛與向右飛的轉向變化
+      if (pet.x < midX) {
+        pet.tx = midX + Math.random() * (maxX - midX);
+      } else {
+        pet.tx = margin + Math.random() * (midX - margin);
+      }
       pet.ty = 90 + Math.random() * (maxY - 90);
     }
 
@@ -3607,6 +3683,8 @@
         petEl.setPointerCapture(e.pointerId);
         pet.isDragging = true;
         pet.dragMoved = false;
+        pet.vx = 0;
+        pet.vy = 0;
         pet.dragStartX = e.clientX;
         pet.dragStartY = e.clientY;
         pet.dragOffsetX = e.clientX - pet.x;
@@ -3618,15 +3696,24 @@
         const moveDist = Math.hypot(e.clientX - pet.dragStartX, e.clientY - pet.dragStartY);
         if (moveDist > 6 && !pet.dragMoved) {
           pet.dragMoved = true;
-          pet.mood = 'cheer';
+          pet.mood = 'float';
           pet.moodLockUntil = Date.now() + 3000;
           refreshAllAvatarImages();
           const played = playSceneVoice('fly', false);
           showPetBubble(played ? `🎙️ ${played.label}` : '✨ 飛高高～要帶我去哪裡？', 2200);
         }
         if (pet.dragMoved) {
+          const prevX = pet.x;
+          const prevY = pet.y;
           pet.x = Math.max(4, Math.min(window.innerWidth - 82, e.clientX - pet.dragOffsetX));
           pet.y = Math.max(52, Math.min(window.innerHeight - 96, e.clientY - pet.dragOffsetY));
+          const stepX = pet.x - prevX;
+          const stepY = pet.y - prevY;
+          pet.vx = stepX;
+          pet.vy = stepY;
+          if (Math.abs(stepX) > 0.6) {
+            pet.facingLeft = stepX < 0;
+          }
           pet.tx = pet.x;
           pet.ty = pet.y;
           const now = Date.now();
@@ -3640,6 +3727,8 @@
       const endDrag = () => {
         if (!pet.isDragging) return;
         pet.isDragging = false;
+        pet.vx = 0;
+        pet.vy = 0;
         if (!pet.dragMoved) {
           pet.mood = Math.random() > 0.45 ? 'happy' : 'cheer';
           pet.moodLockUntil = Date.now() + 2000;
@@ -3660,9 +3749,10 @@
 
     function animatePet() {
       const petEl = document.getElementById('xiaoai-pet');
+      const flipShell = document.getElementById('pet-flip-shell');
       const sprite = document.getElementById('pet-sprite');
 
-      if (petEl && sprite && petMode !== 'off' && !pet.isTransitioning) {
+      if (petEl && flipShell && sprite && petMode !== 'off' && !pet.isTransitioning) {
         const now = Date.now();
         let isMoving = false;
 
@@ -3683,13 +3773,19 @@
             pet.x += pet.vx;
             pet.y += pet.vy;
             isMoving = true;
+            if (Math.abs(pet.vx) > 0.05) {
+              pet.facingLeft = pet.vx < 0;
+            }
           } else if (petMode === 'follow') {
             if (dist > 4) {
               pet.vx = dx * 0.065;
               pet.vy = dy * 0.065;
               pet.x += pet.vx;
               pet.y += pet.vy;
-              isMoving = dist > 12;
+              isMoving = dist > 10;
+              if (Math.abs(dx) > 4) {
+                pet.facingLeft = dx < 0;
+              }
             } else {
               pet.vx *= 0.8;
               pet.vy *= 0.8;
@@ -3699,10 +3795,6 @@
 
         pet.x = Math.max(6, Math.min(window.innerWidth - 82, pet.x));
         pet.y = Math.max(58, Math.min(window.innerHeight - 96, pet.y));
-
-        if (Math.abs(pet.vx) > 0.15) {
-          pet.facingLeft = pet.vx < 0;
-        }
 
         if (now > pet.moodLockUntil && !pet.isDragging) {
           const desiredMood = isMoving ? 'float' : 'idle';
@@ -3715,10 +3807,10 @@
         sprite.classList.toggle('pet-body-fly', isMoving || pet.isDragging);
         sprite.classList.toggle('pet-body-idle', !isMoving && !pet.isDragging);
 
-        const tilt = Math.max(-10, Math.min(10, pet.vx * 3.5));
+        const forwardTilt = (isMoving || pet.isDragging) ? Math.min(10, Math.abs(pet.vx) * 4.5 + (pet.isDragging ? 4 : 0)) : 0;
         const scaleX = pet.facingLeft ? -1 : 1;
         petEl.style.transform = `translate3d(${pet.x.toFixed(1)}px, ${pet.y.toFixed(1)}px, 0)`;
-        sprite.style.transform = `scaleX(${scaleX}) rotate(${(tilt * scaleX).toFixed(1)}deg)`;
+        flipShell.style.transform = `scaleX(${scaleX}) rotate(${forwardTilt.toFixed(1)}deg)`;
 
         if (isMoving && now - pet.lastTrailAt > (petMode === 'patrol' ? 240 : 120)) {
           pet.lastTrailAt = now;
@@ -3748,6 +3840,14 @@
     });
 
     window.onload = function () {
+      const savedTol = localStorage.getItem(STORAGE_KEY_BG_TOL);
+      if (savedTol) {
+        const slider = document.getElementById('bg-tol-slider');
+        const valEl = document.getElementById('bg-tol-val');
+        if (slider) slider.value = savedTol;
+        if (valEl) valEl.textContent = savedTol;
+      }
+
       applyTheme(getConfig('theme', 'cyber'), false);
       syncVoiceToggleUI();
       setFocusPreset(25, 'focus', '專注模式');
