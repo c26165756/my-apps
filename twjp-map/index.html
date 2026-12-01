@@ -307,6 +307,39 @@
 </head>
 <body class="theme-sky relative min-h-screen flex flex-col">
 
+  <!-- ==================== 專屬暗號解鎖畫面 ==================== -->
+  <div id="auth-lock-screen"
+    class="fixed inset-0 z-[100] flex items-center justify-center p-5"
+    style="z-index: 100; background: linear-gradient(155deg, #0b1120 0%, #172554 55%, #0f172a 100%);">
+    <div class="w-full max-w-sm rounded-3xl p-6 text-center space-y-4 border shadow-2xl"
+      style="background: rgba(15, 23, 42, 0.88); border-color: rgba(148, 163, 184, 0.28); backdrop-filter: blur(18px);">
+      <div class="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl border"
+        style="background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.35);">
+        🗺️
+      </div>
+      <div>
+        <h2 class="text-xl font-black tracking-tight text-white">🗺️ 台日制縣地圖</h2>
+        <p class="text-xs mt-1 text-slate-300">請輸入專屬暗號以解鎖雲端同步</p>
+      </div>
+      <div class="space-y-3 pt-1">
+        <input id="auth-key-input" type="password" placeholder="請輸入專屬暗號" autocomplete="off"
+          class="w-full px-4 py-3 rounded-2xl text-center text-sm font-bold outline-none border transition text-white"
+          style="background: rgba(255, 255, 255, 0.08); border-color: rgba(148, 163, 184, 0.35);" />
+        <button id="auth-unlock-btn" type="button"
+          class="w-full py-3 rounded-2xl text-sm font-extrabold text-white shadow-lg active:scale-95 transition"
+          style="background: linear-gradient(135deg, #0ea5e9, #ec4899);">
+          解鎖進入地圖
+        </button>
+        <p id="auth-err-msg" class="text-xs font-bold min-h-[1rem] text-rose-400"></p>
+      </div>
+    </div>
+  </div>
+  <script>
+    if (localStorage.getItem('twjp_map_auth_v1')) {
+      document.getElementById('auth-lock-screen').style.display = 'none';
+    }
+  </script>
+
   <!-- 星海主題背景星空層 -->
   <div id="starfield" aria-hidden="true">
     <div class="nebula-glow w-72 h-72 bg-cyan-400 top-[-40px] left-[8%]"></div>
@@ -2052,6 +2085,7 @@ function doPost(e) {
         midnightVisit: false
       };
       const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzf1j56QHIZG1yETSERZl0IN98fRJuwMff8Epzio5X2CUSXhIEQ4pla7P1dDkVVGbQz/exec';
+      const STORAGE_KEY_AUTH = 'twjp_map_auth_v1';
       let prefs = {
         country: 'japan',
         theme: 'sky',
@@ -4291,42 +4325,129 @@ function doPost(e) {
         return out;
       }
 
+      function getSavedAuthKey() {
+        return (localStorage.getItem(STORAGE_KEY_AUTH) || '').trim();
+      }
+
+      function showAuthLockScreen(errText = '') {
+        const overlay = document.getElementById('auth-lock-screen');
+        const errEl = document.getElementById('auth-err-msg');
+        const input = document.getElementById('auth-key-input');
+        if (errEl) errEl.textContent = errText;
+        if (overlay) overlay.style.display = 'flex';
+        if (input) setTimeout(() => input.focus(), 50);
+      }
+
+      function hideAuthLockScreen() {
+        const overlay = document.getElementById('auth-lock-screen');
+        const errEl = document.getElementById('auth-err-msg');
+        if (errEl) errEl.textContent = '';
+        if (overlay) overlay.style.display = 'none';
+      }
+
+      function handleAuthFailure(msg) {
+        localStorage.removeItem(STORAGE_KEY_AUTH);
+        const input = document.getElementById('auth-key-input');
+        if (input) input.value = '';
+        updateSyncBadge('error');
+        showAuthLockScreen(msg || '暗號錯誤，請重新輸入！');
+      }
+
+      function applyPulledSheetData(json, { isAuto = false } = {}) {
+        const incomingRegions = (json && json.regions) ? json.regions : (json && json.data ? json.data : null);
+        if (!incomingRegions || typeof incomingRegions !== 'object') throw new Error('回傳格式異常');
+
+        const nextRegions = {};
+        Object.keys(incomingRegions).forEach((code) => {
+          nextRegions[code] = normalizeRecord(incomingRegions[code]);
+        });
+        records = nextRegions;
+        persistRegions();
+
+        if (Array.isArray(json.countdowns)) {
+          countdowns = json.countdowns;
+          persistCountdowns();
+        }
+
+        prefs.lastSync = new Date().toLocaleString('zh-Hant');
+        savePrefs();
+        updateSyncBadge('idle');
+        renderAll();
+        evaluateAchievements({ announce: !isAuto });
+      }
+
+      async function submitAuthUnlock() {
+        const input = document.getElementById('auth-key-input');
+        const btn = document.getElementById('auth-unlock-btn');
+        const errEl = document.getElementById('auth-err-msg');
+        const key = (input ? input.value : '').trim();
+        if (!key) {
+          if (errEl) errEl.textContent = '請輸入專屬暗號！';
+          return;
+        }
+        const url = (prefs.gasUrl || DEFAULT_GAS_URL).trim();
+        if (!url) {
+          if (errEl) errEl.textContent = '尚未設定 Apps Script 網址';
+          return;
+        }
+        if (errEl) errEl.textContent = '';
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '驗證暗號中...';
+        }
+        try {
+          const sep = url.includes('?') ? '&' : '?';
+          const res = await fetch(`${url}${sep}key=${encodeURIComponent(key)}&t=${Date.now()}`, {
+            method: 'GET',
+            redirect: 'follow'
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          if (json && json.code === 'AUTH_FAILED') {
+            if (errEl) errEl.textContent = '暗號錯誤，請重新輸入！';
+            if (input) input.select();
+            return;
+          }
+          localStorage.setItem(STORAGE_KEY_AUTH, key);
+          applyPulledSheetData(json, { isAuto: false });
+          hideAuthLockScreen();
+          showToast('🔓 解鎖成功，已同步最新台日足跡！', 'success');
+        } catch (err) {
+          if (errEl) errEl.textContent = '連線失敗：' + (err.message || '請稍後再試');
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '解鎖進入地圖';
+          }
+        }
+      }
+
       async function pullFromSheet({ isAuto = false } = {}) {
         const url = (prefs.gasUrl || '').trim();
         if (!url) {
           if (!isAuto) showToast('請先填入 Google Apps Script 網址喔！', 'error');
           return;
         }
+        const authKey = getSavedAuthKey();
+        if (!authKey) {
+          showAuthLockScreen('');
+          return;
+        }
         updateSyncBadge('syncing');
         try {
           const sep = url.includes('?') ? '&' : '?';
-          const res = await fetch(`${url}${sep}t=${Date.now()}`, {
+          const res = await fetch(`${url}${sep}key=${encodeURIComponent(authKey)}&t=${Date.now()}`, {
             method: 'GET',
             redirect: 'follow'
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const json = await res.json();
-
-          const incomingRegions = (json && json.regions) ? json.regions : (json && json.data ? json.data : null);
-          if (!incomingRegions || typeof incomingRegions !== 'object') throw new Error('回傳格式異常');
-
-          const nextRegions = {};
-          Object.keys(incomingRegions).forEach((code) => {
-            nextRegions[code] = normalizeRecord(incomingRegions[code]);
-          });
-          records = nextRegions;
-          persistRegions();
-
-          if (Array.isArray(json.countdowns)) {
-            countdowns = json.countdowns;
-            persistCountdowns();
+          if (json && json.code === 'AUTH_FAILED') {
+            handleAuthFailure('暗號錯誤或已失效，請重新輸入！');
+            return;
           }
 
-          prefs.lastSync = new Date().toLocaleString('zh-Hant');
-          savePrefs();
-          updateSyncBadge('idle');
-          renderAll();
-          evaluateAchievements({ announce: !isAuto });
+          applyPulledSheetData(json, { isAuto });
           if (!isAuto) showToast('☁️ 已從試算表同步最新足跡、星標與倒數！', 'success');
         } catch (err) {
           console.error('Pull 失敗：', err);
@@ -4341,16 +4462,25 @@ function doPost(e) {
           if (!silent) showToast('請先填入 Google Apps Script 網址喔！', 'error');
           return;
         }
+        const authKey = getSavedAuthKey();
+        if (!authKey) {
+          showAuthLockScreen('請先輸入暗號解鎖');
+          return;
+        }
         updateSyncBadge('syncing');
         try {
           const res = await fetch(url, {
             method: 'POST',
             redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(Object.assign({}, payload, { accessKey: authKey }))
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const json = await res.json();
+          if (json && json.code === 'AUTH_FAILED') {
+            handleAuthFailure('暗號錯誤或已失效，請重新輸入！');
+            return;
+          }
           if (json && (json.ok === true || json.status === 'ok')) {
             prefs.lastSync = new Date().toLocaleString('zh-Hant');
             savePrefs();
@@ -5002,7 +5132,16 @@ function doPost(e) {
         evaluateAchievements({ announce: wasInitialized && isLateNight });
         renderAll();
 
-        if (prefs.gasUrl && prefs.autoPull) {
+        const authUnlockBtn = document.getElementById('auth-unlock-btn');
+        const authKeyInput = document.getElementById('auth-key-input');
+        if (authUnlockBtn) authUnlockBtn.addEventListener('click', submitAuthUnlock);
+        if (authKeyInput) {
+          authKeyInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submitAuthUnlock();
+          });
+        }
+
+        if (prefs.gasUrl && prefs.autoPull && getSavedAuthKey()) {
           pullFromSheet({ isAuto: true });
         }
       });
