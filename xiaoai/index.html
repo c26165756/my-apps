@@ -281,6 +281,41 @@
 <body class="pb-28">
 
   <!-- =========================================================================
+       專屬暗號解鎖畫面
+       ========================================================================= -->
+  <div id="auth-lock-screen"
+    class="fixed inset-0 z-[100] flex items-center justify-center p-5"
+    style="background: radial-gradient(circle at 20% 20%, rgba(255, 126, 182, 0.2), transparent 45%), radial-gradient(circle at 80% 80%, rgba(124, 232, 255, 0.18), transparent 45%), #0f1226;">
+    <div class="w-full max-w-sm rounded-3xl p-6 text-center space-y-4 border shadow-2xl"
+      style="background: rgba(20, 26, 52, 0.9); border-color: rgba(148, 163, 255, 0.25); backdrop-filter: blur(18px);">
+      <div class="w-20 h-20 mx-auto rounded-3xl flex items-center justify-center border"
+        style="background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 126, 182, 0.35);">
+        <img src="./xiaoai_idle.png" alt="小愛" class="w-16 h-16 object-contain pixel-img" />
+      </div>
+      <div>
+        <h2 class="text-xl font-extrabold tracking-tight" style="color: #f4f6ff;">👻 小愛秘密基地</h2>
+        <p class="text-xs mt-1" style="color: #a6b0d8;">請輸入專屬暗號以解鎖基地連線</p>
+      </div>
+      <div class="space-y-3 pt-1">
+        <input id="auth-key-input" type="password" placeholder="請輸入專屬暗號" autocomplete="off"
+          class="w-full px-4 py-3 rounded-2xl text-center text-sm font-bold outline-none border transition"
+          style="background: rgba(255, 255, 255, 0.07); border-color: rgba(148, 163, 255, 0.3); color: #f4f6ff;" />
+        <button id="auth-unlock-btn" type="button" onclick="submitAuthUnlock()"
+          class="w-full py-3 rounded-2xl text-sm font-extrabold text-white shadow-lg active:scale-95 transition"
+          style="background: linear-gradient(135deg, #ff7eb6, #7c4dff);">
+          解鎖進入基地
+        </button>
+        <p id="auth-err-msg" class="text-xs font-bold min-h-[1rem]" style="color: #fb7185;"></p>
+      </div>
+    </div>
+  </div>
+  <script>
+    if (localStorage.getItem('xiaoai_secret_base_auth_v1')) {
+      document.getElementById('auth-lock-screen').style.display = 'none';
+    }
+  </script>
+
+  <!-- =========================================================================
        頂部導覽列（手機版上下雙排不擁擠，電腦版左右對齊）
        ========================================================================= -->
   <header class="sticky top-0 z-40 px-3 pt-3 pb-2">
@@ -1008,6 +1043,7 @@
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxqlwaFt1KVRB_b6I-2oxIEiELHcAdsp5nD6C0AvgQR9P9Qo57KWj7PpBpP3-qP1_801A/exec';
     const STORAGE_KEY_DATA = 'xiaoai_secret_base_data_v2';
     const STORAGE_KEY_API = 'xiaoai_secret_base_api_v2';
+    const STORAGE_KEY_AUTH = 'xiaoai_secret_base_auth_v1';
     const STORAGE_KEY_CRYSTALS = 'xiaoai_focus_crystals_v1';
     const STORAGE_KEY_KANA_BEST = 'xiaoai_kana_best_v1';
     const STORAGE_KEY_PET_MODE = 'xiaoai_pet_mode_v2';
@@ -1355,32 +1391,120 @@
       }
     }
 
+    function getSavedAuthKey() {
+      return (localStorage.getItem(STORAGE_KEY_AUTH) || '').trim();
+    }
+
+    function showAuthLockScreen(errText = '') {
+      const overlay = document.getElementById('auth-lock-screen');
+      const errEl = document.getElementById('auth-err-msg');
+      const input = document.getElementById('auth-key-input');
+      if (errEl) errEl.textContent = errText;
+      if (overlay) overlay.style.display = 'flex';
+      if (input) setTimeout(() => input.focus(), 50);
+    }
+
+    function hideAuthLockScreen() {
+      const overlay = document.getElementById('auth-lock-screen');
+      const errEl = document.getElementById('auth-err-msg');
+      if (errEl) errEl.textContent = '';
+      if (overlay) overlay.style.display = 'none';
+    }
+
+    function handleAuthFailure(msg) {
+      localStorage.removeItem(STORAGE_KEY_AUTH);
+      const input = document.getElementById('auth-key-input');
+      if (input) input.value = '';
+      setSyncStatus('err', '需要重新驗證暗號');
+      showAuthLockScreen(msg || '暗號錯誤，請重新輸入！');
+    }
+
+    function applyCloudData(json) {
+      appData = {
+        Config: Array.isArray(json.data.Config) ? json.data.Config : appData.Config,
+        Quotes: Array.isArray(json.data.Quotes) ? json.data.Quotes : appData.Quotes,
+        Countdowns: Array.isArray(json.data.Countdowns) ? json.data.Countdowns : [],
+        Habits: Array.isArray(json.data.Habits) ? json.data.Habits : [],
+        Portals: Array.isArray(json.data.Portals) ? json.data.Portals : [],
+        Memory: Array.isArray(json.data.Memory) ? json.data.Memory : []
+      };
+      aiEnabled = Boolean(json.aiEnabled);
+      saveLocalData();
+      applyTheme(getConfig('theme', 'cyber'), false);
+      renderAllViews();
+      updateAiStatusBadges();
+      setSyncStatus('ok', aiEnabled ? '已同步雲端 · AI 就緒' : '已同步雲端');
+    }
+
+    async function submitAuthUnlock() {
+      const input = document.getElementById('auth-key-input');
+      const btn = document.getElementById('auth-unlock-btn');
+      const errEl = document.getElementById('auth-err-msg');
+      const key = (input ? input.value : '').trim();
+      if (!key) {
+        if (errEl) errEl.textContent = '請輸入專屬暗號！';
+        return;
+      }
+      if (!apiUrl) {
+        if (errEl) errEl.textContent = '尚未設定 Apps Script 網址';
+        return;
+      }
+      if (errEl) errEl.textContent = '';
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '驗證暗號中...';
+      }
+      try {
+        const sep = apiUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${apiUrl}${sep}action=getAll&key=${encodeURIComponent(key)}&t=${Date.now()}`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        if (json && json.code === 'AUTH_FAILED') {
+          if (errEl) errEl.textContent = '暗號錯誤，請重新輸入！';
+          if (input) input.select();
+          return;
+        }
+        if (!json || json.status !== 'ok' || !json.data) {
+          throw new Error((json && json.message) || '格式錯誤');
+        }
+        localStorage.setItem(STORAGE_KEY_AUTH, key);
+        applyCloudData(json);
+        hideAuthLockScreen();
+        showToast('🔓 歡迎回到小愛秘密基地！');
+      } catch (err) {
+        if (errEl) errEl.textContent = '連線失敗：' + (err.message || '請稍後再試');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '解鎖進入基地';
+        }
+      }
+    }
+
     async function syncFromCloud(showNotice = false) {
       if (!apiUrl) {
         setSyncStatus('err', '未設定試算表');
         return;
       }
+      const authKey = getSavedAuthKey();
+      if (!authKey) {
+        setSyncStatus('err', '等待暗號解鎖');
+        showAuthLockScreen('');
+        return;
+      }
       setSyncStatus('loading', '同步雲端中...');
       try {
-        const res = await fetch(`${apiUrl}?action=getAll&t=${Date.now()}`);
+        const sep = apiUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${apiUrl}${sep}action=getAll&key=${encodeURIComponent(authKey)}&t=${Date.now()}`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const json = await res.json();
+        if (json && json.code === 'AUTH_FAILED') {
+          handleAuthFailure('暗號錯誤或已失效，請重新輸入！');
+          return;
+        }
         if (json.status !== 'ok' || !json.data) throw new Error(json.message || '格式錯誤');
 
-        appData = {
-          Config: Array.isArray(json.data.Config) ? json.data.Config : appData.Config,
-          Quotes: Array.isArray(json.data.Quotes) ? json.data.Quotes : appData.Quotes,
-          Countdowns: Array.isArray(json.data.Countdowns) ? json.data.Countdowns : [],
-          Habits: Array.isArray(json.data.Habits) ? json.data.Habits : [],
-          Portals: Array.isArray(json.data.Portals) ? json.data.Portals : [],
-          Memory: Array.isArray(json.data.Memory) ? json.data.Memory : []
-        };
-        aiEnabled = Boolean(json.aiEnabled);
-        saveLocalData();
-        applyTheme(getConfig('theme', 'cyber'), false);
-        renderAllViews();
-        updateAiStatusBadges();
-        setSyncStatus('ok', aiEnabled ? '已同步雲端 · AI 就緒' : '已同步雲端');
+        applyCloudData(json);
         if (showNotice) showToast('☁️ 已從 Google 試算表同步最新資料！');
       } catch (err) {
         console.warn('雲端同步失敗:', err);
@@ -1404,14 +1528,23 @@
 
     async function postToCloud(payload, returnError = false) {
       if (!apiUrl) return returnError ? { status: 'error', message: '尚未設定 Apps Script 網址' } : null;
+      const authKey = getSavedAuthKey();
+      if (!authKey) {
+        showAuthLockScreen('請先輸入暗號解鎖');
+        return returnError ? { status: 'error', code: 'AUTH_FAILED', message: '尚未解鎖' } : null;
+      }
       setSyncStatus('loading', '雲端處理中...');
       try {
         const res = await fetch(apiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(Object.assign({}, payload, { accessKey: authKey }))
         });
         const json = await res.json();
+        if (json && json.code === 'AUTH_FAILED') {
+          handleAuthFailure('暗號錯誤或已失效，請重新輸入！');
+          return returnError ? json : null;
+        }
         if (json.status === 'ok') {
           setSyncStatus('ok', aiEnabled ? '已同步雲端 · AI 就緒' : '已同步雲端');
           return json;
@@ -3866,7 +3999,18 @@
       loadVoicesFromDB().then(() => probeGithubVoices());
       loadAmbientTracksFromDB().then(() => probeGithubAmbientTracks());
 
-      syncFromCloud(false);
+      const authInput = document.getElementById('auth-key-input');
+      if (authInput) {
+        authInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') submitAuthUnlock();
+        });
+      }
+
+      if (getSavedAuthKey()) {
+        syncFromCloud(false);
+      } else {
+        setSyncStatus('err', '等待暗號解鎖');
+      }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch((err) => {
           console.warn('Service Worker 註冊失敗:', err);
