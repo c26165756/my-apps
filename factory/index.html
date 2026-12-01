@@ -29,13 +29,6 @@
     }
     #err-msg { color: #e53935; font-size: 14px; margin-top: 10px; min-height: 20px; }
     #app-frame { display: none; width: 100%; height: 100dvh; border: none; }
-    #reset-key-btn {
-      display: none; position: fixed; right: 10px; bottom: 10px; z-index: 999;
-      width: 32px; height: 32px; border-radius: 50%; border: none;
-      background: rgba(0,0,0,0.28); color: #fff; font-size: 14px;
-      cursor: pointer; opacity: 0.45; backdrop-filter: blur(4px);
-    }
-    #reset-key-btn:hover, #reset-key-btn:active { opacity: 0.9; }
   </style>
 </head>
 <body>
@@ -48,21 +41,18 @@
     </div>
   </div>
   <iframe id="app-frame"></iframe>
-  <button id="reset-key-btn" type="button" title="重新輸入暗號" onclick="resetAuth()">🔒</button>
 
   <script>
     const GAS_URL = 'https://script.google.com/macros/s/AKfycby_KGY9eA0ENKfuiOyxZMQg_W65IFjMs10JhRISRNaDcZQ7EvHIKvraPSHzjK9ok53_Qg/exec';
     const STORAGE_KEY = 'factory_group_secret_key';
     const lockScreen = document.getElementById('lock-screen');
     const appFrame = document.getElementById('app-frame');
-    const resetKeyBtn = document.getElementById('reset-key-btn');
     const errMsg = document.getElementById('err-msg');
     const keyInput = document.getElementById('key-input');
 
     function loadApp(key) {
       lockScreen.style.display = 'none';
       appFrame.style.display = 'block';
-      resetKeyBtn.style.display = 'block';
       appFrame.src = GAS_URL + '?key=' + encodeURIComponent(key);
     }
 
@@ -71,7 +61,6 @@
       localStorage.removeItem(STORAGE_KEY);
       appFrame.src = 'about:blank';
       appFrame.style.display = 'none';
-      resetKeyBtn.style.display = 'none';
       lockScreen.style.display = 'flex';
       keyInput.value = '';
       errMsg.textContent = '';
