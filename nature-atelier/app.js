@@ -1364,7 +1364,7 @@ function openSettingsDialog() {
   $('setGoogleClientId').value = settings.googleClientId || '';
   $('setDriveFolder').value = settings.driveFolderInput || '內恰的收藏室';
   $('setGeminiKey').value = settings.geminiApiKey || '';
-  $('setGeminiModel').value = settings.geminiModel || 'gemini-2.5-flash';
+  $('setGeminiModel').value = settings.geminiModel || 'gemini-3.5-flash-lite';
   $('setAiDelay').value = settings.aiDelayMs || 4500;
   $('setAiAutoDesc').checked = settings.aiAutoDescription !== false;
   showDialog('settingsDialog');
@@ -1376,7 +1376,7 @@ $('saveSettingsBtn').onclick = () => {
     googleClientId: $('setGoogleClientId').value.trim(),
     driveFolderInput: $('setDriveFolder').value.trim() || '內恰的收藏室',
     geminiApiKey: $('setGeminiKey').value.trim(),
-    geminiModel: $('setGeminiModel').value,
+    geminiModel: $('setGeminiModel').value.trim() || 'gemini-3.5-flash-lite',
     aiDelayMs: Math.max(1000, Number($('setAiDelay').value) || 4500),
     aiAutoDescription: $('setAiAutoDesc').checked
   });
