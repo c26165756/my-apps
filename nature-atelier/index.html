@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>內恰的收藏室 · 雲端 AI 版</title>
+  <meta name="description" content="專為賽馬娘優秀素質（內恰）AI 生成圖打造的私人雲端分類圖庫，支援 Google Drive 跨裝置同步、手機批次整理與 Gemini AI 自動看圖打標籤。">
+  <meta name="theme-color" content="#3b5f4f">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">❧</div>
+        <div>
+          <b>內恰的收藏室</b>
+          <small>NATURE ATELIER CLOUD</small>
+        </div>
+      </div>
+
+      <div class="nav-title">我的圖庫</div>
+      <nav class="nav" aria-label="圖庫分類">
+        <button data-view="all" class="active">
+          <span>▦ 所有圖片</span>
+          <span id="nAll" class="nav-count">0</span>
+        </button>
+        <button data-view="favorites">
+          <span>♡ 我的收藏</span>
+          <span id="nFav" class="nav-count">0</span>
+        </button>
+        <button data-view="untagged">
+          <span>♧ 待分類</span>
+          <span id="nUntagged" class="nav-count">0</span>
+        </button>
+      </nav>
+
+      <div class="nav-title">雲端與工具</div>
+      <nav class="nav" aria-label="快捷工具">
+        <button id="sideScanBtn"><span>☁ 掃描雲端新圖</span></button>
+        <button id="sideAiBatchBtn"><span>✨ AI 批次分類</span></button>
+        <button id="sideSettingsBtn"><span>⚙ 雲端與 AI 設定</span></button>
+      </nav>
+
+      <div class="cloud-card">
+        <div class="cloud-status-row">
+          <span id="cloudDot" class="status-dot"></span>
+          <span id="cloudStatusTitle">目前：本機模式</span>
+        </div>
+        <p id="cloudStatusDesc">資料暫存在本機瀏覽器。連線 Google Drive 後即可在手機與電腦同步 2,500+ 張收藏。</p>
+        <div class="stack">
+          <button id="connectDriveBtn" class="primary">連線 Google Drive</button>
+          <button id="syncDriveBtn" hidden>重新同步索引</button>
+          <button id="disconnectDriveBtn" class="ghost" hidden>切換回本機模式</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow">YOUR PRIVATE ARCHIVE</div>
+          <small id="topSubtitle">讓喜歡的每一張內恰，在手機與電腦都有自己的位置。</small>
+        </div>
+        <div class="actions">
+          <button id="settingsBtn">⚙ 設定</button>
+          <button id="helpBtn">使用教學</button>
+          <button id="manageTagsBtn">管理標籤</button>
+          <button id="backupBtn">備份與還原</button>
+          <button class="primary" id="uploadBtn">＋ 匯入圖片</button>
+        </div>
+      </header>
+
+      <section class="hero">
+        <div>
+          <div class="eyebrow" style="margin-bottom:6px">COLLECT · AI TAG · SYNC</div>
+          <h1>把每一種內恰，好好收藏。</h1>
+          <p>支援 Google Drive 私人雲端同步、2,500+ 張手機相簿批次匯入，以及 Gemini AI 自動辨識服裝、姿勢與場景。</p>
+        </div>
+        <div class="hero-symbol" aria-hidden="true">❦</div>
+      </section>
+
+      <div id="modeBanner" class="mode-banner">
+        <span id="modeBannerText">本機模式：可立即試用所有功能；若要跨手機與電腦同步，請點右側設定 Google Drive。</span>
+        <div class="row">
+          <button id="bannerScanBtn" hidden>☁ 掃描雲端新圖</button>
+          <button id="bannerConnectBtn" class="primary">連線 Google Drive</button>
+        </div>
+      </div>
+
+      <div class="search-row">
+        <input id="search" type="search" aria-label="搜尋圖片" placeholder="搜尋名稱、標籤或生圖描述…">
+        <select id="sourceFilter" aria-label="來源">
+          <option value="">所有來源</option>
+          <option value="GPT">GPT</option>
+          <option value="Gemini">Gemini</option>
+          <option value="其他">其他</option>
+        </select>
+        <select id="match" aria-label="標籤比對方式">
+          <option value="all">同時符合所有標籤</option>
+          <option value="any">符合任一標籤</option>
+        </select>
+      </div>
+
+      <details id="filterPanel" class="filter-panel" open>
+        <summary>
+          <span>標籤篩選 <small id="filterSummary" class="muted" style="font-weight:400;margin-left:8px">點選標籤，自由組合</small></span>
+          <span class="muted" style="font-size:12px">展開／收合</span>
+        </summary>
+        <div id="filters" style="margin-top:8px"></div>
+        <div class="row" style="margin-top:12px">
+          <button id="clearFilters" class="chip">清除篩選</button>
+          <span id="activeFilters" class="status"></span>
+        </div>
+      </details>
+
+      <div class="toolbar">
+        <h2 id="galleryHeading">所有圖片 <small>0 張</small></h2>
+        <div class="actions">
+          <select id="sort" aria-label="排序">
+            <option value="new">最新匯入</option>
+            <option value="old">最早匯入</option>
+            <option value="name">名稱排序</option>
+          </select>
+          <button id="aiBatchOpenBtn" class="ai-btn">✨ AI 批次分類</button>
+          <button id="undoBatch" hidden>復原最近批次</button>
+          <button id="selectMode">批次選取</button>
+        </div>
+      </div>
+
+      <div id="grid" class="grid"></div>
+
+      <div id="moreWrap" class="row" style="justify-content:center;margin:26px 0">
+        <button id="moreBtn" hidden>載入更多圖片</button>
+      </div>
+
+      <div id="batch" class="batch" hidden>
+        <span id="selectedCount">已選 0 張</span>
+        <div class="row">
+          <button id="selectVisible">全選目前結果</button>
+          <button id="batchAiBtn" class="ai-btn">✨ AI 自動打標籤</button>
+          <button id="batchTagBtn">手動編輯標籤</button>
+          <button id="batchDeleteBtn">刪除選取</button>
+          <button id="cancelSelect">取消</button>
+        </div>
+      </div>
+
+      <p id="storage" class="status" style="margin-top:24px"></p>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-nav" aria-label="手機版導覽">
+    <button data-view="all" class="active"><span class="m-icon">▦</span><span>全部</span></button>
+    <button data-view="favorites"><span class="m-icon">♡</span><span>收藏</span></button>
+    <button data-view="untagged"><span class="m-icon">♧</span><span>待分類</span></button>
+    <button id="mobileCloudBtn"><span class="m-icon">☁</span><span>雲端設定</span></button>
+  </nav>
+
+  <!-- Upload / Import Dialog -->
+  <dialog id="uploadDialog">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2>匯入新的收藏</h2>
+        <button class="close" data-close aria-label="關閉">×</button>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="active" data-tab="uploadDirect">直接上傳圖片／資料夾</button>
+        <button data-tab="uploadDriveScan">手機 2,500 張大批匯入（推薦）</button>
+      </div>
+
+      <div id="tab-uploadDirect" class="tab-panel">
+        <p class="muted">支援重複自動略過。建議手機瀏覽器每次選取 30～100 張；若要一次匯入上千張，請改用右側分頁「Google Drive 掃描匯入」。</p>
+        <label class="drop">
+          ＋ 選擇手機或電腦裡的圖片<br>
+          <small>JPG、PNG、WebP、GIF · 每張上限 20 MB</small>
+          <input id="files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="display:block;margin:12px auto 0;max-width:100%">
+        </label>
+        <div class="row" style="margin-top:10px">
+          <button id="chooseFolder" type="button">選擇整個資料夾（電腦版）</button>
+          <input id="folderFiles" type="file" webkitdirectory multiple hidden>
+        </div>
+        <label class="field">
+          <input type="checkbox" id="useFolderTags"> 將資料夾與子資料夾名稱加入標籤
+        </label>
+        <p id="fileCount" class="status"></p>
+
+        <label class="field" for="uploadSource">圖片來源</label>
+        <select id="uploadSource">
+          <option value="GPT">GPT</option>
+          <option value="Gemini">Gemini</option>
+          <option value="其他">其他</option>
+        </select>
+
+        <label class="field" for="uploadDescription">生圖描述（選填）</label>
+        <textarea id="uploadDescription" maxlength="2000" placeholder="例如：內恰穿著禮服，坐在沙發上"></textarea>
+        <button id="suggestUpload" type="button" class="chip" style="margin-top:6px">從描述提取標籤</button>
+
+        <div id="uploadTags" style="margin-top:10px"></div>
+        <div class="row" style="margin-top:8px">
+          <input id="customUploadTag" type="text" placeholder="自訂標籤" maxlength="30">
+          <button id="addUploadTag" type="button">加入</button>
+        </div>
+
+        <div class="progress-bar" id="uploadBarWrap" hidden><div id="uploadBar"></div></div>
+        <div class="dialog-foot">
+          <span class="status" id="uploadStatus">原圖完整保留，重複圖片會自動略過。</span>
+          <button id="startUpload" class="primary">開始匯入</button>
+        </div>
+        <div id="uploadLog" class="progress" role="status"></div>
+      </div>
+
+      <div id="tab-uploadDriveScan" class="tab-panel" hidden>
+        <div class="hint">
+          <b>為什麼 2,500 張照片建議這樣傳？</b><br>
+          手機瀏覽器一次選取上千張容易閃退或鎖屏中斷。直接用手機上的 <b>Google 雲端硬碟 App</b> 批次上傳到指定資料夾，可以背景續傳、不佔手機瀏覽器記憶體；傳完後再回這裡按「一鍵掃描」，幾秒鐘就能全部進圖庫！
+        </div>
+        <ol class="step-list">
+          <li>先點擊「連線 Google Drive」，系統會自動在你的雲端建立資料夾（預設名稱：<code>內恰的收藏室</code>，裡面會有 <code>originals</code> 子資料夾）。</li>
+          <li>打開手機的 <b>Google 雲端硬碟 App</b>，進入 <code>內恰的收藏室 / originals</code>，從手機相簿把 2,500 張內恰圖片分批上傳進去。</li>
+          <li>回到這個網頁，點擊下方按鈕，就會自動把所有新圖片建立索引加入「待分類」（不重複、不需重新下載原圖）。</li>
+          <li>接著點「✨ AI 批次分類」，讓 Gemini 分批幫你把服裝、姿勢、場景自動打好標籤！</li>
+        </ol>
+        <div class="dialog-foot">
+          <span id="scanModalStatus" class="status">連線 Google Drive 後即可掃描。</span>
+          <button id="startDriveScanBtn" class="primary">☁ 立即掃描雲端資料夾</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Detail Dialog -->
+  <dialog id="detailDialog" class="detail">
+    <div class="detail-layout">
+      <div class="detail-image" id="detailImageWrap">
+        <img id="detailImage" alt="選取的圖片">
+        <span class="swipe-hint">左右滑動或按 ← / → 切換</span>
+      </div>
+      <div class="detail-editor">
+        <div class="dialog-head">
+          <h2>這一張的故事</h2>
+          <button class="close" data-close aria-label="關閉">×</button>
+        </div>
+
+        <div class="row" style="margin-bottom:10px;justify-content:space-between">
+          <div class="row">
+            <button id="previousPhoto">← 上一張</button>
+            <span id="detailPosition" class="status"></span>
+            <button id="nextPhoto">下一張 →</button>
+          </div>
+          <button id="aiSingleBtn" class="ai-btn">✨ AI 看圖打標籤</button>
+        </div>
+
+        <label class="field" for="editTitle">名稱</label>
+        <input id="editTitle" type="text" class="wide" maxlength="120">
+        <div id="detailMeta" class="status" style="margin-top:4px"></div>
+
+        <div class="row" style="margin-top:10px">
+          <button id="applyLastTags" class="chip">套用上次儲存的標籤</button>
+          <button id="suggestEdit" class="chip">從描述提取標籤</button>
+        </div>
+
+        <label class="field" for="editSource">來源</label>
+        <select id="editSource">
+          <option value="GPT">GPT</option>
+          <option value="Gemini">Gemini</option>
+          <option value="其他">其他</option>
+        </select>
+
+        <label class="field" for="editDescription">生圖描述／筆記</label>
+        <textarea id="editDescription" maxlength="2000"></textarea>
+
+        <label class="field">標籤 · 可複選</label>
+        <div id="editTags"></div>
+        <div class="row" style="margin-top:8px">
+          <input id="customEditTag" type="text" placeholder="自訂標籤" maxlength="30">
+          <button id="addEditTag" type="button">加入</button>
+        </div>
+
+        <div class="dialog-foot">
+          <button class="danger" id="deletePhoto">刪除此圖</button>
+          <div class="row">
+            <button id="downloadOriginal">下載原圖</button>
+            <button id="saveNext">儲存並下一張</button>
+            <button class="primary" id="savePhoto">儲存修改</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Batch Tag Dialog -->
+  <dialog id="batchDialog">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2>批次編輯標籤</h2>
+        <button class="close" data-close aria-label="關閉">×</button>
+      </div>
+      <label class="field" for="batchOperation">操作方式</label>
+      <select id="batchOperation" class="wide">
+        <option value="add">加入標籤（保留原標籤）</option>
+        <option value="remove">移除選取的標籤</option>
+        <option value="replace">用這組標籤取代全部原標籤</option>
+      </select>
+      <p class="hint">只影響已勾選的圖片。完成後可用「復原最近批次」撤回。</p>
+      <div id="batchTags"></div>
+      <div class="row" style="margin-top:8px">
+        <input id="customBatchTag" type="text" placeholder="自訂標籤" maxlength="30">
+        <button id="addBatchTag" type="button">加入</button>
+      </div>
+      <div class="dialog-foot">
+        <span id="batchStatus" class="status"></span>
+        <button class="primary" id="applyBatch">套用到選取圖片</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- AI Batch Auto-Tag Dialog -->
+  <dialog id="aiBatchDialog">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2>✨ AI 批次自動打標籤</h2>
+        <button class="close" data-close aria-label="關閉">×</button>
+      </div>
+      <p class="muted">使用 Gemini Vision 逐張觀察縮圖，自動套用「角色、服裝、姿勢、場景、構圖」標籤並補上簡短畫面描述。每處理 5 張會自動存檔一次，隨時可停止不遺失進度。</p>
+
+      <label class="field" for="aiBatchTarget">處理對象</label>
+      <select id="aiBatchTarget" class="wide">
+        <option value="untagged">所有「待分類（無標籤）」圖片</option>
+        <option value="selected">目前「批次選取」的圖片</option>
+      </select>
+
+      <label class="field" for="aiBatchLimit">本次最多處理張數（建議分批執行）</label>
+      <select id="aiBatchLimit" class="wide">
+        <option value="20">20 張（約 1.5 分鐘，快速測試）</option>
+        <option value="50" selected>50 張（約 4 分鐘，日常推薦）</option>
+        <option value="150">150 張（約 12 分鐘）</option>
+        <option value="500">500 張（長時間掛機）</option>
+      </select>
+
+      <label class="field">
+        <input type="checkbox" id="aiBatchKeepExisting" checked> 保留圖片原有的標籤（僅新增 AI 辨識結果）
+      </label>
+
+      <div class="progress-bar" id="aiBarWrap" hidden><div id="aiBar"></div></div>
+      <div id="aiBatchStatus" class="status" style="margin-top:8px">尚未開始</div>
+      <div id="aiBatchLog" class="progress"></div>
+
+      <div class="dialog-foot">
+        <button id="stopAiBatchBtn" class="danger" hidden>停止並保存目前進度</button>
+        <button id="startAiBatchBtn" class="primary">開始 AI 自動分類</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Cloud & AI Settings Dialog -->
+  <dialog id="settingsDialog">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2>⚙ 雲端與 AI 設定</h2>
+        <button class="close" data-close aria-label="關閉">×</button>
+      </div>
+      <p class="muted">所有金鑰僅儲存在你自己瀏覽器的 <code>localStorage</code>，不會傳給任何第三方伺服器。</p>
+
+      <label class="field" for="setGoogleClientId">Google OAuth Client ID（用於私人 Google Drive 同步）</label>
+      <input id="setGoogleClientId" type="text" class="wide" placeholder="例如：1234567890-xxxx.apps.googleusercontent.com">
+
+      <label class="field" for="setDriveFolder">Google Drive 圖庫資料夾名稱、網址或 Folder ID</label>
+      <input id="setDriveFolder" type="text" class="wide" placeholder="內恰的收藏室（或直接貼上雲端資料夾連結）">
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+
+      <label class="field" for="setGeminiKey">Gemini API Key（免費額度即可，用於 AI 自動看圖打標籤）</label>
+      <input id="setGeminiKey" type="password" class="wide" placeholder="AIza...">
+
+      <div class="row" style="margin-top:8px">
+        <div style="flex:1;min-width:180px">
+          <label class="field" for="setGeminiModel" style="margin-top:4px">Gemini 模型</label>
+          <select id="setGeminiModel" class="wide">
+            <option value="gemini-2.5-flash">gemini-2.5-flash（推薦：精準且免費額度夠用）</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（最快、額度更高）</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash（備用）</option>
+          </select>
+        </div>
+        <div style="flex:1;min-width:160px">
+          <label class="field" for="setAiDelay" style="margin-top:4px">批次 AI 間隔（毫秒）</label>
+          <input id="setAiDelay" type="number" class="wide" min="1000" max="30000" step="500" value="4500">
+        </div>
+      </div>
+
+      <label class="field">
+        <input type="checkbox" id="setAiAutoDesc" checked> AI 打標籤時，若描述為空則自動填入 AI 畫面描述
+      </label>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+
+      <div class="row" style="justify-content:space-between">
+        <span class="status">縮圖快取可讓 2,500 張圖滑動秒開；若覺得佔空間可隨時清除。</span>
+        <button id="clearCacheBtn" type="button">清除本機縮圖快取</button>
+      </div>
+
+      <div class="dialog-foot">
+        <button id="openGuideFromSettings" type="button" class="ghost">查看申請教學 →</button>
+        <div class="row">
+          <button id="saveSettingsBtn" class="primary">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Backup & Restore Dialog -->
+  <dialog id="backupDialog">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2>備份與還原（相容舊版 ZIP）</h2>
+        <button class="close" data-close aria-label="關閉">×</button>
+      </div>
+      <p class="muted">完全相容你之前舊版 <code>nature-atelier.html</code> 匯出的分卷 ZIP 備份。若已在雲端模式，匯入備份會直接幫你上傳並同步到 Google Drive！</p>
+      <div class="row">
+        <button class="primary" id="exportBackup">匯出完整備份 ZIP</button>
+        <button id="exportIndexJson">只匯出標籤索引 JSON（超快）</button>
+      </div>
+      <p class="status" style="margin-top:8px">完整備份依原圖大小分卷（每卷約 150 MB）；若在雲端模式，平常只備份 <code>index.json</code> 即可（原圖都在 Google Drive）。</p>
+      <div id="backupDownloads" class="row"></div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+      <label class="field" for="restoreFile">還原先前的備份 ZIP（可選多卷）</label>
+      <input type="file" id="restoreFile" accept=".zip" multiple>
+      <div style="margin-top:10px">
+        <button id="restoreBackup">匯入備份</button>
+      </div>
+      <div id="backupStatus" class="progress" role="status"></div>
+    </div>
+  </dialog>
+
+  <!-- Manage Tags Dialog -->
+  <dialog id="manageTagsDialog">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2>整理標籤名稱</h2>
+        <button class="close" data-close aria-label="關閉">×</button>
+      </div>
+      <p class="muted">統一圖片上的標籤名稱。若新名稱已存在，會自動合併成一個標籤。</p>
+      <label class="field" for="tagRenameFrom">原本的標籤</label>
+      <select id="tagRenameFrom" class="wide"></select>
+      <label class="field" for="tagRenameTo">改成</label>
+      <input id="tagRenameTo" type="text" class="wide" maxlength="30" placeholder="例如：泳衣 → 泳裝">
+      <p class="status" id="tagRenameCount"></p>
+      <div class="dialog-foot">
+        <span class="status">只修改圖片標籤，預設標籤按鈕維持不變。</span>
+        <button class="primary" id="renameTag">重新命名／合併</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Help & Setup Guide Dialog -->
+  <dialog id="helpDialog">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2>雲端與 AI 設定教學</h2>
+        <button class="close" data-close aria-label="關閉">×</button>
+      </div>
+      <div class="hint">
+        <b>全程零月費、免綁信用卡：</b>網頁可免費放在 GitHub Pages / Cloudflare Pages，圖片存在你的 Google Drive，AI 使用 Google AI Studio 免費額度。
+      </div>
+      <h3>一、取得 Google OAuth Client ID（約 5 分鐘）</h3>
+      <ol class="step-list">
+        <li>前往 <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>，建立一個新專案（例如 <code>nature-atelier</code>）。</li>
+        <li>左側選單「API 和服務 → 程式庫」，搜尋並啟用 <b>Google Drive API</b>。</li>
+        <li>前往「OAuth 同意畫面」，選擇「外部」，填寫 App 名稱與你的 Email；在「測試使用者（Test users）」把<b>你自己的 Gmail</b> 加進去（這樣保持測試模式就完全免費、免審核，而且只有你本人能登入！）。</li>
+        <li>前往「憑證 → 建立憑證 → OAuth 用戶端 ID」，類型選「網頁應用程式」。</li>
+        <li>在「已授權的 JavaScript 來源」填入你部署這個網站的網址（例如 <code>https://你的帳號.github.io</code> 或本機測試 <code>http://localhost:8080</code>）。</li>
+        <li>複製產生的 <code>Client ID</code>，貼到本頁的「⚙ 設定」即可！</li>
+      </ol>
+
+      <h3>二、取得免費 Gemini API Key（約 1 分鐘）</h3>
+      <ol class="step-list">
+        <li>前往 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>，點「Create API key」。</li>
+        <li>複製 <code>AIza...</code> 開頭的金鑰，貼到本頁的「⚙ 設定」即可啟用單張與批次 AI 自動打標籤。</li>
+      </ol>
+
+      <h3>三、手機 2,500 張照片搬家技巧</h3>
+      <ol class="step-list">
+        <li>用手機的 <b>Google 雲端硬碟 App</b>，把照片直接上傳到雲端的 <code>內恰的收藏室 / originals</code> 資料夾（支援背景上傳，最穩）。</li>
+        <li>在這個網頁點「☁ 掃描雲端新圖」，幾秒內 2,500 張就會全部出現在「待分類」。</li>
+        <li>點「✨ AI 批次分類」，每次設 50～150 張，讓 Gemini 自動幫你打好服裝、姿勢、場景標籤！</li>
+      </ol>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

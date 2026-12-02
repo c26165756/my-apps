@@ -1,0 +1,17 @@
+{
+  "name": "內恰的收藏室 · Nature Atelier Cloud",
+  "short_name": "內恰收藏室",
+  "description": "專為賽馬娘優秀素質（內恰）AI 生成圖打造的私人雲端分類圖庫，支援 Google Drive 同步與 Gemini AI 自動打標籤。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f4ee",
+  "theme_color": "#3b5f4f",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
