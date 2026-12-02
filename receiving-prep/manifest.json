@@ -1,0 +1,18 @@
+{
+  "id": "/my-apps/receiving-prep/",
+  "name": "備貨收貨",
+  "short_name": "備貨收貨",
+  "start_url": "/my-apps/receiving-prep/",
+  "scope": "/my-apps/receiving-prep/",
+  "display": "standalone",
+  "background_color": "#f59e0b",
+  "theme_color": "#f59e0b",
+  "icons": [
+    {
+      "src": "/my-apps/receiving-prep/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

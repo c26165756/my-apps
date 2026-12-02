@@ -1,0 +1,18 @@
+{
+  "id": "/my-apps/receiving-qc/",
+  "name": "衛管驗收",
+  "short_name": "衛管驗收",
+  "start_url": "/my-apps/receiving-qc/",
+  "scope": "/my-apps/receiving-qc/",
+  "display": "standalone",
+  "background_color": "#2563eb",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/my-apps/receiving-qc/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
