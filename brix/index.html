@@ -296,12 +296,15 @@
           <span id="submitBtnText">送出並寫入試算表</span>
         </button>
 
-        <!-- 當天鍋數進度總覽 + 鍋數／製造量雙模式更新 -->
+        <!-- 當天鍋數進度總覽 + 每日專屬排程（支援整排貼上製造量） -->
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
-              <h2 class="text-sm font-bold text-slate-800">當天鍋數進度</h2>
-              <p id="dailyPotSubtitle" class="text-[11px] text-slate-500 truncate">顯示各品項 已測 / 當天目標鍋數</p>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <h2 class="text-sm font-bold text-slate-800">當天鍋數進度</h2>
+                <span id="scheduleSourceBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">載入中</span>
+              </div>
+              <p id="dailyPotSubtitle" class="text-[11px] text-slate-500 truncate mt-0.5">顯示各品項 已測 / 當天目標鍋數</p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button
@@ -314,28 +317,74 @@
               <button
                 id="togglePotToolsBtn"
                 type="button"
-                class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-teal-700 hover:bg-teal-800 text-white transition"
               >
-                更新當天鍋數
+                貼上 / 更新排程
               </button>
             </div>
           </div>
 
           <div id="potToolsPanel" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
+            <!-- 排程日期選擇（不同天獨立保存，不互相覆蓋） -->
+            <div class="flex items-center justify-between gap-2 flex-wrap bg-white p-2.5 rounded-xl border border-slate-200">
+              <div class="flex items-center gap-1.5">
+                <label for="scheduleTargetDate" class="font-bold text-slate-700 shrink-0">排程日期</label>
+                <input id="scheduleTargetDate" type="date" class="px-2 py-1 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-500" />
+                <button id="schedTodayBtn" type="button" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">今天</button>
+                <button id="schedTomorrowBtn" type="button" class="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-semibold">明天</button>
+              </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                <input id="syncToSpecCheckbox" type="checkbox" class="rounded border-slate-300 text-teal-700 focus:ring-teal-500" />
+                <span>同步更新「品項標準」J欄</span>
+              </label>
+            </div>
+
+            <!-- 3 模式切換 -->
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="font-bold text-teal-900">批次修改排程（寫回 J 欄、保留公式）</span>
               <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5">
-                <button id="potModePotsBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white text-teal-800 shadow-xs">按鍋數</button>
+                <button id="potModePasteBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white text-teal-800 shadow-xs">貼上一排製造量</button>
+                <button id="potModePotsBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600">按鍋數</button>
                 <button id="potModeQtyBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600">按製造量</button>
               </div>
+              <span id="pasteParseHint" class="text-[11px] font-semibold text-teal-700"></span>
             </div>
-            <div id="quickPotEditGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+
+            <!-- 模式 1：像試算表一樣直接貼上一排製造量（H4:J24 全 21 項） -->
+            <div id="pasteScheduleSection" class="space-y-2">
+              <div class="space-y-1">
+                <textarea
+                  id="pasteColumnInput"
+                  rows="2"
+                  placeholder="從試算表複製那 21 格製造量直接貼在這裡，或直接點下方第 1 格「滷汁」按 Ctrl+V 整排貼上..."
+                  class="w-full px-2.5 py-2 bg-white border border-teal-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-teal-500"
+                ></textarea>
+                <div class="text-[11px] text-slate-500">每天各自存入「每日排程」工作表，貼明天不會蓋掉今天或昨天的預計鍋數！</div>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-xl overflow-hidden max-h-72 overflow-y-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="sticky top-0 bg-slate-100 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th class="px-2 py-1.5 font-semibold w-8 text-center">#</th>
+                      <th class="px-2 py-1.5 font-semibold">品名（對應）</th>
+                      <th class="px-2 py-1.5 font-semibold text-right">每鍋</th>
+                      <th class="px-2 py-1.5 font-semibold text-center w-20">製造量</th>
+                      <th class="px-2 py-1.5 font-semibold text-right w-14">鍋數</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pasteScheduleBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 模式 2 & 3：15 品項卡片微調 -->
+            <div id="quickPotEditGrid" class="hidden grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+
             <button
               id="saveQuickPotsBtn"
               type="button"
               class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold transition"
             >
-              儲存並寫回試算表
+              儲存此日排程並計算鍋數
             </button>
           </div>
 
@@ -722,6 +771,30 @@
         return list.filter(r => r && typeof r.date === "string" && r.date >= cutoffISO);
       }
 
+      const FALLBACK_RIGHT_ITEMS = [
+        { row: 4, name: "滷汁", unitPerPot: 1, manufactureQty: 2, mappedProduct: "肉排滷汁" },
+        { row: 5, name: "肉燥", unitPerPot: 30, manufactureQty: 420, mappedProduct: "肉燥" },
+        { row: 6, name: "茶香醬", unitPerPot: 30, manufactureQty: 60, mappedProduct: "茶香醬" },
+        { row: 7, name: "素肉燥", unitPerPot: 3, manufactureQty: 6, mappedProduct: "素肉燥" },
+        { row: 8, name: "柴魚醬", unitPerPot: 1, manufactureQty: 1, mappedProduct: "柴魚醬" },
+        { row: 9, name: "蠔皇醬", unitPerPot: 3, manufactureQty: 0, mappedProduct: "" },
+        { row: 10, name: "藥膳汁", unitPerPot: 2, manufactureQty: 2, mappedProduct: "藥膳汁" },
+        { row: 11, name: "豆皮醬", unitPerPot: 2, manufactureQty: 0, mappedProduct: "豆皮醬" },
+        { row: 12, name: "濃縮滷汁", unitPerPot: 1, manufactureQty: 6, mappedProduct: "濃縮滷汁" },
+        { row: 13, name: "冬菜醬汁", unitPerPot: 2, manufactureQty: 2, mappedProduct: "冬菜醬汁" },
+        { row: 14, name: "特調醬", unitPerPot: 1, manufactureQty: 3, mappedProduct: "特調醬" },
+        { row: 15, name: "清蒸醬", unitPerPot: 4, manufactureQty: 4, mappedProduct: "" },
+        { row: 16, name: "麻香醬", unitPerPot: 5, manufactureQty: 15, mappedProduct: "" },
+        { row: 17, name: "筍干", unitPerPot: 4, manufactureQty: 4, mappedProduct: "筍干" },
+        { row: 18, name: "滷味醬", unitPerPot: 2, manufactureQty: 6, mappedProduct: "滷味醬" },
+        { row: 19, name: "干貝醬", unitPerPot: 1, manufactureQty: 0, mappedProduct: "干貝醬" },
+        { row: 20, name: "電商肉燥", unitPerPot: 30, manufactureQty: 0, mappedProduct: "電商肉燥" },
+        { row: 21, name: "紅豆餡", unitPerPot: 10, manufactureQty: 0, mappedProduct: "" },
+        { row: 22, name: "椒麻辣油", unitPerPot: 1, manufactureQty: 2, mappedProduct: "" },
+        { row: 23, name: "四分干", unitPerPot: 150, manufactureQty: 750, mappedProduct: "" },
+        { row: 24, name: "酸菜", unitPerPot: 1, manufactureQty: 6, mappedProduct: "酸菜" }
+      ];
+
       const savedPrefs = safeGet(STORAGE_KEYS.prefs, {});
 
       const state = {
@@ -730,6 +803,10 @@
           const cached = safeGet(STORAGE_KEYS.products, null);
           return Array.isArray(cached) && cached.length ? cached : [...FALLBACK_PRODUCTS];
         })(),
+        rightTableItems: [...FALLBACK_RIGHT_ITEMS],
+        scheduleSource: "spec_default",
+        scheduleUpdatedAt: "",
+        savedScheduleDates: [],
         selectedProduct: "",
         records: pruneOldRecords(safeGet(STORAGE_KEYS.records, [])),
         historyRecords: [],
@@ -744,7 +821,7 @@
         remoteSyncedDate: "",
         activeOnly: Boolean(savedPrefs.activeOnly),
         unfinishedOnly: Boolean(savedPrefs.unfinishedOnly),
-        potEditMode: "pots",
+        potEditMode: "paste", // "paste" | "pots" | "qty"
         pendingDeleteRec: null,
         editingRec: null,
         cleanupPreview: null,
@@ -803,12 +880,22 @@
         quickNoteChips: document.getElementById("quickNoteChips"),
         submitBtn: document.getElementById("submitBtn"),
         submitBtnText: document.getElementById("submitBtnText"),
+        scheduleSourceBadge: document.getElementById("scheduleSourceBadge"),
         dailyPotSubtitle: document.getElementById("dailyPotSubtitle"),
         syncPotNowBtn: document.getElementById("syncPotNowBtn"),
         togglePotToolsBtn: document.getElementById("togglePotToolsBtn"),
         potToolsPanel: document.getElementById("potToolsPanel"),
+        scheduleTargetDate: document.getElementById("scheduleTargetDate"),
+        schedTodayBtn: document.getElementById("schedTodayBtn"),
+        schedTomorrowBtn: document.getElementById("schedTomorrowBtn"),
+        syncToSpecCheckbox: document.getElementById("syncToSpecCheckbox"),
+        potModePasteBtn: document.getElementById("potModePasteBtn"),
         potModePotsBtn: document.getElementById("potModePotsBtn"),
         potModeQtyBtn: document.getElementById("potModeQtyBtn"),
+        pasteParseHint: document.getElementById("pasteParseHint"),
+        pasteScheduleSection: document.getElementById("pasteScheduleSection"),
+        pasteColumnInput: document.getElementById("pasteColumnInput"),
+        pasteScheduleBody: document.getElementById("pasteScheduleBody"),
         quickPotEditGrid: document.getElementById("quickPotEditGrid"),
         saveQuickPotsBtn: document.getElementById("saveQuickPotsBtn"),
         dailyPotSummaryGrid: document.getElementById("dailyPotSummaryGrid"),
@@ -1185,16 +1272,171 @@
         renderQuickPotEditGrid();
       }
 
-      function renderQuickPotEditGrid() {
-        if (!el.quickPotEditGrid) return;
-        const isQty = state.potEditMode === "qty";
-        el.potModePotsBtn.className = isQty
-          ? "px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600"
-          : "px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white text-teal-800 shadow-xs";
-        el.potModeQtyBtn.className = isQty
-          ? "px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white text-teal-800 shadow-xs"
-          : "px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600";
+      function renderScheduleSourceBadge() {
+        const dateISO = el.recordDate.value || getTodayISO();
+        if (state.scheduleSource === "daily_sheet") {
+          el.scheduleSourceBadge.textContent = `${formatShortDate(dateISO)} 專屬排程`;
+          el.scheduleSourceBadge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800";
+        } else {
+          el.scheduleSourceBadge.textContent = "試算表預設";
+          el.scheduleSourceBadge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500";
+        }
+      }
 
+      function updateScheduleSaveButtonLabel() {
+        const d = el.scheduleTargetDate.value || el.recordDate.value || getTodayISO();
+        el.saveQuickPotsBtn.textContent = `儲存 ${formatShortDate(d)} 排程並計算鍋數`;
+      }
+
+      function syncScheduleDateDefaults(targetDateISO) {
+        const d = targetDateISO || el.recordDate.value || getTodayISO();
+        el.scheduleTargetDate.value = d;
+        el.syncToSpecCheckbox.checked = (d === getTodayISO());
+        updateScheduleSaveButtonLabel();
+      }
+
+      function renderPasteScheduleTable() {
+        const items = Array.isArray(state.rightTableItems) && state.rightTableItems.length
+          ? state.rightTableItems
+          : FALLBACK_RIGHT_ITEMS;
+        el.pasteScheduleBody.innerHTML = items.map((item, idx) => {
+          const qty = Number(item.manufactureQty || 0);
+          const unit = Number(item.unitPerPot || 1);
+          const pots = qty > 0 ? Math.ceil(qty / unit) : 0;
+          const mappedLabel = item.mappedProduct && item.mappedProduct !== item.name
+            ? `<span class="text-[10px] text-teal-700 font-semibold ml-1">→${escHtml(item.mappedProduct)}</span>`
+            : "";
+          const nonBrixTag = !item.mappedProduct
+            ? `<span class="text-[9px] text-slate-400 ml-1">未測糖鹽</span>`
+            : "";
+          return `
+            <tr class="${item.mappedProduct ? "" : "bg-slate-50/70 text-slate-500"}">
+              <td class="px-2 py-1 text-center text-[10px] text-slate-400 font-mono">${idx + 1}</td>
+              <td class="px-2 py-1 font-semibold ${item.mappedProduct ? "text-slate-800" : "text-slate-500"}">${escHtml(item.name)}${mappedLabel}${nonBrixTag}</td>
+              <td class="px-2 py-1 text-right text-[11px] text-slate-500">×${unit}</td>
+              <td class="px-1.5 py-1 text-center">
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  data-right-idx="${idx}"
+                  data-right-name="${escHtml(item.name)}"
+                  data-right-unit="${unit}"
+                  value="${qty}"
+                  class="paste-qty-input w-full px-1.5 py-1 text-center font-bold text-xs bg-slate-50 border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-teal-500 focus:bg-white"
+                />
+              </td>
+              <td class="px-2 py-1 text-right font-bold ${item.mappedProduct ? "text-teal-800" : "text-slate-400"}" data-right-pot="${idx}">${pots} 鍋</td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      // 解析從 Excel / Google 試算表複製的一排數值（支援單欄 21 列，也支援「品名\t製造量」兩欄）
+      function applyPastedColumnText(rawText, startIdx) {
+        if (!rawText) return 0;
+        const trimmedEnd = String(rawText).replace(/(?:\r?\n)+$/, "");
+        if (!trimmedEnd.trim()) return 0;
+        const lines = trimmedEnd.split(/\r?\n/);
+        const items = Array.isArray(state.rightTableItems) && state.rightTableItems.length
+          ? state.rightTableItems
+          : FALLBACK_RIGHT_ITEMS;
+        const inputs = Array.from(el.pasteScheduleBody.querySelectorAll("input.paste-qty-input"));
+        if (!inputs.length) return 0;
+
+        const cleanNum = s => {
+          const cleaned = String(s || "").replace(/,/g, "").trim();
+          if (cleaned === "") return 0;
+          const n = Number(cleaned);
+          return Number.isNaN(n) || n < 0 ? null : n;
+        };
+
+        // 偵測是否為「品名\t數值」兩欄格式
+        const byNameMap = {};
+        items.forEach((it, idx) => { byNameMap[it.name] = idx; if (it.mappedProduct) byNameMap[it.mappedProduct] = idx; });
+        let matchedByName = 0;
+        const parsedByName = [];
+        lines.forEach(line => {
+          if (!line.includes("\t")) return;
+          const cols = line.split("\t").map(c => c.trim());
+          if (cols.length >= 2 && Object.prototype.hasOwnProperty.call(byNameMap, cols[0])) {
+            const val = cleanNum(cols[cols.length - 1]);
+            if (val !== null) {
+              parsedByName.push({ idx: byNameMap[cols[0]], val });
+              matchedByName += 1;
+            }
+          }
+        });
+
+        let applied = 0;
+        if (matchedByName >= 2) {
+          parsedByName.forEach(({ idx, val }) => {
+            if (inputs[idx]) {
+              inputs[idx].value = String(val);
+              updatePasteRowPotPreview(idx, val);
+              applied += 1;
+            }
+          });
+        } else {
+          // 單欄數字：跳過開頭非數字標題列（如「製造量」「份/斤」），中間空儲存格當作 0 確保不偏移
+          let firstDataLine = 0;
+          while (firstDataLine < lines.length) {
+            const cell = lines[firstDataLine].split("\t").pop().trim();
+            if (cell !== "" && cleanNum(cell) !== null) break;
+            firstDataLine += 1;
+          }
+          const dataLines = lines.slice(firstDataLine);
+          const offset = Math.max(0, Number(startIdx) || 0);
+          for (let i = 0; i < dataLines.length && (offset + i) < inputs.length; i++) {
+            const cell = dataLines[i].split("\t").pop();
+            const val = cleanNum(cell);
+            if (val !== null) {
+              inputs[offset + i].value = String(val);
+              updatePasteRowPotPreview(offset + i, val);
+              applied += 1;
+            }
+          }
+        }
+
+        if (applied > 0) {
+          el.pasteParseHint.textContent = `已自動填入 ${applied} / ${inputs.length} 格`;
+        }
+        return applied;
+      }
+
+      function updatePasteRowPotPreview(idx, val) {
+        const items = Array.isArray(state.rightTableItems) && state.rightTableItems.length
+          ? state.rightTableItems
+          : FALLBACK_RIGHT_ITEMS;
+        const unit = Number((items[idx] && items[idx].unitPerPot) || 1);
+        const potCell = el.pasteScheduleBody.querySelector(`[data-right-pot="${idx}"]`);
+        if (potCell) {
+          const pots = val > 0 ? Math.ceil(val / unit) : 0;
+          potCell.textContent = `${pots} 鍋`;
+        }
+      }
+
+      function renderQuickPotEditGrid() {
+        renderScheduleSourceBadge();
+        if (!el.quickPotEditGrid) return;
+        const mode = state.potEditMode; // "paste" | "pots" | "qty"
+
+        const activeCls = "px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white text-teal-800 shadow-xs";
+        const idleCls = "px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600";
+        el.potModePasteBtn.className = mode === "paste" ? activeCls : idleCls;
+        el.potModePotsBtn.className = mode === "pots" ? activeCls : idleCls;
+        el.potModeQtyBtn.className = mode === "qty" ? activeCls : idleCls;
+
+        el.pasteScheduleSection.classList.toggle("hidden", mode !== "paste");
+        el.quickPotEditGrid.classList.toggle("hidden", mode === "paste");
+        if (mode !== "paste") el.pasteParseHint.textContent = "";
+
+        if (mode === "paste") {
+          renderPasteScheduleTable();
+          return;
+        }
+
+        const isQty = mode === "qty";
         el.quickPotEditGrid.innerHTML = state.products.map(name => {
           const spec = state.specs[name] || {};
           const target = Number(spec.targetPot || 0);
@@ -1649,6 +1891,15 @@
               state.specs[prod].targetPot = Number(targets[prod]) || 0;
             }
           });
+        }
+
+        if (Array.isArray(data.rightTableItems) && data.rightTableItems.length) {
+          state.rightTableItems = data.rightTableItems;
+        }
+        state.scheduleSource = data.scheduleSource || "spec_default";
+        state.scheduleUpdatedAt = data.scheduleUpdatedAt || "";
+        if (Array.isArray(data.savedScheduleDates)) {
+          state.savedScheduleDates = data.savedScheduleDates;
         }
 
         if (data.lastValuesByProduct && typeof data.lastValuesByProduct === "object") {
@@ -2147,13 +2398,30 @@
           handleSubmit(true);
         });
 
-        // 當天鍋數 / 製造量雙模式面板
+        // 當天鍋數 / 每日專屬排程（支援整排貼上製造量）
         el.syncPotNowBtn.addEventListener("click", () => syncDailyPotsFromCloud(false, false));
         el.togglePotToolsBtn.addEventListener("click", () => {
           el.potToolsPanel.classList.toggle("hidden");
-          if (!el.potToolsPanel.classList.contains("hidden")) renderQuickPotEditGrid();
+          if (!el.potToolsPanel.classList.contains("hidden")) {
+            syncScheduleDateDefaults(el.recordDate.value || getTodayISO());
+            el.pasteColumnInput.value = "";
+            el.pasteParseHint.textContent = "";
+            renderQuickPotEditGrid();
+          }
         });
 
+        el.scheduleTargetDate.addEventListener("change", () => {
+          const d = el.scheduleTargetDate.value || getTodayISO();
+          el.syncToSpecCheckbox.checked = (d === getTodayISO());
+          updateScheduleSaveButtonLabel();
+        });
+        el.schedTodayBtn.addEventListener("click", () => syncScheduleDateDefaults(getTodayISO()));
+        el.schedTomorrowBtn.addEventListener("click", () => syncScheduleDateDefaults(getOffsetDateISO(1)));
+
+        el.potModePasteBtn.addEventListener("click", () => {
+          state.potEditMode = "paste";
+          renderQuickPotEditGrid();
+        });
         el.potModePotsBtn.addEventListener("click", () => {
           state.potEditMode = "pots";
           renderQuickPotEditGrid();
@@ -2161,6 +2429,59 @@
         el.potModeQtyBtn.addEventListener("click", () => {
           state.potEditMode = "qty";
           renderQuickPotEditGrid();
+        });
+
+        // 在上方整排貼上框貼上或輸入時自動拆解填滿 21 格
+        el.pasteColumnInput.addEventListener("paste", e => {
+          const text = (e.clipboardData || window.clipboardData).getData("text");
+          if (text) {
+            setTimeout(() => {
+              const cnt = applyPastedColumnText(text, 0);
+              if (cnt > 0) showToast(`已貼上並自動換算 ${cnt} 項鍋數，確認無誤後按儲存`, "ok");
+            }, 0);
+          }
+        });
+        el.pasteColumnInput.addEventListener("input", () => {
+          const text = el.pasteColumnInput.value;
+          if (text.includes("\n") || text.includes("\t")) {
+            applyPastedColumnText(text, 0);
+          }
+        });
+
+        // 在 21 格表格任一格直接按 Ctrl+V 貼上多列（就像 Excel / Google 試算表一樣往下自動填滿！）
+        el.pasteScheduleBody.addEventListener("paste", e => {
+          const inp = e.target.closest("input.paste-qty-input");
+          if (!inp) return;
+          const text = (e.clipboardData || window.clipboardData).getData("text");
+          if (text && (text.includes("\n") || text.includes("\r") || text.includes("\t"))) {
+            e.preventDefault();
+            const startIdx = Number(inp.dataset.rightIdx) || 0;
+            const cnt = applyPastedColumnText(text, startIdx);
+            if (cnt > 0) showToast(`已像試算表一樣往下填入 ${cnt} 格並自動換算鍋數`, "ok");
+          }
+        });
+
+        el.pasteScheduleBody.addEventListener("input", e => {
+          const inp = e.target.closest("input.paste-qty-input");
+          if (!inp) return;
+          const idx = Number(inp.dataset.rightIdx);
+          const val = Math.max(0, Number(inp.value) || 0);
+          updatePasteRowPotPreview(idx, val);
+        });
+
+        el.pasteScheduleBody.addEventListener("keydown", e => {
+          const inp = e.target.closest("input.paste-qty-input");
+          if (!inp) return;
+          if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+            const idx = Number(inp.dataset.rightIdx);
+            const nextIdx = e.key === "ArrowUp" ? idx - 1 : idx + 1;
+            const target = el.pasteScheduleBody.querySelector(`input.paste-qty-input[data-right-idx="${nextIdx}"]`);
+            if (target) {
+              e.preventDefault();
+              target.focus();
+              target.select();
+            }
+          }
         });
 
         el.quickPotEditGrid.addEventListener("input", e => {
@@ -2179,48 +2500,60 @@
         });
 
         el.saveQuickPotsBtn.addEventListener("click", async () => {
-          const inputs = el.quickPotEditGrid.querySelectorAll("input[data-quick-pot]");
-          const payloadMap = {};
-          const isQty = state.potEditMode === "qty";
-          inputs.forEach(inp => {
-            const prod = inp.dataset.quickPot;
-            const val = Math.max(0, Number(inp.value) || 0);
-            payloadMap[prod] = val;
-            if (!state.specs[prod]) state.specs[prod] = { bMin: "", bMax: "", sMin: "", sMax: "", targetPot: 0, unitPerPot: 1 };
-            const unit = Number(state.specs[prod].unitPerPot || 1);
-            if (isQty) {
-              state.specs[prod].manufactureQty = val;
-              state.specs[prod].targetPot = val > 0 ? Math.ceil(val / unit) : 0;
-            } else {
-              state.specs[prod].targetPot = val;
-              state.specs[prod].manufactureQty = Math.round(val * unit * 100) / 100;
-            }
-          });
-          safeSet(STORAGE_KEYS.specs, state.specs);
-          renderProductGrid();
+          const schedDate = el.scheduleTargetDate.value || el.recordDate.value || getTodayISO();
+          const activeDate = el.recordDate.value || getTodayISO();
+          const syncToSpecSheet = Boolean(el.syncToSpecCheckbox.checked);
 
-          const reqDate = el.recordDate.value || getTodayISO();
           el.saveQuickPotsBtn.disabled = true;
-          el.saveQuickPotsBtn.textContent = "正在寫回試算表...";
+          el.saveQuickPotsBtn.textContent = `正在儲存 ${formatShortDate(schedDate)} 排程...`;
 
           try {
-            const res = isQty
-              ? await apiPost("updateManufactureQty", { qtyMap: payloadMap, date: reqDate })
-              : await apiPost("updateTargetPots", { potsMap: payloadMap, date: reqDate });
-            if (res && res.ok) {
-              applyCloudPayload(res, reqDate, true, false);
-              el.potToolsPanel.classList.add("hidden");
-              showToast(`已寫回試算表（更新 ${res.updatedCount || 0} 項，已保留公式）`, "ok");
+            let res;
+            if (state.potEditMode === "paste") {
+              const inputs = el.pasteScheduleBody.querySelectorAll("input.paste-qty-input");
+              const rightQtyMap = {};
+              inputs.forEach(inp => {
+                const name = inp.dataset.rightName;
+                const val = Math.max(0, Number(inp.value) || 0);
+                if (name) rightQtyMap[name] = val;
+              });
+              res = await apiPost("saveDailySchedule", {
+                date: schedDate,
+                rightQtyMap: rightQtyMap,
+                syncToSpecSheet: syncToSpecSheet
+              });
             } else {
-              showToast("寫回失敗：" + ((res && res.error) || "請稍後重試"), "error");
+              const inputs = el.quickPotEditGrid.querySelectorAll("input[data-quick-pot]");
+              const payloadMap = {};
+              const isQty = state.potEditMode === "qty";
+              inputs.forEach(inp => {
+                const prod = inp.dataset.quickPot;
+                payloadMap[prod] = Math.max(0, Number(inp.value) || 0);
+              });
+              res = isQty
+                ? await apiPost("updateManufactureQty", { qtyMap: payloadMap, date: schedDate, syncToSpecSheet: syncToSpecSheet })
+                : await apiPost("updateTargetPots", { potsMap: payloadMap, date: schedDate, syncToSpecSheet: syncToSpecSheet });
+            }
+
+            if (res && res.ok) {
+              el.potToolsPanel.classList.add("hidden");
+              el.pasteColumnInput.value = "";
+              if (schedDate === activeDate) {
+                applyCloudPayload(res, activeDate, true, false);
+                showToast(`已儲存 ${formatShortDate(schedDate)} 專屬排程（${res.updatedCount || 0} 項）`, "ok");
+              } else {
+                showToast(`已獨立儲存 ${formatShortDate(schedDate)} 專屬排程！（不影響 ${formatShortDate(activeDate)} 鍋數）`, "ok");
+              }
+            } else {
+              showToast("儲存排程失敗：" + ((res && res.error) || "請稍後重試"), "error");
             }
           } catch (err) {
             if (err && err.message !== "AUTH_FAILED") {
-              showToast(err.message || "寫回試算表連線失敗，請稍後重試", "error");
+              showToast(err.message || "儲存排程連線失敗，請稍後重試", "error");
             }
           } finally {
             el.saveQuickPotsBtn.disabled = false;
-            el.saveQuickPotsBtn.textContent = "儲存並寫回試算表";
+            updateScheduleSaveButtonLabel();
           }
         });
 

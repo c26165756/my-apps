@@ -24,6 +24,7 @@ const SPEC_SHEET_NAME = "品項標準";
 const RESPONSE_SHEET_NAME = "表單回應 3";
 const ARCHIVE_SHEET_NAME = "糖鹽度記錄";
 const POT_LOG_SHEET_NAME = "鍋數記錄";
+const SCHEDULE_SHEET_NAME = "每日排程";
 
 // 左表品項名稱與右表品名不同時的備援對應（優先仍會自動解析 F 欄公式）
 const RIGHT_NAME_ALIASES = {
@@ -57,7 +58,7 @@ function doGet(e) {
   if (action === "ping") {
     return jsonResponse_({
       ok: true,
-      service: "糖鹽度記錄 API v4.1",
+      service: "糖鹽度記錄 API v4.2",
       authConfigured: Boolean(getAccessKey_())
     });
   }
@@ -99,10 +100,12 @@ function doPost(e) {
         return jsonResponse_(updateCloudRecord(payload));
       case "deleteRecord":
         return jsonResponse_(deleteCloudRecord(payload));
+      case "saveDailySchedule":
+        return jsonResponse_(saveDailySchedule(payload));
       case "updateTargetPots":
-        return jsonResponse_(updateTargetPotsInSheet(payload.potsMap || {}, payload.date || ""));
+        return jsonResponse_(updateTargetPotsInSheet(payload.potsMap || {}, payload.date || "", payload.syncToSpecSheet));
       case "updateManufactureQty":
-        return jsonResponse_(updateManufactureQtyInSheet(payload.qtyMap || {}, payload.date || ""));
+        return jsonResponse_(updateManufactureQtyInSheet(payload.qtyMap || {}, payload.date || "", payload.syncToSpecSheet));
       case "saveSpecs":
         return jsonResponse_(saveSpecsToSheet(payload.specs || {}, payload.date || ""));
       case "cleanupOldRecords":
@@ -117,7 +120,7 @@ function doPost(e) {
 
 /* ==================== 查詢與寫入主功能 ==================== */
 
-/** 讀取指定日期的品項規格、當天鍋數、製造量換算表、當日已測明細與各品項最近數值 */
+/** 讀取指定日期的品項規格、當天專屬鍋數排程、右表製造量清單、當日已測明細與各品項最近數值 */
 function getDailyPotData(reqDate) {
   try {
     const tz = Session.getScriptTimeZone() || "Asia/Taipei";
@@ -128,6 +131,8 @@ function getDailyPotData(reqDate) {
 
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const specData = readSpecSheet_(ss);
+    const dailySched = readDailySchedule_(ss, dateISO, tz);
+    applyDailyScheduleOverlay_(specData, dailySched);
     const progress = readDateProgressAndLastValues_(ss, dateISO, tz, specData.products);
 
     return {
@@ -135,11 +140,15 @@ function getDailyPotData(reqDate) {
       date: dateISO,
       updatedAt: Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss"),
       authConfigured: Boolean(getAccessKey_()),
+      scheduleSource: dailySched.found ? "daily_sheet" : "spec_default",
+      scheduleUpdatedAt: dailySched.updatedAt || "",
+      savedScheduleDates: dailySched.savedDates || [],
       products: specData.products,
       specs: specData.specs,
       targetPots: specData.targetPots,
       unitPerPot: specData.unitPerPot,
       manufactureQty: specData.manufactureQty,
+      rightTableItems: specData.rightTableItems,
       donePots: progress.donePots,
       loggedPotNumbers: progress.loggedPotNumbers,
       records: progress.records,
@@ -401,19 +410,118 @@ function deleteCloudRecord(payload) {
   }
 }
 
-/** 批次更新「當天鍋數」→ 換算寫回 J 欄製造量，保留 F 欄公式 */
-function updateTargetPotsInSheet(potsMap, reqDate) {
+/**
+ * 儲存指定日期的專屬排程（支援直接貼上右表整排製造量，例如 H4:J24 共 21 項）
+ * payload: { date: "yyyy-MM-dd", rightQtyMap: { "滷汁": 2, "肉燥": 420, ... }, syncToSpecSheet?: boolean }
+ */
+function saveDailySchedule(payload) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
+    const tz = Session.getScriptTimeZone() || "Asia/Taipei";
+    const dateISO =
+      normalizeDateToISO_(payload && payload.date, tz) ||
+      Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+    const syncToSpecSheet = Boolean(payload && payload.syncToSpecSheet);
+    const incomingRightQty = (payload && payload.rightQtyMap) || {};
+
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const specSheet = ss.getSheetByName(SPEC_SHEET_NAME);
+    if (!specSheet) return { ok: false, error: "找不到「品項標準」工作表" };
+
+    const specData = readSpecSheet_(ss);
+    const existingSched = readDailySchedule_(ss, dateISO, tz);
+    const finalRightQty = Object.assign({}, existingSched.rightQtyMap || {});
+    const finalPots = Object.assign({}, specData.targetPots || {});
+
+    // 以目前右表品項為主，合併貼上的製造量並依每鍋換算計算鍋數
+    let updatedCount = 0;
+    for (let i = 0; i < specData.rightTableItems.length; i++) {
+      const item = specData.rightTableItems[i];
+      if (Object.prototype.hasOwnProperty.call(incomingRightQty, item.name)) {
+        const q = Number(incomingRightQty[item.name]);
+        if (!isNaN(q) && q >= 0) {
+          finalRightQty[item.name] = Math.round(q * 100) / 100;
+          updatedCount += 1;
+        }
+      } else if (finalRightQty[item.name] === undefined) {
+        finalRightQty[item.name] = item.manufactureQty;
+      }
+    }
+
+    // 換算所有左表品項的目標鍋數（等同 =ROUNDUP(J/I, 0)）
+    for (let i = 0; i < specData.products.length; i++) {
+      const prod = specData.products[i];
+      const meta = specData.leftMeta[prod];
+      if (meta && meta.rightInfo) {
+        const rName = meta.rightInfo.name;
+        const unit = meta.rightInfo.unitPerPot || 1;
+        const q = Number(finalRightQty[rName]);
+        if (!isNaN(q) && q >= 0) {
+          finalPots[prod] = q > 0 ? Math.ceil(q / unit) : 0;
+        }
+      }
+    }
+
+    upsertDailySchedule_(ss, dateISO, finalRightQty, finalPots, specData.products, tz);
+
+    if (syncToSpecSheet) {
+      batchWritePotsOrQty_(specSheet, finalRightQty, "qty");
+    }
+
+    SpreadsheetApp.flush();
+    const fresh = getDailyPotData(dateISO);
+    fresh.updatedCount = updatedCount;
+    fresh.syncedSpecSheet = syncToSpecSheet;
+    return fresh;
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+/** 批次更新指定日期的「當天鍋數」：寫入「每日排程」，並視 syncToSpecSheet 決定是否同步寫回品項標準 J 欄 */
+function updateTargetPotsInSheet(potsMap, reqDate, syncToSpecSheet) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    const tz = Session.getScriptTimeZone() || "Asia/Taipei";
+    const dateISO =
+      normalizeDateToISO_(reqDate, tz) ||
+      Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const sheet = ss.getSheetByName(SPEC_SHEET_NAME);
     if (!sheet) return { ok: false, error: "找不到「品項標準」工作表" };
 
-    const updatedCount = batchWritePotsOrQty_(sheet, potsMap || {}, "pots");
-    SpreadsheetApp.flush();
+    const specData = readSpecSheet_(ss);
+    const existingSched = readDailySchedule_(ss, dateISO, tz);
+    const finalRightQty = Object.assign({}, existingSched.rightQtyMap || {});
+    const finalPots = Object.assign({}, existingSched.found ? existingSched.potsMap : specData.targetPots);
 
-    const fresh = getDailyPotData(reqDate);
+    let updatedCount = 0;
+    const keys = Object.keys(potsMap || {});
+    for (let k = 0; k < keys.length; k++) {
+      const prod = keys[k];
+      const potVal = Number(potsMap[prod]);
+      if (isNaN(potVal) || potVal < 0) continue;
+      finalPots[prod] = potVal;
+      const meta = specData.leftMeta[prod];
+      if (meta && meta.rightInfo) {
+        finalRightQty[meta.rightInfo.name] = Math.round(potVal * meta.rightInfo.unitPerPot * 100) / 100;
+      }
+      updatedCount += 1;
+    }
+
+    upsertDailySchedule_(ss, dateISO, finalRightQty, finalPots, specData.products, tz);
+
+    const shouldSyncSpec = syncToSpecSheet === undefined ? true : Boolean(syncToSpecSheet);
+    if (shouldSyncSpec) {
+      batchWritePotsOrQty_(sheet, potsMap || {}, "pots");
+    }
+
+    SpreadsheetApp.flush();
+    const fresh = getDailyPotData(dateISO);
     fresh.updatedCount = updatedCount;
     return fresh;
   } catch (err) {
@@ -423,25 +531,195 @@ function updateTargetPotsInSheet(potsMap, reqDate) {
   }
 }
 
-/** 批次更新「製造量 (J 欄)」 */
-function updateManufactureQtyInSheet(qtyMap, reqDate) {
+/** 批次更新指定日期的「製造量」：寫入「每日排程」，並視 syncToSpecSheet 決定是否同步寫回品項標準 J 欄 */
+function updateManufactureQtyInSheet(qtyMap, reqDate, syncToSpecSheet) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
+    const tz = Session.getScriptTimeZone() || "Asia/Taipei";
+    const dateISO =
+      normalizeDateToISO_(reqDate, tz) ||
+      Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const sheet = ss.getSheetByName(SPEC_SHEET_NAME);
     if (!sheet) return { ok: false, error: "找不到「品項標準」工作表" };
 
-    const updatedCount = batchWritePotsOrQty_(sheet, qtyMap || {}, "qty");
-    SpreadsheetApp.flush();
+    const specData = readSpecSheet_(ss);
+    const existingSched = readDailySchedule_(ss, dateISO, tz);
+    const finalRightQty = Object.assign({}, existingSched.rightQtyMap || {});
+    const finalPots = Object.assign({}, existingSched.found ? existingSched.potsMap : specData.targetPots);
 
-    const fresh = getDailyPotData(reqDate);
+    let updatedCount = 0;
+    const keys = Object.keys(qtyMap || {});
+    for (let k = 0; k < keys.length; k++) {
+      const keyName = keys[k];
+      const qtyVal = Number(qtyMap[keyName]);
+      if (isNaN(qtyVal) || qtyVal < 0) continue;
+      const meta = specData.leftMeta[keyName];
+      const rightInfo = (meta && meta.rightInfo) || specData.rightIndexByName[keyName] || null;
+      if (rightInfo) {
+        const cleanQty = Math.round(qtyVal * 100) / 100;
+        finalRightQty[rightInfo.name] = cleanQty;
+        const prodName = rightInfo.mappedProduct || (meta ? keyName : "");
+        if (prodName) {
+          finalPots[prodName] = cleanQty > 0 ? Math.ceil(cleanQty / (rightInfo.unitPerPot || 1)) : 0;
+        }
+        updatedCount += 1;
+      }
+    }
+
+    upsertDailySchedule_(ss, dateISO, finalRightQty, finalPots, specData.products, tz);
+
+    const shouldSyncSpec = syncToSpecSheet === undefined ? true : Boolean(syncToSpecSheet);
+    if (shouldSyncSpec) {
+      batchWritePotsOrQty_(sheet, qtyMap || {}, "qty");
+    }
+
+    SpreadsheetApp.flush();
+    const fresh = getDailyPotData(dateISO);
     fresh.updatedCount = updatedCount;
     return fresh;
   } catch (err) {
     return { ok: false, error: String(err) };
   } finally {
     try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+/** 讀取「每日排程」工作表中指定日期的專屬排程與所有已存日期清單 */
+function readDailySchedule_(ss, dateISO, tz) {
+  const sheet = ss.getSheetByName(SCHEDULE_SHEET_NAME);
+  if (!sheet) {
+    return { found: false, rightQtyMap: {}, potsMap: {}, updatedAt: "", savedDates: [] };
+  }
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    return { found: false, rightQtyMap: {}, potsMap: {}, updatedAt: "", savedDates: [] };
+  }
+
+  const values = sheet.getRange(2, 1, lastRow - 1, 4).getValues();
+  const savedDates = [];
+  let matched = null;
+
+  for (let i = 0; i < values.length; i++) {
+    const rowISO = normalizeDateToISO_(values[i][0], tz);
+    if (!rowISO) continue;
+    if (savedDates.indexOf(rowISO) === -1) savedDates.push(rowISO);
+    if (rowISO === dateISO) {
+      matched = values[i];
+    }
+  }
+
+  savedDates.sort().reverse();
+
+  if (!matched) {
+    return {
+      found: false,
+      rightQtyMap: {},
+      potsMap: {},
+      updatedAt: "",
+      savedDates: savedDates.slice(0, 60)
+    };
+  }
+
+  let rightQtyMap = {};
+  let potsMap = {};
+  try { rightQtyMap = matched[2] ? JSON.parse(String(matched[2])) : {}; } catch (_) {}
+  try { potsMap = matched[3] ? JSON.parse(String(matched[3])) : {}; } catch (_) {}
+
+  const updatedAt =
+    Object.prototype.toString.call(matched[1]) === "[object Date]" && !isNaN(matched[1].getTime())
+      ? Utilities.formatDate(matched[1], tz, "yyyy-MM-dd HH:mm")
+      : String(matched[1] || "").trim();
+
+  return {
+    found: true,
+    rightQtyMap: rightQtyMap,
+    potsMap: potsMap,
+    updatedAt: updatedAt,
+    savedDates: savedDates.slice(0, 60)
+  };
+}
+
+/** 將指定日期的排程覆寫到 specData（不影響其他日期） */
+function applyDailyScheduleOverlay_(specData, dailySched) {
+  if (!dailySched || !dailySched.found) return;
+  const rQty = dailySched.rightQtyMap || {};
+  const pots = dailySched.potsMap || {};
+
+  for (let i = 0; i < specData.rightTableItems.length; i++) {
+    const item = specData.rightTableItems[i];
+    if (Object.prototype.hasOwnProperty.call(rQty, item.name)) {
+      const q = Number(rQty[item.name]);
+      if (!isNaN(q) && q >= 0) {
+        item.manufactureQty = q;
+      }
+    }
+  }
+
+  for (let i = 0; i < specData.products.length; i++) {
+    const prod = specData.products[i];
+    const meta = specData.leftMeta[prod];
+    if (meta && meta.rightInfo && Object.prototype.hasOwnProperty.call(rQty, meta.rightInfo.name)) {
+      const q = Number(rQty[meta.rightInfo.name]);
+      if (!isNaN(q) && q >= 0) {
+        specData.manufactureQty[prod] = q;
+        if (specData.specs[prod]) specData.specs[prod].manufactureQty = q;
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(pots, prod)) {
+      const p = Number(pots[prod]);
+      if (!isNaN(p) && p >= 0) {
+        specData.targetPots[prod] = p;
+        if (specData.specs[prod]) specData.specs[prod].targetPot = p;
+      }
+    }
+  }
+}
+
+/** 新增或更新「每日排程」工作表中指定日期的列（工作表不存在時自動建立） */
+function upsertDailySchedule_(ss, dateISO, rightQtyMap, potsMap, productOrder, tz) {
+  let sheet = ss.getSheetByName(SCHEDULE_SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SCHEDULE_SHEET_NAME);
+    sheet.getRange(1, 1, 1, 5).setValues([["日期", "更新時間", "製造量JSON", "鍋數JSON", "排程摘要"]]);
+    sheet.setFrozenRows(1);
+  }
+
+  const nowStr = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss");
+  const summaryParts = [];
+  const order = Array.isArray(productOrder) && productOrder.length ? productOrder : Object.keys(potsMap || {});
+  for (let i = 0; i < order.length; i++) {
+    const p = order[i];
+    const cnt = Number(potsMap[p] || 0);
+    if (cnt > 0) summaryParts.push(p + " " + cnt + "鍋");
+  }
+  const summaryText = summaryParts.length ? summaryParts.join(" / ") : "無排程";
+
+  const rowData = [
+    dateISO,
+    nowStr,
+    JSON.stringify(rightQtyMap || {}),
+    JSON.stringify(potsMap || {}),
+    summaryText
+  ];
+
+  const lastRow = sheet.getLastRow();
+  let existingRow = -1;
+  if (lastRow >= 2) {
+    const dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = dates.length - 1; i >= 0; i--) {
+      if (normalizeDateToISO_(dates[i][0], tz) === dateISO) {
+        existingRow = i + 2;
+        break;
+      }
+    }
+  }
+
+  if (existingRow !== -1) {
+    sheet.getRange(existingRow, 1, 1, 5).setValues([rowData]);
+  } else {
+    sheet.appendRow(rowData);
   }
 }
 
@@ -513,7 +791,8 @@ function getCleanupTargets_() {
   return [
     { name: RESPONSE_SHEET_NAME, primaryDateCol: 1, fallbackDateCol: 0 }, // 表單回應 3: B欄日期、A欄時間戳
     { name: ARCHIVE_SHEET_NAME, primaryDateCol: 1, fallbackDateCol: 0 },  // 糖鹽度記錄: B欄日期、A欄時間戳
-    { name: POT_LOG_SHEET_NAME, primaryDateCol: 0, fallbackDateCol: 0 }   // 鍋數記錄: A欄日期
+    { name: POT_LOG_SHEET_NAME, primaryDateCol: 0, fallbackDateCol: 0 },  // 鍋數記錄: A欄日期
+    { name: SCHEDULE_SHEET_NAME, primaryDateCol: 0, fallbackDateCol: 0 }  // 每日排程: A欄日期
   ];
 }
 
@@ -723,6 +1002,7 @@ function readSpecSheet_(ss) {
   const leftMeta = {};
   const rightIndexByName = {};
   const rightIndexByRow = {};
+  const rightTableItems = [];
 
   if (!sheet) {
     return {
@@ -733,7 +1013,8 @@ function readSpecSheet_(ss) {
       manufactureQty: manufactureQty,
       leftMeta: leftMeta,
       rightIndexByName: rightIndexByName,
-      rightIndexByRow: rightIndexByRow
+      rightIndexByRow: rightIndexByRow,
+      rightTableItems: rightTableItems
     };
   }
 
@@ -747,7 +1028,8 @@ function readSpecSheet_(ss) {
       manufactureQty: manufactureQty,
       leftMeta: leftMeta,
       rightIndexByName: rightIndexByName,
-      rightIndexByRow: rightIndexByRow
+      rightIndexByRow: rightIndexByRow,
+      rightTableItems: rightTableItems
     };
   }
 
@@ -767,10 +1049,12 @@ function readSpecSheet_(ss) {
       row: i + 2,
       name: rName,
       unitPerPot: !isNaN(unitNum) && unitNum > 0 ? unitNum : 1,
-      manufactureQty: isNaN(qtyNum) || qtyNum < 0 ? 0 : qtyNum
+      manufactureQty: isNaN(qtyNum) || qtyNum < 0 ? 0 : qtyNum,
+      mappedProduct: ""
     };
     rightIndexByName[rName] = info;
     rightIndexByRow[info.row] = info;
+    rightTableItems.push(info);
   }
 
   for (let i = 0; i < numRows; i++) {
@@ -795,7 +1079,8 @@ function readSpecSheet_(ss) {
             row: refRow,
             name: String(refVals[7] || name).trim(),
             unitPerPot: !isNaN(unitNum) && unitNum > 0 ? unitNum : 1,
-            manufactureQty: isNaN(qtyNum) || qtyNum < 0 ? 0 : qtyNum
+            manufactureQty: isNaN(qtyNum) || qtyNum < 0 ? 0 : qtyNum,
+            mappedProduct: ""
           };
         }
       }
@@ -813,6 +1098,7 @@ function readSpecSheet_(ss) {
     products.push(name);
     targetPots[name] = safePot;
     if (rightInfo) {
+      rightInfo.mappedProduct = name;
       unitPerPot[name] = rightInfo.unitPerPot;
       manufactureQty[name] = rightInfo.manufactureQty;
     }
@@ -844,7 +1130,8 @@ function readSpecSheet_(ss) {
     manufactureQty: manufactureQty,
     leftMeta: leftMeta,
     rightIndexByName: rightIndexByName,
-    rightIndexByRow: rightIndexByRow
+    rightIndexByRow: rightIndexByRow,
+    rightTableItems: rightTableItems
   };
 }
 
