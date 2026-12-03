@@ -1,101 +1,2566 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#ff4081">
-  <title>糖鹽度</title>
-  <link rel="manifest" href="./manifest.json">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>每日糖鹽度快記</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100dvh; overflow: hidden; font-family: sans-serif; background: #fff0f5; }
-    #lock-screen {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      height: 100dvh; padding: 24px; background: linear-gradient(135deg, #ff7eb3, #ff4081);
+    body {
+      font-family: "Inter", "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
     }
-    .card {
-      background: #fff; padding: 28px 24px; border-radius: 20px; width: 100%; max-width: 320px;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.15); text-align: center;
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
     }
-    .card h2 { margin-bottom: 16px; color: #333; font-size: 20px; }
-    .card input {
-      width: 100%; padding: 12px; border: 2px solid #eee; border-radius: 10px;
-      font-size: 16px; margin-bottom: 14px; outline: none; text-align: center;
+    input[type="number"] {
+      -moz-appearance: textfield;
     }
-    .card input:focus { border-color: #ff4081; }
-    .card button {
-      width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 16px;
-      font-weight: bold; color: #fff; background: linear-gradient(135deg, #ff6a9f, #ff4081); cursor: pointer;
-    }
-    #err-msg { color: #e53935; font-size: 14px; margin-top: 10px; min-height: 20px; }
-    #app-frame { display: none; width: 100%; height: 100dvh; border: none; }
   </style>
 </head>
-<body>
-  <div id="lock-screen">
-    <div class="card">
-      <h2>🧪 糖鹽度快記解鎖</h2>
-      <input type="password" id="key-input" placeholder="請輸入廠內專屬暗號" autocomplete="off">
-      <button onclick="unlock()">進入 App</button>
-      <div id="err-msg"></div>
+<body class="text-slate-800 min-h-screen">
+
+  <!-- ==================== 廠內暗號解鎖畫面 ==================== -->
+  <div id="lockScreen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-gradient-to-br from-teal-600 to-emerald-800">
+    <div class="bg-white rounded-3xl w-full max-w-xs p-7 shadow-2xl text-center space-y-4">
+      <div class="text-3xl">🧪</div>
+      <div>
+        <h2 class="text-xl font-bold text-slate-900">糖鹽度快記解鎖</h2>
+        <p class="text-xs text-slate-500 mt-1">請輸入廠內專屬暗號進入系統</p>
+      </div>
+      <input
+        type="password"
+        id="keyInput"
+        placeholder="請輸入廠內專屬暗號"
+        autocomplete="off"
+        class="w-full px-4 py-3 text-base text-center font-semibold bg-slate-50 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-teal-600 transition"
+      />
+      <button
+        id="unlockBtn"
+        type="button"
+        class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-bold text-base shadow-md transition cursor-pointer"
+      >
+        進入 App
+      </button>
+      <div id="lockErrMsg" class="text-xs font-semibold text-rose-600 min-h-[18px]"></div>
     </div>
   </div>
-  <iframe id="app-frame"></iframe>
+
+  <!-- ==================== 主應用程式容器 ==================== -->
+  <div id="appRoot" class="hidden pb-10">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+      <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 leading-tight">每日糖鹽度快記</h1>
+          <p class="text-xs text-slate-500">雙向同步試算表「糖鹽度記錄」</p>
+        </div>
+        <button
+          id="headerSyncBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100 active:scale-95 transition cursor-pointer"
+          title="點選立即同步試算表"
+        >
+          <span id="headerSyncDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="headerSyncText">同步中...</span>
+        </button>
+      </div>
+
+      <!-- 分頁切換列 -->
+      <nav class="max-w-xl mx-auto px-4 flex border-t border-slate-100">
+        <button
+          id="tabInputBtn"
+          type="button"
+          data-tab="input"
+          class="tab-btn flex-1 py-2.5 text-sm font-semibold border-b-2 transition text-center"
+        >
+          快速輸入
+        </button>
+        <button
+          id="tabHistoryBtn"
+          type="button"
+          data-tab="history"
+          class="tab-btn flex-1 py-2.5 text-sm font-semibold border-b-2 transition text-center inline-flex items-center justify-center gap-1.5"
+        >
+          <span>紀錄與匯出</span>
+          <span id="todayCountBadge" class="px-1.5 py-0.5 text-xs rounded-full bg-teal-100 text-teal-800 font-bold">0</span>
+        </button>
+        <button
+          id="tabSpecsBtn"
+          type="button"
+          data-tab="specs"
+          class="tab-btn flex-1 py-2.5 text-sm font-semibold border-b-2 transition text-center"
+        >
+          規格與維護
+        </button>
+      </nav>
+    </header>
+
+    <main class="max-w-xl mx-auto px-4 pt-4 space-y-4">
+
+      <!-- ==================== 分頁 1：快速輸入 ==================== -->
+      <section id="panelInput" class="space-y-4">
+
+        <!-- 日期選擇 + 今日總進度條 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <label for="recordDate" class="text-sm font-semibold text-slate-700 shrink-0">日期</label>
+            <div class="flex items-center gap-1.5 flex-1 justify-end">
+              <input
+                id="recordDate"
+                type="date"
+                class="px-2.5 py-1.5 text-sm font-medium bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+              />
+              <button
+                id="setTodayBtn"
+                type="button"
+                class="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition shrink-0"
+              >
+                今天
+              </button>
+              <button
+                id="setTomorrowBtn"
+                type="button"
+                class="px-2.5 py-1.5 text-xs font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded-xl transition shrink-0"
+              >
+                明天
+              </button>
+            </div>
+          </div>
+
+          <!-- 今日總進度條 -->
+          <div class="pt-2 border-t border-slate-100 space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span id="overallProgressText" class="font-bold text-slate-700">今日總進度 0 / 0 鍋</span>
+              <span id="overallProgressMeta" class="font-semibold text-teal-700">0%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div id="overallProgressBar" class="h-full rounded-full bg-teal-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 品項快選區 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-sm font-semibold text-slate-700 shrink-0">品項名稱 <span class="text-rose-500">*</span></span>
+              <span id="selectedProductInfo" class="text-xs font-medium text-teal-700 truncate">請點選品項</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                id="toggleActiveOnlyBtn"
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
+              >
+                只看今日
+              </button>
+              <button
+                id="toggleUnfinishedOnlyBtn"
+                type="button"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
+              >
+                只看未完成
+              </button>
+            </div>
+          </div>
+          <div id="productGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2"></div>
+          <div id="allDoneBanner" class="hidden text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-center">
+            今日排程品項已全部測完！可取消「只看未完成」檢視所有品項。
+          </div>
+        </div>
+
+        <!-- 參考區間與自動帶入上次數值提示列 -->
+        <div id="specBar" class="bg-teal-50/80 border border-teal-200 rounded-2xl px-4 py-3 flex items-center justify-between gap-2 text-xs">
+          <div class="space-y-0.5 min-w-0">
+            <div class="font-semibold text-teal-900 truncate" id="specBarTitle">選擇品項後顯示參考區間</div>
+            <div class="text-teal-700" id="specBarDetail">規格自動與試算表「品項標準」同步</div>
+            <div class="text-[11px] text-teal-600 font-medium hidden" id="autoFillNote"></div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              id="fillLastBtn"
+              type="button"
+              class="hidden px-2.5 py-1.5 rounded-xl bg-white border border-teal-300 text-teal-800 font-semibold hover:bg-teal-100 transition shadow-xs"
+            >
+              重帶上次
+            </button>
+            <button
+              id="clearInputBtn"
+              type="button"
+              class="hidden px-2.5 py-1.5 rounded-xl bg-white/80 border border-slate-300 text-slate-600 font-semibold hover:bg-slate-100 transition"
+            >
+              清空
+            </button>
+          </div>
+        </div>
+
+        <!-- 糖度、鹽度輸入區（含標準區間免鍵盤快選鍵） -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- 糖度 -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label for="brixInput" class="text-sm font-semibold text-slate-700">糖度 <span class="text-rose-500">*</span></label>
+              <span id="brixBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">待輸入</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="brixMinusBtn" type="button" class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base transition shrink-0">-0.5</button>
+              <input
+                id="brixInput"
+                type="number"
+                inputmode="decimal"
+                step="0.5"
+                placeholder="例如 16"
+                class="w-full h-12 text-center text-xl font-bold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+              />
+              <button id="brixPlusBtn" type="button" class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base transition shrink-0">+0.5</button>
+            </div>
+            <div id="brixQuickChips" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+          </div>
+
+          <!-- 鹽度 -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label for="saltInput" class="text-sm font-semibold text-slate-700">鹽度 <span class="text-rose-500">*</span></label>
+              <span id="saltBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">待輸入</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="saltMinusBtn" type="button" class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base transition shrink-0">-0.5</button>
+              <input
+                id="saltInput"
+                type="number"
+                inputmode="decimal"
+                step="0.5"
+                placeholder="例如 14"
+                class="w-full h-12 text-center text-xl font-bold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+              />
+              <button id="saltPlusBtn" type="button" class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base transition shrink-0">+0.5</button>
+            </div>
+            <div id="saltQuickChips" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+          </div>
+        </div>
+
+        <!-- 鍋號 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="potInput" class="text-sm font-semibold text-slate-700 shrink-0">鍋號 <span class="text-rose-500">*</span></label>
+            <span id="potHint" class="text-xs text-slate-500 text-right">同品項送出後自動 +1</span>
+          </div>
+          <div id="dupPotWarning" class="hidden text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+            注意：此品項在該日期已記錄過相同鍋號（若為複測仍可照常送出）。
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="potMinusBtn" type="button" class="w-14 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-lg transition shrink-0">-1</button>
+            <input
+              id="potInput"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              value="1"
+              class="w-full h-12 text-center text-xl font-bold bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+            />
+            <button id="potPlusBtn" type="button" class="w-14 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-lg transition shrink-0">+1</button>
+          </div>
+        </div>
+
+        <!-- 備註 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <label for="noteInput" class="text-sm font-semibold text-slate-700 block">備註（選填）</label>
+          <input
+            id="noteInput"
+            type="text"
+            placeholder="有異常或調整時可在此補充..."
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+          />
+          <div id="quickNoteChips" class="flex flex-wrap gap-1.5 pt-0.5">
+            <button type="button" data-note="複測合格" class="quick-note px-2.5 py-1 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium transition">+ 複測合格</button>
+            <button type="button" data-note="補水調整" class="quick-note px-2.5 py-1 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium transition">+ 補水調整</button>
+            <button type="button" data-note="補料調整" class="quick-note px-2.5 py-1 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium transition">+ 補料調整</button>
+            <button type="button" data-note="再加熱收汁" class="quick-note px-2.5 py-1 text-xs rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-medium transition">+ 再加熱收汁</button>
+          </div>
+        </div>
+
+        <!-- 送出按鈕 -->
+        <button
+          id="submitBtn"
+          type="button"
+          class="w-full py-4 rounded-2xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-bold text-base shadow-md shadow-teal-700/20 transition flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span id="submitBtnText">送出並寫入試算表</span>
+        </button>
+
+        <!-- 當天鍋數進度總覽 + 鍋數／製造量雙模式更新 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 class="text-sm font-bold text-slate-800">當天鍋數進度</h2>
+              <p id="dailyPotSubtitle" class="text-[11px] text-slate-500 truncate">顯示各品項 已測 / 當天目標鍋數</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                id="syncPotNowBtn"
+                type="button"
+                class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition"
+              >
+                立即同步
+              </button>
+              <button
+                id="togglePotToolsBtn"
+                type="button"
+                class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+              >
+                更新當天鍋數
+              </button>
+            </div>
+          </div>
+
+          <div id="potToolsPanel" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-bold text-teal-900">批次修改排程（寫回 J 欄、保留公式）</span>
+              <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5">
+                <button id="potModePotsBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white text-teal-800 shadow-xs">按鍋數</button>
+                <button id="potModeQtyBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600">按製造量</button>
+              </div>
+            </div>
+            <div id="quickPotEditGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+            <button
+              id="saveQuickPotsBtn"
+              type="button"
+              class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold transition"
+            >
+              儲存並寫回試算表
+            </button>
+          </div>
+
+          <div id="dailyPotSummaryGrid" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 最近 3 筆速覽 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-700">最近送出紀錄</h2>
+            <button id="goHistoryBtn" type="button" class="text-xs font-semibold text-teal-700 hover:underline">查看全部與匯出</button>
+          </div>
+          <div id="recentList" class="space-y-2 text-sm"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 分頁 2：紀錄與匯出 ==================== -->
+      <section id="panelHistory" class="hidden space-y-4">
+        <!-- 篩選與匯出控制列 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div>
+              <label for="filterDate" class="text-xs font-semibold text-slate-500 block mb-1">日期查詢（自動抓雲端）</label>
+              <input id="filterDate" type="date" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label for="filterProduct" class="text-xs font-semibold text-slate-500 block mb-1">品項篩選</label>
+              <select id="filterProduct" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl">
+                <option value="">全部品項</option>
+              </select>
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <label for="sortOrder" class="text-xs font-semibold text-slate-500 block mb-1">排序方式（同步套用匯出）</label>
+              <select id="sortOrder" class="w-full px-3 py-2 text-sm font-semibold bg-teal-50/70 text-teal-900 border border-teal-300 rounded-xl">
+                <option value="product">同品項排一起 (鍋號 1→N)</option>
+                <option value="time">依填寫時間順序</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="filterTodayBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">今天</button>
+            <button id="filterYesterdayBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">昨天</button>
+            <button id="filter7DaysBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">近 7 天</button>
+            <button id="filter30DaysBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">近 30 天</button>
+            <button id="filterOutOfSpecBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-amber-50 text-slate-600">只看超標</button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+            <span id="historyCloudStatus" class="text-xs text-slate-500">顯示雲端最新資料</span>
+            <div class="flex items-center gap-2">
+              <button id="copyExcelBtn" type="button" class="px-3 py-2 text-xs font-bold rounded-xl bg-teal-700 hover:bg-teal-800 text-white transition">複製 品名/糖/鹽 (貼 C~E)</button>
+              <button id="exportCsvBtn" type="button" class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-800 hover:bg-slate-900 text-white transition">下載 CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 鍋數統計 -->
+        <div id="summaryBar" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-semibold text-slate-500">各品項鍋數統計</div>
+            <div id="outOfSpecSummaryBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700"></div>
+          </div>
+          <div id="summaryChips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 明細表格 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div id="historyLoadingBar" class="hidden px-4 py-2 bg-teal-50 text-teal-800 text-xs font-semibold border-b border-teal-100">
+            正在從試算表載入雲端紀錄...
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th class="px-2.5 py-2.5 font-semibold">日期</th>
+                  <th class="px-2 py-2.5 font-semibold text-teal-700">有效日期</th>
+                  <th class="px-2.5 py-2.5 font-semibold">品項</th>
+                  <th class="px-2 py-2.5 font-semibold text-right">糖度</th>
+                  <th class="px-2 py-2.5 font-semibold text-right">鹽度</th>
+                  <th class="px-2 py-2.5 font-semibold text-right">鍋號</th>
+                  <th class="px-2 py-2.5 font-semibold">備註</th>
+                  <th class="px-2.5 py-2.5 font-semibold text-center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div id="historyEmptyState" class="hidden p-8 text-center text-sm text-slate-400">
+            目前沒有符合條件的紀錄
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 分頁 3：規格與維護 ==================== -->
+      <section id="panelSpecs" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">各品項糖鹽度標準（與試算表雙向同步）</h2>
+              <p class="text-xs text-slate-500 mt-0.5">直接讀取試算表「品項標準」A~F 欄與右側製造量；儲存後同步寫回試算表，所有裝置共用最新 SOP。</p>
+            </div>
+            <button id="reloadSpecsBtn" type="button" class="shrink-0 px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">重新載入</button>
+          </div>
+
+          <div id="specsEditorList" class="space-y-2.5"></div>
+
+          <button id="saveSpecsBtn" type="button" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm transition">
+            儲存參考規格與當天鍋數（同步寫回試算表）
+          </button>
+        </div>
+
+        <!-- 系統維護：清理一年以前試算表舊紀錄 & 暗號鎖定 -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800">試算表維護與效能清理</h2>
+            <p class="text-xs text-slate-500 mt-0.5">定期清理超過一年的歷史列（「表單回應 3」、「糖鹽度記錄」、「鍋數記錄」），避免資料過多造成試算表變慢；清理前會先預覽各分頁筆數並可下載備份 CSV。</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button
+              id="openCleanupBtn"
+              type="button"
+              class="flex-1 min-w-[180px] py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition"
+            >
+              檢查並清理一年以前舊紀錄
+            </button>
+            <button
+              id="lockAppBtn"
+              type="button"
+              class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition"
+            >
+              鎖定 / 更換暗號
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast 通知 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition"></div>
+
+  <!-- 超標數值送出二次確認視窗 -->
+  <div id="specAlertModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center gap-2 text-amber-700">
+        <span class="text-lg font-bold">數值超出標準提醒</span>
+      </div>
+      <p id="specAlertMsg" class="text-xs text-slate-700 leading-relaxed whitespace-pre-line"></p>
+      <div class="flex gap-2">
+        <button id="specAlertBackBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">返回檢查</button>
+        <button id="specAlertProceedBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm">確認仍要送出</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 單筆紀錄編輯視窗 -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-3.5">
+      <h3 class="text-base font-bold text-slate-900">編輯紀錄（同步更新試算表）</h3>
+      <div class="grid grid-cols-2 gap-2.5 text-xs">
+        <div>
+          <label for="editDate" class="font-semibold text-slate-600 block mb-1">日期</label>
+          <input id="editDate" type="date" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
+        </div>
+        <div>
+          <label for="editProduct" class="font-semibold text-slate-600 block mb-1">品項</label>
+          <select id="editProduct" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"></select>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="editBrix" class="font-semibold text-slate-600">糖度</label>
+            <span id="editBrixBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500"></span>
+          </div>
+          <input id="editBrix" type="number" inputmode="decimal" step="0.5" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-center" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="editSalt" class="font-semibold text-slate-600">鹽度</label>
+            <span id="editSaltBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500"></span>
+          </div>
+          <input id="editSalt" type="number" inputmode="decimal" step="0.5" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-center" />
+        </div>
+        <div>
+          <label for="editPot" class="font-semibold text-slate-600 block mb-1">鍋號</label>
+          <input id="editPot" type="number" inputmode="numeric" min="1" step="1" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-center" />
+        </div>
+        <div>
+          <label for="editNote" class="font-semibold text-slate-600 block mb-1">備註</label>
+          <input id="editNote" type="text" placeholder="選填" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
+        </div>
+      </div>
+      <div class="flex gap-2 pt-1">
+        <button id="editCancelBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">取消</button>
+        <button id="editSaveBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm">儲存修改</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 刪除確認視窗 -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-xl space-y-4">
+      <h3 class="text-base font-bold text-slate-900">確認刪除此筆紀錄？</h3>
+      <p id="confirmModalMsg" class="text-xs text-slate-600 leading-relaxed">確認後將同時從本機清單與 Google 試算表刪除（手機與平板同步更新）。</p>
+      <div class="flex gap-2">
+        <button id="confirmCancelBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">取消</button>
+        <button id="confirmOkBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm">確認刪除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 清理一年以前舊資料預覽與確認視窗 -->
+  <div id="cleanupModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-3.5">
+      <h3 class="text-base font-bold text-slate-900">清理一年以前試算表舊紀錄</h3>
+      <div id="cleanupBody" class="text-xs text-slate-600 space-y-2">
+        正在掃描試算表各分頁...
+      </div>
+      <div id="cleanupActionRow" class="hidden space-y-2 pt-1">
+        <button
+          id="cleanupBackupBtn"
+          type="button"
+          class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-semibold text-xs transition"
+        >
+          先下載舊資料備份 CSV（建議）
+        </button>
+        <div class="flex gap-2">
+          <button id="cleanupCancelBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">關閉</button>
+          <button id="cleanupConfirmBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm">確認永久清理</button>
+        </div>
+      </div>
+      <div id="cleanupCloseOnlyRow" class="hidden pt-1">
+        <button id="cleanupCloseOnlyBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">關閉</button>
+      </div>
+    </div>
+  </div>
 
   <script>
-    const GAS_URL = 'https://script.google.com/macros/s/AKfycbxwfjYsPiGrUWchj_nTck9pxTatG06GfTvbJjvX3DHO8VBg3UWvaqONBKT0R5hCnXESTg/exec';
-    const STORAGE_KEY = 'factory_group_secret_key';
-    const lockScreen = document.getElementById('lock-screen');
-    const appFrame = document.getElementById('app-frame');
-    const errMsg = document.getElementById('err-msg');
-    const keyInput = document.getElementById('key-input');
+    (function () {
+      "use strict";
 
-    function loadApp(key) {
-      lockScreen.style.display = 'none';
-      appFrame.style.display = 'block';
-      appFrame.src = GAS_URL + '?key=' + encodeURIComponent(key);
-    }
+      // 公司帳號新版 Apps Script 純 JSON API（僅含 Code.gs）
+      const GAS_URL = "https://script.google.com/macros/s/AKfycbwyw8UVKF9JLm5WlHzr_iW_eA8Z_KHx66iEQ2zTFH_jiTtmll-C9OAHS_BomXlPTRQNBg/exec";
+      const AUTH_STORAGE_KEY = "factory_group_secret_key";
 
-    function resetAuth(skipConfirm) {
-      if (!skipConfirm && !confirm('要清除記憶並重新輸入暗號嗎？')) return;
-      localStorage.removeItem(STORAGE_KEY);
-      appFrame.src = 'about:blank';
-      appFrame.style.display = 'none';
-      lockScreen.style.display = 'flex';
-      keyInput.value = '';
-      errMsg.textContent = '';
-      setTimeout(() => keyInput.focus(), 50);
-    }
+      const FALLBACK_PRODUCTS = [
+        "肉燥", "柴魚醬", "豆皮醬", "素肉燥", "特調醬",
+        "滷味醬", "干貝醬", "藥膳汁", "肉排滷汁", "濃縮滷汁",
+        "茶香醬", "筍干", "酸菜", "冬菜醬汁", "電商肉燥"
+      ];
 
-    function unlock() {
-      const key = keyInput.value.trim();
-      if (!key) return;
-      errMsg.textContent = '';
-      localStorage.setItem(STORAGE_KEY, key);
-      loadApp(key);
-    }
+      const FALLBACK_SPECS = {
+        "肉燥": { bMin: 15, bMax: 18, sMin: 13, sMax: 15, targetPot: 14, unitPerPot: 30, manufactureQty: 420 },
+        "柴魚醬": { bMin: 14.5, bMax: 16.5, sMin: 13, sMax: 15, targetPot: 1, unitPerPot: 1, manufactureQty: 1 },
+        "豆皮醬": { bMin: 21.5, bMax: 23, sMin: 18.5, sMax: 20, targetPot: 0, unitPerPot: 2, manufactureQty: 0 },
+        "素肉燥": { bMin: 12.5, bMax: 15, sMin: 11, sMax: 13, targetPot: 2, unitPerPot: 3, manufactureQty: 6 },
+        "特調醬": { bMin: 22, bMax: 23.5, sMin: 19, sMax: 21, targetPot: 3, unitPerPot: 1, manufactureQty: 3 },
+        "滷味醬": { bMin: 21, bMax: 22.5, sMin: 18, sMax: 20, targetPot: 3, unitPerPot: 2, manufactureQty: 6 },
+        "干貝醬": { bMin: 28, bMax: 30.5, sMin: 25, sMax: 27, targetPot: 0, unitPerPot: 1, manufactureQty: 0 },
+        "藥膳汁": { bMin: 8, bMax: 10, sMin: 7, sMax: 8.5, targetPot: 1, unitPerPot: 2, manufactureQty: 2 },
+        "肉排滷汁": { bMin: 6, bMax: 7, sMin: 5, sMax: 6, targetPot: 2, unitPerPot: 1, manufactureQty: 2 },
+        "濃縮滷汁": { bMin: 9, bMax: 10.5, sMin: 7.5, sMax: 9, targetPot: 6, unitPerPot: 1, manufactureQty: 6 },
+        "茶香醬": { bMin: 13, bMax: 15, sMin: 11, sMax: 13.5, targetPot: 2, unitPerPot: 30, manufactureQty: 60 },
+        "筍干": { bMin: 6, bMax: 9, sMin: 5, sMax: 7.5, targetPot: 1, unitPerPot: 4, manufactureQty: 4 },
+        "酸菜": { bMin: 8.5, bMax: 13, sMin: 7, sMax: 11.5, targetPot: 6, unitPerPot: 1, manufactureQty: 6 },
+        "冬菜醬汁": { bMin: 24, bMax: 25.5, sMin: 21, sMax: 23, targetPot: 1, unitPerPot: 2, manufactureQty: 2 },
+        "電商肉燥": { bMin: 15, bMax: 18, sMin: 13, sMax: 15, targetPot: 0, unitPerPot: 30, manufactureQty: 0 }
+      };
 
-    keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+      const RETENTION_DAYS = 60;
+      const AUTO_SYNC_INTERVAL_MS = 30000;
 
-    // 若暗號錯誤，GAS 會自動通知外殼清除並回到輸入畫面
-    window.addEventListener('message', (event) => {
-      if (event.data === 'AUTH_FAILED') {
-        resetAuth(true);
-        errMsg.textContent = '暗號錯誤，請重新輸入！';
+      const STORAGE_KEYS = {
+        records: "qc_brix_salt_records_v1",
+        specs: "qc_brix_salt_specs_v3",
+        products: "qc_brix_salt_products_v3",
+        lastVals: "qc_brix_salt_last_vals_v3",
+        prefs: "qc_brix_salt_prefs_v3"
+      };
+
+      let isCloudSyncInFlight = false;
+      let lastCloudSyncAt = 0;
+      let historyRequestSeq = 0;
+      let didInitialAutoFill = false;
+      let userEditedInputs = false;
+      let appInitialized = false;
+      let autoSyncTimer = null;
+
+      function escHtml(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
       }
-    });
 
-    if (new URLSearchParams(location.search).get('reset') === '1') {
-      localStorage.removeItem(STORAGE_KEY);
-      history.replaceState(null, '', location.pathname);
-    }
+      function safeGet(key, fallback) {
+        try {
+          const raw = window.localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (err) {
+          return fallback;
+        }
+      }
 
-    const savedKey = localStorage.getItem(STORAGE_KEY);
-    if (savedKey) loadApp(savedKey);
+      function safeSet(key, val) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(val));
+        } catch (err) {}
+      }
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js');
-    }
+      function getAuthKey() {
+        try {
+          return String(window.localStorage.getItem(AUTH_STORAGE_KEY) || "").trim();
+        } catch (err) {
+          return "";
+        }
+      }
+
+      function setAuthKey(k) {
+        try {
+          if (k) window.localStorage.setItem(AUTH_STORAGE_KEY, k);
+          else window.localStorage.removeItem(AUTH_STORAGE_KEY);
+        } catch (err) {}
+      }
+
+      function formatLocalISO(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+      }
+
+      function getTodayISO() {
+        return formatLocalISO(new Date());
+      }
+
+      function getOffsetDateISO(offsetDays) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        return formatLocalISO(d);
+      }
+
+      function formatDisplayDate(iso) {
+        if (!iso) return "";
+        const parts = String(iso).split("-");
+        if (parts.length !== 3) return iso;
+        return `${parts[0]}/${Number(parts[1])}/${Number(parts[2])}`;
+      }
+
+      function formatShortDate(iso) {
+        if (!iso) return "";
+        const parts = String(iso).split("-");
+        if (parts.length !== 3) return iso;
+        return `${Number(parts[1])}/${Number(parts[2])}`;
+      }
+
+      function calcExpiryISO(iso) {
+        if (!iso) return "";
+        const parts = String(iso).split("-");
+        if (parts.length !== 3) return "";
+        const y = Number(parts[0]);
+        const m = Number(parts[1]);
+        const d = Number(parts[2]);
+        if (!y || !m || !d) return "";
+        const targetZeroMonth = (m - 1) + 6;
+        const targetYear = y + Math.floor(targetZeroMonth / 12);
+        const targetMonth = targetZeroMonth % 12;
+        const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+        const clampedDay = Math.min(d, lastDay);
+        const exp = new Date(targetYear, targetMonth, clampedDay - 1);
+        return formatLocalISO(exp);
+      }
+
+      function formatExpiryDate(iso) {
+        const expIso = calcExpiryISO(iso);
+        return expIso ? expIso.replace(/-/g, "/") : "";
+      }
+
+      function pruneOldRecords(list) {
+        if (!Array.isArray(list)) return [];
+        const cutoffISO = getOffsetDateISO(-RETENTION_DAYS);
+        return list.filter(r => r && typeof r.date === "string" && r.date >= cutoffISO);
+      }
+
+      const savedPrefs = safeGet(STORAGE_KEYS.prefs, {});
+
+      const state = {
+        activeTab: "input",
+        products: (() => {
+          const cached = safeGet(STORAGE_KEYS.products, null);
+          return Array.isArray(cached) && cached.length ? cached : [...FALLBACK_PRODUCTS];
+        })(),
+        selectedProduct: "",
+        records: pruneOldRecords(safeGet(STORAGE_KEYS.records, [])),
+        historyRecords: [],
+        historyMode: "date",
+        historyDays: 0,
+        historyLoadedKey: "",
+        historyOnlyOutOfSpec: false,
+        specs: Object.assign({}, FALLBACK_SPECS, safeGet(STORAGE_KEYS.specs, {})),
+        lastValuesByProduct: safeGet(STORAGE_KEYS.lastVals, {}),
+        remoteDoneCounts: {},
+        remoteLoggedPots: {},
+        remoteSyncedDate: "",
+        activeOnly: Boolean(savedPrefs.activeOnly),
+        unfinishedOnly: Boolean(savedPrefs.unfinishedOnly),
+        potEditMode: "pots",
+        pendingDeleteRec: null,
+        editingRec: null,
+        cleanupPreview: null,
+        isSubmitting: false
+      };
+      state.selectedProduct = state.products[0] || "肉燥";
+
+      const el = {
+        lockScreen: document.getElementById("lockScreen"),
+        keyInput: document.getElementById("keyInput"),
+        unlockBtn: document.getElementById("unlockBtn"),
+        lockErrMsg: document.getElementById("lockErrMsg"),
+        appRoot: document.getElementById("appRoot"),
+        headerSyncBtn: document.getElementById("headerSyncBtn"),
+        headerSyncDot: document.getElementById("headerSyncDot"),
+        headerSyncText: document.getElementById("headerSyncText"),
+        tabInputBtn: document.getElementById("tabInputBtn"),
+        tabHistoryBtn: document.getElementById("tabHistoryBtn"),
+        tabSpecsBtn: document.getElementById("tabSpecsBtn"),
+        todayCountBadge: document.getElementById("todayCountBadge"),
+        panelInput: document.getElementById("panelInput"),
+        panelHistory: document.getElementById("panelHistory"),
+        panelSpecs: document.getElementById("panelSpecs"),
+        recordDate: document.getElementById("recordDate"),
+        setTodayBtn: document.getElementById("setTodayBtn"),
+        setTomorrowBtn: document.getElementById("setTomorrowBtn"),
+        overallProgressText: document.getElementById("overallProgressText"),
+        overallProgressMeta: document.getElementById("overallProgressMeta"),
+        overallProgressBar: document.getElementById("overallProgressBar"),
+        productGrid: document.getElementById("productGrid"),
+        allDoneBanner: document.getElementById("allDoneBanner"),
+        selectedProductInfo: document.getElementById("selectedProductInfo"),
+        toggleActiveOnlyBtn: document.getElementById("toggleActiveOnlyBtn"),
+        toggleUnfinishedOnlyBtn: document.getElementById("toggleUnfinishedOnlyBtn"),
+        specBarTitle: document.getElementById("specBarTitle"),
+        specBarDetail: document.getElementById("specBarDetail"),
+        autoFillNote: document.getElementById("autoFillNote"),
+        fillLastBtn: document.getElementById("fillLastBtn"),
+        clearInputBtn: document.getElementById("clearInputBtn"),
+        brixInput: document.getElementById("brixInput"),
+        saltInput: document.getElementById("saltInput"),
+        potInput: document.getElementById("potInput"),
+        noteInput: document.getElementById("noteInput"),
+        brixBadge: document.getElementById("brixBadge"),
+        saltBadge: document.getElementById("saltBadge"),
+        brixQuickChips: document.getElementById("brixQuickChips"),
+        saltQuickChips: document.getElementById("saltQuickChips"),
+        potHint: document.getElementById("potHint"),
+        dupPotWarning: document.getElementById("dupPotWarning"),
+        brixMinusBtn: document.getElementById("brixMinusBtn"),
+        brixPlusBtn: document.getElementById("brixPlusBtn"),
+        saltMinusBtn: document.getElementById("saltMinusBtn"),
+        saltPlusBtn: document.getElementById("saltPlusBtn"),
+        potMinusBtn: document.getElementById("potMinusBtn"),
+        potPlusBtn: document.getElementById("potPlusBtn"),
+        quickNoteChips: document.getElementById("quickNoteChips"),
+        submitBtn: document.getElementById("submitBtn"),
+        submitBtnText: document.getElementById("submitBtnText"),
+        dailyPotSubtitle: document.getElementById("dailyPotSubtitle"),
+        syncPotNowBtn: document.getElementById("syncPotNowBtn"),
+        togglePotToolsBtn: document.getElementById("togglePotToolsBtn"),
+        potToolsPanel: document.getElementById("potToolsPanel"),
+        potModePotsBtn: document.getElementById("potModePotsBtn"),
+        potModeQtyBtn: document.getElementById("potModeQtyBtn"),
+        quickPotEditGrid: document.getElementById("quickPotEditGrid"),
+        saveQuickPotsBtn: document.getElementById("saveQuickPotsBtn"),
+        dailyPotSummaryGrid: document.getElementById("dailyPotSummaryGrid"),
+        recentList: document.getElementById("recentList"),
+        goHistoryBtn: document.getElementById("goHistoryBtn"),
+        filterDate: document.getElementById("filterDate"),
+        filterProduct: document.getElementById("filterProduct"),
+        sortOrder: document.getElementById("sortOrder"),
+        filterTodayBtn: document.getElementById("filterTodayBtn"),
+        filterYesterdayBtn: document.getElementById("filterYesterdayBtn"),
+        filter7DaysBtn: document.getElementById("filter7DaysBtn"),
+        filter30DaysBtn: document.getElementById("filter30DaysBtn"),
+        filterOutOfSpecBtn: document.getElementById("filterOutOfSpecBtn"),
+        historyCloudStatus: document.getElementById("historyCloudStatus"),
+        historyLoadingBar: document.getElementById("historyLoadingBar"),
+        copyExcelBtn: document.getElementById("copyExcelBtn"),
+        exportCsvBtn: document.getElementById("exportCsvBtn"),
+        summaryChips: document.getElementById("summaryChips"),
+        outOfSpecSummaryBadge: document.getElementById("outOfSpecSummaryBadge"),
+        historyTableBody: document.getElementById("historyTableBody"),
+        historyEmptyState: document.getElementById("historyEmptyState"),
+        specsEditorList: document.getElementById("specsEditorList"),
+        reloadSpecsBtn: document.getElementById("reloadSpecsBtn"),
+        saveSpecsBtn: document.getElementById("saveSpecsBtn"),
+        openCleanupBtn: document.getElementById("openCleanupBtn"),
+        lockAppBtn: document.getElementById("lockAppBtn"),
+        toast: document.getElementById("toast"),
+        specAlertModal: document.getElementById("specAlertModal"),
+        specAlertMsg: document.getElementById("specAlertMsg"),
+        specAlertBackBtn: document.getElementById("specAlertBackBtn"),
+        specAlertProceedBtn: document.getElementById("specAlertProceedBtn"),
+        editModal: document.getElementById("editModal"),
+        editDate: document.getElementById("editDate"),
+        editProduct: document.getElementById("editProduct"),
+        editBrix: document.getElementById("editBrix"),
+        editSalt: document.getElementById("editSalt"),
+        editBrixBadge: document.getElementById("editBrixBadge"),
+        editSaltBadge: document.getElementById("editSaltBadge"),
+        editPot: document.getElementById("editPot"),
+        editNote: document.getElementById("editNote"),
+        editCancelBtn: document.getElementById("editCancelBtn"),
+        editSaveBtn: document.getElementById("editSaveBtn"),
+        confirmModal: document.getElementById("confirmModal"),
+        confirmModalMsg: document.getElementById("confirmModalMsg"),
+        confirmCancelBtn: document.getElementById("confirmCancelBtn"),
+        confirmOkBtn: document.getElementById("confirmOkBtn"),
+        cleanupModal: document.getElementById("cleanupModal"),
+        cleanupBody: document.getElementById("cleanupBody"),
+        cleanupActionRow: document.getElementById("cleanupActionRow"),
+        cleanupBackupBtn: document.getElementById("cleanupBackupBtn"),
+        cleanupCancelBtn: document.getElementById("cleanupCancelBtn"),
+        cleanupConfirmBtn: document.getElementById("cleanupConfirmBtn"),
+        cleanupCloseOnlyRow: document.getElementById("cleanupCloseOnlyRow"),
+        cleanupCloseOnlyBtn: document.getElementById("cleanupCloseOnlyBtn")
+      };
+
+      let toastTimer = null;
+      function showToast(msg, type) {
+        if (toastTimer) clearTimeout(toastTimer);
+        el.toast.textContent = msg;
+        el.toast.className =
+          "fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition " +
+          (type === "error" ? "bg-rose-600" : type === "warn" ? "bg-amber-600" : "bg-teal-700");
+        el.toast.classList.remove("hidden");
+        toastTimer = setTimeout(() => el.toast.classList.add("hidden"), 3000);
+      }
+
+      function showLockScreen(errText) {
+        if (autoSyncTimer) {
+          clearInterval(autoSyncTimer);
+          autoSyncTimer = null;
+        }
+        setAuthKey("");
+        el.appRoot.classList.add("hidden");
+        el.lockScreen.classList.remove("hidden");
+        el.keyInput.value = "";
+        el.lockErrMsg.textContent = errText || "";
+        setTimeout(() => el.keyInput.focus(), 60);
+      }
+
+      /* ==================== GAS JSON API 通訊層 ==================== */
+      async function parseApiResponse(res) {
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (err) {
+          throw new Error("後端回傳非 JSON 格式，請確認已部署新版 Code.gs 並更新 GAS_URL");
+        }
+        if (data && data.code === "AUTH_FAILED") {
+          showLockScreen("暗號錯誤或已失效，請重新輸入！");
+          throw new Error("AUTH_FAILED");
+        }
+        return data;
+      }
+
+      async function apiGet(action, params, overrideKey) {
+        const key = overrideKey !== undefined ? overrideKey : getAuthKey();
+        const qs = new URLSearchParams(Object.assign({}, params || {}, {
+          action: action,
+          key: key,
+          t: String(Date.now())
+        }));
+        const sep = GAS_URL.includes("?") ? "&" : "?";
+        const res = await fetch(`${GAS_URL}${sep}${qs.toString()}`, {
+          method: "GET",
+          redirect: "follow"
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return parseApiResponse(res);
+      }
+
+      async function apiPost(action, payload) {
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            key: getAuthKey(),
+            action: action,
+            payload: payload || {}
+          })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return parseApiResponse(res);
+      }
+
+      function setHeaderSyncStatus(status, text) {
+        el.headerSyncText.textContent = text;
+        if (status === "syncing") {
+          el.headerSyncBtn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-amber-50 border-amber-300 text-amber-800 transition cursor-pointer";
+          el.headerSyncDot.className = "w-2 h-2 rounded-full bg-amber-500 animate-pulse";
+        } else if (status === "error") {
+          el.headerSyncBtn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-rose-50 border-rose-300 text-rose-800 transition cursor-pointer";
+          el.headerSyncDot.className = "w-2 h-2 rounded-full bg-rose-500";
+        } else {
+          el.headerSyncBtn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100 active:scale-95 transition cursor-pointer";
+          el.headerSyncDot.className = "w-2 h-2 rounded-full bg-emerald-500";
+        }
+      }
+
+      function savePrefs() {
+        safeSet(STORAGE_KEYS.prefs, {
+          activeOnly: state.activeOnly,
+          unfinishedOnly: state.unfinishedOnly
+        });
+      }
+
+      function syncProductSelects() {
+        const prevFilter = el.filterProduct.value;
+        el.filterProduct.innerHTML = '<option value="">全部品項</option>' +
+          state.products.map(p => `<option value="${escHtml(p)}">${escHtml(p)}</option>`).join("");
+        if (state.products.includes(prevFilter)) el.filterProduct.value = prevFilter;
+
+        el.editProduct.innerHTML = state.products
+          .map(p => `<option value="${escHtml(p)}">${escHtml(p)}</option>`)
+          .join("");
+      }
+
+      function getDoneCountFor(product, dateISO) {
+        const localCount = state.records.filter(r => r.product === product && r.date === dateISO).length;
+        if (state.remoteSyncedDate === dateISO) {
+          return Number(state.remoteDoneCounts[product] || 0);
+        }
+        return localCount;
+      }
+
+      function getLoggedPotSetFor(product, dateISO) {
+        const pots = new Set();
+        state.records
+          .filter(r => r.product === product && r.date === dateISO)
+          .forEach(r => {
+            const n = Number(r.pot);
+            if (!Number.isNaN(n) && n > 0) pots.add(n);
+          });
+        if (state.remoteSyncedDate === dateISO && Array.isArray(state.remoteLoggedPots[product])) {
+          state.remoteLoggedPots[product].forEach(n => {
+            const num = Number(n);
+            if (!Number.isNaN(num) && num > 0) pots.add(num);
+          });
+        }
+        return pots;
+      }
+
+      function getNextPotFor(product, dateISO) {
+        const pots = getLoggedPotSetFor(product, dateISO);
+        let maxPot = 0;
+        pots.forEach(n => { if (n > maxPot) maxPot = n; });
+        const done = getDoneCountFor(product, dateISO);
+        return Math.max(maxPot, done) + 1;
+      }
+
+      function getLastRecordFor(product) {
+        const localRec = state.records.find(r => r.product === product && r.brix !== "" && r.salt !== "") || null;
+        const cloudLast = state.lastValuesByProduct && state.lastValuesByProduct[product]
+          ? state.lastValuesByProduct[product]
+          : null;
+
+        if (localRec && cloudLast) {
+          if (String(localRec.date || "") > String(cloudLast.date || "")) return localRec;
+          if (String(cloudLast.date || "") > String(localRec.date || "")) return cloudLast;
+          return localRec;
+        }
+        return localRec || cloudLast || null;
+      }
+
+      function checkRange(valStr, minVal, maxVal) {
+        if (valStr === "" || valStr === null || valStr === undefined) {
+          return { status: "empty", label: "待輸入", cls: "bg-slate-100 text-slate-500" };
+        }
+        const num = Number(valStr);
+        if (Number.isNaN(num)) {
+          return { status: "invalid", label: "格式錯誤", cls: "bg-rose-100 text-rose-700" };
+        }
+        const hasMin = minVal !== "" && minVal !== null && minVal !== undefined && !Number.isNaN(Number(minVal));
+        const hasMax = maxVal !== "" && maxVal !== null && maxVal !== undefined && !Number.isNaN(Number(maxVal));
+        if (!hasMin && !hasMax) {
+          return { status: "nospec", label: "未設區間", cls: "bg-slate-100 text-slate-600" };
+        }
+        if (hasMin && num < Number(minVal)) {
+          return { status: "low", label: `偏低 (<${minVal})`, cls: "bg-amber-100 text-amber-800" };
+        }
+        if (hasMax && num > Number(maxVal)) {
+          return { status: "high", label: `偏高 (>${maxVal})`, cls: "bg-rose-100 text-rose-700" };
+        }
+        return { status: "ok", label: "符合區間", cls: "bg-emerald-100 text-emerald-800" };
+      }
+
+      function isRecordOutOfSpec(rec) {
+        const spec = state.specs[rec.product] || {};
+        const b = checkRange(rec.brix, spec.bMin, spec.bMax).status;
+        const s = checkRange(rec.salt, spec.sMin, spec.sMax).status;
+        return b === "low" || b === "high" || s === "low" || s === "high";
+      }
+
+      function formatValueCellHtml(val, minVal, maxVal) {
+        const res = checkRange(val, minVal, maxVal);
+        const safe = escHtml(val);
+        if (res.status === "low") {
+          return `<span class="inline-block px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold" title="${escHtml(res.label)}">${safe}</span>`;
+        }
+        if (res.status === "high") {
+          return `<span class="inline-block px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold" title="${escHtml(res.label)}">${safe}</span>`;
+        }
+        return `<span class="font-semibold text-slate-800">${safe}</span>`;
+      }
+
+      function buildQuickSteps(minVal, maxVal) {
+        const min = Number(minVal);
+        const max = Number(maxVal);
+        if (minVal === "" || maxVal === "" || Number.isNaN(min) || Number.isNaN(max) || max < min) {
+          return [];
+        }
+        const span = max - min;
+        const step = span > 7 ? 1 : 0.5;
+        const list = [];
+        for (let v = min; v <= max + 1e-6 && list.length < 16; v += step) {
+          list.push(Math.round(v * 10) / 10);
+        }
+        if (list.length && Math.abs(list[list.length - 1] - max) > 1e-6 && list.length < 16) {
+          list.push(Math.round(max * 10) / 10);
+        }
+        return list;
+      }
+
+      function renderQuickValueChips() {
+        const spec = state.specs[state.selectedProduct] || {};
+        const curBrix = el.brixInput.value.trim();
+        const curSalt = el.saltInput.value.trim();
+
+        const bSteps = buildQuickSteps(spec.bMin, spec.bMax);
+        el.brixQuickChips.innerHTML = bSteps.map(v => {
+          const active = curBrix !== "" && Math.abs(Number(curBrix) - v) < 1e-6;
+          return `<button type="button" data-quick-brix="${v}" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition active:scale-95 ${
+            active
+              ? "bg-teal-700 text-white border-teal-700 shadow-xs"
+              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-teal-50 hover:border-teal-300"
+          }">${v}</button>`;
+        }).join("");
+
+        const sSteps = buildQuickSteps(spec.sMin, spec.sMax);
+        el.saltQuickChips.innerHTML = sSteps.map(v => {
+          const active = curSalt !== "" && Math.abs(Number(curSalt) - v) < 1e-6;
+          return `<button type="button" data-quick-salt="${v}" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition active:scale-95 ${
+            active
+              ? "bg-teal-700 text-white border-teal-700 shadow-xs"
+              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-teal-50 hover:border-teal-300"
+          }">${v}</button>`;
+        }).join("");
+      }
+
+      function updateSpecBadges() {
+        const spec = state.specs[state.selectedProduct] || {};
+        const bRes = checkRange(el.brixInput.value.trim(), spec.bMin, spec.bMax);
+        const sRes = checkRange(el.saltInput.value.trim(), spec.sMin, spec.sMax);
+        el.brixBadge.textContent = bRes.label;
+        el.brixBadge.className = "text-xs font-semibold px-2 py-0.5 rounded-full " + bRes.cls;
+        el.saltBadge.textContent = sRes.label;
+        el.saltBadge.className = "text-xs font-semibold px-2 py-0.5 rounded-full " + sRes.cls;
+
+        const hasInput = Boolean(el.brixInput.value.trim() || el.saltInput.value.trim());
+        el.clearInputBtn.classList.toggle("hidden", !hasInput);
+        renderQuickValueChips();
+      }
+
+      function updateDuplicatePotWarning() {
+        const dateISO = el.recordDate.value || getTodayISO();
+        const potNum = Number(el.potInput.value.trim());
+        const pots = getLoggedPotSetFor(state.selectedProduct, dateISO);
+        const isDup = !Number.isNaN(potNum) && potNum > 0 && pots.has(potNum);
+        el.dupPotWarning.classList.toggle("hidden", !isDup);
+        if (isDup) {
+          el.dupPotWarning.textContent = `提醒：「${state.selectedProduct}」在 ${formatDisplayDate(dateISO)} 已記錄過第 ${potNum} 鍋（若為複測仍可照常送出）。`;
+        }
+      }
+
+      function renderOverallProgress() {
+        const dateISO = el.recordDate.value || getTodayISO();
+        let totalTarget = 0;
+        let totalDone = 0;
+        let scheduledCount = 0;
+        let finishedCount = 0;
+
+        state.products.forEach(name => {
+          const target = Number((state.specs[name] && state.specs[name].targetPot) || 0);
+          const done = getDoneCountFor(name, dateISO);
+          if (target > 0) {
+            totalTarget += target;
+            totalDone += Math.min(done, target);
+            scheduledCount += 1;
+            if (done >= target) finishedCount += 1;
+          }
+        });
+
+        const rawDoneAll = state.products.reduce((sum, n) => sum + getDoneCountFor(n, dateISO), 0);
+        const pct = totalTarget > 0 ? Math.min(100, Math.round((totalDone / totalTarget) * 100)) : 0;
+
+        el.overallProgressText.textContent =
+          totalTarget > 0
+            ? `${formatShortDate(dateISO)} 總進度 ${rawDoneAll} / ${totalTarget} 鍋`
+            : `${formatShortDate(dateISO)} 已測 ${rawDoneAll} 鍋（未設目標鍋數）`;
+        el.overallProgressMeta.textContent =
+          totalTarget > 0 ? `完成 ${finishedCount}/${scheduledCount} 項 · ${pct}%` : "";
+        el.overallProgressBar.style.width = `${pct}%`;
+        el.overallProgressBar.className =
+          "h-full rounded-full transition-all duration-300 " +
+          (pct >= 100 && totalTarget > 0 ? "bg-emerald-500" : "bg-teal-600");
+      }
+
+      function updateFilterToggleButtons() {
+        el.toggleActiveOnlyBtn.className = state.activeOnly
+          ? "px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-teal-600 bg-teal-600 text-white transition"
+          : "px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+        el.toggleUnfinishedOnlyBtn.className = state.unfinishedOnly
+          ? "px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-amber-600 bg-amber-600 text-white transition"
+          : "px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+      }
+
+      function renderDailyPotSummary() {
+        const dateISO = el.recordDate.value || getTodayISO();
+        el.dailyPotSummaryGrid.innerHTML = state.products.map(name => {
+          const done = getDoneCountFor(name, dateISO);
+          const target = Number((state.specs[name] && state.specs[name].targetPot) || 0);
+          const isZero = target <= 0;
+          const isFinished = target > 0 && done >= target;
+          const cls = isZero
+            ? "bg-slate-50 text-slate-400 border-slate-200"
+            : isFinished
+              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+              : "bg-teal-50/70 text-teal-900 border-teal-200";
+          const targetLabel = isZero ? "無" : String(target);
+          return `<button type="button" data-jump-product="${escHtml(name)}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition hover:opacity-80 ${cls}">${escHtml(name)} <span class="font-bold">${done}/${targetLabel}</span></button>`;
+        }).join("");
+        renderQuickPotEditGrid();
+      }
+
+      function renderQuickPotEditGrid() {
+        if (!el.quickPotEditGrid) return;
+        const isQty = state.potEditMode === "qty";
+        el.potModePotsBtn.className = isQty
+          ? "px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600"
+          : "px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white text-teal-800 shadow-xs";
+        el.potModeQtyBtn.className = isQty
+          ? "px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white text-teal-800 shadow-xs"
+          : "px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600";
+
+        el.quickPotEditGrid.innerHTML = state.products.map(name => {
+          const spec = state.specs[name] || {};
+          const target = Number(spec.targetPot || 0);
+          const unit = Number(spec.unitPerPot || 1);
+          const qty = spec.manufactureQty !== undefined ? Number(spec.manufactureQty) : Math.round(target * unit * 100) / 100;
+          const inputVal = isQty ? qty : target;
+          const preview = isQty
+            ? `→ ${qty > 0 ? Math.ceil(qty / (unit || 1)) : 0} 鍋`
+            : `→ ${Math.round(target * unit * 100) / 100} 份/斤`;
+          return `
+            <div class="flex items-center justify-between gap-1 bg-white border border-slate-200 rounded-lg px-2 py-1.5">
+              <div class="min-w-0">
+                <div class="text-[11px] font-bold text-slate-700 truncate">${escHtml(name)}</div>
+                <div class="text-[9px] text-slate-400 pot-preview" data-preview-for="${escHtml(name)}">${preview}</div>
+              </div>
+              <input type="number" min="0" step="1" data-quick-pot="${escHtml(name)}" value="${inputVal}" class="w-14 px-1 py-0.5 text-center font-bold text-xs bg-slate-50 border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-teal-500" />
+            </div>
+          `;
+        }).join("");
+      }
+
+      function renderProductGrid() {
+        el.productGrid.innerHTML = "";
+        const dateISO = el.recordDate.value || getTodayISO();
+
+        let scheduledUnfinished = 0;
+        state.products.forEach(n => {
+          const t = Number((state.specs[n] && state.specs[n].targetPot) || 0);
+          if (t > 0 && getDoneCountFor(n, dateISO) < t) scheduledUnfinished += 1;
+        });
+
+        const visibleProducts = state.products.filter(n => {
+          if (n === state.selectedProduct) return true;
+          const t = Number((state.specs[n] && state.specs[n].targetPot) || 0);
+          const d = getDoneCountFor(n, dateISO);
+          if (state.activeOnly && t <= 0) return false;
+          if (state.unfinishedOnly && (t <= 0 || d >= t)) return false;
+          return true;
+        });
+
+        el.allDoneBanner.classList.toggle("hidden", !(state.unfinishedOnly && scheduledUnfinished === 0));
+
+        visibleProducts.forEach(name => {
+          const done = getDoneCountFor(name, dateISO);
+          const target = Number((state.specs[name] && state.specs[name].targetPot) || 0);
+          const isSelected = state.selectedProduct === name;
+          const isZero = target <= 0;
+          const isFinished = target > 0 && done >= target;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.product = name;
+          btn.className =
+            "relative py-2 px-1.5 rounded-xl text-xs font-semibold border transition active:scale-95 text-center leading-tight flex flex-col items-center justify-center gap-0.5 " +
+            (isSelected
+              ? "bg-teal-700 text-white border-teal-700 shadow-sm"
+              : isZero
+                ? "bg-slate-50/60 text-slate-400 border-slate-200/70 hover:bg-slate-100"
+                : isFinished
+                  ? "bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100"
+                  : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100");
+
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = name;
+          btn.appendChild(titleSpan);
+
+          const subSpan = document.createElement("span");
+          subSpan.className =
+            "text-[10px] font-bold " +
+            (isSelected ? "text-teal-100" : isFinished ? "text-emerald-700" : isZero ? "text-slate-400" : "text-slate-500");
+          subSpan.textContent = isZero ? "今日無" : `${done}/${target}鍋`;
+          btn.appendChild(subSpan);
+
+          el.productGrid.appendChild(btn);
+        });
+
+        renderOverallProgress();
+        renderDailyPotSummary();
+        updateSelectedProductContext({ autoUpdatePot: false, autoFillLast: false });
+      }
+
+      // 點選品項：自動更新鍋號 + 自動帶入上次數值（無歷史紀錄則清空避免誤送上一品項數值）
+      function selectProductAndAutoFill(productName) {
+        state.selectedProduct = productName;
+        userEditedInputs = false;
+        didInitialAutoFill = true;
+        renderProductGrid();
+        updateSelectedProductContext({ autoUpdatePot: true, autoFillLast: true });
+      }
+
+      function updateSelectedProductContext(opts) {
+        const options = opts || {};
+        const prod = state.selectedProduct;
+        const dateISO = el.recordDate.value || getTodayISO();
+        const todayCount = getDoneCountFor(prod, dateISO);
+        const spec = state.specs[prod] || {};
+        const targetPot = Number(spec.targetPot || 0);
+        const targetTxt = targetPot > 0 ? `${todayCount}/${targetPot} 鍋` : `${todayCount} 鍋（今日無排程）`;
+        el.selectedProductInfo.textContent = `${prod}（${targetTxt}）`;
+
+        const nextPot = getNextPotFor(prod, dateISO);
+        if (options.autoUpdatePot) {
+          el.potInput.value = String(nextPot);
+        }
+        el.potHint.textContent = `${prod} 目前 ${targetTxt}，建議下一鍋：第 ${nextPot} 鍋`;
+
+        const hasB = spec.bMin !== "" && spec.bMax !== "" && spec.bMin !== undefined && spec.bMax !== undefined;
+        const hasS = spec.sMin !== "" && spec.sMax !== "" && spec.sMin !== undefined && spec.sMax !== undefined;
+        el.specBarTitle.textContent = `${prod} 參考區間`;
+        if (hasB || hasS) {
+          const bTxt = hasB ? `糖度 ${spec.bMin}–${spec.bMax}` : "糖度未設";
+          const sTxt = hasS ? `鹽度 ${spec.sMin}–${spec.sMax}` : "鹽度未設";
+          el.specBarDetail.textContent = `${bTxt} ｜ ${sTxt}`;
+        } else {
+          el.specBarDetail.textContent = "尚未設定參考區間（可至「規格與維護」自訂）";
+        }
+
+        const lastRec = getLastRecordFor(prod);
+        if (options.autoFillLast) {
+          if (lastRec && lastRec.brix !== "" && lastRec.salt !== "") {
+            el.brixInput.value = String(lastRec.brix);
+            el.saltInput.value = String(lastRec.salt);
+            const fromMeta = lastRec.date ? `${formatShortDate(lastRec.date)}${lastRec.pot ? ` #${lastRec.pot}鍋` : ""}` : "上次";
+            el.autoFillNote.textContent = `已自動帶入上次數值：糖 ${lastRec.brix} / 鹽 ${lastRec.salt}（${fromMeta}）`;
+            el.autoFillNote.classList.remove("hidden");
+          } else {
+            el.brixInput.value = "";
+            el.saltInput.value = "";
+            el.autoFillNote.textContent = "此品項尚無歷史紀錄，請輸入本次數值";
+            el.autoFillNote.classList.remove("hidden");
+          }
+        } else if (lastRec) {
+          const fromMeta = lastRec.date ? `${formatShortDate(lastRec.date)}${lastRec.pot ? ` #${lastRec.pot}鍋` : ""}` : "上次";
+          el.autoFillNote.textContent = `上次紀錄：糖 ${lastRec.brix} / 鹽 ${lastRec.salt}（${fromMeta}）`;
+          el.autoFillNote.classList.remove("hidden");
+        } else {
+          el.autoFillNote.classList.add("hidden");
+        }
+
+        if (lastRec) {
+          el.fillLastBtn.classList.remove("hidden");
+          el.fillLastBtn.textContent = `重帶 (${lastRec.brix}/${lastRec.salt})`;
+        } else {
+          el.fillLastBtn.classList.add("hidden");
+        }
+
+        updateSpecBadges();
+        updateDuplicatePotWarning();
+      }
+
+      function renderRecentList() {
+        const todayISO = getTodayISO();
+        const todayTotal = state.records.filter(r => r.date === todayISO).length;
+        el.todayCountBadge.textContent = String(todayTotal);
+
+        const recent = state.records.slice(0, 3);
+        if (!recent.length) {
+          el.recentList.innerHTML = '<div class="text-xs text-slate-400 text-center py-3">尚無紀錄，填完上方數值後按送出即可開始記錄。</div>';
+          return;
+        }
+        el.recentList.innerHTML = recent.map(r => {
+          const spec = state.specs[r.product] || {};
+          const bHtml = formatValueCellHtml(r.brix, spec.bMin, spec.bMax);
+          const sHtml = formatValueCellHtml(r.salt, spec.sMin, spec.sMax);
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                <span class="font-bold text-slate-800 shrink-0">${escHtml(r.product)}</span>
+                <span class="text-xs text-slate-500 shrink-0">#${escHtml(r.pot)}鍋</span>
+                <span class="text-xs text-slate-600">糖 ${bHtml} / 鹽 ${sHtml}</span>
+                <span class="text-[10px] text-slate-400 hidden sm:inline">效期 ${escHtml(formatExpiryDate(r.date))}</span>
+              </div>
+              <span class="text-[11px] text-slate-400 shrink-0">${escHtml(r.time || "")}</span>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function renderTabs() {
+        const tabs = [
+          { id: "input", btn: el.tabInputBtn, panel: el.panelInput },
+          { id: "history", btn: el.tabHistoryBtn, panel: el.panelHistory },
+          { id: "specs", btn: el.tabSpecsBtn, panel: el.panelSpecs }
+        ];
+        tabs.forEach(t => {
+          const active = state.activeTab === t.id;
+          t.panel.classList.toggle("hidden", !active);
+          t.btn.classList.toggle("border-teal-700", active);
+          t.btn.classList.toggle("text-teal-800", active);
+          t.btn.classList.toggle("border-transparent", !active);
+          t.btn.classList.toggle("text-slate-500", !active);
+        });
+        if (state.activeTab === "history") loadHistoryForCurrentFilter(false);
+        if (state.activeTab === "specs") renderSpecsEditor();
+      }
+
+      function getHistorySourceList() {
+        return state.historyLoadedKey ? state.historyRecords : state.records;
+      }
+
+      function sortRecordsForExportOrView(records, forExport) {
+        const mode = el.sortOrder ? el.sortOrder.value : "product";
+        const copy = [...records];
+        if (mode === "product") {
+          copy.sort((a, b) => {
+            const dCmp = String(a.date || "").localeCompare(String(b.date || ""));
+            if (dCmp !== 0) return dCmp;
+            const idxA = state.products.indexOf(a.product);
+            const idxB = state.products.indexOf(b.product);
+            const rankA = idxA === -1 ? 999 : idxA;
+            const rankB = idxB === -1 ? 999 : idxB;
+            if (rankA !== rankB) return rankA - rankB;
+            const pCmp = String(a.product || "").localeCompare(String(b.product || ""), "zh-Hant");
+            if (pCmp !== 0) return pCmp;
+            const potA = Number(a.pot) || 0;
+            const potB = Number(b.pot) || 0;
+            if (potA !== potB) return potA - potB;
+            return String(a.time || "").localeCompare(String(b.time || ""));
+          });
+          return copy;
+        }
+        return forExport ? copy.reverse() : copy;
+      }
+
+      function getFilteredHistoryRecords(forExport) {
+        const fDate = el.filterDate.value;
+        const fProd = el.filterProduct.value;
+        const src = getHistorySourceList();
+        const filtered = src.filter(r => {
+          if (state.historyMode === "date" && fDate && r.date !== fDate) return false;
+          if (fProd && r.product !== fProd) return false;
+          if (state.historyOnlyOutOfSpec && !isRecordOutOfSpec(r)) return false;
+          return true;
+        });
+        return sortRecordsForExportOrView(filtered, Boolean(forExport));
+      }
+
+      async function loadHistoryForCurrentFilter(force) {
+        const dateVal = state.historyMode === "date" ? (el.filterDate.value || getTodayISO()) : "";
+        const daysVal = state.historyMode === "range" ? (state.historyDays || 7) : 0;
+        const reqKey = state.historyMode === "date" ? `date:${dateVal}` : `days:${daysVal}`;
+
+        if (!force && state.historyMode === "date" && dateVal === state.remoteSyncedDate) {
+          state.historyRecords = state.records.filter(r => r.date === dateVal);
+          state.historyLoadedKey = reqKey;
+          el.historyCloudStatus.textContent = `雲端同步：${formatDisplayDate(dateVal)}（${state.historyRecords.length} 筆）`;
+          renderHistory();
+          return;
+        }
+
+        const seq = ++historyRequestSeq;
+        el.historyLoadingBar.classList.remove("hidden");
+        el.historyCloudStatus.textContent =
+          state.historyMode === "date"
+            ? `正在讀取 ${formatDisplayDate(dateVal)} 雲端紀錄...`
+            : `正在讀取近 ${daysVal} 天雲端紀錄...`;
+
+        try {
+          const res = await apiGet("history", { date: dateVal, days: daysVal });
+          if (seq !== historyRequestSeq) return;
+          el.historyLoadingBar.classList.add("hidden");
+          if (res && res.ok) {
+            state.historyRecords = Array.isArray(res.records) ? res.records : [];
+            state.historyLoadedKey = reqKey;
+            el.historyCloudStatus.textContent =
+              state.historyMode === "date"
+                ? `雲端資料：${formatDisplayDate(dateVal)}（共 ${state.historyRecords.length} 筆）`
+                : `雲端資料：近 ${daysVal} 天（共 ${state.historyRecords.length} 筆）`;
+            renderHistory();
+          } else {
+            el.historyCloudStatus.textContent = "雲端讀取失敗：" + ((res && res.error) || "請稍後重試");
+            showToast("讀取雲端歷史紀錄失敗", "error");
+          }
+        } catch (err) {
+          if (seq !== historyRequestSeq) return;
+          el.historyLoadingBar.classList.add("hidden");
+          if (err && err.message !== "AUTH_FAILED") {
+            el.historyCloudStatus.textContent = err.message || "雲端連線失敗，暫時顯示本機快取";
+            renderHistory();
+          }
+        }
+      }
+
+      function renderHistory() {
+        const list = getFilteredHistoryRecords(false);
+
+        const counts = {};
+        let outOfSpecCount = 0;
+        list.forEach(r => {
+          counts[r.product] = (counts[r.product] || 0) + 1;
+          if (isRecordOutOfSpec(r)) outOfSpecCount += 1;
+        });
+
+        el.outOfSpecSummaryBadge.classList.toggle("hidden", outOfSpecCount === 0);
+        if (outOfSpecCount > 0) {
+          el.outOfSpecSummaryBadge.textContent = `超標 ${outOfSpecCount} 筆`;
+        }
+
+        el.filterOutOfSpecBtn.className = state.historyOnlyOutOfSpec
+          ? "px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-rose-600 bg-rose-600 text-white"
+          : "px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-amber-50 text-slate-600";
+
+        const keys = Object.keys(counts);
+        if (!keys.length) {
+          el.summaryChips.innerHTML = '<span class="text-xs text-slate-400">無統計資料</span>';
+        } else {
+          el.summaryChips.innerHTML = keys
+            .map(k => `<span class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 text-xs font-semibold">${escHtml(k)} ${counts[k]} 鍋</span>`)
+            .join("");
+        }
+
+        if (!list.length) {
+          el.historyTableBody.innerHTML = "";
+          el.historyEmptyState.classList.remove("hidden");
+          return;
+        }
+        el.historyEmptyState.classList.add("hidden");
+
+        el.historyTableBody.innerHTML = list.map(r => {
+          const spec = state.specs[r.product] || {};
+          const bHtml = formatValueCellHtml(r.brix, spec.bMin, spec.bMax);
+          const sHtml = formatValueCellHtml(r.salt, spec.sMin, spec.sMax);
+          const rowWarn = isRecordOutOfSpec(r) ? "bg-rose-50/35" : "";
+          return `
+            <tr class="hover:bg-slate-50/80 ${rowWarn}">
+              <td class="px-2.5 py-2.5 whitespace-nowrap text-slate-600">${escHtml(formatDisplayDate(r.date))}</td>
+              <td class="px-2 py-2.5 whitespace-nowrap font-semibold text-teal-700">${escHtml(formatExpiryDate(r.date))}</td>
+              <td class="px-2.5 py-2.5 whitespace-nowrap font-bold text-slate-800">${escHtml(r.product)}</td>
+              <td class="px-2 py-2.5 text-right whitespace-nowrap">${bHtml}</td>
+              <td class="px-2 py-2.5 text-right whitespace-nowrap">${sHtml}</td>
+              <td class="px-2 py-2.5 text-right text-slate-600">${escHtml(r.pot)}</td>
+              <td class="px-2 py-2.5 text-slate-500 max-w-[110px] truncate" title="${escHtml(r.note || "")}">${escHtml(r.note || "")}</td>
+              <td class="px-2 py-2.5 text-center whitespace-nowrap">
+                <button type="button" data-edit-id="${escHtml(r.id)}" class="edit-rec-btn text-teal-700 hover:text-teal-900 font-semibold px-1.5 py-0.5 rounded">改</button>
+                <button type="button" data-delete-id="${escHtml(r.id)}" class="delete-rec-btn text-rose-600 hover:text-rose-800 font-semibold px-1.5 py-0.5 rounded">刪</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      function renderSpecsEditor() {
+        el.specsEditorList.innerHTML = state.products.map(prod => {
+          const s = state.specs[prod] || { bMin: "", bMax: "", sMin: "", sMax: "", targetPot: 0, unitPerPot: 1 };
+          const unitHint = s.unitPerPot ? `每鍋 ×${s.unitPerPot}` : "";
+          const linkHint = s.rightName && s.rightName !== prod ? `（右表：${s.rightName}）` : "";
+          return `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2" data-spec-row="${escHtml(prod)}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="text-xs font-bold text-slate-800">${escHtml(prod)}</span>
+                  <span class="text-[10px] text-slate-400 ml-1">${escHtml(unitHint)}${escHtml(linkHint)}</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs shrink-0">
+                  <span class="text-slate-500">當天鍋數</span>
+                  <input type="number" min="0" step="1" data-field="targetPot" value="${s.targetPot !== undefined ? s.targetPot : 0}" class="w-16 px-2 py-1 bg-white border border-slate-300 rounded-lg text-center font-semibold" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="flex items-center gap-1">
+                  <span class="text-slate-500 shrink-0">糖度</span>
+                  <input type="number" step="0.5" data-field="bMin" value="${s.bMin !== undefined ? s.bMin : ""}" placeholder="下限" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-center" />
+                  <span class="text-slate-400">~</span>
+                  <input type="number" step="0.5" data-field="bMax" value="${s.bMax !== undefined ? s.bMax : ""}" placeholder="上限" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-center" />
+                </div>
+                <div class="flex items-center gap-1">
+                  <span class="text-slate-500 shrink-0">鹽度</span>
+                  <input type="number" step="0.5" data-field="sMin" value="${s.sMin !== undefined ? s.sMin : ""}" placeholder="下限" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-center" />
+                  <span class="text-slate-400">~</span>
+                  <input type="number" step="0.5" data-field="sMax" value="${s.sMax !== undefined ? s.sMax : ""}" placeholder="上限" class="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-center" />
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      function stepNumber(inputEl, delta, minAllowed) {
+        const cur = Number(inputEl.value);
+        let next = Number.isNaN(cur) || inputEl.value === "" ? (delta > 0 ? delta : 0) : cur + delta;
+        if (minAllowed !== undefined && next < minAllowed) next = minAllowed;
+        next = Math.round(next * 10) / 10;
+        inputEl.value = String(next);
+        updateSpecBadges();
+        updateDuplicatePotWarning();
+      }
+
+      function updateEditModalBadges() {
+        const spec = state.specs[el.editProduct.value] || {};
+        const bRes = checkRange(el.editBrix.value.trim(), spec.bMin, spec.bMax);
+        const sRes = checkRange(el.editSalt.value.trim(), spec.sMin, spec.sMax);
+        el.editBrixBadge.textContent = bRes.label;
+        el.editBrixBadge.className = "text-[10px] font-semibold px-1.5 py-0.5 rounded-full " + bRes.cls;
+        el.editSaltBadge.textContent = sRes.label;
+        el.editSaltBadge.className = "text-[10px] font-semibold px-1.5 py-0.5 rounded-full " + sRes.cls;
+      }
+
+      function openEditModal(rec) {
+        state.editingRec = rec;
+        el.editDate.value = rec.date || getTodayISO();
+        if (!state.products.includes(rec.product)) {
+          const opt = document.createElement("option");
+          opt.value = rec.product;
+          opt.textContent = rec.product;
+          el.editProduct.appendChild(opt);
+        }
+        el.editProduct.value = rec.product;
+        el.editBrix.value = rec.brix;
+        el.editSalt.value = rec.salt;
+        el.editPot.value = rec.pot;
+        el.editNote.value = rec.note || "";
+        updateEditModalBadges();
+        el.editModal.classList.remove("hidden");
+      }
+
+      function applyCloudPayload(data, reqDate, silent, fromAutoSync) {
+        lastCloudSyncAt = Date.now();
+        if (!data || data.ok === false) {
+          setHeaderSyncStatus("error", "同步失敗");
+          if (!fromAutoSync) {
+            el.dailyPotSubtitle.textContent = "雲端同步失敗：" + (data && data.error ? data.error : "請稍後重試");
+          }
+          if (!silent) showToast("同步試算表資料失敗", "error");
+          return;
+        }
+
+        if (Array.isArray(data.products) && data.products.length) {
+          state.products = data.products;
+          safeSet(STORAGE_KEYS.products, state.products);
+          if (!state.products.includes(state.selectedProduct)) {
+            state.selectedProduct = state.products[0];
+          }
+          syncProductSelects();
+        }
+
+        if (data.specs && typeof data.specs === "object") {
+          const mergedSpecs = {};
+          state.products.forEach(prod => {
+            const incoming = data.specs[prod];
+            if (incoming) {
+              mergedSpecs[prod] = Object.assign({}, state.specs[prod] || {}, incoming);
+            } else if (state.specs[prod]) {
+              mergedSpecs[prod] = state.specs[prod];
+            }
+          });
+          state.specs = mergedSpecs;
+        } else {
+          const targets = data.targetPots || {};
+          state.products.forEach(prod => {
+            if (Object.prototype.hasOwnProperty.call(targets, prod)) {
+              if (!state.specs[prod]) state.specs[prod] = { bMin: "", bMax: "", sMin: "", sMax: "", targetPot: 0 };
+              state.specs[prod].targetPot = Number(targets[prod]) || 0;
+            }
+          });
+        }
+
+        if (data.lastValuesByProduct && typeof data.lastValuesByProduct === "object") {
+          state.lastValuesByProduct = Object.assign({}, state.lastValuesByProduct, data.lastValuesByProduct);
+          safeSet(STORAGE_KEYS.lastVals, state.lastValuesByProduct);
+        }
+
+        const dones = data.donePots || {};
+        const logged = data.loggedPotNumbers || {};
+        const cloudRecords = Array.isArray(data.records) ? data.records : [];
+
+        state.remoteDoneCounts = {};
+        state.remoteLoggedPots = {};
+        state.remoteSyncedDate = reqDate;
+
+        state.products.forEach(prod => {
+          if (Object.prototype.hasOwnProperty.call(dones, prod)) {
+            state.remoteDoneCounts[prod] = Number(dones[prod]) || 0;
+          }
+          if (Array.isArray(logged[prod])) {
+            state.remoteLoggedPots[prod] = logged[prod];
+          }
+        });
+
+        const otherDates = state.records.filter(r => r.date !== reqDate);
+        state.records = pruneOldRecords([...cloudRecords, ...otherDates]);
+        safeSet(STORAGE_KEYS.records, state.records);
+        safeSet(STORAGE_KEYS.specs, state.specs);
+
+        if (state.historyMode === "date" && el.filterDate.value === reqDate) {
+          state.historyRecords = [...cloudRecords];
+          state.historyLoadedKey = `date:${reqDate}`;
+        }
+
+        renderProductGrid();
+
+        const shouldAutoFillInitial = !didInitialAutoFill && !userEditedInputs;
+        if (shouldAutoFillInitial) didInitialAutoFill = true;
+
+        const shouldAutoUpdatePot = !fromAutoSync || (
+          document.activeElement !== el.potInput && !userEditedInputs
+        );
+
+        updateSelectedProductContext({
+          autoUpdatePot: shouldAutoUpdatePot,
+          autoFillLast: shouldAutoFillInitial
+        });
+
+        renderRecentList();
+        if (state.activeTab === "history") renderHistory();
+        if (state.activeTab === "specs" && !fromAutoSync) renderSpecsEditor();
+
+        const now = new Date();
+        const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+        setHeaderSyncStatus("ok", `已同步 ${hhmm}`);
+        el.dailyPotSubtitle.textContent = `已於 ${hhmm} 同步試算表（${formatDisplayDate(reqDate)}｜${state.products.length} 項）`;
+        if (!silent) showToast("已同步最新規格、當天鍋數與跨裝置紀錄", "ok");
+      }
+
+      async function syncDailyPotsFromCloud(silent, fromAutoSync) {
+        if (isCloudSyncInFlight) return;
+        if (fromAutoSync) {
+          if (document.visibilityState !== "visible") return;
+          if (state.isSubmitting || state.activeTab === "specs") return;
+          if (!el.confirmModal.classList.contains("hidden")) return;
+          if (!el.specAlertModal.classList.contains("hidden")) return;
+          if (!el.editModal.classList.contains("hidden")) return;
+          if (!el.cleanupModal.classList.contains("hidden")) return;
+          if (!el.potToolsPanel.classList.contains("hidden")) return;
+        }
+        const reqDate = el.recordDate.value || getTodayISO();
+
+        isCloudSyncInFlight = true;
+        if (!fromAutoSync) {
+          setHeaderSyncStatus("syncing", "同步中...");
+          el.dailyPotSubtitle.textContent = `正在同步 ${formatDisplayDate(reqDate)} 試算表進度...`;
+        }
+        try {
+          const data = await apiGet("daily", { date: reqDate });
+          applyCloudPayload(data, reqDate, Boolean(silent), Boolean(fromAutoSync));
+        } catch (err) {
+          if (err && err.message !== "AUTH_FAILED") {
+            setHeaderSyncStatus("error", "同步失敗");
+            if (!fromAutoSync) {
+              el.dailyPotSubtitle.textContent = err.message || "同步試算表失敗，請點「立即同步」重試";
+            }
+            if (!silent) showToast(err.message || "同步試算表失敗，請檢查網路後重試", "error");
+          }
+        } finally {
+          isCloudSyncInFlight = false;
+        }
+      }
+
+      async function handleSubmit(skipSpecConfirm) {
+        if (state.isSubmitting) return;
+
+        const dateISO = el.recordDate.value || getTodayISO();
+        const product = state.selectedProduct;
+        const brix = el.brixInput.value.trim();
+        const salt = el.saltInput.value.trim();
+        const pot = el.potInput.value.trim();
+        const note = el.noteInput.value.trim();
+
+        if (!product) {
+          showToast("請先選擇品項名稱", "error");
+          return;
+        }
+        if (brix === "" || Number.isNaN(Number(brix))) {
+          showToast("請輸入正確的糖度數值", "error");
+          el.brixInput.focus();
+          return;
+        }
+        if (salt === "" || Number.isNaN(Number(salt))) {
+          showToast("請輸入正確的鹽度數值", "error");
+          el.saltInput.focus();
+          return;
+        }
+        if (pot === "" || Number.isNaN(Number(pot)) || Number(pot) < 1) {
+          showToast("請輸入正確的鍋號（至少為 1）", "error");
+          el.potInput.focus();
+          return;
+        }
+
+        if (!skipSpecConfirm) {
+          const spec = state.specs[product] || {};
+          const bRes = checkRange(brix, spec.bMin, spec.bMax);
+          const sRes = checkRange(salt, spec.sMin, spec.sMax);
+          const warnings = [];
+          if (bRes.status === "low" || bRes.status === "high") {
+            warnings.push(`• 糖度 ${brix}（標準 ${spec.bMin}–${spec.bMax}）`);
+          }
+          if (sRes.status === "low" || sRes.status === "high") {
+            warnings.push(`• 鹽度 ${salt}（標準 ${spec.sMin}–${spec.sMax}）`);
+          }
+          if (warnings.length) {
+            el.specAlertMsg.textContent =
+              `「${product}」第 ${pot} 鍋輸入數值超出標準範圍：\n` +
+              warnings.join("\n") +
+              "\n\n請確認沒有打錯小數點，仍要送出嗎？";
+            el.specAlertModal.classList.remove("hidden");
+            return;
+          }
+        }
+
+        state.isSubmitting = true;
+        el.submitBtn.disabled = true;
+        el.submitBtn.classList.add("opacity-70");
+        el.submitBtnText.textContent = "正在寫入試算表...";
+
+        try {
+          const res = await apiPost("addRecord", { date: dateISO, product, brix, salt, pot, note });
+          if (!res || !res.ok) {
+            throw new Error((res && res.error) ? res.error : "寫入試算表失敗，請稍後重試");
+          }
+          if (res.data) {
+            applyCloudPayload(res.data, dateISO, true, false);
+          }
+          userEditedInputs = false;
+          el.noteInput.value = "";
+          el.potInput.value = String(getNextPotFor(product, dateISO));
+          updateSelectedProductContext({ autoUpdatePot: false, autoFillLast: false });
+          showToast(`已寫入試算表：${product} 第 ${pot} 鍋（糖 ${brix} / 鹽 ${salt}）`, "ok");
+        } catch (err) {
+          if (err && err.message !== "AUTH_FAILED") {
+            showToast((err && err.message) ? err.message : "寫入試算表失敗，請檢查網路後重試", "error");
+          }
+        } finally {
+          state.isSubmitting = false;
+          el.submitBtn.disabled = false;
+          el.submitBtn.classList.remove("opacity-70");
+          el.submitBtnText.textContent = "送出並寫入試算表";
+        }
+      }
+
+      /* ==================== 清理一年前舊資料 Modal ==================== */
+      async function openCleanupPreview() {
+        state.cleanupPreview = null;
+        el.cleanupBody.innerHTML = '<div class="py-3 text-center text-slate-500">正在掃描試算表各分頁，請稍候...</div>';
+        el.cleanupActionRow.classList.add("hidden");
+        el.cleanupCloseOnlyRow.classList.add("hidden");
+        el.cleanupModal.classList.remove("hidden");
+
+        try {
+          const res = await apiGet("previewCleanup", { years: 1 });
+          if (!res || !res.ok) {
+            throw new Error((res && res.error) ? res.error : "掃描失敗");
+          }
+          state.cleanupPreview = res;
+          const sheets = res.sheets || {};
+          const rowsHtml = Object.keys(sheets).map(name => {
+            const info = sheets[name];
+            const oldestTxt = info.oldestDate ? `最舊：${formatDisplayDate(info.oldestDate)}` : "無資料";
+            return `
+              <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0">
+                <div>
+                  <div class="font-bold text-slate-800">${escHtml(name)}</div>
+                  <div class="text-[11px] text-slate-400">現有 ${info.totalRows} 筆（${escHtml(oldestTxt)}）</div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold ${info.oldCount > 0 ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}">
+                  可清 ${info.oldCount} 筆
+                </span>
+              </div>
+            `;
+          }).join("");
+
+          if (res.totalToDelete > 0) {
+            el.cleanupBody.innerHTML = `
+              <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900">
+                基準日：早於 <b>${escHtml(formatDisplayDate(res.cutoffDate))}</b>（超過 1 年）共計 <b>${res.totalToDelete} 筆</b>舊資料可清理。
+              </div>
+              <div class="bg-slate-50 rounded-xl px-3 py-1 border border-slate-200">${rowsHtml}</div>
+              <p class="text-[11px] text-slate-500">「品項標準」與最近一年內資料完全不受影響。建議清理前先按下方按鈕下載備份 CSV。</p>
+            `;
+            el.cleanupConfirmBtn.textContent = `確認清理 ${res.totalToDelete} 筆`;
+            el.cleanupActionRow.classList.remove("hidden");
+          } else {
+            el.cleanupBody.innerHTML = `
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-center">
+                目前沒有早於 ${escHtml(formatDisplayDate(res.cutoffDate))} 的舊紀錄，試算表很乾淨！
+              </div>
+              <div class="bg-slate-50 rounded-xl px-3 py-1 border border-slate-200">${rowsHtml}</div>
+            `;
+            el.cleanupCloseOnlyRow.classList.remove("hidden");
+          }
+        } catch (err) {
+          if (err && err.message !== "AUTH_FAILED") {
+            el.cleanupBody.innerHTML = `<div class="p-3 rounded-xl bg-rose-50 text-rose-700">${escHtml(err.message || "掃描失敗")}</div>`;
+            el.cleanupCloseOnlyRow.classList.remove("hidden");
+          } else {
+            el.cleanupModal.classList.add("hidden");
+          }
+        }
+      }
+
+      async function downloadOldBackupCsv() {
+        el.cleanupBackupBtn.disabled = true;
+        el.cleanupBackupBtn.textContent = "正在匯出舊資料備份...";
+        try {
+          const res = await apiGet("exportOld", { years: 1 });
+          if (!res || !res.ok) throw new Error((res && res.error) ? res.error : "匯出失敗");
+          const records = Array.isArray(res.records) ? res.records : [];
+          if (!records.length) {
+            showToast("沒有可備份的舊紀錄", "warn");
+            return;
+          }
+          const header = ["日期", "時間", "品項名稱", "糖度", "鹽度", "鍋號", "備註", "來源分頁"];
+          const esc = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+          const lines = [header.map(esc).join(",")];
+          records.forEach(r => {
+            lines.push([
+              formatDisplayDate(r.date),
+              r.time || "",
+              r.product,
+              r.brix,
+              r.salt,
+              r.pot,
+              r.note || "",
+              r.source || ""
+            ].map(esc).join(","));
+          });
+          const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `糖鹽度舊資料備份_早於${res.cutoffDate}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast(`已下載 ${records.length} 筆舊資料備份 CSV`, "ok");
+        } catch (err) {
+          if (err && err.message !== "AUTH_FAILED") {
+            showToast(err.message || "下載備份失敗", "error");
+          }
+        } finally {
+          el.cleanupBackupBtn.disabled = false;
+          el.cleanupBackupBtn.textContent = "先下載舊資料備份 CSV（建議）";
+        }
+      }
+
+      async function executeCleanupOldRecords() {
+        const preview = state.cleanupPreview;
+        if (!preview || !preview.totalToDelete) return;
+        el.cleanupConfirmBtn.disabled = true;
+        el.cleanupConfirmBtn.textContent = "清理中...";
+        el.cleanupBackupBtn.disabled = true;
+        try {
+          const res = await apiPost("cleanupOldRecords", { years: 1 });
+          if (!res || !res.ok) throw new Error((res && res.error) ? res.error : "清理失敗");
+          el.cleanupModal.classList.add("hidden");
+          const detail = Object.keys(res.deletedBySheet || {})
+            .filter(k => res.deletedBySheet[k] > 0)
+            .map(k => `${k} ${res.deletedBySheet[k]} 筆`)
+            .join("、");
+          showToast(`已完成清理！共刪除 ${res.totalDeleted || 0} 筆（${detail || "無"}）`, "ok");
+          syncDailyPotsFromCloud(true, false);
+        } catch (err) {
+          if (err && err.message !== "AUTH_FAILED") {
+            showToast(err.message || "清理失敗，請稍後重試", "error");
+          }
+        } finally {
+          el.cleanupConfirmBtn.disabled = false;
+          el.cleanupBackupBtn.disabled = false;
+          el.cleanupConfirmBtn.textContent = "確認永久清理";
+        }
+      }
+
+      function copyForExcel() {
+        const ordered = getFilteredHistoryRecords(true);
+        if (!ordered.length) {
+          showToast("目前沒有可複製的紀錄", "warn");
+          return;
+        }
+        const rows = ordered.map(r => [r.product, r.brix, r.salt].join("\t"));
+        const tsv = rows.join("\n");
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(tsv).then(
+            () => showToast(`已複製 ${ordered.length} 筆（品名/糖/鹽），可直接貼入 Excel C~E 欄`, "ok"),
+            () => fallbackCopy(tsv, ordered.length)
+          );
+        } else {
+          fallbackCopy(tsv, ordered.length);
+        }
+      }
+
+      function fallbackCopy(text, count) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast(`已複製 ${count} 筆，可直接到 Excel 按貼上`, "ok");
+        } catch (err) {
+          showToast("瀏覽器不支援自動複製，請改用「下載 CSV」", "error");
+        }
+      }
+
+      function exportCsv() {
+        const ordered = getFilteredHistoryRecords(true);
+        if (!ordered.length) {
+          showToast("目前沒有可匯出的紀錄", "warn");
+          return;
+        }
+        const header = ["日期", "有效日期", "品項名稱", "糖度", "鹽度", "鍋號", "備註", "狀態"];
+        const esc = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+        const lines = [header.map(esc).join(",")];
+        ordered.forEach(r => {
+          lines.push([
+            formatDisplayDate(r.date),
+            formatExpiryDate(r.date),
+            r.product,
+            r.brix,
+            r.salt,
+            r.pot,
+            r.note || "",
+            isRecordOutOfSpec(r) ? "超標" : "正常"
+          ].map(esc).join(","));
+        });
+
+        const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        const suffix = state.historyMode === "date" ? (el.filterDate.value || "全部") : `近${state.historyDays}天`;
+        a.download = `糖鹽度紀錄_${suffix}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`已匯出 ${ordered.length} 筆 CSV 檔案`, "ok");
+      }
+
+      function bindEvents() {
+        el.headerSyncBtn.addEventListener("click", () => syncDailyPotsFromCloud(false, false));
+
+        [el.tabInputBtn, el.tabHistoryBtn, el.tabSpecsBtn].forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.activeTab = btn.dataset.tab;
+            renderTabs();
+          });
+        });
+
+        el.goHistoryBtn.addEventListener("click", () => {
+          state.activeTab = "history";
+          renderTabs();
+        });
+
+        el.setTodayBtn.addEventListener("click", () => {
+          el.recordDate.value = getTodayISO();
+          renderProductGrid();
+          updateSelectedProductContext({ autoUpdatePot: true, autoFillLast: false });
+          syncDailyPotsFromCloud(true, false);
+        });
+
+        el.setTomorrowBtn.addEventListener("click", () => {
+          el.recordDate.value = getOffsetDateISO(1);
+          renderProductGrid();
+          updateSelectedProductContext({ autoUpdatePot: true, autoFillLast: false });
+          syncDailyPotsFromCloud(true, false);
+        });
+
+        el.recordDate.addEventListener("change", () => {
+          renderProductGrid();
+          updateSelectedProductContext({ autoUpdatePot: true, autoFillLast: false });
+          syncDailyPotsFromCloud(true, false);
+        });
+
+        el.productGrid.addEventListener("click", e => {
+          const btn = e.target.closest("button[data-product]");
+          if (!btn) return;
+          selectProductAndAutoFill(btn.dataset.product);
+        });
+
+        el.dailyPotSummaryGrid.addEventListener("click", e => {
+          const btn = e.target.closest("button[data-jump-product]");
+          if (!btn) return;
+          selectProductAndAutoFill(btn.dataset.jumpProduct);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+        el.toggleActiveOnlyBtn.addEventListener("click", () => {
+          state.activeOnly = !state.activeOnly;
+          savePrefs();
+          updateFilterToggleButtons();
+          renderProductGrid();
+        });
+
+        el.toggleUnfinishedOnlyBtn.addEventListener("click", () => {
+          state.unfinishedOnly = !state.unfinishedOnly;
+          savePrefs();
+          updateFilterToggleButtons();
+          renderProductGrid();
+        });
+
+        el.fillLastBtn.addEventListener("click", () => {
+          const lastRec = getLastRecordFor(state.selectedProduct);
+          if (!lastRec) return;
+          userEditedInputs = true;
+          el.brixInput.value = String(lastRec.brix);
+          el.saltInput.value = String(lastRec.salt);
+          updateSpecBadges();
+          showToast(`已帶入 ${state.selectedProduct} 上次數值`, "ok");
+        });
+
+        el.clearInputBtn.addEventListener("click", () => {
+          userEditedInputs = true;
+          el.brixInput.value = "";
+          el.saltInput.value = "";
+          updateSpecBadges();
+        });
+
+        el.brixInput.addEventListener("input", () => { userEditedInputs = true; updateSpecBadges(); });
+        el.saltInput.addEventListener("input", () => { userEditedInputs = true; updateSpecBadges(); });
+        el.potInput.addEventListener("input", updateDuplicatePotWarning);
+
+        el.brixMinusBtn.addEventListener("click", () => { userEditedInputs = true; stepNumber(el.brixInput, -0.5, 0); });
+        el.brixPlusBtn.addEventListener("click", () => { userEditedInputs = true; stepNumber(el.brixInput, 0.5, 0); });
+        el.saltMinusBtn.addEventListener("click", () => { userEditedInputs = true; stepNumber(el.saltInput, -0.5, 0); });
+        el.saltPlusBtn.addEventListener("click", () => { userEditedInputs = true; stepNumber(el.saltInput, 0.5, 0); });
+        el.potMinusBtn.addEventListener("click", () => stepNumber(el.potInput, -1, 1));
+        el.potPlusBtn.addEventListener("click", () => stepNumber(el.potInput, 1, 1));
+
+        el.brixQuickChips.addEventListener("click", e => {
+          const btn = e.target.closest("button[data-quick-brix]");
+          if (!btn) return;
+          userEditedInputs = true;
+          el.brixInput.value = btn.dataset.quickBrix;
+          updateSpecBadges();
+        });
+
+        el.saltQuickChips.addEventListener("click", e => {
+          const btn = e.target.closest("button[data-quick-salt]");
+          if (!btn) return;
+          userEditedInputs = true;
+          el.saltInput.value = btn.dataset.quickSalt;
+          updateSpecBadges();
+        });
+
+        el.quickNoteChips.addEventListener("click", e => {
+          const btn = e.target.closest("button.quick-note");
+          if (!btn) return;
+          const text = btn.dataset.note;
+          el.noteInput.value = el.noteInput.value.trim() ? `${el.noteInput.value.trim()}、${text}` : text;
+        });
+
+        el.submitBtn.addEventListener("click", () => handleSubmit(false));
+
+        el.specAlertBackBtn.addEventListener("click", () => el.specAlertModal.classList.add("hidden"));
+        el.specAlertProceedBtn.addEventListener("click", () => {
+          el.specAlertModal.classList.add("hidden");
+          handleSubmit(true);
+        });
+
+        // 當天鍋數 / 製造量雙模式面板
+        el.syncPotNowBtn.addEventListener("click", () => syncDailyPotsFromCloud(false, false));
+        el.togglePotToolsBtn.addEventListener("click", () => {
+          el.potToolsPanel.classList.toggle("hidden");
+          if (!el.potToolsPanel.classList.contains("hidden")) renderQuickPotEditGrid();
+        });
+
+        el.potModePotsBtn.addEventListener("click", () => {
+          state.potEditMode = "pots";
+          renderQuickPotEditGrid();
+        });
+        el.potModeQtyBtn.addEventListener("click", () => {
+          state.potEditMode = "qty";
+          renderQuickPotEditGrid();
+        });
+
+        el.quickPotEditGrid.addEventListener("input", e => {
+          const inp = e.target.closest("input[data-quick-pot]");
+          if (!inp) return;
+          const prod = inp.dataset.quickPot;
+          const val = Math.max(0, Number(inp.value) || 0);
+          const unit = Number((state.specs[prod] && state.specs[prod].unitPerPot) || 1);
+          const previewEl = el.quickPotEditGrid.querySelector(`[data-preview-for="${CSS.escape(prod)}"]`);
+          if (previewEl) {
+            previewEl.textContent =
+              state.potEditMode === "qty"
+                ? `→ ${val > 0 ? Math.ceil(val / (unit || 1)) : 0} 鍋`
+                : `→ ${Math.round(val * unit * 100) / 100} 份/斤`;
+          }
+        });
+
+        el.saveQuickPotsBtn.addEventListener("click", async () => {
+          const inputs = el.quickPotEditGrid.querySelectorAll("input[data-quick-pot]");
+          const payloadMap = {};
+          const isQty = state.potEditMode === "qty";
+          inputs.forEach(inp => {
+            const prod = inp.dataset.quickPot;
+            const val = Math.max(0, Number(inp.value) || 0);
+            payloadMap[prod] = val;
+            if (!state.specs[prod]) state.specs[prod] = { bMin: "", bMax: "", sMin: "", sMax: "", targetPot: 0, unitPerPot: 1 };
+            const unit = Number(state.specs[prod].unitPerPot || 1);
+            if (isQty) {
+              state.specs[prod].manufactureQty = val;
+              state.specs[prod].targetPot = val > 0 ? Math.ceil(val / unit) : 0;
+            } else {
+              state.specs[prod].targetPot = val;
+              state.specs[prod].manufactureQty = Math.round(val * unit * 100) / 100;
+            }
+          });
+          safeSet(STORAGE_KEYS.specs, state.specs);
+          renderProductGrid();
+
+          const reqDate = el.recordDate.value || getTodayISO();
+          el.saveQuickPotsBtn.disabled = true;
+          el.saveQuickPotsBtn.textContent = "正在寫回試算表...";
+
+          try {
+            const res = isQty
+              ? await apiPost("updateManufactureQty", { qtyMap: payloadMap, date: reqDate })
+              : await apiPost("updateTargetPots", { potsMap: payloadMap, date: reqDate });
+            if (res && res.ok) {
+              applyCloudPayload(res, reqDate, true, false);
+              el.potToolsPanel.classList.add("hidden");
+              showToast(`已寫回試算表（更新 ${res.updatedCount || 0} 項，已保留公式）`, "ok");
+            } else {
+              showToast("寫回失敗：" + ((res && res.error) || "請稍後重試"), "error");
+            }
+          } catch (err) {
+            if (err && err.message !== "AUTH_FAILED") {
+              showToast(err.message || "寫回試算表連線失敗，請稍後重試", "error");
+            }
+          } finally {
+            el.saveQuickPotsBtn.disabled = false;
+            el.saveQuickPotsBtn.textContent = "儲存並寫回試算表";
+          }
+        });
+
+        // 紀錄與匯出
+        el.filterDate.addEventListener("change", () => {
+          state.historyMode = "date";
+          state.historyDays = 0;
+          loadHistoryForCurrentFilter(true);
+        });
+        el.filterProduct.addEventListener("change", renderHistory);
+        el.sortOrder.addEventListener("change", renderHistory);
+
+        el.filterTodayBtn.addEventListener("click", () => {
+          state.historyMode = "date";
+          state.historyDays = 0;
+          el.filterDate.value = getTodayISO();
+          loadHistoryForCurrentFilter(true);
+        });
+        el.filterYesterdayBtn.addEventListener("click", () => {
+          state.historyMode = "date";
+          state.historyDays = 0;
+          el.filterDate.value = getOffsetDateISO(-1);
+          loadHistoryForCurrentFilter(true);
+        });
+        el.filter7DaysBtn.addEventListener("click", () => {
+          state.historyMode = "range";
+          state.historyDays = 7;
+          el.filterDate.value = "";
+          loadHistoryForCurrentFilter(true);
+        });
+        el.filter30DaysBtn.addEventListener("click", () => {
+          state.historyMode = "range";
+          state.historyDays = 30;
+          el.filterDate.value = "";
+          loadHistoryForCurrentFilter(true);
+        });
+        el.filterOutOfSpecBtn.addEventListener("click", () => {
+          state.historyOnlyOutOfSpec = !state.historyOnlyOutOfSpec;
+          renderHistory();
+        });
+
+        el.copyExcelBtn.addEventListener("click", copyForExcel);
+        el.exportCsvBtn.addEventListener("click", exportCsv);
+
+        el.historyTableBody.addEventListener("click", e => {
+          const editBtn = e.target.closest("button.edit-rec-btn");
+          if (editBtn) {
+            const rec = getHistorySourceList().find(r => r.id === editBtn.dataset.editId);
+            if (rec) openEditModal(rec);
+            return;
+          }
+          const delBtn = e.target.closest("button.delete-rec-btn");
+          if (delBtn) {
+            const rec = getHistorySourceList().find(r => r.id === delBtn.dataset.deleteId);
+            if (!rec) return;
+            state.pendingDeleteRec = rec;
+            el.confirmModalMsg.textContent =
+              `即將刪除「${formatDisplayDate(rec.date)} ${rec.product} #${rec.pot}鍋（糖 ${rec.brix} / 鹽 ${rec.salt}）」，將同步從試算表移除。`;
+            el.confirmModal.classList.remove("hidden");
+          }
+        });
+
+        el.editProduct.addEventListener("change", updateEditModalBadges);
+        el.editBrix.addEventListener("input", updateEditModalBadges);
+        el.editSalt.addEventListener("input", updateEditModalBadges);
+        el.editCancelBtn.addEventListener("click", () => {
+          state.editingRec = null;
+          el.editModal.classList.add("hidden");
+        });
+
+        el.editSaveBtn.addEventListener("click", async () => {
+          const orig = state.editingRec;
+          if (!orig) return;
+          const updated = {
+            date: el.editDate.value || orig.date,
+            product: el.editProduct.value,
+            brix: el.editBrix.value.trim(),
+            salt: el.editSalt.value.trim(),
+            pot: el.editPot.value.trim(),
+            note: el.editNote.value.trim()
+          };
+          if (updated.brix === "" || Number.isNaN(Number(updated.brix))) {
+            showToast("請輸入正確的糖度數值", "error");
+            return;
+          }
+          if (updated.salt === "" || Number.isNaN(Number(updated.salt))) {
+            showToast("請輸入正確的鹽度數值", "error");
+            return;
+          }
+          if (updated.pot === "" || Number.isNaN(Number(updated.pot)) || Number(updated.pot) < 1) {
+            showToast("請輸入正確的鍋號", "error");
+            return;
+          }
+
+          el.editSaveBtn.disabled = true;
+          el.editSaveBtn.textContent = "儲存中...";
+          const activeDate = el.recordDate.value || getTodayISO();
+
+          try {
+            const res = await apiPost("updateRecord", {
+              original: {
+                sheetRow: orig.sheetRow || 0,
+                archiveRow: orig.archiveRow || 0,
+                date: orig.date,
+                product: orig.product,
+                brix: orig.brix,
+                salt: orig.salt,
+                pot: orig.pot
+              },
+              updated: updated,
+              activeDate: activeDate
+            });
+            el.editModal.classList.add("hidden");
+            state.editingRec = null;
+            if (res && res.ok) {
+              if (res.data) applyCloudPayload(res.data, activeDate, true, false);
+              loadHistoryForCurrentFilter(true);
+              showToast(`已更新試算表：${updated.product} #${updated.pot}鍋`, "ok");
+            } else {
+              showToast((res && res.error) ? res.error : "修改失敗，請稍後重試", "error");
+            }
+          } catch (err) {
+            if (err && err.message !== "AUTH_FAILED") {
+              showToast(err.message || "修改連線失敗，請稍後重試", "error");
+            }
+          } finally {
+            el.editSaveBtn.disabled = false;
+            el.editSaveBtn.textContent = "儲存修改";
+          }
+        });
+
+        el.confirmCancelBtn.addEventListener("click", () => {
+          state.pendingDeleteRec = null;
+          el.confirmModal.classList.add("hidden");
+        });
+
+        el.confirmOkBtn.addEventListener("click", async () => {
+          const targetRec = state.pendingDeleteRec;
+          state.pendingDeleteRec = null;
+          el.confirmModal.classList.add("hidden");
+          if (!targetRec) return;
+
+          state.records = state.records.filter(r => r.id !== targetRec.id);
+          state.historyRecords = state.historyRecords.filter(r => r.id !== targetRec.id);
+          safeSet(STORAGE_KEYS.records, state.records);
+          renderProductGrid();
+          renderRecentList();
+          renderHistory();
+
+          showToast("正在同步刪除試算表資料...", "warn");
+          const activeDate = el.recordDate.value || getTodayISO();
+          try {
+            const res = await apiPost("deleteRecord", {
+              sheetRow: targetRec.sheetRow || 0,
+              archiveRow: targetRec.archiveRow || 0,
+              date: targetRec.date,
+              product: targetRec.product,
+              brix: targetRec.brix,
+              salt: targetRec.salt,
+              pot: targetRec.pot
+            });
+            if (res && res.ok) {
+              if (res.data && targetRec.date === activeDate) {
+                applyCloudPayload(res.data, activeDate, true, false);
+              } else {
+                syncDailyPotsFromCloud(true, false);
+              }
+              loadHistoryForCurrentFilter(true);
+              showToast(`已同步刪除試算表「${targetRec.product} #${targetRec.pot}鍋」`, "ok");
+            } else {
+              loadHistoryForCurrentFilter(true);
+              showToast((res && res.error) ? res.error : "試算表找不到對應列", "warn");
+            }
+          } catch (err) {
+            if (err && err.message !== "AUTH_FAILED") {
+              showToast(err.message || "試算表刪除失敗，請稍後重試", "error");
+              loadHistoryForCurrentFilter(true);
+            }
+          }
+        });
+
+        // 參考規格同步讀寫
+        el.reloadSpecsBtn.addEventListener("click", () => syncDailyPotsFromCloud(false, false));
+
+        el.saveSpecsBtn.addEventListener("click", async () => {
+          const rows = el.specsEditorList.querySelectorAll("[data-spec-row]");
+          const updatedPayload = {};
+          rows.forEach(row => {
+            const prod = row.dataset.specRow;
+            const getVal = f => {
+              const v = row.querySelector(`input[data-field="${f}"]`).value.trim();
+              return v === "" ? "" : Number(v);
+            };
+            const merged = Object.assign({}, state.specs[prod] || {}, {
+              bMin: getVal("bMin"),
+              bMax: getVal("bMax"),
+              sMin: getVal("sMin"),
+              sMax: getVal("sMax"),
+              targetPot: getVal("targetPot") === "" ? 0 : getVal("targetPot")
+            });
+            state.specs[prod] = merged;
+            updatedPayload[prod] = {
+              bMin: merged.bMin,
+              bMax: merged.bMax,
+              sMin: merged.sMin,
+              sMax: merged.sMax,
+              targetPot: merged.targetPot
+            };
+          });
+          safeSet(STORAGE_KEYS.specs, state.specs);
+          renderProductGrid();
+
+          const reqDate = el.recordDate.value || getTodayISO();
+          el.saveSpecsBtn.disabled = true;
+          el.saveSpecsBtn.textContent = "正在寫回試算表...";
+
+          try {
+            const res = await apiPost("saveSpecs", { specs: updatedPayload, date: reqDate });
+            if (res && res.ok) {
+              applyCloudPayload(res, reqDate, true, false);
+              showToast(`已同步寫回試算表（規格 ${res.updatedCount || 0} 項、鍋數 ${res.potUpdatedCount || 0} 項）`, "ok");
+            } else {
+              showToast("寫回試算表失敗：" + ((res && res.error) || "請稍後重試"), "error");
+            }
+          } catch (err) {
+            if (err && err.message !== "AUTH_FAILED") {
+              showToast(err.message || "寫回試算表連線失敗，請稍後重試", "error");
+            }
+          } finally {
+            el.saveSpecsBtn.disabled = false;
+            el.saveSpecsBtn.textContent = "儲存參考規格與當天鍋數（同步寫回試算表）";
+          }
+        });
+
+        // 試算表清理與鎖定
+        el.openCleanupBtn.addEventListener("click", openCleanupPreview);
+        el.cleanupBackupBtn.addEventListener("click", downloadOldBackupCsv);
+        el.cleanupConfirmBtn.addEventListener("click", executeCleanupOldRecords);
+        el.cleanupCancelBtn.addEventListener("click", () => el.cleanupModal.classList.add("hidden"));
+        el.cleanupCloseOnlyBtn.addEventListener("click", () => el.cleanupModal.classList.add("hidden"));
+
+        el.lockAppBtn.addEventListener("click", () => {
+          if (confirm("要清除暗號記憶並重新鎖定嗎？")) {
+            showLockScreen("");
+          }
+        });
+      }
+
+      function bootApp(initialCloudData) {
+        el.lockScreen.classList.add("hidden");
+        el.appRoot.classList.remove("hidden");
+
+        if (!appInitialized) {
+          appInitialized = true;
+          const today = getTodayISO();
+          el.recordDate.value = today;
+          el.filterDate.value = today;
+
+          syncProductSelects();
+          updateFilterToggleButtons();
+          bindEvents();
+          renderProductGrid();
+          updateSelectedProductContext({ autoUpdatePot: true, autoFillLast: true });
+          renderRecentList();
+          renderTabs();
+
+          document.addEventListener("visibilitychange", () => {
+            if (
+              document.visibilityState === "visible" &&
+              !el.appRoot.classList.contains("hidden") &&
+              Date.now() - lastCloudSyncAt > 8000
+            ) {
+              syncDailyPotsFromCloud(true, true);
+            }
+          });
+        }
+
+        const reqDate = el.recordDate.value || getTodayISO();
+        if (initialCloudData) {
+          applyCloudPayload(initialCloudData, reqDate, true, false);
+        } else {
+          syncDailyPotsFromCloud(true, false);
+        }
+
+        if (autoSyncTimer) clearInterval(autoSyncTimer);
+        autoSyncTimer = setInterval(() => syncDailyPotsFromCloud(true, true), AUTO_SYNC_INTERVAL_MS);
+      }
+
+      async function tryUnlock() {
+        const key = el.keyInput.value.trim();
+        if (!key) return;
+        el.lockErrMsg.textContent = "";
+        el.unlockBtn.disabled = true;
+        el.unlockBtn.textContent = "驗證暗號中...";
+        try {
+          const today = getTodayISO();
+          const data = await apiGet("daily", { date: today }, key);
+          if (!data || data.ok === false) {
+            throw new Error((data && data.error) ? data.error : "連線失敗");
+          }
+          setAuthKey(key);
+          bootApp(data);
+        } catch (err) {
+          if (err && err.message === "AUTH_FAILED") {
+            el.lockErrMsg.textContent = "暗號錯誤，請重新輸入！";
+          } else {
+            el.lockErrMsg.textContent = (err && err.message) ? err.message : "無法連線到後端 API";
+          }
+        } finally {
+          el.unlockBtn.disabled = false;
+          el.unlockBtn.textContent = "進入 App";
+        }
+      }
+
+      function initAuthGate() {
+        el.unlockBtn.addEventListener("click", tryUnlock);
+        el.keyInput.addEventListener("keydown", e => {
+          if (e.key === "Enter") tryUnlock();
+        });
+
+        if (new URLSearchParams(location.search).get("reset") === "1") {
+          setAuthKey("");
+          history.replaceState(null, "", location.pathname);
+        }
+
+        const savedKey = getAuthKey();
+        if (savedKey) {
+          bootApp(null);
+        } else {
+          el.lockScreen.classList.remove("hidden");
+          setTimeout(() => el.keyInput.focus(), 60);
+        }
+
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("./sw.js");
+        }
+      }
+
+      initAuthGate();
+    })();
   </script>
 </body>
 </html>
