@@ -31,6 +31,72 @@ const RIGHT_NAME_ALIASES = {
   "肉排滷汁": "滷汁"
 };
 
+const DAILY_CACHE_TTL_SEC = 45;
+const LASTVALS_CACHE_TTL_SEC = 21600; // 6 小時
+
+function getSpreadsheet_() {
+  try {
+    const active = SpreadsheetApp.getActiveSpreadsheet();
+    if (active && active.getId() === SPREADSHEET_ID) return active;
+  } catch (_) {}
+  return SpreadsheetApp.openById(SPREADSHEET_ID);
+}
+
+function getDailyCacheKey_(dateISO) {
+  return "brix_daily_v43_" + String(dateISO || "");
+}
+
+function getLastValsCacheKey_() {
+  return "brix_lastvals_v43";
+}
+
+function readScriptCacheJson_(key) {
+  try {
+    const raw = CacheService.getScriptCache().get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeScriptCacheJson_(key, obj, ttlSec) {
+  try {
+    const str = JSON.stringify(obj);
+    // Apps Script CacheService 單筆上限 100KB，超過則略過避免報錯
+    if (str.length < 95000) {
+      CacheService.getScriptCache().put(key, str, ttlSec);
+    }
+  } catch (_) {}
+}
+
+function invalidateCaches_(datesList, clearLastVals) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const tz = Session.getScriptTimeZone() || "Asia/Taipei";
+    const keys = [];
+    const seen = {};
+    function addDate(d) {
+      const iso = normalizeDateToISO_(d, tz);
+      if (iso && !seen[iso]) {
+        seen[iso] = true;
+        keys.push(getDailyCacheKey_(iso));
+      }
+    }
+    if (Array.isArray(datesList)) {
+      datesList.forEach(addDate);
+    }
+    // 同步清理今天與明天快取（避免共用預設規格或排程變更殘留）
+    const now = new Date();
+    addDate(now);
+    const tmr = new Date(now.getTime() + 86400000);
+    addDate(tmr);
+    if (clearLastVals) {
+      keys.push(getLastValsCacheKey_());
+    }
+    if (keys.length) cache.removeAll(keys);
+  } catch (_) {}
+}
+
 function jsonResponse_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
     ContentService.MimeType.JSON
@@ -58,7 +124,7 @@ function doGet(e) {
   if (action === "ping") {
     return jsonResponse_({
       ok: true,
-      service: "糖鹽度記錄 API v4.2",
+      service: "糖鹽度記錄 API v4.3",
       authConfigured: Boolean(getAccessKey_())
     });
   }
@@ -78,7 +144,8 @@ function doGet(e) {
   }
   // 預設：daily
   const reqDate = params.date ? String(params.date).trim() : "";
-  return jsonResponse_(getDailyPotData(reqDate));
+  const skipCache = params.nocache === "1";
+  return jsonResponse_(getDailyPotData(reqDate, skipCache));
 }
 
 function doPost(e) {
@@ -121,7 +188,7 @@ function doPost(e) {
 /* ==================== 查詢與寫入主功能 ==================== */
 
 /** 讀取指定日期的品項規格、當天專屬鍋數排程、右表製造量清單、當日已測明細與各品項最近數值 */
-function getDailyPotData(reqDate) {
+function getDailyPotData(reqDate, skipCache) {
   try {
     const tz = Session.getScriptTimeZone() || "Asia/Taipei";
     const dateISO =
@@ -129,13 +196,22 @@ function getDailyPotData(reqDate) {
         ? String(reqDate).trim()
         : Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
 
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const cacheKey = getDailyCacheKey_(dateISO);
+    if (!skipCache) {
+      const cached = readScriptCacheJson_(cacheKey);
+      if (cached && cached.ok) {
+        cached.fromCache = true;
+        return cached;
+      }
+    }
+
+    const ss = getSpreadsheet_();
     const specData = readSpecSheet_(ss);
     const dailySched = readDailySchedule_(ss, dateISO, tz);
     applyDailyScheduleOverlay_(specData, dailySched);
-    const progress = readDateProgressAndLastValues_(ss, dateISO, tz, specData.products);
+    const progress = readDateProgressAndLastValues_(ss, dateISO, tz, specData.products, Boolean(skipCache));
 
-    return {
+    const payload = {
       ok: true,
       date: dateISO,
       updatedAt: Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss"),
@@ -154,6 +230,9 @@ function getDailyPotData(reqDate) {
       records: progress.records,
       lastValuesByProduct: progress.lastValuesByProduct
     };
+
+    writeScriptCacheJson_(cacheKey, payload, DAILY_CACHE_TTL_SEC);
+    return payload;
   } catch (err) {
     return { ok: false, error: String(err) };
   }
@@ -174,7 +253,7 @@ function getHistoryRecords(params) {
       cutoffISO = Utilities.formatDate(d, tz, "yyyy-MM-dd");
     }
 
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const respSheet = ss.getSheetByName(RESPONSE_SHEET_NAME);
     const archSheet = ss.getSheetByName(ARCHIVE_SHEET_NAME);
 
@@ -254,7 +333,7 @@ function addCloudRecord(payload) {
     const validated = validateRecordPayload_(payload, tz);
     if (!validated.ok) return validated;
 
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const respSheet = ss.getSheetByName(RESPONSE_SHEET_NAME);
     if (!respSheet) return { ok: false, error: "找不到「表單回應 3」工作表" };
 
@@ -271,10 +350,24 @@ function addCloudRecord(payload) {
     const insertedRow = respSheet.getLastRow();
     SpreadsheetApp.flush();
 
+    // 即時更新最近數值快取，避免下次讀取重掃整張表；並清當日快取
+    const cachedLast = readScriptCacheJson_(getLastValsCacheKey_());
+    if (cachedLast && typeof cachedLast === "object") {
+      cachedLast[validated.product] = {
+        brix: String(validated.brixNum),
+        salt: String(validated.saltNum),
+        pot: String(validated.potNum),
+        date: validated.dateISO,
+        time: formatTimeHHMM_(now, tz)
+      };
+      writeScriptCacheJson_(getLastValsCacheKey_(), cachedLast, LASTVALS_CACHE_TTL_SEC);
+    }
+    invalidateCaches_([validated.dateISO], false);
+
     return {
       ok: true,
       sheetRow: insertedRow,
-      data: getDailyPotData(validated.dateISO)
+      data: getDailyPotData(validated.dateISO, true)
     };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -293,7 +386,7 @@ function updateCloudRecord(payload) {
     const validated = validateRecordPayload_(payload && payload.updated, tz);
     if (!validated.ok) return validated;
 
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const respSheet = ss.getSheetByName(RESPONSE_SHEET_NAME);
     const archSheet = ss.getSheetByName(ARCHIVE_SHEET_NAME);
     if (!respSheet) return { ok: false, error: "找不到「表單回應 3」工作表" };
@@ -337,11 +430,12 @@ function updateCloudRecord(payload) {
     SpreadsheetApp.flush();
     const refreshDate =
       payload && payload.activeDate ? String(payload.activeDate).trim() : validated.dateISO;
+    invalidateCaches_([orig.date, validated.dateISO, refreshDate], true);
     return {
       ok: true,
       updatedRespRow: updatedRespRow,
       updatedArchRow: updatedArchRow,
-      data: getDailyPotData(refreshDate)
+      data: getDailyPotData(refreshDate, true)
     };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -356,7 +450,7 @@ function deleteCloudRecord(payload) {
   try {
     lock.waitLock(15000);
     const tz = Session.getScriptTimeZone() || "Asia/Taipei";
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const respSheet = ss.getSheetByName(RESPONSE_SHEET_NAME);
     const archSheet = ss.getSheetByName(ARCHIVE_SHEET_NAME);
     if (!respSheet) return { ok: false, error: "找不到「表單回應 3」工作表" };
@@ -392,16 +486,17 @@ function deleteCloudRecord(payload) {
         ok: false,
         notFound: true,
         error: "在「表單回應 3」與「糖鹽度記錄」都找不到完全符合的列（可能已被刪除）",
-        data: getDailyPotData(target.date)
+        data: getDailyPotData(target.date, true)
       };
     }
 
     SpreadsheetApp.flush();
+    invalidateCaches_([target.date], true);
     return {
       ok: true,
       deletedRespRow: deletedRespRow,
       deletedArchRow: deletedArchRow,
-      data: getDailyPotData(target.date)
+      data: getDailyPotData(target.date, true)
     };
   } catch (err) {
     return { ok: false, error: String(err) };
@@ -425,7 +520,7 @@ function saveDailySchedule(payload) {
     const syncToSpecSheet = Boolean(payload && payload.syncToSpecSheet);
     const incomingRightQty = (payload && payload.rightQtyMap) || {};
 
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const specSheet = ss.getSheetByName(SPEC_SHEET_NAME);
     if (!specSheet) return { ok: false, error: "找不到「品項標準」工作表" };
 
@@ -470,7 +565,8 @@ function saveDailySchedule(payload) {
     }
 
     SpreadsheetApp.flush();
-    const fresh = getDailyPotData(dateISO);
+    invalidateCaches_([dateISO], false);
+    const fresh = getDailyPotData(dateISO, true);
     fresh.updatedCount = updatedCount;
     fresh.syncedSpecSheet = syncToSpecSheet;
     return fresh;
@@ -490,7 +586,7 @@ function updateTargetPotsInSheet(potsMap, reqDate, syncToSpecSheet) {
     const dateISO =
       normalizeDateToISO_(reqDate, tz) ||
       Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const sheet = ss.getSheetByName(SPEC_SHEET_NAME);
     if (!sheet) return { ok: false, error: "找不到「品項標準」工作表" };
 
@@ -521,7 +617,8 @@ function updateTargetPotsInSheet(potsMap, reqDate, syncToSpecSheet) {
     }
 
     SpreadsheetApp.flush();
-    const fresh = getDailyPotData(dateISO);
+    invalidateCaches_([dateISO], false);
+    const fresh = getDailyPotData(dateISO, true);
     fresh.updatedCount = updatedCount;
     return fresh;
   } catch (err) {
@@ -540,7 +637,7 @@ function updateManufactureQtyInSheet(qtyMap, reqDate, syncToSpecSheet) {
     const dateISO =
       normalizeDateToISO_(reqDate, tz) ||
       Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const sheet = ss.getSheetByName(SPEC_SHEET_NAME);
     if (!sheet) return { ok: false, error: "找不到「品項標準」工作表" };
 
@@ -576,7 +673,8 @@ function updateManufactureQtyInSheet(qtyMap, reqDate, syncToSpecSheet) {
     }
 
     SpreadsheetApp.flush();
-    const fresh = getDailyPotData(dateISO);
+    invalidateCaches_([dateISO], false);
+    const fresh = getDailyPotData(dateISO, true);
     fresh.updatedCount = updatedCount;
     return fresh;
   } catch (err) {
@@ -728,7 +826,7 @@ function saveSpecsToSheet(specsPayload, reqDate) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const sheet = ss.getSheetByName(SPEC_SHEET_NAME);
     if (!sheet) return { ok: false, error: "找不到「品項標準」工作表" };
 
@@ -774,7 +872,8 @@ function saveSpecsToSheet(specsPayload, reqDate) {
     const potUpdatedCount = batchWritePotsOrQty_(sheet, potsMap, "pots");
 
     SpreadsheetApp.flush();
-    const fresh = getDailyPotData(reqDate);
+    invalidateCaches_([reqDate], false);
+    const fresh = getDailyPotData(reqDate, true);
     fresh.updatedCount = specUpdatedCount;
     fresh.potUpdatedCount = potUpdatedCount;
     return fresh;
@@ -853,7 +952,7 @@ function previewCleanupOldRecords(years) {
     const tz = Session.getScriptTimeZone() || "Asia/Taipei";
     const safeYears = Math.min(Math.max(Number(years) || 1, 0.5), 10);
     const cutoffISO = calcCleanupCutoffISO_(safeYears, tz);
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const targets = getCleanupTargets_();
 
     const summary = {};
@@ -889,7 +988,7 @@ function exportOldRecords(years) {
     const tz = Session.getScriptTimeZone() || "Asia/Taipei";
     const safeYears = Math.min(Math.max(Number(years) || 1, 0.5), 10);
     const cutoffISO = calcCleanupCutoffISO_(safeYears, tz);
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
 
     const rowsOut = [];
     const seenDates = {};
@@ -946,7 +1045,7 @@ function cleanupOldRecords(years) {
     const tz = Session.getScriptTimeZone() || "Asia/Taipei";
     const safeYears = Math.min(Math.max(Number(years) || 1, 0.5), 10);
     const cutoffISO = calcCleanupCutoffISO_(safeYears, tz);
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = getSpreadsheet_();
     const targets = getCleanupTargets_();
 
     const deletedBySheet = {};
@@ -969,6 +1068,7 @@ function cleanupOldRecords(years) {
     }
 
     SpreadsheetApp.flush();
+    invalidateCaches_([], true);
     return {
       ok: true,
       years: safeYears,
@@ -1199,12 +1299,15 @@ function batchWritePotsOrQty_(sheet, inputMap, mode) {
   return updatedCount;
 }
 
-function readDateProgressAndLastValues_(ss, targetDateISO, tz, productList) {
+function readDateProgressAndLastValues_(ss, targetDateISO, tz, productList, skipLastValsCache) {
   const sheet = ss.getSheetByName(RESPONSE_SHEET_NAME);
   const donePots = {};
   const loggedPotNumbers = {};
   const records = [];
-  const lastValuesByProduct = {};
+
+  const cachedLastVals = skipLastValsCache ? null : readScriptCacheJson_(getLastValsCacheKey_());
+  const hasCachedLastVals = Boolean(cachedLastVals && typeof cachedLastVals === "object");
+  const lastValuesByProduct = hasCachedLastVals ? Object.assign({}, cachedLastVals) : {};
 
   if (!sheet) {
     return {
@@ -1225,84 +1328,114 @@ function readDateProgressAndLastValues_(ss, targetDateISO, tz, productList) {
     };
   }
 
-  const startRow = Math.max(2, lastRow - 1000);
+  // 有快取最近數值時只需讀最後 300 列（約一週產量），大幅提速；無快取才讀 800 列
+  const tailWindow = hasCachedLastVals ? 300 : 800;
+  const startRow = Math.max(2, lastRow - tailWindow);
   const numRows = lastRow - startRow + 1;
   const values = sheet.getRange(startRow, 1, numRows, 7).getValues();
 
-  for (let i = values.length - 1; i >= 0; i--) {
-    const row = values[i];
-    const tsVal = row[0];
-    const dateVal = row[1];
-    const prod = String(row[2] || "").trim();
-    if (!prod) continue;
+  const freshLastFromTail = {};
+  let earliestRowISO = "";
 
-    const brix = cellToCleanStr_(row[3]);
-    const salt = cellToCleanStr_(row[4]);
-    const potRaw = cellToCleanStr_(row[5]);
-    const note = String(row[6] || "").trim();
-    const rowISO = normalizeDateToISO_(dateVal || tsVal, tz);
+  function processRowsDesc_(rowsArr, baseSheetRow) {
+    for (let i = rowsArr.length - 1; i >= 0; i--) {
+      const row = rowsArr[i];
+      const tsVal = row[0];
+      const dateVal = row[1];
+      const prod = String(row[2] || "").trim();
+      if (!prod) continue;
 
-    if (!lastValuesByProduct[prod] && brix !== "" && salt !== "") {
-      lastValuesByProduct[prod] = {
+      const brix = cellToCleanStr_(row[3]);
+      const salt = cellToCleanStr_(row[4]);
+      const potRaw = cellToCleanStr_(row[5]);
+      const note = String(row[6] || "").trim();
+      const rowISO = normalizeDateToISO_(dateVal || tsVal, tz);
+      if (rowISO && (!earliestRowISO || rowISO < earliestRowISO)) {
+        earliestRowISO = rowISO;
+      }
+
+      if (!freshLastFromTail[prod] && brix !== "" && salt !== "") {
+        freshLastFromTail[prod] = {
+          brix: brix,
+          salt: salt,
+          pot: potRaw,
+          date: rowISO,
+          time: formatTimeHHMM_(tsVal, tz)
+        };
+      }
+
+      if (rowISO !== targetDateISO) continue;
+
+      donePots[prod] = (donePots[prod] || 0) + 1;
+      const potNum = Number(potRaw);
+      if (!isNaN(potNum) && potNum > 0) {
+        if (!loggedPotNumbers[prod]) loggedPotNumbers[prod] = [];
+        if (loggedPotNumbers[prod].indexOf(potNum) === -1) {
+          loggedPotNumbers[prod].push(potNum);
+        }
+      }
+
+      records.push({
+        id: "cloud_" + (baseSheetRow + i),
+        sheetRow: baseSheetRow + i,
+        date: rowISO,
+        time: formatTimeHHMM_(tsVal, tz),
+        product: prod,
         brix: brix,
         salt: salt,
         pot: potRaw,
-        date: rowISO,
-        time: formatTimeHHMM_(tsVal, tz)
-      };
+        note: note,
+        synced: true,
+        fromCloud: true
+      });
     }
-
-    if (rowISO !== targetDateISO) continue;
-
-    donePots[prod] = (donePots[prod] || 0) + 1;
-    const potNum = Number(potRaw);
-    if (!isNaN(potNum) && potNum > 0) {
-      if (!loggedPotNumbers[prod]) loggedPotNumbers[prod] = [];
-      if (loggedPotNumbers[prod].indexOf(potNum) === -1) {
-        loggedPotNumbers[prod].push(potNum);
-      }
-    }
-
-    records.push({
-      id: "cloud_" + (startRow + i),
-      sheetRow: startRow + i,
-      date: rowISO,
-      time: formatTimeHHMM_(tsVal, tz),
-      product: prod,
-      brix: brix,
-      salt: salt,
-      pot: potRaw,
-      note: note,
-      synced: true,
-      fromCloud: true
-    });
   }
 
-  const missingProducts = (productList || []).filter(function (p) {
-    return !lastValuesByProduct[p];
-  });
-  if (missingProducts.length > 0 && startRow > 2) {
-    const missingMap = {};
-    missingProducts.forEach(function (p) { missingMap[p] = true; });
-    let remaining = missingProducts.length;
-    const olderValues = sheet.getRange(2, 1, startRow - 2, 6).getValues();
-    for (let i = olderValues.length - 1; i >= 0 && remaining > 0; i--) {
-      const row = olderValues[i];
-      const prod = String(row[2] || "").trim();
-      if (!missingMap[prod]) continue;
-      const brix = cellToCleanStr_(row[3]);
-      const salt = cellToCleanStr_(row[4]);
-      if (brix === "" || salt === "") continue;
-      lastValuesByProduct[prod] = {
-        brix: brix,
-        salt: salt,
-        pot: cellToCleanStr_(row[5]),
-        date: normalizeDateToISO_(row[1] || row[0], tz),
-        time: formatTimeHHMM_(row[0], tz)
-      };
-      delete missingMap[prod];
-      remaining -= 1;
+  processRowsDesc_(values, startRow);
+
+  // 若使用者切到較早以前的日期（比 tailWindow 更早或橫跨邊界），再補讀前面區段以確保資料完整
+  if (startRow > 2 && earliestRowISO && targetDateISO <= earliestRowISO) {
+    const olderAll = sheet.getRange(2, 1, startRow - 2, 7).getValues();
+    processRowsDesc_(olderAll, 2);
+  }
+
+  // 將尾段掃到的最新值覆蓋回 lastValuesByProduct
+  const tailKeys = Object.keys(freshLastFromTail);
+  for (let k = 0; k < tailKeys.length; k++) {
+    lastValuesByProduct[tailKeys[k]] = freshLastFromTail[tailKeys[k]];
+  }
+
+  // 僅在沒有快取時，才補掃更早列找出久未生產的品項（如干貝醬），並寫入 6 小時快取
+  if (!hasCachedLastVals) {
+    const missingProducts = (productList || []).filter(function (p) {
+      return !lastValuesByProduct[p];
+    });
+    if (missingProducts.length > 0 && startRow > 2) {
+      const missingMap = {};
+      missingProducts.forEach(function (p) { missingMap[p] = true; });
+      let remaining = missingProducts.length;
+      const olderValues = sheet.getRange(2, 1, startRow - 2, 6).getValues();
+      for (let i = olderValues.length - 1; i >= 0 && remaining > 0; i--) {
+        const row = olderValues[i];
+        const prod = String(row[2] || "").trim();
+        if (!missingMap[prod]) continue;
+        const brix = cellToCleanStr_(row[3]);
+        const salt = cellToCleanStr_(row[4]);
+        if (brix === "" || salt === "") continue;
+        lastValuesByProduct[prod] = {
+          brix: brix,
+          salt: salt,
+          pot: cellToCleanStr_(row[5]),
+          date: normalizeDateToISO_(row[1] || row[0], tz),
+          time: formatTimeHHMM_(row[0], tz)
+        };
+        delete missingMap[prod];
+        remaining -= 1;
+      }
     }
+    writeScriptCacheJson_(getLastValsCacheKey_(), lastValuesByProduct, LASTVALS_CACHE_TTL_SEC);
+  } else if (tailKeys.length > 0) {
+    writeScriptCacheJson_(getLastValsCacheKey_(), lastValuesByProduct, LASTVALS_CACHE_TTL_SEC);
   }
 
   return {
