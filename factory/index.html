@@ -1,101 +1,2194 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#7c4dff">
-  <title>廠內事務</title>
-  <link rel="manifest" href="./manifest.json">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1E3A5F" />
+  <title>廠內工作記事與交接系統</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://script.google.com" crossorigin />
+  <script>
+    // 頁面一載入即於背景提前送出同步請求（帶上本機版本號），與畫面渲染平行進行以縮短等待時間
+    (function () {
+      try {
+        if (new URLSearchParams(location.search).get('reset') === '1') return;
+        var key = String(window.localStorage.getItem('factory_group_secret_key') || '').trim();
+        if (!key) return;
+        var clientVersion = '';
+        try {
+          var cached = JSON.parse(window.localStorage.getItem('factory_log_cache_v2') || 'null');
+          if (cached && cached.version) clientVersion = String(cached.version);
+        } catch (_) {}
+        var url = 'https://script.google.com/macros/s/AKfycby_KGY9eA0ENKfuiOyxZMQg_W65IFjMs10JhRISRNaDcZQ7EvHIKvraPSHzjK9ok53_Qg/exec'
+          + '?action=init'
+          + '&key=' + encodeURIComponent(key)
+          + (clientVersion ? '&clientVersion=' + encodeURIComponent(clientVersion) : '')
+          + '&t=' + Date.now();
+        window.__factoryPrefetch = {
+          clientVersion: clientVersion,
+          promise: fetch(url, { method: 'GET', redirect: 'follow' })
+        };
+      } catch (_) {}
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100dvh; overflow: hidden; font-family: sans-serif; background: #f3e5f5; }
-    #lock-screen {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      height: 100dvh; padding: 24px; background: linear-gradient(135deg, #9c7bff, #651fff);
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background-color: #f1f5f9;
+      background-image: radial-gradient(circle at top center, rgba(30, 58, 95, 0.06), transparent 52%);
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
     }
-    .card {
-      background: #fff; padding: 28px 24px; border-radius: 20px; width: 100%; max-width: 320px;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.15); text-align: center;
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
-    .card h2 { margin-bottom: 16px; color: #333; font-size: 20px; }
-    .card input {
-      width: 100%; padding: 12px; border: 2px solid #eee; border-radius: 10px;
-      font-size: 16px; margin-bottom: 14px; outline: none; text-align: center;
+    .card-surface {
+      background: #ffffff;
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px -10px rgba(15, 23, 42, 0.08);
     }
-    .card input:focus { border-color: #7c4dff; }
-    .card button {
-      width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 16px;
-      font-weight: bold; color: #fff; background: linear-gradient(135deg, #7c4dff, #5e35b1); cursor: pointer;
+    .modal-scroll::-webkit-scrollbar { width: 6px; }
+    .modal-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
-    #err-msg { color: #e53935; font-size: 14px; margin-top: 10px; min-height: 20px; }
-    #app-frame { display: none; width: 100%; height: 100dvh; border: none; }
+    .animate-fade { animation: fadeUp 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
   </style>
 </head>
-<body>
-  <div id="lock-screen">
-    <div class="card">
-      <h2>🏭 廠內事務系統解鎖</h2>
-      <input type="password" id="key-input" placeholder="請輸入廠內專屬暗號" autocomplete="off">
-      <button onclick="unlock()">進入 App</button>
-      <div id="err-msg"></div>
+<body class="min-h-screen">
+
+  <!-- ==================== 廠內暗號解鎖畫面 ==================== -->
+  <div id="lockScreen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-gradient-to-br from-[#1E3A5F] via-[#152c4a] to-[#0b182b]">
+    <div class="bg-white/95 backdrop-blur rounded-3xl w-full max-w-xs p-7 shadow-2xl border border-white/25 text-center space-y-4 animate-fade">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#1E3A5F] to-[#2c5282] text-amber-300 flex items-center justify-center shadow-lg shadow-slate-900/25">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+        </svg>
+      </div>
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">廠內事務系統解鎖</h2>
+        <p class="text-xs text-slate-500 mt-1">請輸入廠內專屬暗號進入系統</p>
+      </div>
+      <input
+        type="password"
+        id="keyInput"
+        placeholder="請輸入廠內專屬暗號"
+        autocomplete="off"
+        class="w-full px-4 py-3 text-base text-center font-semibold bg-slate-50 border-2 border-slate-200 rounded-2xl focus:outline-none focus:border-[#1E3A5F] focus:bg-white transition"
+      />
+      <button
+        id="unlockBtn"
+        type="button"
+        class="w-full py-3 rounded-2xl bg-gradient-to-r from-[#1E3A5F] to-[#2b5282] hover:from-[#162d4a] hover:to-[#1E3A5F] active:scale-[0.98] text-white font-bold text-base shadow-lg shadow-slate-900/20 transition cursor-pointer"
+      >
+        進入 App
+      </button>
+      <div id="lockErrMsg" class="text-xs font-semibold text-rose-600 min-h-[18px]"></div>
     </div>
   </div>
-  <iframe id="app-frame"></iframe>
+
+  <!-- ==================== 主應用程式容器 ==================== -->
+  <div id="appRoot" class="hidden pb-24 md:pb-12">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 bg-[#1E3A5F]/95 backdrop-blur-md text-white shadow-md border-b border-white/10">
+      <div class="max-w-6xl mx-auto px-3.5 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-white/15 border border-white/15 flex items-center justify-center shrink-0 shadow-inner">
+            <svg class="w-5 h-5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 id="appTitle" class="text-sm sm:text-base md:text-lg font-extrabold tracking-wide leading-tight truncate">廠內工作記事與交接系統</h1>
+            <div class="flex items-center gap-2 mt-0.5">
+              <button id="syncStatusBtn" type="button" title="點擊立即強制同步試算表" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-200 hover:text-white transition cursor-pointer">
+                <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span id="syncText" class="tabular-nums">準備同步...</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 ml-auto">
+          <!-- 目前操作人 -->
+          <div class="flex items-center bg-white/10 rounded-xl px-2.5 py-1.5 border border-white/15">
+            <span class="text-[11px] text-slate-300 mr-1.5 hidden sm:inline">操作人</span>
+            <select id="operatorSelect" class="bg-transparent text-xs sm:text-sm font-bold text-white focus:outline-none cursor-pointer">
+              <option value="" class="text-slate-800">載入中...</option>
+            </select>
+          </div>
+
+          <!-- 複製交接摘要 -->
+          <button id="copySummaryBtn" type="button" title="複製未結案交接清單（貼 LINE）" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 transition border border-white/15 cursor-pointer" aria-label="複製未結案摘要">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+            </svg>
+          </button>
+
+          <!-- 資料維護／定期清理 -->
+          <button id="openCleanupBtn" type="button" title="定期清理過舊已結案紀錄" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 transition border border-white/15 cursor-pointer" aria-label="定期清理過舊紀錄">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+            </svg>
+          </button>
+
+          <!-- 重新整理 -->
+          <button id="refreshBtn" type="button" title="強制從試算表重新載入" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 transition border border-white/15 cursor-pointer" aria-label="重新整理">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+          </button>
+
+          <!-- 登出／切換暗號 -->
+          <button id="logoutBtn" type="button" title="鎖定／重新輸入暗號" class="p-2 rounded-xl bg-white/10 hover:bg-rose-500/30 active:scale-95 transition border border-white/15 cursor-pointer" aria-label="重新輸入暗號">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+            </svg>
+          </button>
+
+          <!-- 電腦版新增按鈕 -->
+          <button id="desktopAddBtn" type="button" class="hidden md:flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-900 font-extrabold text-sm px-3.5 py-2 rounded-xl shadow transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            新增記事
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-3.5 sm:px-4 pt-4 space-y-3.5">
+
+      <!-- KPI 狀態快篩卡（6 格：含僅供知悉） -->
+      <section class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+        <button type="button" data-status-filter="UNRESOLVED" id="kpi-UNRESOLVED" class="kpi-card text-left p-3 rounded-2xl bg-white border-2 border-[#1E3A5F] shadow-sm transition hover:shadow cursor-pointer">
+          <div class="text-[11px] font-semibold text-slate-500">未結案合計</div>
+          <div id="count-UNRESOLVED" class="text-2xl font-extrabold text-rose-700 mt-0.5 tabular-nums">-</div>
+        </button>
+        <button type="button" data-status-filter="待處理" id="kpi-待處理" class="kpi-card text-left p-3 rounded-2xl bg-white border border-slate-200 shadow-sm transition hover:shadow cursor-pointer">
+          <div class="text-[11px] font-semibold text-slate-500">待處理</div>
+          <div id="count-待處理" class="text-2xl font-extrabold text-red-600 mt-0.5 tabular-nums">-</div>
+        </button>
+        <button type="button" data-status-filter="追蹤中" id="kpi-追蹤中" class="kpi-card text-left p-3 rounded-2xl bg-white border border-slate-200 shadow-sm transition hover:shadow cursor-pointer">
+          <div class="text-[11px] font-semibold text-slate-500">追蹤中</div>
+          <div id="count-追蹤中" class="text-2xl font-extrabold text-amber-600 mt-0.5 tabular-nums">-</div>
+        </button>
+        <button type="button" data-status-filter="已完成" id="kpi-已完成" class="kpi-card text-left p-3 rounded-2xl bg-white border border-slate-200 shadow-sm transition hover:shadow cursor-pointer">
+          <div class="text-[11px] font-semibold text-slate-500">已完成</div>
+          <div id="count-已完成" class="text-2xl font-extrabold text-emerald-600 mt-0.5 tabular-nums">-</div>
+        </button>
+        <button type="button" data-status-filter="僅供知悉" id="kpi-僅供知悉" class="kpi-card text-left p-3 rounded-2xl bg-white border border-slate-200 shadow-sm transition hover:shadow cursor-pointer">
+          <div class="text-[11px] font-semibold text-slate-500">僅供知悉</div>
+          <div id="count-僅供知悉" class="text-2xl font-extrabold text-slate-600 mt-0.5 tabular-nums">-</div>
+        </button>
+        <button type="button" data-status-filter="ALL" id="kpi-ALL" class="kpi-card text-left p-3 rounded-2xl bg-white border border-slate-200 shadow-sm transition hover:shadow cursor-pointer">
+          <div class="text-[11px] font-semibold text-slate-500">全部紀錄</div>
+          <div id="count-ALL" class="text-2xl font-extrabold text-slate-800 mt-0.5 tabular-nums">-</div>
+        </button>
+      </section>
+
+      <!-- 搜尋、警示快篩與多條件篩選列 -->
+      <section class="card-surface rounded-2xl p-3.5 space-y-3">
+        <!-- 第一列：搜尋 + 警示快篩膠囊 -->
+        <div class="flex flex-col md:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <input id="searchInput" type="text" placeholder="搜尋編號、主旨、內容、交接備註或批號..." class="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/25 focus:bg-white transition" />
+            <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 text-xs font-bold flex items-center justify-center cursor-pointer">×</button>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="toggleUrgentBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-red-200 bg-red-50/70 text-red-700 hover:bg-red-100 transition cursor-pointer">
+              <span>🔥 只看緊急</span>
+              <span id="urgentBadgeCount" class="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] tabular-nums">0</span>
+            </button>
+            <button id="toggleDueSoonBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100 transition cursor-pointer">
+              <span>⏰ 逾期／近3天</span>
+              <span id="dueSoonBadgeCount" class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] tabular-nums">0</span>
+            </button>
+            <button id="toggleDateRangeBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+              <span>📅 日期區間</span>
+              <span id="dateRangeActiveDot" class="hidden w-2 h-2 rounded-full bg-[#1E3A5F]"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 第二列：地點／大類／記錄人／排序 -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <select id="filterLocation" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/25">
+            <option value="">全部地點</option>
+          </select>
+          <select id="filterCategory" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/25">
+            <option value="">全部事件大類</option>
+          </select>
+          <select id="filterRecorder" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/25">
+            <option value="">全部記錄人</option>
+          </select>
+          <select id="sortSelect" class="text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/25">
+            <option value="未結案優先">排序：未結案優先</option>
+            <option value="最新發生日期">排序：最新發生日期</option>
+            <option value="最早發生日期">排序：最早發生日期</option>
+            <option value="重要程度優先">排序：重要程度優先</option>
+          </select>
+        </div>
+
+        <!-- 展開式發生日期區間列 -->
+        <div id="dateRangePanel" class="hidden pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 animate-fade">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold text-slate-600">發生日期：</span>
+            <input id="filterDateFrom" type="date" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/25" />
+            <span class="text-xs text-slate-400">至</span>
+            <input id="filterDateTo" type="date" class="text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/25" />
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" data-date-preset="7d" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">近 7 天</button>
+            <button type="button" data-date-preset="month" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">本月</button>
+            <button type="button" data-date-preset="30d" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">近 30 天</button>
+            <button type="button" data-date-preset="clear" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer">清除日期</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-500 pt-0.5">
+          <span id="resultCount" class="tabular-nums">載入資料中...</span>
+          <button id="resetFiltersBtn" type="button" class="text-[#1E3A5F] hover:underline font-semibold cursor-pointer">重設全部篩選</button>
+        </div>
+      </section>
+
+      <!-- 記事卡片列表 -->
+      <section id="cardsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></section>
+
+      <!-- 載入更多分頁按鈕 -->
+      <div id="loadMoreWrap" class="hidden text-center pt-2">
+        <button id="loadMoreBtn" type="button" class="px-6 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-sm font-bold text-[#1E3A5F] shadow-sm transition cursor-pointer">
+          顯示更多紀錄
+        </button>
+      </div>
+    </main>
+
+    <!-- 手機版右下角懸浮新增按鈕 -->
+    <button id="mobileAddBtn" type="button" class="md:hidden fixed bottom-5 right-5 z-30 w-14 h-14 rounded-full bg-gradient-to-br from-[#1E3A5F] to-[#2b5282] text-white shadow-xl flex items-center justify-center active:scale-95 transition border-2 border-amber-300 cursor-pointer" aria-label="新增工作記事">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- ==================== Modal 1：新增廠內工作記事 ==================== -->
+  <div id="addModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-fade">
+      <div class="bg-[#1E3A5F] text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center font-bold text-lg">＋</span>
+          <div>
+            <h2 class="text-base font-bold">新增廠內工作記事</h2>
+            <p class="text-[11px] text-slate-300">送出後自動配發案件編號並同步寫入試算表</p>
+          </div>
+        </div>
+        <button id="closeAddModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="addForm" class="p-5 overflow-y-auto modal-scroll space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">發生日期 <span class="text-red-500">*</span></label>
+            <input id="addOccurredDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">記錄人 <span class="text-red-500">*</span></label>
+            <select id="addRecorder" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">地點 <span class="text-red-500">*</span></label>
+          <select id="addLocation" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"></select>
+          <div id="addCustomLocationWrap" class="hidden mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 animate-fade">
+            <label class="block text-xs font-bold text-amber-900 mb-1">自行輸入新地點名稱</label>
+            <input id="addCustomLocation" type="text" placeholder="輸入後送出將自動新增至試算表選單（留空則記為「其他」）" class="w-full px-3 py-2 text-sm border border-amber-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">事件大類 <span class="text-red-500">*</span></label>
+          <select id="addCategory" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"></select>
+          <div id="addCustomCategoryWrap" class="hidden mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 animate-fade">
+            <label class="block text-xs font-bold text-amber-900 mb-1">自行輸入新事件大類</label>
+            <input id="addCustomCategory" type="text" placeholder="輸入後送出將自動新增至試算表選單（留空則記為「其他交辦」）" class="w-full px-3 py-2 text-sm border border-amber-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">重要程度 <span class="text-red-500">*</span></label>
+          <div class="grid grid-cols-3 gap-2" id="addPriorityGroup">
+            <button type="button" data-prio-prefix="add" data-val="緊急" class="prio-btn py-2 rounded-xl text-sm font-bold border border-red-200 text-red-700 bg-white transition cursor-pointer">緊急</button>
+            <button type="button" data-prio-prefix="add" data-val="重要" class="prio-btn py-2 rounded-xl text-sm font-bold border border-amber-200 text-amber-700 bg-white transition cursor-pointer">重要</button>
+            <button type="button" data-prio-prefix="add" data-val="一般" class="prio-btn py-2 rounded-xl text-sm font-bold border border-slate-700 bg-slate-700 text-white transition cursor-pointer">一般</button>
+          </div>
+          <input type="hidden" id="addPriority" value="一般" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">目前狀態 <span class="text-red-500">*</span></label>
+            <select id="addStatus" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">預計完成日（選填）</label>
+            <input id="addDueDate" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">事件主旨 <span class="text-red-500">*</span></label>
+          <input id="addTitle" type="text" required placeholder="精簡標題，例如：封口機22過熱異常、油皮外箱異常" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">事件內容 <span class="text-red-500">*</span></label>
+          <textarea id="addContent" rows="3" required placeholder="詳細說明發生情況、機台編號、產品批號等資訊..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">已處理情況（選填）</label>
+          <textarea id="addHandled" rows="2" placeholder="目前已採取的應急處置或聯絡對象..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">後續交接事項（選填）</label>
+          <textarea id="addHandover" rows="2" placeholder="需要誰接手、追蹤重點或驗收提醒..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">現場照片（最多 <span class="max-photo-label">5</span> 張，自動壓縮上傳）</label>
+          <label class="flex flex-col items-center justify-center w-full py-4 border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 hover:bg-slate-100 cursor-pointer transition">
+            <svg class="w-6 h-6 text-slate-400 mb-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <span class="text-xs font-medium text-slate-600">點擊拍照或從相簿選擇照片</span>
+            <input id="addPhotoInput" type="file" accept="image/*" multiple class="hidden" />
+          </label>
+          <div id="addPhotoPreview" class="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-2.5"></div>
+        </div>
+      </form>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+        <button id="cancelAddModalBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 cursor-pointer">取消</button>
+        <button id="submitAddBtn" type="submit" form="addForm" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-[#1E3A5F] hover:bg-[#162d4a] shadow cursor-pointer disabled:opacity-50">確認送出並存檔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 2：案件詳情／快速交接／完整編輯 ==================== -->
+  <div id="detailModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-fade">
+      <div class="bg-[#1E3A5F] text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+        <div class="min-w-0 pr-2">
+          <div class="flex items-center gap-2">
+            <span id="detailCaseId" class="text-xs font-mono bg-white/15 px-2 py-0.5 rounded-md"></span>
+            <span id="detailMetaDate" class="text-xs text-slate-300 tabular-nums"></span>
+          </div>
+          <h2 id="detailHeaderTitle" class="text-base font-bold mt-1 leading-snug break-words"></h2>
+        </div>
+        <button id="closeDetailModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15 transition shrink-0 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex border-b border-slate-200 bg-slate-50 px-4 pt-2 gap-2 shrink-0">
+        <button type="button" id="tabBtnQuick" class="px-4 py-2 text-sm font-bold border-b-2 border-[#1E3A5F] text-[#1E3A5F] cursor-pointer">檢視與快速交接</button>
+        <button type="button" id="tabBtnEdit" class="px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">完整編輯全部欄位</button>
+      </div>
+
+      <!-- 分頁 1：檢視與快速交接 -->
+      <div id="panelQuick" class="p-5 overflow-y-auto modal-scroll space-y-4">
+        <div id="quickInfoBadges" class="flex flex-wrap gap-1.5"></div>
+
+        <div class="space-y-3 bg-slate-50 rounded-2xl p-4 border border-slate-200 text-sm">
+          <div>
+            <div class="text-xs font-bold text-slate-500 mb-0.5">事件內容</div>
+            <div id="quickContent" class="whitespace-pre-wrap text-slate-800 leading-relaxed"></div>
+          </div>
+          <div class="border-t border-slate-200 pt-2.5">
+            <div class="text-xs font-bold text-slate-500 mb-0.5">已處理情況</div>
+            <div id="quickHandled" class="whitespace-pre-wrap text-slate-700 leading-relaxed"></div>
+          </div>
+          <div class="border-t border-slate-200 pt-2.5">
+            <div class="text-xs font-bold text-slate-500 mb-0.5">後續交接紀錄</div>
+            <div id="quickHandover" class="whitespace-pre-wrap text-slate-700 leading-relaxed"></div>
+          </div>
+          <div id="quickPhotosSection" class="border-t border-slate-200 pt-2.5 hidden">
+            <div class="text-xs font-bold text-slate-500 mb-1.5">現場照片（點擊直接放大檢視）</div>
+            <div id="quickPhotosGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- 快速更新操作區 -->
+        <div class="bg-blue-50/60 border border-blue-200 rounded-2xl p-4 space-y-3.5">
+          <div class="text-xs font-bold text-[#1E3A5F] flex items-center justify-between flex-wrap gap-1">
+            <span>⚡ 快速更新狀態與追加進度</span>
+            <span id="quickOperatorHint" class="text-[11px] font-normal text-slate-500"></span>
+          </div>
+
+          <div id="quickStatusButtons" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1 gap-2">
+              <label class="text-xs font-bold text-slate-700">追加新進度（自動押上今日日期與操作人）</label>
+              <select id="quickAppendTarget" class="text-xs bg-white border border-slate-300 rounded-lg px-2 py-0.5">
+                <option value="handover">附加至「後續交接」</option>
+                <option value="handled">附加至「已處理情況」</option>
+              </select>
+            </div>
+            <textarea id="quickAppendText" rows="2" placeholder="輸入最新處理結果或交接備註，若只改狀態可留空..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30"></textarea>
+          </div>
+
+          <div id="quickAddPhotoWrap">
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A5F] bg-white border border-blue-200 px-3 py-1.5 rounded-lg cursor-pointer hover:bg-blue-50 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              補傳現場照片（可再傳 <span id="quickRemainPhoto">5</span> 張）
+              <input id="quickPhotoInput" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+            <div id="quickNewPhotoPreview" class="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-2"></div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1 gap-2">
+            <span id="quickUpdatedAt" class="text-[11px] text-slate-500 tabular-nums"></span>
+            <button id="submitQuickBtn" type="button" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-[#1E3A5F] hover:bg-[#162d4a] shadow cursor-pointer disabled:opacity-50">儲存本次更新</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分頁 2：完整編輯全部欄位 -->
+      <form id="editForm" class="hidden p-5 overflow-y-auto modal-scroll space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">發生日期 <span class="text-red-500">*</span></label>
+            <input id="editOccurredDate" type="date" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">記錄人 <span class="text-red-500">*</span></label>
+            <select id="editRecorder" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">地點 <span class="text-red-500">*</span></label>
+          <select id="editLocation" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white"></select>
+          <div id="editCustomLocationWrap" class="hidden mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 animate-fade">
+            <label class="block text-xs font-bold text-amber-900 mb-1">自行輸入新地點名稱</label>
+            <input id="editCustomLocation" type="text" placeholder="輸入後儲存將自動新增至試算表選單（留空則記為「其他」）" class="w-full px-3 py-2 text-sm border border-amber-300 rounded-lg bg-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">事件大類 <span class="text-red-500">*</span></label>
+          <select id="editCategory" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white"></select>
+          <div id="editCustomCategoryWrap" class="hidden mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 animate-fade">
+            <label class="block text-xs font-bold text-amber-900 mb-1">自行輸入新事件大類</label>
+            <input id="editCustomCategory" type="text" placeholder="輸入後儲存將自動新增至試算表選單（留空則記為「其他交辦」）" class="w-full px-3 py-2 text-sm border border-amber-300 rounded-lg bg-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">重要程度</label>
+          <div class="grid grid-cols-3 gap-2" id="editPriorityGroup">
+            <button type="button" data-prio-prefix="edit" data-val="緊急" class="prio-btn py-2 rounded-xl text-sm font-bold border border-red-200 text-red-700 bg-white transition cursor-pointer">緊急</button>
+            <button type="button" data-prio-prefix="edit" data-val="重要" class="prio-btn py-2 rounded-xl text-sm font-bold border border-amber-200 text-amber-700 bg-white transition cursor-pointer">重要</button>
+            <button type="button" data-prio-prefix="edit" data-val="一般" class="prio-btn py-2 rounded-xl text-sm font-bold border border-slate-300 text-slate-700 bg-white transition cursor-pointer">一般</button>
+          </div>
+          <input type="hidden" id="editPriority" value="一般" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">目前狀態</label>
+            <select id="editStatus" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">預計完成日</label>
+            <input id="editDueDate" type="date" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">事件主旨 <span class="text-red-500">*</span></label>
+          <input id="editTitle" type="text" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">事件內容 <span class="text-red-500">*</span></label>
+          <textarea id="editContent" rows="3" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">已處理情況</label>
+          <textarea id="editHandled" rows="3" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">後續交接</label>
+          <textarea id="editHandover" rows="3" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">現場照片管理（最多 <span class="max-photo-label">5</span> 張）</label>
+          <div id="editExistingPhotos" class="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-2"></div>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A5F] bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-lg cursor-pointer hover:bg-slate-200 transition">
+            ＋ 新增照片
+            <input id="editPhotoInput" type="file" accept="image/*" multiple class="hidden" />
+          </label>
+          <div id="editNewPhotoPreview" class="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-2"></div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
+          <button id="deleteRecordBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold text-red-600 bg-red-50 border border-red-200 hover:bg-red-100 cursor-pointer">封存刪除此筆</button>
+          <div class="flex gap-2">
+            <button id="cancelEditBtn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 bg-white border border-slate-300 cursor-pointer">取消</button>
+            <button id="submitEditBtn" type="submit" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-[#1E3A5F] hover:bg-[#162d4a] shadow cursor-pointer disabled:opacity-50">儲存全部變更</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Modal 3：定期清理過舊已結案紀錄 ==================== -->
+  <div id="cleanupModal" class="hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-fade">
+      <div class="bg-[#1E3A5F] text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">定期清理過舊事件</h2>
+          <p class="text-[11px] text-slate-300">維持試算表輕量流暢，未結案案件絕對保留</p>
+        </div>
+        <button id="closeCleanupBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="space-y-1.5">
+          <label class="block text-xs font-bold text-slate-700">清理門檻（僅清理「已完成」與「僅供知悉」）</label>
+          <div class="flex gap-2">
+            <select id="cleanupMonthsSelect" class="flex-1 text-sm bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]/30">
+              <option value="6">超過 6 個月以前</option>
+              <option value="12" selected>超過 1 年（12 個月）以前（建議）</option>
+              <option value="24">超過 2 年（24 個月）以前</option>
+            </select>
+            <button id="rescanCleanupBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">重新掃描</button>
+          </div>
+        </div>
+
+        <div id="cleanupBody" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
+          正在掃描試算表...
+        </div>
+
+        <div id="cleanupActionRow" class="hidden space-y-2">
+          <button id="cleanupBackupBtn" type="button" class="w-full py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1E3A5F] border border-blue-200 font-bold text-xs transition cursor-pointer">
+            ⬇ 先下載舊資料備份 CSV（建議）
+          </button>
+          <div class="flex gap-2">
+            <button id="cleanupCancelBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm cursor-pointer">關閉</button>
+            <button id="cleanupConfirmBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow cursor-pointer disabled:opacity-50">確認永久清理</button>
+          </div>
+        </div>
+
+        <div id="cleanupCloseOnlyRow" class="hidden">
+          <button id="cleanupCloseOnlyBtn" type="button" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm cursor-pointer">關閉</button>
+        </div>
+
+        <div class="text-[11px] text-slate-400 leading-relaxed border-t border-slate-100 pt-2.5">
+          💡 若想全自動每月清理，可在 Apps Script「觸發條件」設定每月執行 <code class="px-1 py-0.5 rounded bg-slate-100 text-slate-600">scheduledCleanupOldRecords</code>。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 頁內照片燈箱 (Lightbox) ==================== -->
+  <div id="lightboxModal" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-4xl flex items-center justify-between text-white mb-3">
+      <span id="lightboxCounter" class="text-xs font-semibold bg-white/15 px-3 py-1 rounded-full tabular-nums">1 / 1</span>
+      <div class="flex items-center gap-2">
+        <a id="lightboxDriveLink" href="#" target="_blank" rel="noopener" class="text-xs font-semibold bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-xl transition">在雲端硬碟開原圖 ↗</a>
+        <button id="closeLightboxBtn" type="button" class="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition cursor-pointer" aria-label="關閉預覽">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="relative w-full max-w-4xl flex-1 flex items-center justify-center min-h-0">
+      <button id="lightboxPrevBtn" type="button" class="hidden absolute left-1 sm:left-3 z-10 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center text-xl font-bold cursor-pointer">‹</button>
+      <img id="lightboxImg" src="" alt="現場照片預覽" class="max-h-[78vh] max-w-full rounded-xl object-contain shadow-2xl" />
+      <div id="lightboxFallback" class="hidden text-center text-white space-y-2 p-6 bg-white/10 rounded-2xl">
+        <div class="text-3xl">🖼️</div>
+        <div class="text-sm font-semibold">此裝置無法直接載入雲端縮圖</div>
+        <div class="text-xs text-slate-300">請點選右上角「在雲端硬碟開原圖」檢視</div>
+      </div>
+      <button id="lightboxNextBtn" type="button" class="hidden absolute right-1 sm:right-3 z-10 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center text-xl font-bold cursor-pointer">›</button>
+    </div>
+  </div>
+
+  <!-- 全螢幕載入遮罩 -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-[1px] flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-xl px-6 py-4 flex items-center gap-3">
+      <div class="w-5 h-5 border-2 border-[#1E3A5F] border-t-transparent rounded-full animate-spin"></div>
+      <span id="loadingText" class="text-sm font-bold text-slate-700">正在同步試算表資料...</span>
+    </div>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toastBox" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white bg-slate-800 max-w-[90vw] text-center"></div>
 
   <script>
-    const GAS_URL = 'https://script.google.com/macros/s/AKfycby_KGY9eA0ENKfuiOyxZMQg_W65IFjMs10JhRISRNaDcZQ7EvHIKvraPSHzjK9ok53_Qg/exec';
-    const STORAGE_KEY = 'factory_group_secret_key';
-    const lockScreen = document.getElementById('lock-screen');
-    const appFrame = document.getElementById('app-frame');
-    const errMsg = document.getElementById('err-msg');
-    const keyInput = document.getElementById('key-input');
+    (function () {
+      'use strict';
 
-    function loadApp(key) {
-      lockScreen.style.display = 'none';
-      appFrame.style.display = 'block';
-      appFrame.src = GAS_URL + '?key=' + encodeURIComponent(key);
-    }
+      const GAS_URL = 'https://script.google.com/macros/s/AKfycby_KGY9eA0ENKfuiOyxZMQg_W65IFjMs10JhRISRNaDcZQ7EvHIKvraPSHzjK9ok53_Qg/exec';
+      const STORAGE_AUTH_KEY = 'factory_group_secret_key';
+      const STORAGE_CACHE_KEY = 'factory_log_cache_v2';
+      const STORAGE_OP_KEY = 'factory_log_operator';
+      const AUTO_SYNC_INTERVAL_MS = 30000;
+      const PAGE_SIZE = 30;
 
-    function resetAuth(skipConfirm) {
-      if (!skipConfirm && !confirm('要清除記憶並重新輸入暗號嗎？')) return;
-      localStorage.removeItem(STORAGE_KEY);
-      appFrame.src = 'about:blank';
-      appFrame.style.display = 'none';
-      lockScreen.style.display = 'flex';
-      keyInput.value = '';
-      errMsg.textContent = '';
-      setTimeout(() => keyInput.focus(), 50);
-    }
+      const STATUS_STYLE = {
+        '待處理':   'bg-red-100 text-red-800 border-red-200',
+        '追蹤中':   'bg-amber-100 text-amber-800 border-amber-200',
+        '已完成':   'bg-emerald-100 text-emerald-800 border-emerald-200',
+        '僅供知悉': 'bg-slate-100 text-slate-600 border-slate-200'
+      };
 
-    function unlock() {
-      const key = keyInput.value.trim();
-      if (!key) return;
-      errMsg.textContent = '';
-      localStorage.setItem(STORAGE_KEY, key);
-      loadApp(key);
-    }
+      const PRIORITY_STYLE = {
+        '緊急': 'bg-red-600 text-white',
+        '重要': 'bg-orange-100 text-orange-800 border border-orange-200',
+        '一般': 'bg-slate-100 text-slate-600'
+      };
 
-    keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+      const appState = {
+        version: '',
+        config: { systemName: '廠內工作記事與交接系統', maxPhotos: 5, defaultSort: '未結案優先' },
+        options: { recorders: [], locations: [], categories: [], statuses: [], priorities: [] },
+        records: [],
+        today: new Date().toISOString().slice(0, 10),
+        statusFilter: 'UNRESOLVED',
+        urgentOnly: false,
+        dueSoonOnly: false,
+        defaultSortApplied: false,
+        visibleCount: PAGE_SIZE,
+        activeRecord: null,
+        quickSelectedStatus: '',
+        pendingPhotos: { add: [], quick: [], edit: [] },
+        editKeptPhotos: [],
+        lightboxPhotos: [],
+        lightboxIdx: 0,
+        cleanupPreview: null,
+        isLoadInFlight: false,
+        isSubmitting: false,
+        lastLoadAt: 0
+      };
 
-    // 若暗號錯誤，GAS 會自動通知外殼清除並回到輸入畫面
-    window.addEventListener('message', (event) => {
-      if (event.data === 'AUTH_FAILED') {
-        resetAuth(true);
-        errMsg.textContent = '暗號錯誤，請重新輸入！';
+      let searchTimer = null;
+      let toastTimer = null;
+
+      /* ==================== 認證與 API 呼叫 ==================== */
+
+      function getAuthKey() {
+        return String(localStorage.getItem(STORAGE_AUTH_KEY) || '').trim();
       }
-    });
 
-    if (new URLSearchParams(location.search).get('reset') === '1') {
-      localStorage.removeItem(STORAGE_KEY);
-      history.replaceState(null, '', location.pathname);
-    }
+      async function parseApiResponse(res) {
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (_) {
+          throw new Error('伺服器回應格式異常，請確認 GAS 已更新部署為新版 JSON API');
+        }
+        if (data && data.code === 'AUTH_FAILED') {
+          handleAuthFailed(data.error || '暗號錯誤，請重新輸入！');
+          const err = new Error(data.error || 'AUTH_FAILED');
+          err.code = 'AUTH_FAILED';
+          throw err;
+        }
+        return data;
+      }
 
-    const savedKey = localStorage.getItem(STORAGE_KEY);
-    if (savedKey) loadApp(savedKey);
+      async function apiGet(action, params, overrideKey) {
+        const key = overrideKey !== undefined ? overrideKey : getAuthKey();
+        const qs = new URLSearchParams(Object.assign({}, params || {}, {
+          action: action,
+          key: key,
+          t: String(Date.now())
+        }));
+        const res = await fetch(GAS_URL + '?' + qs.toString(), {
+          method: 'GET',
+          redirect: 'follow'
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return parseApiResponse(res);
+      }
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js');
-    }
+      async function apiPost(action, payload) {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            key: getAuthKey(),
+            action: action,
+            payload: payload || {}
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return parseApiResponse(res);
+      }
+
+      function handleAuthFailed(msg) {
+        localStorage.removeItem(STORAGE_AUTH_KEY);
+        document.getElementById('appRoot').classList.add('hidden');
+        document.getElementById('lockScreen').classList.remove('hidden');
+        document.getElementById('lockErrMsg').textContent = msg || '暗號錯誤，請重新輸入！';
+        document.getElementById('keyInput').value = '';
+        setTimeout(() => document.getElementById('keyInput').focus(), 50);
+      }
+
+      /* ==================== 同步狀態與本機快取 ==================== */
+
+      function setSyncStatus(mode, text) {
+        const dot = document.getElementById('syncDot');
+        const label = document.getElementById('syncText');
+        label.textContent = text;
+        if (mode === 'syncing') {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse';
+        } else if (mode === 'error') {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        }
+      }
+
+      function formatNowHHMM() {
+        const d = new Date();
+        return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      }
+
+      function saveLocalCache(data) {
+        try {
+          localStorage.setItem(STORAGE_CACHE_KEY, JSON.stringify({
+            version: data.version || '',
+            config: data.config,
+            options: data.options,
+            records: data.records,
+            today: data.today,
+            savedAt: Date.now()
+          }));
+        } catch (_) {}
+      }
+
+      function loadLocalCache() {
+        try {
+          const raw = localStorage.getItem(STORAGE_CACHE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.records)) return parsed;
+        } catch (_) {}
+        return null;
+      }
+
+      function applyServerData(res, saveCacheFlag) {
+        if (!res) return;
+        if (res.version) appState.version = String(res.version);
+        if (res.config) appState.config = res.config;
+        if (res.options) appState.options = res.options;
+        if (Array.isArray(res.records)) appState.records = res.records;
+        appState.today = res.today || new Date().toISOString().slice(0, 10);
+
+        document.getElementById('appTitle').textContent = appState.config.systemName || '廠內工作記事與交接系統';
+        document.title = appState.config.systemName || '廠內工作記事與交接系統';
+        document.querySelectorAll('.max-photo-label').forEach((el) => {
+          el.textContent = appState.config.maxPhotos;
+        });
+
+        // 首次載入時套用試算表設定的「預設排序方式」
+        if (!appState.defaultSortApplied && appState.config.defaultSort) {
+          const sortEl = document.getElementById('sortSelect');
+          const hasOpt = Array.from(sortEl.options).some((o) => o.value === appState.config.defaultSort);
+          if (hasOpt) sortEl.value = appState.config.defaultSort;
+          appState.defaultSortApplied = true;
+        }
+
+        populateAllSelects();
+        updateKpiCounts();
+        renderCards();
+
+        if (saveCacheFlag !== false) saveLocalCache(appState);
+      }
+
+      async function loadData(opts) {
+        opts = opts || {};
+        const showSuccessToast = Boolean(opts.showSuccessToast);
+        const isSilentAuto = Boolean(opts.isSilentAuto);
+        const forceRefresh = Boolean(opts.forceRefresh);
+        const usePrefetch = Boolean(opts.usePrefetch);
+
+        if (appState.isLoadInFlight) return;
+        if (isSilentAuto) {
+          if (document.visibilityState !== 'visible') return;
+          if (!document.getElementById('addModal').classList.contains('hidden')) return;
+          if (!document.getElementById('detailModal').classList.contains('hidden')) return;
+          if (!document.getElementById('cleanupModal').classList.contains('hidden')) return;
+          if (!document.getElementById('loadingOverlay').classList.contains('hidden')) return;
+        }
+
+        appState.isLoadInFlight = true;
+        setSyncStatus('syncing', isSilentAuto ? '檢查更新...' : '同步試算表中...');
+        const hasRenderedData = appState.records.length > 0;
+        if (!isSilentAuto && !hasRenderedData) {
+          showLoading('正在讀取試算表資料...');
+        }
+
+        try {
+          let res;
+          if (usePrefetch && window.__factoryPrefetch && window.__factoryPrefetch.promise) {
+            const pf = window.__factoryPrefetch;
+            window.__factoryPrefetch = null;
+            const rawRes = await pf.promise;
+            if (!rawRes.ok) throw new Error('HTTP ' + rawRes.status);
+            res = await parseApiResponse(rawRes);
+          } else {
+            const params = {};
+            if (forceRefresh) {
+              params.nocache = '1';
+            } else if (appState.version) {
+              params.clientVersion = appState.version;
+            }
+            res = await apiGet('init', params);
+          }
+
+          if (!res || !res.ok) {
+            throw new Error((res && res.error) || '同步失敗');
+          }
+
+          appState.lastLoadAt = Date.now();
+          if (res.unchanged) {
+            if (res.today) appState.today = res.today;
+            setSyncStatus('ok', '已同步 ' + formatNowHHMM());
+          } else {
+            applyServerData(res, true);
+            setSyncStatus('ok', '已同步 ' + formatNowHHMM());
+          }
+
+          if (showSuccessToast) {
+            showToast(res.unchanged ? '目前已是最新資料' : '已與試算表同步最新資料', 'success');
+          }
+        } catch (err) {
+          if (err && err.code === 'AUTH_FAILED') return;
+          setSyncStatus('error', '同步失敗（點此重試）');
+          if (!isSilentAuto) {
+            showToast('讀取失敗：' + (err.message || err), 'error');
+          }
+        } finally {
+          appState.isLoadInFlight = false;
+          hideLoading();
+        }
+      }
+
+      /* ==================== 解鎖與啟動流程 ==================== */
+
+      async function startApp(usePrefetch) {
+        document.getElementById('lockScreen').classList.add('hidden');
+        document.getElementById('appRoot').classList.remove('hidden');
+
+        // 1. 先立即從本機快取渲染（秒開畫面！）
+        const cached = loadLocalCache();
+        if (cached) {
+          applyServerData(cached, false);
+          setSyncStatus('syncing', '背景同步最新資料...');
+        }
+
+        // 2. 平行向試算表確認最新資料
+        await loadData({ usePrefetch: usePrefetch });
+      }
+
+      async function attemptUnlock() {
+        const input = document.getElementById('keyInput');
+        const btn = document.getElementById('unlockBtn');
+        const errEl = document.getElementById('lockErrMsg');
+        const key = input.value.trim();
+        if (!key) {
+          errEl.textContent = '請輸入廠內專屬暗號';
+          return;
+        }
+        errEl.textContent = '';
+        btn.disabled = true;
+        btn.textContent = '驗證暗號中...';
+
+        try {
+          const res = await apiGet('init', { nocache: '0' }, key);
+          if (!res || !res.ok) throw new Error((res && res.error) || '暗號驗證失敗');
+          localStorage.setItem(STORAGE_AUTH_KEY, key);
+          document.getElementById('lockScreen').classList.add('hidden');
+          document.getElementById('appRoot').classList.remove('hidden');
+          applyServerData(res, true);
+          appState.lastLoadAt = Date.now();
+          setSyncStatus('ok', '已同步 ' + formatNowHHMM());
+        } catch (err) {
+          if (!err || err.code !== 'AUTH_FAILED') {
+            errEl.textContent = err.message || '連線失敗，請稍後再試';
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '進入 App';
+        }
+      }
+
+      /* ==================== 選單動態填入 ==================== */
+
+      function populateAllSelects() {
+        const opts = appState.options;
+
+        const opEl = document.getElementById('operatorSelect');
+        const savedOp = localStorage.getItem(STORAGE_OP_KEY) || opEl.value;
+        opEl.innerHTML = opts.recorders.map((name) =>
+          '<option value="' + escapeHtml(name) + '" class="text-slate-800">' + escapeHtml(name) + '</option>'
+        ).join('');
+        if (savedOp && opts.recorders.indexOf(savedOp) !== -1) {
+          opEl.value = savedOp;
+        }
+
+        fillSelectWithKeep('filterLocation', opts.locations, '全部地點');
+        fillSelectWithKeep('filterCategory', opts.categories, '全部事件大類');
+        fillSelectWithKeep('filterRecorder', opts.recorders, '全部記錄人');
+
+        fillFormSelect('addRecorder', opts.recorders);
+        fillFormSelect('addLocation', opts.locations, ['其他'], '其他（可自行輸入新增）');
+        fillFormSelect('addCategory', opts.categories, ['其他交辦', '其他'], '其他交辦（可自行輸入新增）');
+        fillFormSelect('addStatus', opts.statuses);
+
+        fillFormSelect('editRecorder', opts.recorders);
+        fillFormSelect('editLocation', opts.locations, ['其他'], '其他（可自行輸入新增）');
+        fillFormSelect('editCategory', opts.categories, ['其他交辦', '其他'], '其他交辦（可自行輸入新增）');
+        fillFormSelect('editStatus', opts.statuses);
+      }
+
+      function fillSelectWithKeep(id, items, defaultLabel) {
+        const el = document.getElementById(id);
+        const current = el.value;
+        let html = '<option value="">' + defaultLabel + '</option>';
+        items.forEach((item) => {
+          html += '<option value="' + escapeHtml(item) + '">' + escapeHtml(item) + '</option>';
+        });
+        el.innerHTML = html;
+        if (current && items.indexOf(current) !== -1) el.value = current;
+      }
+
+      function fillFormSelect(id, items, customTriggers, customLabel) {
+        const el = document.getElementById(id);
+        el.innerHTML = items.map((item) => {
+          const display = (customTriggers && customTriggers.indexOf(item) !== -1 && customLabel)
+            ? customLabel
+            : item;
+          return '<option value="' + escapeHtml(item) + '">' + escapeHtml(display) + '</option>';
+        }).join('');
+      }
+
+      function toggleCustomInput(selectId, wrapId, inputId, triggers) {
+        const val = document.getElementById(selectId).value;
+        const wrap = document.getElementById(wrapId);
+        const input = document.getElementById(inputId);
+        if (triggers.indexOf(val) !== -1) {
+          wrap.classList.remove('hidden');
+          setTimeout(() => input.focus(), 60);
+        } else {
+          wrap.classList.add('hidden');
+          input.value = '';
+        }
+      }
+
+      /* ==================== KPI、篩選與卡片渲染 ==================== */
+
+      function getDaysUntilDue(record) {
+        if (!record.dueDate || record.status === '已完成' || record.status === '僅供知悉') return null;
+        const today = new Date(appState.today + 'T00:00:00');
+        const due = new Date(record.dueDate + 'T00:00:00');
+        return Math.round((due - today) / 86400000);
+      }
+
+      function updateKpiCounts() {
+        let pending = 0, tracking = 0, done = 0, fyi = 0, urgentOpen = 0, dueSoonOpen = 0;
+        appState.records.forEach((r) => {
+          if (r.status === '待處理') pending++;
+          else if (r.status === '追蹤中') tracking++;
+          else if (r.status === '已完成') done++;
+          else if (r.status === '僅供知悉') fyi++;
+
+          if (r.status === '待處理' || r.status === '追蹤中') {
+            if (r.priority === '緊急') urgentOpen++;
+            const diff = getDaysUntilDue(r);
+            if (diff !== null && diff <= 3) dueSoonOpen++;
+          }
+        });
+
+        document.getElementById('count-UNRESOLVED').textContent = pending + tracking;
+        document.getElementById('count-待處理').textContent = pending;
+        document.getElementById('count-追蹤中').textContent = tracking;
+        document.getElementById('count-已完成').textContent = done;
+        document.getElementById('count-僅供知悉').textContent = fyi;
+        document.getElementById('count-ALL').textContent = appState.records.length;
+        document.getElementById('urgentBadgeCount').textContent = urgentOpen;
+        document.getElementById('dueSoonBadgeCount').textContent = dueSoonOpen;
+      }
+
+      function setStatusFilter(filterKey) {
+        appState.statusFilter = filterKey;
+        appState.visibleCount = PAGE_SIZE;
+        document.querySelectorAll('.kpi-card').forEach((card) => {
+          card.classList.remove('border-2', 'border-[#1E3A5F]', 'bg-blue-50/40');
+          card.classList.add('border', 'border-slate-200', 'bg-white');
+        });
+        const activeCard = document.getElementById('kpi-' + filterKey);
+        if (activeCard) {
+          activeCard.classList.remove('border', 'border-slate-200', 'bg-white');
+          activeCard.classList.add('border-2', 'border-[#1E3A5F]', 'bg-blue-50/40');
+        }
+        renderCards();
+      }
+
+      function updateAlertButtonsUI() {
+        const uBtn = document.getElementById('toggleUrgentBtn');
+        uBtn.className = appState.urgentOnly
+          ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-red-600 bg-red-600 text-white shadow-sm transition cursor-pointer'
+          : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-red-200 bg-red-50/70 text-red-700 hover:bg-red-100 transition cursor-pointer';
+
+        const dBtn = document.getElementById('toggleDueSoonBtn');
+        dBtn.className = appState.dueSoonOnly
+          ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-amber-500 bg-amber-500 text-white shadow-sm transition cursor-pointer'
+          : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100 transition cursor-pointer';
+
+        const hasDate = Boolean(document.getElementById('filterDateFrom').value || document.getElementById('filterDateTo').value);
+        document.getElementById('dateRangeActiveDot').classList.toggle('hidden', !hasDate);
+      }
+
+      function resetFilters() {
+        document.getElementById('searchInput').value = '';
+        document.getElementById('clearSearchBtn').classList.add('hidden');
+        document.getElementById('filterLocation').value = '';
+        document.getElementById('filterCategory').value = '';
+        document.getElementById('filterRecorder').value = '';
+        document.getElementById('filterDateFrom').value = '';
+        document.getElementById('filterDateTo').value = '';
+        document.getElementById('sortSelect').value = appState.config.defaultSort || '未結案優先';
+        appState.urgentOnly = false;
+        appState.dueSoonOnly = false;
+        updateAlertButtonsUI();
+        setStatusFilter('UNRESOLVED');
+      }
+
+      function getFilteredRecords() {
+        const kw = document.getElementById('searchInput').value.trim().toLowerCase();
+        const loc = document.getElementById('filterLocation').value;
+        const cat = document.getElementById('filterCategory').value;
+        const rec = document.getElementById('filterRecorder').value;
+        const dateFrom = document.getElementById('filterDateFrom').value;
+        const dateTo = document.getElementById('filterDateTo').value;
+        const sortBy = document.getElementById('sortSelect').value;
+
+        const list = appState.records.filter((r) => {
+          if (appState.statusFilter === 'UNRESOLVED') {
+            if (r.status !== '待處理' && r.status !== '追蹤中') return false;
+          } else if (appState.statusFilter !== 'ALL') {
+            if (r.status !== appState.statusFilter) return false;
+          }
+          if (appState.urgentOnly && r.priority !== '緊急') return false;
+          if (appState.dueSoonOnly) {
+            const diff = getDaysUntilDue(r);
+            if (diff === null || diff > 3) return false;
+          }
+          if (loc && r.location !== loc) return false;
+          if (cat && r.category !== cat) return false;
+          if (rec && r.recorder !== rec) return false;
+          if (dateFrom && (!r.occurredDate || r.occurredDate < dateFrom)) return false;
+          if (dateTo && (!r.occurredDate || r.occurredDate > dateTo)) return false;
+          if (kw) {
+            const hay = [r.caseId, r.title, r.content, r.handled, r.handover, r.location, r.category, r.recorder].join(' ').toLowerCase();
+            if (hay.indexOf(kw) === -1) return false;
+          }
+          return true;
+        });
+
+        const statusWeight = { '待處理': 1, '追蹤中': 2, '僅供知悉': 3, '已完成': 4 };
+        const prioWeight = { '緊急': 1, '重要': 2, '一般': 3 };
+
+        list.sort((a, b) => {
+          if (sortBy === '最新發生日期') {
+            return (b.occurredDate || '').localeCompare(a.occurredDate || '') || b.caseId.localeCompare(a.caseId);
+          }
+          if (sortBy === '最早發生日期') {
+            return (a.occurredDate || '').localeCompare(b.occurredDate || '') || a.caseId.localeCompare(b.caseId);
+          }
+          if (sortBy === '重要程度優先') {
+            return (prioWeight[a.priority] || 9) - (prioWeight[b.priority] || 9) ||
+                   (statusWeight[a.status] || 9) - (statusWeight[b.status] || 9) ||
+                   (b.occurredDate || '').localeCompare(a.occurredDate || '');
+          }
+          return (statusWeight[a.status] || 9) - (statusWeight[b.status] || 9) ||
+                 (prioWeight[a.priority] || 9) - (prioWeight[b.priority] || 9) ||
+                 (b.occurredDate || '').localeCompare(a.occurredDate || '');
+        });
+        return list;
+      }
+
+      /** 取得「真正最新」一筆進度（取最後一行非空文字） */
+      function getLatestProgressLine(record) {
+        const raw = record.handover || record.handled || '';
+        if (!raw) return '';
+        const lines = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        return lines.length ? lines[lines.length - 1] : '';
+      }
+
+      function getDueBadgeHtml(record) {
+        const diffDays = getDaysUntilDue(record);
+        if (diffDays === null) return '';
+        if (diffDays < 0) {
+          return '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-600 text-white tabular-nums">逾期 ' + Math.abs(diffDays) + ' 天</span>';
+        }
+        if (diffDays <= 3) {
+          return '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white tabular-nums">' + (diffDays === 0 ? '今天到期' : '剩 ' + diffDays + ' 天') + '</span>';
+        }
+        return '<span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">預計 ' + escapeHtml(record.dueDate.slice(5)) + '</span>';
+      }
+
+      function getCardBorderAccent(r) {
+        if (r.priority === '緊急' && (r.status === '待處理' || r.status === '追蹤中')) return 'border-l-4 border-l-red-500';
+        if (r.status === '待處理') return 'border-l-4 border-l-rose-400';
+        if (r.status === '追蹤中') return 'border-l-4 border-l-amber-400';
+        if (r.status === '僅供知悉') return 'border-l-4 border-l-slate-400';
+        return 'border-l-4 border-l-emerald-400';
+      }
+
+      function renderCards() {
+        const list = getFilteredRecords();
+        const showing = list.slice(0, appState.visibleCount);
+        document.getElementById('resultCount').textContent = '顯示 ' + showing.length + ' / ' + list.length + ' 筆（總計 ' + appState.records.length + ' 筆）';
+        const container = document.getElementById('cardsContainer');
+        const loadMoreWrap = document.getElementById('loadMoreWrap');
+
+        if (!list.length) {
+          loadMoreWrap.classList.add('hidden');
+          container.innerHTML =
+            '<div class="col-span-full card-surface rounded-2xl p-10 text-center text-slate-400">' +
+              '<div class="text-3xl mb-2">📋</div>' +
+              '<div class="text-sm font-bold text-slate-600">目前篩選條件下沒有工作記事</div>' +
+              '<div class="text-xs mt-1">可切換上方狀態卡、重設篩選，或點選「新增記事」建立新紀錄</div>' +
+            '</div>';
+          return;
+        }
+
+        container.innerHTML = showing.map((r) => {
+          const borderAccent = getCardBorderAccent(r);
+          const latestNote = getLatestProgressLine(r);
+          const photoHtml = r.photos.length
+            ? '<div class="flex items-center gap-1.5">' +
+                r.photos.slice(0, 3).map((url, idx) =>
+                  '<button type="button" data-card-thumb="' + escapeHtml(r.caseId) + '" data-photo-idx="' + idx + '" class="w-8 h-8 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0 hover:ring-2 hover:ring-[#1E3A5F]/40 transition cursor-pointer" title="放大檢視照片">' +
+                    '<img src="' + escapeHtml(getThumbUrl(url)) + '" alt="照片" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display=\'none\'; this.parentElement.innerHTML=\'📷\';" />' +
+                  '</button>'
+                ).join('') +
+                (r.photos.length > 3 ? '<span class="text-[11px] font-bold text-slate-500">+' + (r.photos.length - 3) + '</span>' : '') +
+              '</div>'
+            : '<span class="text-[11px] text-slate-400">無附圖</span>';
+
+          return (
+            '<article data-case-id="' + escapeHtml(r.caseId) + '" class="record-card card-surface rounded-2xl ' + borderAccent + ' p-4 hover:shadow-md hover:border-slate-300 transition cursor-pointer flex flex-col justify-between gap-2.5">' +
+              '<div class="space-y-2">' +
+                '<div class="flex flex-wrap items-center justify-between gap-1.5">' +
+                  '<div class="flex items-center gap-1.5 flex-wrap">' +
+                    '<span class="text-[11px] font-mono font-bold text-slate-500">' + escapeHtml(r.caseId) + '</span>' +
+                    '<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ' + (PRIORITY_STYLE[r.priority] || PRIORITY_STYLE['一般']) + '">' + escapeHtml(r.priority) + '</span>' +
+                    getDueBadgeHtml(r) +
+                  '</div>' +
+                  '<span class="text-xs font-bold px-2.5 py-0.5 rounded-full border ' + (STATUS_STYLE[r.status] || STATUS_STYLE['僅供知悉']) + '">' + escapeHtml(r.status) + '</span>' +
+                '</div>' +
+
+                '<h3 class="text-base font-extrabold text-slate-900 leading-snug">' + escapeHtml(r.title || '（無主旨）') + '</h3>' +
+
+                '<div class="flex flex-wrap items-center gap-1.5 text-xs">' +
+                  '<span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 font-semibold">📍 ' + escapeHtml(r.location) + '</span>' +
+                  '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium">' + escapeHtml(r.category) + '</span>' +
+                  '<span class="text-slate-500">👤 ' + escapeHtml(r.recorder) + '</span>' +
+                  '<span class="text-slate-400 tabular-nums">• ' + escapeHtml(r.occurredDate) + '</span>' +
+                '</div>' +
+
+                '<p class="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">' + escapeHtml(r.content) + '</p>' +
+
+                (latestNote
+                  ? '<div class="text-xs bg-slate-50 border border-slate-200/70 rounded-xl px-3 py-2 text-slate-700 line-clamp-2"><span class="font-bold text-[#1E3A5F]">最新進度：</span>' + escapeHtml(latestNote) + '</div>'
+                  : '') +
+              '</div>' +
+
+              '<div class="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-400 gap-2">' +
+                photoHtml +
+                '<span class="tabular-nums truncate">更新：' + escapeHtml(r.updatedAt || r.createdAt) + '</span>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+
+        if (list.length > appState.visibleCount) {
+          loadMoreWrap.classList.remove('hidden');
+          document.getElementById('loadMoreBtn').textContent = '顯示更多紀錄（還有 ' + (list.length - appState.visibleCount) + ' 筆）';
+        } else {
+          loadMoreWrap.classList.add('hidden');
+        }
+      }
+
+      /* ==================== 新增記事 Modal ==================== */
+
+      function openAddModal() {
+        document.getElementById('addForm').reset();
+        document.getElementById('addOccurredDate').value = appState.today;
+        const curOp = document.getElementById('operatorSelect').value;
+        if (curOp) document.getElementById('addRecorder').value = curOp;
+        document.getElementById('addStatus').value = '待處理';
+        selectPriority('add', '一般');
+
+        document.getElementById('addCustomLocationWrap').classList.add('hidden');
+        document.getElementById('addCustomCategoryWrap').classList.add('hidden');
+        document.getElementById('addCustomLocation').value = '';
+        document.getElementById('addCustomCategory').value = '';
+
+        appState.pendingPhotos.add = [];
+        renderPendingPhotos('add', 'addPhotoPreview');
+
+        document.getElementById('addModal').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+      }
+
+      function closeAddModal(force) {
+        if (!force) {
+          const hasText = document.getElementById('addTitle').value.trim() || document.getElementById('addContent').value.trim() || appState.pendingPhotos.add.length > 0;
+          if (hasText && !confirm('尚有未送出的內容，確定要關閉視窗嗎？')) return;
+        }
+        document.getElementById('addModal').classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+      }
+
+      function selectPriority(prefix, val) {
+        document.getElementById(prefix + 'Priority').value = val;
+        document.querySelectorAll('#' + prefix + 'PriorityGroup .prio-btn').forEach((btn) => {
+          const bVal = btn.getAttribute('data-val');
+          btn.className = 'prio-btn py-2 rounded-xl text-sm font-bold border transition cursor-pointer ';
+          if (bVal === val) {
+            if (val === '緊急') btn.className += 'border-red-600 bg-red-600 text-white shadow-sm';
+            else if (val === '重要') btn.className += 'border-amber-500 bg-amber-500 text-white shadow-sm';
+            else btn.className += 'border-slate-700 bg-slate-700 text-white shadow-sm';
+          } else {
+            if (bVal === '緊急') btn.className += 'border-red-200 text-red-700 bg-white hover:bg-red-50';
+            else if (bVal === '重要') btn.className += 'border-amber-200 text-amber-700 bg-white hover:bg-amber-50';
+            else btn.className += 'border-slate-300 text-slate-600 bg-white hover:bg-slate-50';
+          }
+        });
+      }
+
+      async function submitAddRecord(e) {
+        e.preventDefault();
+        if (appState.isSubmitting) return;
+        appState.isSubmitting = true;
+        const btn = document.getElementById('submitAddBtn');
+        btn.disabled = true;
+
+        const payload = {
+          occurredDate: document.getElementById('addOccurredDate').value,
+          recorder: document.getElementById('addRecorder').value,
+          operator: document.getElementById('operatorSelect').value || document.getElementById('addRecorder').value,
+          location: document.getElementById('addLocation').value,
+          customLocation: document.getElementById('addCustomLocation').value.trim(),
+          category: document.getElementById('addCategory').value,
+          customCategory: document.getElementById('addCustomCategory').value.trim(),
+          priority: document.getElementById('addPriority').value,
+          status: document.getElementById('addStatus').value,
+          dueDate: document.getElementById('addDueDate').value,
+          title: document.getElementById('addTitle').value.trim(),
+          content: document.getElementById('addContent').value.trim(),
+          handled: document.getElementById('addHandled').value.trim(),
+          handover: document.getElementById('addHandover').value.trim(),
+          newPhotos: appState.pendingPhotos.add.map((p) => ({ name: p.name, mimeType: p.mimeType, base64: p.base64 }))
+        };
+
+        showLoading(payload.newPhotos.length ? '正在上傳照片並寫入試算表...' : '正在寫入試算表...');
+        try {
+          const res = await apiPost('addRecord', payload);
+          if (!res || !res.ok) throw new Error((res && res.error) || '新增失敗');
+          closeAddModal(true);
+          applyServerData(res.data, true);
+          setSyncStatus('ok', '已同步 ' + formatNowHHMM());
+          let msg = '已新增案件 ' + res.caseId;
+          if (res.addedNotices && res.addedNotices.length) {
+            msg += '，並已將新' + res.addedNotices.join('、') + '加入選單！';
+          }
+          showToast(msg, 'success');
+        } catch (err) {
+          if (!err || err.code !== 'AUTH_FAILED') {
+            showToast('新增失敗：' + (err.message || err), 'error');
+          }
+        } finally {
+          appState.isSubmitting = false;
+          btn.disabled = false;
+          hideLoading();
+        }
+      }
+
+      /* ==================== 詳情／快速交接／完整編輯 Modal ==================== */
+
+      function openDetailModal(caseId) {
+        const rec = appState.records.find((r) => r.caseId === caseId);
+        if (!rec) return;
+        appState.activeRecord = rec;
+        appState.quickSelectedStatus = rec.status;
+        appState.pendingPhotos.quick = [];
+        appState.pendingPhotos.edit = [];
+        appState.editKeptPhotos = rec.photos.slice();
+
+        document.getElementById('detailCaseId').textContent = rec.caseId;
+        document.getElementById('detailMetaDate').textContent = '發生日期：' + rec.occurredDate;
+        document.getElementById('detailHeaderTitle').textContent = rec.title || '（無主旨）';
+
+        document.getElementById('quickInfoBadges').innerHTML =
+          '<span class="text-xs font-bold px-2.5 py-0.5 rounded-full border ' + (STATUS_STYLE[rec.status] || '') + '">' + escapeHtml(rec.status) + '</span>' +
+          '<span class="text-xs font-bold px-2.5 py-0.5 rounded-full ' + (PRIORITY_STYLE[rec.priority] || '') + '">' + escapeHtml(rec.priority) + '</span>' +
+          '<span class="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-800 font-semibold">📍 ' + escapeHtml(rec.location) + '</span>' +
+          '<span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">' + escapeHtml(rec.category) + '</span>' +
+          '<span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">👤 ' + escapeHtml(rec.recorder) + '</span>' +
+          (rec.dueDate ? '<span class="text-xs px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 font-semibold tabular-nums">🗓️ 預計 ' + escapeHtml(rec.dueDate) + '</span>' : '');
+
+        document.getElementById('quickContent').textContent = rec.content || '（無內容）';
+        document.getElementById('quickHandled').textContent = rec.handled || '（尚無已處理紀錄）';
+        document.getElementById('quickHandover').textContent = rec.handover || '（尚無後續交接事項）';
+        document.getElementById('quickUpdatedAt').textContent = '最後更新：' + (rec.updatedAt || rec.createdAt);
+        document.getElementById('quickOperatorHint').textContent = '將以「' + (document.getElementById('operatorSelect').value || '同仁') + '」名義更新';
+        document.getElementById('quickAppendText').value = '';
+
+        const photoSec = document.getElementById('quickPhotosSection');
+        const photoGrid = document.getElementById('quickPhotosGrid');
+        if (rec.photos.length) {
+          photoSec.classList.remove('hidden');
+          photoGrid.innerHTML = rec.photos.map((url, idx) =>
+            '<button type="button" data-quick-photo-idx="' + idx + '" class="group relative block aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100 cursor-pointer">' +
+              '<img src="' + escapeHtml(getThumbUrl(url)) + '" alt="現場照片' + (idx + 1) + '" class="w-full h-full object-cover group-hover:scale-105 transition" onerror="this.style.display=\'none\'; this.nextElementSibling.classList.remove(\'hidden\');" />' +
+              '<div class="hidden absolute inset-0 flex flex-col items-center justify-center p-2 text-center text-[11px] font-semibold text-[#1E3A5F] bg-blue-50">🖼️<br>預覽照片 ' + (idx + 1) + '</div>' +
+            '</button>'
+          ).join('');
+        } else {
+          photoSec.classList.add('hidden');
+          photoGrid.innerHTML = '';
+        }
+
+        renderQuickStatusButtons();
+
+        const remain = Math.max(0, appState.config.maxPhotos - rec.photos.length);
+        document.getElementById('quickRemainPhoto').textContent = remain;
+        document.getElementById('quickAddPhotoWrap').classList.toggle('hidden', remain === 0);
+        renderPendingPhotos('quick', 'quickNewPhotoPreview');
+
+        // 預填完整編輯表單
+        document.getElementById('editOccurredDate').value = rec.occurredDate;
+        ensureOptionSelected('editRecorder', rec.recorder);
+        ensureOptionSelected('editLocation', rec.location);
+        ensureOptionSelected('editCategory', rec.category);
+        ensureOptionSelected('editStatus', rec.status);
+        selectPriority('edit', rec.priority || '一般');
+        document.getElementById('editDueDate').value = rec.dueDate || '';
+        document.getElementById('editTitle').value = rec.title || '';
+        document.getElementById('editContent').value = rec.content || '';
+        document.getElementById('editHandled').value = rec.handled || '';
+        document.getElementById('editHandover').value = rec.handover || '';
+
+        document.getElementById('editCustomLocationWrap').classList.add('hidden');
+        document.getElementById('editCustomCategoryWrap').classList.add('hidden');
+        document.getElementById('editCustomLocation').value = '';
+        document.getElementById('editCustomCategory').value = '';
+
+        renderEditExistingPhotos();
+        renderPendingPhotos('edit', 'editNewPhotoPreview');
+
+        switchDetailTab('quick');
+        document.getElementById('detailModal').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+      }
+
+      function ensureOptionSelected(selectId, value) {
+        const el = document.getElementById(selectId);
+        if (!value) return;
+        const exists = Array.from(el.options).some((o) => o.value === value);
+        if (!exists) {
+          const opt = document.createElement('option');
+          opt.value = value;
+          opt.textContent = value;
+          el.insertBefore(opt, el.firstChild);
+        }
+        el.value = value;
+      }
+
+      function closeDetailModal(force) {
+        if (!force) {
+          const hasDraft = document.getElementById('quickAppendText').value.trim() || appState.pendingPhotos.quick.length > 0 || appState.pendingPhotos.edit.length > 0;
+          if (hasDraft && !confirm('尚有未儲存的進度或照片，確定要關閉視窗嗎？')) return;
+        }
+        document.getElementById('detailModal').classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+        appState.activeRecord = null;
+      }
+
+      function switchDetailTab(tab) {
+        const isQuick = tab === 'quick';
+        document.getElementById('panelQuick').classList.toggle('hidden', !isQuick);
+        document.getElementById('editForm').classList.toggle('hidden', isQuick);
+
+        document.getElementById('tabBtnQuick').className = isQuick
+          ? 'px-4 py-2 text-sm font-bold border-b-2 border-[#1E3A5F] text-[#1E3A5F] cursor-pointer'
+          : 'px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer';
+        document.getElementById('tabBtnEdit').className = !isQuick
+          ? 'px-4 py-2 text-sm font-bold border-b-2 border-[#1E3A5F] text-[#1E3A5F] cursor-pointer'
+          : 'px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer';
+      }
+
+      function renderQuickStatusButtons() {
+        const wrap = document.getElementById('quickStatusButtons');
+        wrap.innerHTML = appState.options.statuses.map((st) => {
+          const active = st === appState.quickSelectedStatus;
+          const cls = active
+            ? 'py-2 rounded-xl text-xs font-bold bg-[#1E3A5F] text-white shadow ring-2 ring-[#1E3A5F]/30 cursor-pointer'
+            : 'py-2 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 cursor-pointer';
+          return '<button type="button" data-quick-status="' + escapeHtml(st) + '" class="' + cls + '">' + escapeHtml(st) + '</button>';
+        }).join('');
+      }
+
+      async function submitQuickUpdate() {
+        if (!appState.activeRecord || appState.isSubmitting) return;
+        appState.isSubmitting = true;
+        const btn = document.getElementById('submitQuickBtn');
+        btn.disabled = true;
+
+        const payload = {
+          caseId: appState.activeRecord.caseId,
+          status: appState.quickSelectedStatus,
+          appendText: document.getElementById('quickAppendText').value.trim(),
+          appendTarget: document.getElementById('quickAppendTarget').value,
+          operator: document.getElementById('operatorSelect').value,
+          newPhotos: appState.pendingPhotos.quick.map((p) => ({ name: p.name, mimeType: p.mimeType, base64: p.base64 }))
+        };
+
+        showLoading(payload.newPhotos.length ? '正在上傳照片並更新進度...' : '正在更新狀態與進度...');
+        try {
+          const res = await apiPost('quickUpdateRecord', payload);
+          if (!res || !res.ok) throw new Error((res && res.error) || '更新失敗');
+          closeDetailModal(true);
+          applyServerData(res.data, true);
+          setSyncStatus('ok', '已同步 ' + formatNowHHMM());
+          showToast('已更新 ' + payload.caseId + ' 的進度與狀態', 'success');
+        } catch (err) {
+          if (!err || err.code !== 'AUTH_FAILED') {
+            showToast('更新失敗：' + (err.message || err), 'error');
+          }
+        } finally {
+          appState.isSubmitting = false;
+          btn.disabled = false;
+          hideLoading();
+        }
+      }
+
+      async function submitFullUpdate(e, forceOverwrite) {
+        if (e) e.preventDefault();
+        if (!appState.activeRecord || appState.isSubmitting) return;
+        appState.isSubmitting = true;
+        const btn = document.getElementById('submitEditBtn');
+        btn.disabled = true;
+
+        const payload = {
+          caseId: appState.activeRecord.caseId,
+          expectedUpdatedAt: appState.activeRecord.updatedAt || '',
+          forceOverwrite: Boolean(forceOverwrite),
+          occurredDate: document.getElementById('editOccurredDate').value,
+          recorder: document.getElementById('editRecorder').value,
+          operator: document.getElementById('operatorSelect').value || document.getElementById('editRecorder').value,
+          location: document.getElementById('editLocation').value,
+          customLocation: document.getElementById('editCustomLocation').value.trim(),
+          category: document.getElementById('editCategory').value,
+          customCategory: document.getElementById('editCustomCategory').value.trim(),
+          priority: document.getElementById('editPriority').value,
+          status: document.getElementById('editStatus').value,
+          dueDate: document.getElementById('editDueDate').value,
+          title: document.getElementById('editTitle').value.trim(),
+          content: document.getElementById('editContent').value.trim(),
+          handled: document.getElementById('editHandled').value.trim(),
+          handover: document.getElementById('editHandover').value.trim(),
+          existingPhotos: appState.editKeptPhotos,
+          newPhotos: appState.pendingPhotos.edit.map((p) => ({ name: p.name, mimeType: p.mimeType, base64: p.base64 }))
+        };
+
+        showLoading('正在儲存完整修改...');
+        try {
+          const res = await apiPost('fullUpdateRecord', payload);
+          if (res && res.code === 'CONFLICT') {
+            hideLoading();
+            appState.isSubmitting = false;
+            btn.disabled = false;
+            if (confirm(res.error + '\n\n按「確定」強制覆蓋儲存，按「取消」保留他人修改並重新同步。')) {
+              return submitFullUpdate(null, true);
+            } else {
+              closeDetailModal(true);
+              loadData({ forceRefresh: true });
+            }
+            return;
+          }
+          if (!res || !res.ok) throw new Error((res && res.error) || '儲存失敗');
+          closeDetailModal(true);
+          applyServerData(res.data, true);
+          setSyncStatus('ok', '已同步 ' + formatNowHHMM());
+          let msg = '已儲存 ' + payload.caseId + ' 的變更';
+          if (res.addedNotices && res.addedNotices.length) {
+            msg += '，並已將新' + res.addedNotices.join('、') + '加入選單！';
+          }
+          showToast(msg, 'success');
+        } catch (err) {
+          if (!err || err.code !== 'AUTH_FAILED') {
+            showToast('儲存失敗：' + (err.message || err), 'error');
+          }
+        } finally {
+          appState.isSubmitting = false;
+          btn.disabled = false;
+          hideLoading();
+        }
+      }
+
+      async function confirmDeleteRecord() {
+        if (!appState.activeRecord || appState.isSubmitting) return;
+        const cid = appState.activeRecord.caseId;
+        if (!confirm('確定要將案件「' + cid + '」從主表移除嗎？\n（系統會自動備份移至試算表的「已封存紀錄」分頁，不會永久遺失）')) return;
+
+        appState.isSubmitting = true;
+        showLoading('正在封存並移除紀錄...');
+        try {
+          const res = await apiPost('deleteRecord', {
+            caseId: cid,
+            operator: document.getElementById('operatorSelect').value || '同仁'
+          });
+          if (!res || !res.ok) throw new Error((res && res.error) || '刪除失敗');
+          closeDetailModal(true);
+          applyServerData(res.data, true);
+          setSyncStatus('ok', '已同步 ' + formatNowHHMM());
+          showToast('已將案件 ' + cid + ' 移至「已封存紀錄」', 'success');
+        } catch (err) {
+          if (!err || err.code !== 'AUTH_FAILED') {
+            showToast('刪除失敗：' + (err.message || err), 'error');
+          }
+        } finally {
+          appState.isSubmitting = false;
+          hideLoading();
+        }
+      }
+
+      /* ==================== 頁內照片燈箱 (Lightbox) ==================== */
+
+      function openLightbox(photos, idx) {
+        if (!photos || !photos.length) return;
+        appState.lightboxPhotos = photos;
+        appState.lightboxIdx = Math.max(0, Math.min(idx || 0, photos.length - 1));
+        renderLightboxImage();
+        document.getElementById('lightboxModal').classList.remove('hidden');
+      }
+
+      function renderLightboxImage() {
+        const photos = appState.lightboxPhotos;
+        const idx = appState.lightboxIdx;
+        const url = photos[idx];
+        const img = document.getElementById('lightboxImg');
+        const fallback = document.getElementById('lightboxFallback');
+
+        document.getElementById('lightboxCounter').textContent = (idx + 1) + ' / ' + photos.length;
+        document.getElementById('lightboxDriveLink').href = getViewUrl(url);
+        document.getElementById('lightboxPrevBtn').classList.toggle('hidden', photos.length <= 1);
+        document.getElementById('lightboxNextBtn').classList.toggle('hidden', photos.length <= 1);
+
+        img.classList.remove('hidden');
+        fallback.classList.add('hidden');
+        img.onerror = function () {
+          img.classList.add('hidden');
+          fallback.classList.remove('hidden');
+        };
+        img.src = getLargeThumbUrl(url);
+      }
+
+      function closeLightbox() {
+        document.getElementById('lightboxModal').classList.add('hidden');
+        document.getElementById('lightboxImg').src = '';
+      }
+
+      /* ==================== 定期清理過舊已結案紀錄 ==================== */
+
+      async function openCleanupModal() {
+        document.getElementById('cleanupModal').classList.remove('hidden');
+        await scanCleanupPreview();
+      }
+
+      async function scanCleanupPreview() {
+        const months = Number(document.getElementById('cleanupMonthsSelect').value) || 12;
+        const body = document.getElementById('cleanupBody');
+        const actionRow = document.getElementById('cleanupActionRow');
+        const closeOnlyRow = document.getElementById('cleanupCloseOnlyRow');
+
+        appState.cleanupPreview = null;
+        body.innerHTML = '<div class="py-3 text-center text-slate-500">正在掃描試算表過舊紀錄，請稍候...</div>';
+        actionRow.classList.add('hidden');
+        closeOnlyRow.classList.add('hidden');
+
+        try {
+          const res = await apiGet('previewCleanup', { months: months });
+          if (!res || !res.ok) throw new Error((res && res.error) || '掃描失敗');
+          appState.cleanupPreview = res;
+
+          if (res.totalToDelete > 0) {
+            body.innerHTML =
+              '<div class="font-bold text-slate-800">清理基準日：' + escapeHtml(res.cutoffDate) + ' 以前（已結案）</div>' +
+              '<div class="flex justify-between pt-1"><span>「記事與交接紀錄」可清理筆數</span><span class="font-extrabold text-rose-600 tabular-nums">' + res.dataToDelete + ' 筆</span></div>' +
+              '<div class="flex justify-between"><span>「已封存紀錄」可清理筆數</span><span class="font-extrabold text-rose-600 tabular-nums">' + res.archiveToDelete + ' 筆</span></div>' +
+              '<div class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-2">⚠️ 建議先下載 CSV 備份，再執行永久清理。未結案（待處理／追蹤中）不會被刪除。</div>';
+            document.getElementById('cleanupConfirmBtn').textContent = '確認永久清理 ' + res.totalToDelete + ' 筆';
+            actionRow.classList.remove('hidden');
+          } else {
+            body.innerHTML =
+              '<div class="py-2 text-center">' +
+                '<div class="text-lg mb-1">✨</div>' +
+                '<div class="font-bold text-emerald-700">目前沒有超過 ' + months + ' 個月的過舊已結案紀錄</div>' +
+                '<div class="text-[11px] text-slate-500 mt-1">基準日：' + escapeHtml(res.cutoffDate) + ' 以前（共 0 筆）</div>' +
+              '</div>';
+            closeOnlyRow.classList.remove('hidden');
+          }
+        } catch (err) {
+          if (err && err.code === 'AUTH_FAILED') {
+            document.getElementById('cleanupModal').classList.add('hidden');
+            return;
+          }
+          body.innerHTML = '<div class="text-rose-600 font-semibold">掃描失敗：' + escapeHtml(err.message || err) + '</div>';
+          closeOnlyRow.classList.remove('hidden');
+        }
+      }
+
+      async function downloadOldBackupCsv() {
+        const months = Number(document.getElementById('cleanupMonthsSelect').value) || 12;
+        const btn = document.getElementById('cleanupBackupBtn');
+        btn.disabled = true;
+        btn.textContent = '正在匯出舊資料備份...';
+        try {
+          const res = await apiGet('exportOld', { months: months });
+          if (!res || !res.ok) throw new Error((res && res.error) || '匯出失敗');
+          const csvCell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+          const lines = [res.headers.map(csvCell).join(',')];
+          (res.rows || []).forEach((row) => lines.push(row.map(csvCell).join(',')));
+          const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = '廠內工作記事_過舊備份_' + res.cutoffDate + '以前.csv';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(a.href);
+          showToast('已下載 ' + (res.rows || []).length + ' 筆舊資料備份 CSV', 'success');
+        } catch (err) {
+          showToast('匯出失敗：' + (err.message || err), 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '⬇ 先下載舊資料備份 CSV（建議）';
+        }
+      }
+
+      async function executeCleanupOldRecords() {
+        const preview = appState.cleanupPreview;
+        if (!preview || !preview.totalToDelete) return;
+        if (!confirm('確定要永久清理 ' + preview.cutoffDate + ' 以前共 ' + preview.totalToDelete + ' 筆過舊已結案紀錄嗎？此操作無法復原。')) return;
+
+        const btn = document.getElementById('cleanupConfirmBtn');
+        btn.disabled = true;
+        btn.textContent = '清理中...';
+        try {
+          const res = await apiPost('cleanupOldRecords', { months: preview.months });
+          if (!res || !res.ok) throw new Error((res && res.error) || '清理失敗');
+          document.getElementById('cleanupModal').classList.add('hidden');
+          applyServerData(res.data, true);
+          setSyncStatus('ok', '已同步 ' + formatNowHHMM());
+          showToast('清理完成！共移除 ' + res.totalDeleted + ' 筆過舊紀錄', 'success');
+        } catch (err) {
+          showToast('清理失敗：' + (err.message || err), 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '確認永久清理';
+        }
+      }
+
+      /* ==================== 照片前端自動壓縮與管理 ==================== */
+
+      function handlePhotoSelect(event, mode) {
+        const files = Array.from(event.target.files || []);
+        event.target.value = '';
+        if (!files.length) return;
+
+        let existingCount = 0;
+        if (mode === 'quick' && appState.activeRecord) existingCount = appState.activeRecord.photos.length;
+        if (mode === 'edit') existingCount = appState.editKeptPhotos.length;
+
+        const maxAllowed = appState.config.maxPhotos - existingCount - appState.pendingPhotos[mode].length;
+        if (maxAllowed <= 0) {
+          showToast('已達單筆照片數量上限（' + appState.config.maxPhotos + ' 張）', 'error');
+          return;
+        }
+
+        const targetFiles = files.slice(0, maxAllowed);
+        if (files.length > maxAllowed) {
+          showToast('最多僅可再新增 ' + maxAllowed + ' 張照片，已自動選取前 ' + maxAllowed + ' 張', 'info');
+        }
+
+        const previewId = mode === 'add' ? 'addPhotoPreview' : (mode === 'quick' ? 'quickNewPhotoPreview' : 'editNewPhotoPreview');
+        targetFiles.forEach((file) => {
+          compressImageFile(file, 1600, 0.82, (result, errMsg) => {
+            if (errMsg) {
+              showToast(errMsg, 'error');
+              return;
+            }
+            appState.pendingPhotos[mode].push(result);
+            renderPendingPhotos(mode, previewId);
+          });
+        });
+      }
+
+      function compressImageFile(file, maxDim, quality, callback) {
+        const reader = new FileReader();
+        reader.onerror = () => callback(null, '無法讀取照片檔案：' + file.name);
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => callback(null, '照片格式不支援（請確認非損毀檔或改用 JPG/PNG）：' + file.name);
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            callback({
+              name: file.name,
+              mimeType: 'image/jpeg',
+              dataUrl: dataUrl,
+              base64: dataUrl.split(',')[1]
+            });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function renderPendingPhotos(mode, containerId) {
+        const list = appState.pendingPhotos[mode];
+        const el = document.getElementById(containerId);
+        el.innerHTML = list.map((p, idx) =>
+          '<div class="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100">' +
+            '<img src="' + p.dataUrl + '" class="w-full h-full object-cover" />' +
+            '<button type="button" data-remove-pending="' + mode + '" data-idx="' + idx + '" data-cid="' + containerId + '" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow cursor-pointer">×</button>' +
+          '</div>'
+        ).join('');
+      }
+
+      function renderEditExistingPhotos() {
+        const el = document.getElementById('editExistingPhotos');
+        if (!appState.editKeptPhotos.length) {
+          el.innerHTML = '<div class="col-span-full text-xs text-slate-400">目前無已存照片</div>';
+          return;
+        }
+        el.innerHTML = appState.editKeptPhotos.map((url, idx) =>
+          '<div class="relative aspect-square rounded-xl overflow-hidden border border-slate-200 bg-slate-100">' +
+            '<img src="' + escapeHtml(getThumbUrl(url)) + '" class="w-full h-full object-cover" onerror="this.style.display=\'none\'; this.nextElementSibling.classList.remove(\'hidden\');" />' +
+            '<div class="hidden absolute inset-0 flex items-center justify-center text-[11px] font-bold text-[#1E3A5F] bg-blue-50">照片 ' + (idx + 1) + '</div>' +
+            '<button type="button" data-remove-existing="' + idx + '" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow cursor-pointer">×</button>' +
+          '</div>'
+        ).join('');
+      }
+
+      /* ==================== 一鍵複製未結案交接摘要（貼 LINE 用） ==================== */
+
+      function fallbackCopyText(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('已複製未結案交接摘要，可直接貼到群組！', 'success');
+        } catch (_) {
+          showToast('複製失敗，請手動選取內容', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function copyOpenSummary() {
+        const statusWeight = { '待處理': 1, '追蹤中': 2 };
+        const prioWeight = { '緊急': 1, '重要': 2, '一般': 3 };
+        const openList = appState.records
+          .filter((r) => r.status === '待處理' || r.status === '追蹤中')
+          .sort((a, b) =>
+            (statusWeight[a.status] || 9) - (statusWeight[b.status] || 9) ||
+            (prioWeight[a.priority] || 9) - (prioWeight[b.priority] || 9) ||
+            (b.occurredDate || '').localeCompare(a.occurredDate || '')
+          );
+
+        if (!openList.length) {
+          showToast('太棒了！目前沒有未結案項目', 'success');
+          return;
+        }
+        const lines = ['【廠內未結案工作交接清單｜' + appState.today + '】共 ' + openList.length + ' 筆'];
+        openList.forEach((r, i) => {
+          const note = getLatestProgressLine(r) || r.content;
+          const dueTag = r.dueDate ? '（預計 ' + r.dueDate + '）' : '';
+          lines.push((i + 1) + '. [' + r.status + '/' + r.priority + '] ' + r.location + '｜' + r.title + dueTag);
+          lines.push('   最新：' + note.replace(/\n+/g, ' / '));
+        });
+        const text = lines.join('\n');
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast('已複製未結案交接摘要，可直接貼到群組！', 'success'))
+            .catch(() => fallbackCopyText(text));
+        } else {
+          fallbackCopyText(text);
+        }
+      }
+
+      /* ==================== 工具函式 ==================== */
+
+      function extractDriveId(url) {
+        if (!url) return '';
+        const m1 = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (m1) return m1[1];
+        const m2 = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (m2) return m2[1];
+        return '';
+      }
+
+      function getThumbUrl(url) {
+        const id = extractDriveId(url);
+        return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w400' : url;
+      }
+
+      function getLargeThumbUrl(url) {
+        const id = extractDriveId(url);
+        return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w1600' : url;
+      }
+
+      function getViewUrl(url) {
+        const id = extractDriveId(url);
+        return id ? 'https://drive.google.com/file/d/' + id + '/view' : url;
+      }
+
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showLoading(text) {
+        document.getElementById('loadingText').textContent = text || '處理中...';
+        document.getElementById('loadingOverlay').classList.remove('hidden');
+      }
+
+      function hideLoading() {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+      }
+
+      function showToast(msg, type) {
+        const el = document.getElementById('toastBox');
+        el.textContent = msg;
+        el.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center animate-fade ' +
+          (type === 'error' ? 'bg-red-600' : (type === 'success' ? 'bg-emerald-600' : 'bg-slate-800'));
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 3500);
+      }
+
+      /* ==================== 事件綁定 ==================== */
+
+      function bindEvents() {
+        // 暗號解鎖
+        document.getElementById('unlockBtn').addEventListener('click', attemptUnlock);
+        document.getElementById('keyInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') attemptUnlock();
+        });
+
+        // 頂部操作列
+        document.getElementById('operatorSelect').addEventListener('change', (e) => {
+          localStorage.setItem(STORAGE_OP_KEY, e.target.value);
+        });
+        document.getElementById('syncStatusBtn').addEventListener('click', () => loadData({ showSuccessToast: true, forceRefresh: true }));
+        document.getElementById('refreshBtn').addEventListener('click', () => loadData({ showSuccessToast: true, forceRefresh: true }));
+        document.getElementById('copySummaryBtn').addEventListener('click', copyOpenSummary);
+        document.getElementById('openCleanupBtn').addEventListener('click', openCleanupModal);
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+          if (confirm('要清除記憶並重新輸入暗號嗎？')) handleAuthFailed('');
+        });
+        document.getElementById('desktopAddBtn').addEventListener('click', openAddModal);
+        document.getElementById('mobileAddBtn').addEventListener('click', openAddModal);
+
+        // KPI 快篩
+        document.querySelectorAll('.kpi-card').forEach((card) => {
+          card.addEventListener('click', () => setStatusFilter(card.getAttribute('data-status-filter')));
+        });
+
+        // 搜尋 (Debounce 180ms)
+        const searchInput = document.getElementById('searchInput');
+        const clearSearchBtn = document.getElementById('clearSearchBtn');
+        searchInput.addEventListener('input', () => {
+          clearSearchBtn.classList.toggle('hidden', !searchInput.value);
+          clearTimeout(searchTimer);
+          searchTimer = setTimeout(() => {
+            appState.visibleCount = PAGE_SIZE;
+            renderCards();
+          }, 180);
+        });
+        clearSearchBtn.addEventListener('click', () => {
+          searchInput.value = '';
+          clearSearchBtn.classList.add('hidden');
+          appState.visibleCount = PAGE_SIZE;
+          renderCards();
+          searchInput.focus();
+        });
+
+        // 緊急 / 逾期快篩
+        document.getElementById('toggleUrgentBtn').addEventListener('click', () => {
+          appState.urgentOnly = !appState.urgentOnly;
+          appState.visibleCount = PAGE_SIZE;
+          updateAlertButtonsUI();
+          renderCards();
+        });
+        document.getElementById('toggleDueSoonBtn').addEventListener('click', () => {
+          appState.dueSoonOnly = !appState.dueSoonOnly;
+          appState.visibleCount = PAGE_SIZE;
+          updateAlertButtonsUI();
+          renderCards();
+        });
+
+        // 日期區間折疊與快捷
+        document.getElementById('toggleDateRangeBtn').addEventListener('click', () => {
+          document.getElementById('dateRangePanel').classList.toggle('hidden');
+        });
+        ['filterLocation', 'filterCategory', 'filterRecorder', 'sortSelect', 'filterDateFrom', 'filterDateTo'].forEach((id) => {
+          document.getElementById(id).addEventListener('change', () => {
+            appState.visibleCount = PAGE_SIZE;
+            updateAlertButtonsUI();
+            renderCards();
+          });
+        });
+        document.querySelectorAll('[data-date-preset]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const preset = btn.getAttribute('data-date-preset');
+            const fromEl = document.getElementById('filterDateFrom');
+            const toEl = document.getElementById('filterDateTo');
+            const now = new Date(appState.today + 'T00:00:00');
+            const fmt = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            if (preset === 'clear') {
+              fromEl.value = '';
+              toEl.value = '';
+            } else if (preset === '7d') {
+              const s = new Date(now); s.setDate(s.getDate() - 6);
+              fromEl.value = fmt(s); toEl.value = appState.today;
+            } else if (preset === '30d') {
+              const s = new Date(now); s.setDate(s.getDate() - 29);
+              fromEl.value = fmt(s); toEl.value = appState.today;
+            } else if (preset === 'month') {
+              fromEl.value = appState.today.slice(0, 7) + '-01';
+              toEl.value = appState.today;
+            }
+            appState.visibleCount = PAGE_SIZE;
+            updateAlertButtonsUI();
+            renderCards();
+          });
+        });
+
+        document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
+        document.getElementById('loadMoreBtn').addEventListener('click', () => {
+          appState.visibleCount += PAGE_SIZE;
+          renderCards();
+        });
+
+        // 卡片列表事件委派（開啟詳情或直接開燈箱）
+        document.getElementById('cardsContainer').addEventListener('click', (e) => {
+          const thumbBtn = e.target.closest('[data-card-thumb]');
+          if (thumbBtn) {
+            e.stopPropagation();
+            const cid = thumbBtn.getAttribute('data-card-thumb');
+            const idx = Number(thumbBtn.getAttribute('data-photo-idx')) || 0;
+            const rec = appState.records.find((r) => r.caseId === cid);
+            if (rec && rec.photos.length) openLightbox(rec.photos, idx);
+            return;
+          }
+          const card = e.target.closest('.record-card');
+          if (card) {
+            openDetailModal(card.getAttribute('data-case-id'));
+          }
+        });
+
+        // 新增 Modal
+        document.getElementById('closeAddModalBtn').addEventListener('click', () => closeAddModal(false));
+        document.getElementById('cancelAddModalBtn').addEventListener('click', () => closeAddModal(false));
+        document.getElementById('addModal').addEventListener('click', (e) => {
+          if (e.target.id === 'addModal') closeAddModal(false);
+        });
+        document.getElementById('addForm').addEventListener('submit', submitAddRecord);
+        document.getElementById('addLocation').addEventListener('change', () => toggleCustomInput('addLocation', 'addCustomLocationWrap', 'addCustomLocation', ['其他']));
+        document.getElementById('addCategory').addEventListener('change', () => toggleCustomInput('addCategory', 'addCustomCategoryWrap', 'addCustomCategory', ['其他交辦', '其他']));
+        document.getElementById('addPhotoInput').addEventListener('change', (e) => handlePhotoSelect(e, 'add'));
+
+        // 詳情 / 編輯 Modal
+        document.getElementById('closeDetailModalBtn').addEventListener('click', () => closeDetailModal(false));
+        document.getElementById('cancelEditBtn').addEventListener('click', () => closeDetailModal(false));
+        document.getElementById('detailModal').addEventListener('click', (e) => {
+          if (e.target.id === 'detailModal') closeDetailModal(false);
+        });
+        document.getElementById('tabBtnQuick').addEventListener('click', () => switchDetailTab('quick'));
+        document.getElementById('tabBtnEdit').addEventListener('click', () => switchDetailTab('edit'));
+        document.getElementById('submitQuickBtn').addEventListener('click', submitQuickUpdate);
+        document.getElementById('editForm').addEventListener('submit', (e) => submitFullUpdate(e, false));
+        document.getElementById('deleteRecordBtn').addEventListener('click', confirmDeleteRecord);
+        document.getElementById('editLocation').addEventListener('change', () => toggleCustomInput('editLocation', 'editCustomLocationWrap', 'editCustomLocation', ['其他']));
+        document.getElementById('editCategory').addEventListener('change', () => toggleCustomInput('editCategory', 'editCustomCategoryWrap', 'editCustomCategory', ['其他交辦', '其他']));
+        document.getElementById('quickPhotoInput').addEventListener('change', (e) => handlePhotoSelect(e, 'quick'));
+        document.getElementById('editPhotoInput').addEventListener('change', (e) => handlePhotoSelect(e, 'edit'));
+
+        // 重要程度與快速狀態按鈕事件委派
+        document.querySelectorAll('.prio-btn').forEach((btn) => {
+          btn.addEventListener('click', () => selectPriority(btn.getAttribute('data-prio-prefix'), btn.getAttribute('data-val')));
+        });
+        document.getElementById('quickStatusButtons').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-quick-status]');
+          if (!btn) return;
+          appState.quickSelectedStatus = btn.getAttribute('data-quick-status');
+          renderQuickStatusButtons();
+        });
+        document.getElementById('quickPhotosGrid').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-quick-photo-idx]');
+          if (!btn || !appState.activeRecord) return;
+          openLightbox(appState.activeRecord.photos, Number(btn.getAttribute('data-quick-photo-idx')) || 0);
+        });
+
+        // 照片刪除按鈕委派
+        document.body.addEventListener('click', (e) => {
+          const remPend = e.target.closest('[data-remove-pending]');
+          if (remPend) {
+            const mode = remPend.getAttribute('data-remove-pending');
+            const idx = Number(remPend.getAttribute('data-idx'));
+            const cid = remPend.getAttribute('data-cid');
+            appState.pendingPhotos[mode].splice(idx, 1);
+            renderPendingPhotos(mode, cid);
+            return;
+          }
+          const remExist = e.target.closest('[data-remove-existing]');
+          if (remExist) {
+            appState.editKeptPhotos.splice(Number(remExist.getAttribute('data-remove-existing')), 1);
+            renderEditExistingPhotos();
+          }
+        });
+
+        // 定期清理 Modal
+        const closeCleanup = () => document.getElementById('cleanupModal').classList.add('hidden');
+        document.getElementById('closeCleanupBtn').addEventListener('click', closeCleanup);
+        document.getElementById('cleanupCancelBtn').addEventListener('click', closeCleanup);
+        document.getElementById('cleanupCloseOnlyBtn').addEventListener('click', closeCleanup);
+        document.getElementById('cleanupModal').addEventListener('click', (e) => {
+          if (e.target.id === 'cleanupModal') closeCleanup();
+        });
+        document.getElementById('rescanCleanupBtn').addEventListener('click', scanCleanupPreview);
+        document.getElementById('cleanupMonthsSelect').addEventListener('change', scanCleanupPreview);
+        document.getElementById('cleanupBackupBtn').addEventListener('click', downloadOldBackupCsv);
+        document.getElementById('cleanupConfirmBtn').addEventListener('click', executeCleanupOldRecords);
+
+        // 燈箱控制
+        document.getElementById('closeLightboxBtn').addEventListener('click', closeLightbox);
+        document.getElementById('lightboxModal').addEventListener('click', (e) => {
+          if (e.target.id === 'lightboxModal') closeLightbox();
+        });
+        document.getElementById('lightboxPrevBtn').addEventListener('click', () => {
+          appState.lightboxIdx = (appState.lightboxIdx - 1 + appState.lightboxPhotos.length) % appState.lightboxPhotos.length;
+          renderLightboxImage();
+        });
+        document.getElementById('lightboxNextBtn').addEventListener('click', () => {
+          appState.lightboxIdx = (appState.lightboxIdx + 1) % appState.lightboxPhotos.length;
+          renderLightboxImage();
+        });
+
+        // 鍵盤快捷鍵（ESC 關閉視窗、燈箱左右鍵）
+        document.addEventListener('keydown', (e) => {
+          if (!document.getElementById('lightboxModal').classList.contains('hidden')) {
+            if (e.key === 'Escape') closeLightbox();
+            if (e.key === 'ArrowLeft' && appState.lightboxPhotos.length > 1) document.getElementById('lightboxPrevBtn').click();
+            if (e.key === 'ArrowRight' && appState.lightboxPhotos.length > 1) document.getElementById('lightboxNextBtn').click();
+            return;
+          }
+          if (e.key === 'Escape') {
+            if (!document.getElementById('cleanupModal').classList.contains('hidden')) {
+              document.getElementById('cleanupModal').classList.add('hidden');
+            } else if (!document.getElementById('addModal').classList.contains('hidden')) {
+              closeAddModal(false);
+            } else if (!document.getElementById('detailModal').classList.contains('hidden')) {
+              closeDetailModal(false);
+            }
+          }
+        });
+      }
+
+      /* ==================== 啟動初始化 ==================== */
+
+      window.addEventListener('DOMContentLoaded', () => {
+        bindEvents();
+
+        if (new URLSearchParams(location.search).get('reset') === '1') {
+          localStorage.removeItem(STORAGE_AUTH_KEY);
+          history.replaceState(null, '', location.pathname);
+        }
+
+        const savedKey = getAuthKey();
+        if (savedKey) {
+          startApp(true);
+        } else {
+          document.getElementById('keyInput').focus();
+        }
+
+        // 輕量版本號輪詢（沒異動幾乎零延遲、不重繪）
+        setInterval(() => {
+          if (getAuthKey()) loadData({ isSilentAuto: true });
+        }, AUTO_SYNC_INTERVAL_MS);
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && getAuthKey() && Date.now() - appState.lastLoadAt > 10000) {
+            loadData({ isSilentAuto: true });
+          }
+        });
+
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      });
+    })();
   </script>
 </body>
 </html>

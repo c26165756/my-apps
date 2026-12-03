@@ -5,8 +5,8 @@
   "start_url": "/my-apps/factory/",
   "scope": "/my-apps/factory/",
   "display": "standalone",
-  "background_color": "#7c4dff",
-  "theme_color": "#7c4dff",
+  "background_color": "#1E3A5F",
+  "theme_color": "#1E3A5F",
   "icons": [
     {
       "src": "/my-apps/factory/icon.png",
