@@ -365,7 +365,7 @@
         <h2>⚙ 雲端與 AI 設定</h2>
         <button class="close" data-close aria-label="關閉">×</button>
       </div>
-      <p class="muted">所有金鑰僅儲存在你自己瀏覽器的 <code>localStorage</code>，不會傳給任何第三方伺服器。</p>
+      <p class="muted">設定會儲存在瀏覽器 <code>localStorage</code>；連線 Google Drive 後，Gemini API Key 與 AI 設定也會自動備份在你的私人雲端資料夾（<code>config.json</code>），換手機或瀏覽器只要登入 Google 就會自動帶入，不需重貼。</p>
 
       <label class="field" for="setGoogleClientId">Google OAuth Client ID（用於私人 Google Drive 同步）</label>
       <input id="setGoogleClientId" type="text" class="wide" placeholder="例如：1234567890-xxxx.apps.googleusercontent.com">
@@ -496,6 +496,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </body>
 </html>
