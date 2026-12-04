@@ -11,27 +11,32 @@ import {
   getCachedThumb,
   putCachedThumb,
   clearThumbCache
-} from './db.js?v=2';
+} from './db.js?v=3';
 
 import {
-  isSignedIn,
-  hasSavedValidToken,
-  getWorkspaceInfo,
-  signIn,
-  signOut,
-  ensureWorkspace,
-  loadCloudIndex,
-  saveCloudIndex,
-  loadCloudConfig,
-  saveCloudConfig,
-  uploadCloudPhoto,
-  scanWorkspaceForNewImages,
-  fetchDriveMediaBlob,
-  fetchDriveThumbnailBlob,
-  trashDriveFile
-} from './drive.js?v=2';
+  getCurrentUser,
+  observeAuth,
+  signInWithGoogle,
+  signOutFirebase,
+  loadAllFirebasePhotos,
+  uploadFirebasePhoto,
+  updateFirebasePhoto,
+  batchUpdateFirebasePhotos,
+  deleteFirebasePhoto,
+  getFirebaseAiThumbBlob,
+  loadFirebaseConfig,
+  saveFirebaseConfig
+} from './firebase-cloud.js?v=3';
 
-import { analyzeImageWithGemini } from './ai.js?v=2';
+import {
+  signIn as driveSignIn,
+  ensureWorkspace as driveEnsureWorkspace,
+  loadCloudIndex as driveLoadIndex,
+  scanWorkspaceForNewImages as driveScanImages,
+  fetchDriveMediaBlob
+} from './drive.js?v=3';
+
+import { analyzeImageWithGemini } from './ai.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 
@@ -102,32 +107,9 @@ let lastBatchUndo = null;
 let backupUrls = [];
 let busy = false;
 let aiBatchStopRequested = false;
+let migrateStopRequested = false;
 let toastTimer = null;
-let thumbObserver = null;
-
-// Concurrency limiter for Drive thumbnail fetching (prevents mobile OOM / rate bursts)
-let activeThumbLoads = 0;
-const thumbQueue = [];
-const MAX_CONCURRENT_THUMBS = 4;
-
-function enqueueThumbLoad(task) {
-  thumbQueue.push(task);
-  drainThumbQueue();
-}
-
-function drainThumbQueue() {
-  while (activeThumbLoads < MAX_CONCURRENT_THUMBS && thumbQueue.length > 0) {
-    const task = thumbQueue.shift();
-    activeThumbLoads++;
-    Promise.resolve()
-      .then(task)
-      .catch(() => {})
-      .finally(() => {
-        activeThumbLoads--;
-        drainThumbQueue();
-      });
-  }
-}
+let localThumbObserver = null;
 
 function toast(msg, ms = 4800) {
   $('toast').textContent = msg;
@@ -142,7 +124,16 @@ function showDialog(id) {
 
 function errorText(e) {
   if (!e) return '發生未知錯誤';
-  if (e.name === 'QuotaExceededError') return '瀏覽器空間不足，請先清除縮圖快取或改用 Google Drive 雲端模式。';
+  if (e.code === 'permission-denied' || e.code === 'storage/unauthorized') {
+    return '權限不足：請確認 Firebase 安全規則已加入你的 Gmail 帳號。';
+  }
+  if (e.code === 'auth/unauthorized-domain') {
+    return '網域未授權：請在 Firebase Authentication → Settings → Authorized domains 加入 c26165756.github.io';
+  }
+  if (e.code === 'auth/popup-closed-by-user') {
+    return '已取消 Google 登入視窗';
+  }
+  if (e.name === 'QuotaExceededError') return '瀏覽器空間不足，請先清除本機快取。';
   return e.message || String(e);
 }
 
@@ -174,7 +165,7 @@ async function digest(blob) {
     .join('');
 }
 
-async function createThumbnail(blob) {
+async function createThumbnails(blob) {
   const url = URL.createObjectURL(blob);
   try {
     const image = new Image();
@@ -183,13 +174,27 @@ async function createThumbnail(blob) {
     const w = image.naturalWidth;
     const h = image.naturalHeight;
     if (!w || !h || w * h > 100_000_000) throw new Error('圖片尺寸過大或無法讀取');
+
+    // Display thumbnail (500px WebP)
     const ratio = Math.min(1, 500 / Math.max(w, h));
     const c = document.createElement('canvas');
     c.width = Math.round(w * ratio);
     c.height = Math.round(h * ratio);
     c.getContext('2d').drawImage(image, 0, 0, c.width, c.height);
     const thumb = await new Promise((r) => c.toBlob(r, 'image/webp', 0.8));
-    return { thumb, width: w, height: h };
+
+    // Compact AI-ready thumbnail (384px WebP/JPEG data URL ~12-20KB, CORS-free across devices)
+    const aiRatio = Math.min(1, 384 / Math.max(w, h));
+    const ac = document.createElement('canvas');
+    ac.width = Math.round(w * aiRatio);
+    ac.height = Math.round(h * aiRatio);
+    ac.getContext('2d').drawImage(image, 0, 0, ac.width, ac.height);
+    let aiThumbDataUrl = ac.toDataURL('image/webp', 0.65);
+    if (!aiThumbDataUrl.startsWith('data:image/webp')) {
+      aiThumbDataUrl = ac.toDataURL('image/jpeg', 0.68);
+    }
+
+    return { thumb, aiThumbDataUrl, width: w, height: h };
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -204,14 +209,14 @@ function downloadBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// ---------- Persistence abstraction (Local IndexedDB vs Google Drive Cloud) ----------
+// ---------- Persistence Abstraction (Firebase Cloud vs Local IndexedDB) ----------
 
 async function persistPhotoUpdate(updatedPhoto) {
   if (cloudMode) {
     const idx = photos.findIndex((p) => p.id === updatedPhoto.id);
     if (idx >= 0) photos[idx] = updatedPhoto;
     else photos.unshift(updatedPhoto);
-    await saveCloudIndex(photos);
+    await updateFirebasePhoto(updatedPhoto);
   } else {
     await saveLocalRecord(db, updatedPhoto);
   }
@@ -222,17 +227,19 @@ async function persistBatchTransform(ids, transform) {
   const changes = [];
 
   if (cloudMode) {
+    const dirty = [];
     for (let i = 0; i < photos.length; i++) {
       const p = photos[i];
       if (!idSet.has(p.id)) continue;
       const next = transform(p);
-      if (next && !equalTags(p.tags, next.tags)) {
-        changes.push({ id: p.id, before: [...p.tags], after: [...next.tags] });
+      if (next && !equalTags(p.tags || [], next.tags || [])) {
+        changes.push({ id: p.id, before: [...(p.tags || [])], after: [...(next.tags || [])] });
         photos[i] = next;
+        dirty.push(next);
       }
     }
-    if (changes.length) {
-      await saveCloudIndex(photos);
+    if (dirty.length) {
+      await batchUpdateFirebasePhotos(dirty);
     }
     return changes;
   }
@@ -247,8 +254,8 @@ async function persistBatchTransform(ids, transform) {
         if (!p) return;
         try {
           const next = transform(p);
-          if (next && !equalTags(p.tags, next.tags)) {
-            changes.push({ id, before: [...p.tags], after: [...next.tags] });
+          if (next && !equalTags(p.tags || [], next.tags || [])) {
+            changes.push({ id, before: [...(p.tags || [])], after: [...(next.tags || [])] });
             store.put(next);
           }
         } catch {
@@ -264,39 +271,42 @@ async function persistBatchTransform(ids, transform) {
 
 async function deletePhotoRecord(photo) {
   if (cloudMode) {
-    if (photo.driveFileId) await trashDriveFile(photo.driveFileId).catch(() => {});
-    if (photo.thumbDriveId) await trashDriveFile(photo.thumbDriveId).catch(() => {});
+    await deleteFirebasePhoto(photo);
     photos = photos.filter((p) => p.id !== photo.id);
-    await saveCloudIndex(photos);
   } else {
     await removeLocalRecord(db, photo.id);
   }
 }
 
-async function getThumbBlobForPhoto(photo) {
+async function getAiImageBlobForPhoto(photo) {
   if (!cloudMode) {
     const b = await getLocalBlob(db, photo.id);
     return b ? b.thumb || b.original : null;
   }
+  // 1. Check local IndexedDB cache first (instant)
   const cached = await getCachedThumb(db, photo.id);
   if (cached) return cached;
-  const fetched = await fetchDriveThumbnailBlob(photo);
-  if (fetched) {
-    putCachedThumb(db, photo.id, fetched).catch(() => {});
+
+  // 2. Fetch compact CORS-free AI thumbnail from Firestore
+  const fsThumb = await getFirebaseAiThumbBlob(photo.id).catch(() => null);
+  if (fsThumb) {
+    putCachedThumb(db, photo.id, fsThumb).catch(() => {});
+    return fsThumb;
   }
-  return fetched;
+
+  // 3. Fallback: try direct URL fetch (works if CORS is configured on bucket)
+  if (photo.thumbUrl || photo.origUrl) {
+    const res = await fetch(photo.thumbUrl || photo.origUrl);
+    if (res.ok) {
+      const b = await res.blob();
+      putCachedThumb(db, photo.id, b).catch(() => {});
+      return b;
+    }
+  }
+  return null;
 }
 
-async function getOriginalBlobForPhoto(photo) {
-  if (!cloudMode) {
-    const b = await getLocalBlob(db, photo.id);
-    return b ? b.original : null;
-  }
-  if (!photo.driveFileId) throw new Error('找不到此圖片的 Google Drive 檔案 ID');
-  return fetchDriveMediaBlob(photo.driveFileId);
-}
-
-// ---------- Cloud Connection & Status UI ----------
+// ---------- Cloud Connection & Auth State UI ----------
 
 function updateCloudUI(syncingText = '') {
   const dot = $('cloudDot');
@@ -304,6 +314,7 @@ function updateCloudUI(syncingText = '') {
   const desc = $('cloudStatusDesc');
   const banner = $('modeBanner');
   const bannerText = $('modeBannerText');
+  const user = getCurrentUser();
 
   if (syncingText) {
     dot.className = 'status-dot syncing';
@@ -311,41 +322,43 @@ function updateCloudUI(syncingText = '') {
     return;
   }
 
-  if (cloudMode && isSignedIn()) {
-    const ws = getWorkspaceInfo();
+  if (cloudMode && user) {
+    const label = user.email || user.displayName || '已登入 Google';
     dot.className = 'status-dot connected';
-    title.textContent = `已連線：${ws.rootName || 'Google Drive'}`;
-    desc.textContent = '手機與電腦即時共用這份雲端圖庫，縮圖自動快取於本機。';
-    $('connectDriveBtn').hidden = true;
-    $('syncDriveBtn').hidden = false;
-    $('disconnectDriveBtn').hidden = false;
+    title.textContent = '已登入 · 永久保持同步';
+    desc.textContent = `帳號：${label}。手機與電腦開啟即自動同步，圖片走 CDN 秒開。`;
+    $('connectCloudBtn').hidden = true;
+    $('syncCloudBtn').hidden = false;
+    $('disconnectCloudBtn').hidden = false;
     banner.className = 'mode-banner cloud-active';
-    bannerText.textContent = `☁ Google Drive 雲端同步中（資料夾：${ws.rootName}）· 原圖安全存放在你的雲端硬碟。`;
+    bannerText.textContent = `☁ Firebase 雲端極速同步中（${label}）· 永久保持登入`;
     $('bannerConnectBtn').hidden = true;
-    $('bannerScanBtn').hidden = false;
-    $('scanModalStatus').textContent = `已連線至資料夾「${ws.rootName}」，隨時可掃描新圖。`;
+    $('bannerMigrateBtn').hidden = false;
+    $('settingsAccountText').textContent = `已登入 Firebase 雲端：${label}（永久保持登入）`;
+    $('settingsLoginBtn').hidden = true;
+    $('settingsLogoutBtn').hidden = false;
+    $('migrateStatus').textContent = '已登入 Firebase，點擊下方按鈕即可把 Google Drive 的照片搬家過來。';
   } else {
     dot.className = 'status-dot';
     title.textContent = '目前：本機模式';
-    desc.textContent = settings.googleClientId
-      ? '已設定 Client ID，點擊下方按鈕即可登入 Google Drive 同步。'
-      : '資料暫存在本機瀏覽器。設定 Google Drive 後即可跨手機與電腦同步。';
-    $('connectDriveBtn').hidden = false;
-    $('syncDriveBtn').hidden = true;
-    $('disconnectDriveBtn').hidden = true;
+    desc.textContent = '登入 Google 帳號即可啟用 Firebase 永久登入、跨裝置即時同步與 CDN 極速看圖。';
+    $('connectCloudBtn').hidden = false;
+    $('syncCloudBtn').hidden = true;
+    $('disconnectCloudBtn').hidden = true;
     banner.className = 'mode-banner';
-    bannerText.textContent = settings.googleClientId
-      ? '本機模式：點擊右側「連線 Google Drive」即可載入你的雲端圖庫。'
-      : '本機模式：可立即試用所有分類功能；若要同步手機 2,500 張照片，請點「⚙ 設定」串接免費 Google Drive。';
+    bannerText.textContent = '尚未登入雲端：點右側「Google 登入」即可啟用永久保持登入，手機與電腦跨裝置同步。';
     $('bannerConnectBtn').hidden = false;
-    $('bannerScanBtn').hidden = true;
-    $('scanModalStatus').textContent = '請先點擊「連線 Google Drive」再執行掃描。';
+    $('bannerMigrateBtn').hidden = true;
+    $('settingsAccountText').textContent = '目前未登入雲端（本機模式）。';
+    $('settingsLoginBtn').hidden = false;
+    $('settingsLogoutBtn').hidden = true;
+    $('migrateStatus').textContent = '請先登入 Google 帳號（Firebase），再執行 Google Drive 搬家。';
   }
 }
 
-async function syncCloudConfigAfterConnect() {
+async function syncFirebaseConfigAfterLogin() {
   try {
-    const cloudCfg = await loadCloudConfig();
+    const cloudCfg = await loadFirebaseConfig();
     if (cloudCfg && cloudCfg.geminiApiKey && !settings.geminiApiKey) {
       settings = saveSettings({
         ...settings,
@@ -360,7 +373,7 @@ async function syncCloudConfigAfterConnect() {
       return 'pulled';
     }
     if (settings.geminiApiKey && (!cloudCfg || !cloudCfg.geminiApiKey)) {
-      await saveCloudConfig({
+      await saveFirebaseConfig({
         geminiApiKey: settings.geminiApiKey,
         geminiModel: settings.geminiModel,
         aiDelayMs: settings.aiDelayMs,
@@ -372,28 +385,13 @@ async function syncCloudConfigAfterConnect() {
   return 'none';
 }
 
-async function connectGoogleDrive({ silent = false } = {}) {
-  if (!settings.googleClientId) {
-    if (!silent) {
-      toast('請先填入 Google OAuth Client ID（免費申請只需 5 分鐘）');
-      openSettingsDialog();
-    }
-    return false;
-  }
-  if (silent && !hasSavedValidToken()) return false;
-  if (busy) return false;
-  busy = true;
-  updateCloudUI(silent ? '自動恢復雲端連線…' : '連線 Google Drive 中…');
+async function loadCloudGallery(showToast = false) {
+  if (!getCurrentUser()) return;
+  updateCloudUI('載入雲端圖庫中…');
   try {
-    if (!hasSavedValidToken()) {
-      await signIn(settings.googleClientId, 'auto');
-    }
-    updateCloudUI('初始化雲端資料夾…');
-    await ensureWorkspace(settings.driveFolderInput || '內恰的收藏室');
-    updateCloudUI('載入雲端索引…');
-    const [loadedPhotos, cfgSyncState] = await Promise.all([
-      loadCloudIndex(),
-      syncCloudConfigAfterConnect()
+    const [loadedPhotos, cfgState] = await Promise.all([
+      loadAllFirebasePhotos(),
+      syncFirebaseConfigAfterLogin()
     ]);
     photos = loadedPhotos;
     cloudMode = true;
@@ -403,83 +401,52 @@ async function connectGoogleDrive({ silent = false } = {}) {
     renderFilters();
     render();
     updateStorageLine();
-    if (cfgSyncState === 'pulled') {
-      toast(`已連線 Google Drive（${photos.length} 張），並自動同步你的 Gemini API Key！`);
-    } else if (!silent) {
-      toast(`已連線 Google Drive，載入 ${photos.length} 張收藏！`);
+    if (cfgState === 'pulled') {
+      toast(`歡迎回來！已同步 ${photos.length} 張收藏與你的 Gemini API Key！`);
+    } else if (showToast) {
+      toast(`已同步雲端圖庫，共 ${photos.length} 張收藏。`);
     }
-    return true;
   } catch (e) {
     cloudMode = false;
     updateCloudUI();
-    if (!silent) {
-      toast(errorText(e), 6500);
+    toast(errorText(e), 7000);
+  }
+}
+
+async function handleGoogleLogin() {
+  if (busy) return;
+  busy = true;
+  updateCloudUI('Google 登入中…');
+  try {
+    const user = await signInWithGoogle();
+    if (user) {
+      await loadCloudGallery(true);
     }
-    return false;
+  } catch (e) {
+    updateCloudUI();
+    toast(errorText(e), 6500);
   } finally {
     busy = false;
   }
 }
 
-async function syncFromDrive() {
-  if (!cloudMode) return connectGoogleDrive();
+async function handleGoogleLogout() {
   if (busy) return;
-  busy = true;
-  updateCloudUI('同步中…');
   try {
-    photos = await loadCloudIndex();
+    await signOutFirebase();
+    cloudMode = false;
+    selected.clear();
     updateCloudUI();
-    renderFilters();
-    render();
-    updateStorageLine();
-    toast(`同步完成，共 ${photos.length} 張圖片。`);
+    await reload();
+    toast('已登出並切換回本機模式');
   } catch (e) {
-    updateCloudUI();
     toast(errorText(e));
-  } finally {
-    busy = false;
-  }
-}
-
-async function scanDriveFolderFlow() {
-  if (!cloudMode) {
-    toast('請先連線 Google Drive 才能掃描雲端資料夾。');
-    await connectGoogleDrive();
-    if (!cloudMode) return;
-  }
-  if (busy) return;
-  busy = true;
-  updateCloudUI('掃描雲端資料夾…');
-  $('scanModalStatus').textContent = '正在掃描 Google Drive 資料夾…';
-  $('startDriveScanBtn').disabled = true;
-  try {
-    const result = await scanWorkspaceForNewImages(photos, (msg) => {
-      $('scanModalStatus').textContent = msg;
-    });
-    if (result.added.length > 0) {
-      photos = [...result.added, ...photos];
-      $('scanModalStatus').textContent = `發現 ${result.added.length} 張新圖片，正在寫入索引…`;
-      await saveCloudIndex(photos);
-      renderFilters();
-      render();
-      updateStorageLine();
-    }
-    const summary = `掃描完成：發現 ${result.totalFound} 張，新增 ${result.added.length} 張至待分類，略過已存在 ${result.skipped} 張。`;
-    $('scanModalStatus').textContent = summary;
-    toast(summary, 6000);
-  } catch (e) {
-    $('scanModalStatus').textContent = '掃描失敗：' + errorText(e);
-    toast(errorText(e), 6000);
-  } finally {
-    busy = false;
-    $('startDriveScanBtn').disabled = false;
-    updateCloudUI();
   }
 }
 
 async function reload() {
-  if (cloudMode) {
-    photos = await loadCloudIndex();
+  if (cloudMode && getCurrentUser()) {
+    photos = await loadAllFirebasePhotos();
   } else {
     photos = await getAllLocalPhotos(db);
   }
@@ -490,7 +457,7 @@ async function reload() {
 
 function updateStorageLine() {
   const totalBytes = photos.reduce((a, p) => a + (Number(p.size) || 0), 0);
-  const modeLabel = cloudMode ? '☁ Google Drive 雲端圖庫' : '本機瀏覽器圖庫';
+  const modeLabel = cloudMode ? '☁ Firebase 私人雲端圖庫' : '本機瀏覽器圖庫';
   $('storage').textContent = `${modeLabel} ${photos.length} 張 · 原圖總計 ${sizeText(totalBytes)}`;
 }
 
@@ -579,38 +546,34 @@ function matching() {
     );
 }
 
-// ---------- Gallery Rendering with Lazy Thumbnail Observer ----------
+// ---------- Gallery Rendering (Instant CDN in Cloud Mode / Observer in Local Mode) ----------
 
-function resetThumbObserver() {
-  if (thumbObserver) thumbObserver.disconnect();
-  thumbQueue.length = 0;
-  thumbObserver = new IntersectionObserver(
+function resetLocalThumbObserver() {
+  if (localThumbObserver) localThumbObserver.disconnect();
+  localThumbObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         const card = entry.target;
-        thumbObserver.unobserve(card);
+        localThumbObserver.unobserve(card);
         const photoId = card.dataset.photoId;
         const ver = Number(card.dataset.ver);
-        const photo = photos.find((p) => p.id === photoId);
-        if (!photo || ver !== renderVersion) continue;
-
-        enqueueThumbLoad(async () => {
-          if (ver !== renderVersion) return;
-          const blob = await getThumbBlobForPhoto(photo);
-          if (ver !== renderVersion || !blob) return;
-          const url = URL.createObjectURL(blob);
-          cardUrls.push(url);
-          const img = card.querySelector('img');
-          const btn = card.querySelector('.photo-button');
-          if (img) {
-            img.onload = () => {
-              img.classList.add('loaded');
-              if (btn) btn.classList.remove('loading');
-            };
-            img.src = url;
-          }
-        });
+        getLocalBlob(db, photoId)
+          .then((b) => {
+            if (ver !== renderVersion || !b) return;
+            const url = URL.createObjectURL(b.thumb || b.original);
+            cardUrls.push(url);
+            const img = card.querySelector('img');
+            const btn = card.querySelector('.photo-button');
+            if (img) {
+              img.onload = () => {
+                img.classList.add('loaded');
+                if (btn) btn.classList.remove('loading');
+              };
+              img.src = url;
+            }
+          })
+          .catch(() => {});
       }
     },
     { rootMargin: '260px 0px' }
@@ -621,7 +584,8 @@ function render() {
   const ver = ++renderVersion;
   cardUrls.forEach(URL.revokeObjectURL);
   cardUrls = [];
-  resetThumbObserver();
+  if (!cloudMode) resetLocalThumbObserver();
+  else if (localThumbObserver) localThumbObserver.disconnect();
 
   const list = matching();
   $('nAll').textContent = photos.length;
@@ -649,10 +613,18 @@ function render() {
       : `<div class="empty">
           <div class="empty-icon">❧</div>
           <h2>第一張收藏，從這裡開始</h2>
-          <p class="muted">直接匯入圖片，或連線 Google Drive 掃描你手機上傳的 2,500 張內恰收藏。</p>
+          <p class="muted">${
+            cloudMode
+              ? '點「上傳圖片」直接批次上傳，或用「從 Google Drive 搬家」把之前的內恰一次匯入！'
+              : '先登入 Google 帳號啟用 Firebase 永久雲端同步，就能在手機與電腦一起收藏內恰。'
+          }</p>
           <div class="row" style="justify-content:center;margin-top:14px">
-            <button class="primary" id="emptyUpload">＋ 匯入圖片</button>
-            <button id="emptyCloudBtn">☁ 連線 Google Drive</button>
+            <button class="primary" id="emptyUpload">＋ 上傳圖片</button>
+            ${
+              cloudMode
+                ? '<button id="emptyMigrateBtn">☁ 從 Google Drive 搬家</button>'
+                : '<button id="emptyCloudBtn">Google 登入（永久保持）</button>'
+            }
           </div>
           <div class="examples">
             <div class="example"><small>分類示例</small>內恰 ＋ 禮服 ＋ 坐著 ＋ 沙發</div>
@@ -660,7 +632,8 @@ function render() {
           </div>
         </div>`;
     if ($('emptyUpload')) $('emptyUpload').onclick = () => openUpload('uploadDirect');
-    if ($('emptyCloudBtn')) $('emptyCloudBtn').onclick = () => connectGoogleDrive();
+    if ($('emptyCloudBtn')) $('emptyCloudBtn').onclick = handleGoogleLogin;
+    if ($('emptyMigrateBtn')) $('emptyMigrateBtn').onclick = () => openUpload('uploadDriveMigrate');
     return;
   }
 
@@ -672,7 +645,7 @@ function render() {
     card.dataset.photoId = p.id;
     card.dataset.ver = String(ver);
     card.innerHTML =
-      `<button class="photo-button loading" aria-label="查看 ${esc(p.title)}"><img alt="${esc(p.title)}"></button>` +
+      `<button class="photo-button loading" aria-label="查看 ${esc(p.title)}"><img alt="${esc(p.title)}" loading="lazy" decoding="async"></button>` +
       `<button class="card-fav" aria-label="${p.favorite ? '取消收藏' : '加入收藏'}">${p.favorite ? '♥' : '♡'}</button>` +
       (selecting
         ? `<input type="checkbox" class="select-box" aria-label="選取 ${esc(p.title)}" ${selected.has(p.id) ? 'checked' : ''}>`
@@ -690,11 +663,24 @@ function render() {
         }</div>
       </div>`;
 
+    const img = card.querySelector('img');
+    const photoBtn = card.querySelector('.photo-button');
+
+    if (cloudMode && (p.thumbUrl || p.origUrl)) {
+      img.onload = () => {
+        img.classList.add('loaded');
+        photoBtn.classList.remove('loading');
+      };
+      img.src = p.thumbUrl || p.origUrl;
+    } else {
+      localThumbObserver.observe(card);
+    }
+
     const toggle = () => {
       selected.has(p.id) ? selected.delete(p.id) : selected.add(p.id);
       render();
     };
-    card.querySelector('.photo-button').onclick = () => (selecting ? toggle() : openDetail(p.id));
+    photoBtn.onclick = () => (selecting ? toggle() : openDetail(p.id));
     if (selecting) card.querySelector('.select-box').onchange = toggle;
     card.querySelector('.card-fav').onclick = async () => {
       try {
@@ -707,12 +693,11 @@ function render() {
     };
 
     frag.append(card);
-    thumbObserver.observe(card);
   }
   grid.append(frag);
 }
 
-// ---------- Upload Flow ----------
+// ---------- Fast 3-Way Concurrent Upload Flow ----------
 
 function setPendingFiles(files) {
   const all = [...files];
@@ -757,15 +742,21 @@ $('startUpload').onclick = async () => {
   let ok = 0;
   let skip = 0;
   let fail = 0;
+  let processed = 0;
   const known = new Set(photos.map((p) => p.id));
   const errors = [];
+  let cursor = 0;
+  const concurrency = cloudMode ? 3 : 1;
 
-  try {
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      $('uploadStatus').textContent = `${cloudMode ? '上傳雲端中' : '處理中'} ${i + 1} / ${files.length}…`;
-      $('uploadBar').style.width = `${Math.round(((i + 1) / files.length) * 100)}%`;
+  const updateProgress = () => {
+    $('uploadStatus').textContent = `${cloudMode ? '極速上傳中' : '處理中'} ${processed} / ${files.length}（成功 ${ok}、略過 ${skip}、失敗 ${fail}）`;
+    $('uploadBar').style.width = `${Math.round((processed / files.length) * 100)}%`;
+  };
 
+  async function worker() {
+    while (cursor < files.length) {
+      const idx = cursor++;
+      const f = files[idx];
       try {
         if (!SUPPORTED_MIMES.has(f.type)) throw new Error('不支援此格式');
         if (!f.size || f.size > 20 * 1024 * 1024) throw new Error('單張上限 20 MB');
@@ -773,9 +764,13 @@ $('startUpload').onclick = async () => {
         const id = await digest(f);
         if (known.has(id)) {
           skip++;
+          processed++;
+          updateProgress();
           continue;
         }
-        const t = await createThumbnail(f);
+        known.add(id);
+
+        const t = await createThumbnails(f);
         let p = {
           id,
           title: f.name,
@@ -783,7 +778,7 @@ $('startUpload').onclick = async () => {
           source: importSource,
           description: importDescription,
           favorite: false,
-          createdAt: Date.now() + i,
+          createdAt: Date.now() + idx,
           width: t.width,
           height: t.height,
           size: f.size,
@@ -791,27 +786,25 @@ $('startUpload').onclick = async () => {
         };
 
         if (cloudMode) {
-          p = await uploadCloudPhoto(p, f, t.thumb);
-          await putCachedThumb(db, p.id, t.thumb);
+          p = await uploadFirebasePhoto(p, f, t.thumb, t.aiThumbDataUrl);
+          putCachedThumb(db, p.id, t.thumb).catch(() => {});
           photos.unshift(p);
-          // Checkpoint index every 5 uploads so interrupted uploads never lose progress
-          if ((ok + 1) % 5 === 0) {
-            await saveCloudIndex(photos);
-          }
         } else {
           await saveLocalRecord(db, p, { original: f, thumb: t.thumb });
         }
-        known.add(id);
         ok++;
       } catch (e) {
         fail++;
         errors.push(`${f.name}：${errorText(e)}`);
+      } finally {
+        processed++;
+        updateProgress();
       }
     }
+  }
 
-    if (cloudMode && ok > 0) {
-      await saveCloudIndex(photos);
-    }
+  try {
+    await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, () => worker()));
     if (!cloudMode) await reload();
     else {
       renderFilters();
@@ -819,19 +812,152 @@ $('startUpload').onclick = async () => {
       updateStorageLine();
     }
 
-    $('uploadStatus').textContent = `完成：匯入 ${ok} 張；重複略過 ${skip} 張；失敗 ${fail} 張`;
+    $('uploadStatus').textContent = `完成：上傳 ${ok} 張；重複略過 ${skip} 張；失敗 ${fail} 張`;
     $('uploadLog').textContent = errors.join('\n');
     if (!fail) {
       $('files').value = '';
       $('folderFiles').value = '';
       pendingFiles = [];
       $('fileCount').textContent = '';
-      toast(`已匯入 ${ok} 張${cloudMode ? '至 Google Drive' : ''}，重複略過 ${skip} 張。`);
+      toast(`已上傳 ${ok} 張${cloudMode ? '至 Firebase 雲端' : ''}，重複略過 ${skip} 張！`);
     }
   } finally {
     busy = false;
     $('startUpload').disabled = false;
   }
+};
+
+// ---------- One-Click Google Drive -> Firebase Migration ----------
+
+$('startDriveMigrateBtn').onclick = async () => {
+  if (!cloudMode || !getCurrentUser()) {
+    toast('請先登入 Google 帳號（Firebase），才能把照片搬家到雲端。');
+    await handleGoogleLogin();
+    if (!cloudMode) return;
+  }
+  if (busy) return;
+  busy = true;
+  migrateStopRequested = false;
+  $('startDriveMigrateBtn').disabled = true;
+  $('stopMigrateBtn').hidden = false;
+  $('migrateBarWrap').hidden = false;
+  $('migrateBar').style.width = '0%';
+  $('migrateLog').textContent = '';
+
+  const logs = [];
+  let moved = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  try {
+    $('migrateStatus').textContent = '正在連線 Google Drive 讀取原本的圖庫…';
+    await driveSignIn(settings.googleClientId, 'auto');
+    await driveEnsureWorkspace(settings.driveFolderInput || '內恰的收藏室');
+
+    const [driveIndexed, scanRes] = await Promise.all([
+      driveLoadIndex(),
+      driveScanImages([], (m) => ($('migrateStatus').textContent = m))
+    ]);
+
+    // Merge Drive index metadata (preserves tags/favorites/descriptions) with scanned files
+    const byDriveId = new Map();
+    for (const p of driveIndexed) {
+      if (p.driveFileId) byDriveId.set(p.driveFileId, p);
+    }
+    for (const f of scanRes.added) {
+      if (f.driveFileId && !byDriveId.has(f.driveFileId)) {
+        byDriveId.set(f.driveFileId, f);
+      }
+    }
+    const candidates = [...byDriveId.values()];
+    if (!candidates.length) {
+      $('migrateStatus').textContent = 'Google Drive 的「內恰的收藏室」資料夾裡目前沒有圖片。';
+      return;
+    }
+
+    const knownIds = new Set(photos.map((p) => p.id));
+    const knownDriveIds = new Set(photos.map((p) => p.driveFileId).filter(Boolean));
+    const knownMd5 = new Set(photos.map((p) => p.md5).filter(Boolean));
+
+    for (let i = 0; i < candidates.length; i++) {
+      if (migrateStopRequested) {
+        logs.unshift('⏹ 已暫停搬家（已完成的圖片都安全保存在 Firebase，下次會自動略過重複）');
+        break;
+      }
+      const item = candidates[i];
+      $('migrateStatus').textContent = `搬家中 ${i + 1} / ${candidates.length}：${item.title}`;
+      $('migrateBar').style.width = `${Math.round(((i + 1) / candidates.length) * 100)}%`;
+
+      if (
+        knownIds.has(item.id) ||
+        (item.driveFileId && knownDriveIds.has(item.driveFileId)) ||
+        (item.md5 && knownMd5.has(item.md5))
+      ) {
+        skipped++;
+        continue;
+      }
+
+      try {
+        const blob = await fetchDriveMediaBlob(item.driveFileId);
+        const id = await digest(blob);
+        if (knownIds.has(id)) {
+          skipped++;
+          continue;
+        }
+        const t = await createThumbnails(blob);
+        const record = await uploadFirebasePhoto(
+          {
+            id,
+            driveFileId: item.driveFileId || '',
+            md5: item.md5 || '',
+            title: String(item.title || '未命名圖片').slice(0, 120),
+            tags: tagsOf(item.tags),
+            source: ['GPT', 'Gemini', '其他'].includes(item.source) ? item.source : '其他',
+            description: String(item.description || '').slice(0, 2000),
+            favorite: item.favorite === true,
+            createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
+            width: t.width,
+            height: t.height,
+            size: blob.size,
+            type: blob.type || item.type || 'image/jpeg'
+          },
+          blob,
+          t.thumb,
+          t.aiThumbDataUrl
+        );
+        putCachedThumb(db, record.id, t.thumb).catch(() => {});
+        photos.unshift(record);
+        knownIds.add(id);
+        if (item.driveFileId) knownDriveIds.add(item.driveFileId);
+        if (item.md5) knownMd5.add(item.md5);
+        moved++;
+        logs.unshift(`✓ 已搬家：${record.title}`);
+      } catch (e) {
+        failed++;
+        logs.unshift(`✗ ${item.title}：${errorText(e)}`);
+      }
+      $('migrateLog').textContent = logs.slice(0, 50).join('\n');
+    }
+
+    renderFilters();
+    render();
+    updateStorageLine();
+    const summary = `搬家完成：成功 ${moved} 張，略過重複 ${skipped} 張，失敗 ${failed} 張。`;
+    $('migrateStatus').textContent = summary;
+    toast(summary, 6000);
+  } catch (e) {
+    $('migrateStatus').textContent = '搬家失敗：' + errorText(e);
+    toast(errorText(e), 6000);
+  } finally {
+    busy = false;
+    $('startDriveMigrateBtn').disabled = false;
+    $('stopMigrateBtn').hidden = true;
+  }
+};
+
+$('stopMigrateBtn').onclick = () => {
+  migrateStopRequested = true;
+  $('migrateStatus').textContent = '正在停止搬家…';
 };
 
 // ---------- Detail View & Swipe Navigation ----------
@@ -885,20 +1011,28 @@ async function openDetail(id, keepOrder = false) {
   if (!$('detailDialog').open) showDialog('detailDialog');
 
   try {
-    // Show cached thumbnail immediately for instant perceived speed, then upgrade to full original
-    const thumb = await getThumbBlobForPhoto(candidate).catch(() => null);
-    if (version !== detailLoadVersion) return;
-    if (thumb) {
+    if (cloudMode && (candidate.origUrl || candidate.thumbUrl)) {
+      if (detailUrl) {
+        URL.revokeObjectURL(detailUrl);
+        detailUrl = null;
+      }
+      // Show cached CDN thumbnail immediately, then smoothly upgrade to full-resolution original
+      $('detailImage').src = candidate.thumbUrl || candidate.origUrl;
+      if (candidate.origUrl && candidate.origUrl !== candidate.thumbUrl) {
+        const hi = new Image();
+        hi.onload = () => {
+          if (version === detailLoadVersion) {
+            $('detailImage').src = candidate.origUrl;
+          }
+        };
+        hi.src = candidate.origUrl;
+      }
+    } else {
+      const b = await getLocalBlob(db, candidate.id);
+      if (version !== detailLoadVersion) return;
+      if (!b) throw new Error('原圖不存在');
       if (detailUrl) URL.revokeObjectURL(detailUrl);
-      detailUrl = URL.createObjectURL(thumb);
-      $('detailImage').src = detailUrl;
-    }
-
-    const orig = await getOriginalBlobForPhoto(candidate);
-    if (version !== detailLoadVersion) return;
-    if (orig) {
-      if (detailUrl) URL.revokeObjectURL(detailUrl);
-      detailUrl = URL.createObjectURL(orig);
+      detailUrl = URL.createObjectURL(b.original);
       $('detailImage').src = detailUrl;
     }
   } catch (e) {
@@ -955,7 +1089,7 @@ async function saveDetail(next) {
 $('aiSingleBtn').onclick = async () => {
   if (!current || busy) return;
   if (!settings.geminiApiKey) {
-    toast('請先在「⚙ 設定」填入免費的 Gemini API Key');
+    toast('請先在「⚙ 設定」填入 Gemini API Key');
     openSettingsDialog();
     return;
   }
@@ -964,7 +1098,7 @@ $('aiSingleBtn').onclick = async () => {
   const prevText = $('aiSingleBtn').textContent;
   $('aiSingleBtn').textContent = '✨ AI 分析中…';
   try {
-    const thumb = (await getThumbBlobForPhoto(current)) || (await getOriginalBlobForPhoto(current));
+    const thumb = await getAiImageBlobForPhoto(current);
     if (!thumb) throw new Error('無法取得圖片內容');
     const res = await analyzeImageWithGemini({
       blob: thumb,
@@ -1013,7 +1147,6 @@ $('detailImageWrap').addEventListener(
   { passive: true }
 );
 
-// Keyboard shortcuts in Detail dialog
 document.addEventListener('keydown', (e) => {
   if (!$('detailDialog').open) return;
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
@@ -1026,11 +1159,11 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// ---------- Batch AI Auto-Tagging Queue ----------
+// ---------- 5-Way Turbo Concurrent AI Batch Auto-Tagging Queue ----------
 
 function openAiBatchDialog(defaultTarget = 'untagged') {
   if (!settings.geminiApiKey) {
-    toast('請先在「⚙ 設定」填入免費的 Gemini API Key');
+    toast('請先在「⚙ 設定」填入 Gemini API Key');
     openSettingsDialog();
     return;
   }
@@ -1047,6 +1180,7 @@ $('startAiBatchBtn').onclick = async () => {
   const targetMode = $('aiBatchTarget').value;
   const limit = Number($('aiBatchLimit').value) || 50;
   const keepExisting = $('aiBatchKeepExisting').checked;
+  const turboMode = $('aiTurboMode').checked;
 
   let queue =
     targetMode === 'selected'
@@ -1066,23 +1200,31 @@ $('startAiBatchBtn').onclick = async () => {
   $('aiBar').style.width = '0%';
   $('aiBatchLog').textContent = '';
 
+  const concurrency = turboMode ? 5 : 1;
+  const delayMs = turboMode ? 250 : Math.max(500, Number(settings.aiDelayMs) || 4500);
+  const customTagsSnapshot = customTagList();
+
   let done = 0;
   let failed = 0;
-  const delayMs = Math.max(1000, Number(settings.aiDelayMs) || 4500);
+  let completed = 0;
+  let cursor = 0;
   const logs = [];
+  const startTime = Date.now();
 
-  try {
-    for (let i = 0; i < queue.length; i++) {
-      if (aiBatchStopRequested) {
-        logs.push('⏹ 使用者手動停止，已保存目前進度。');
-        break;
-      }
-      const p = queue[i];
-      $('aiBatchStatus').textContent = `正在分析 ${i + 1} / ${queue.length}：${p.title}`;
-      $('aiBar').style.width = `${Math.round(((i + 1) / queue.length) * 100)}%`;
+  const updateProgressUI = (currentTitle) => {
+    const elapsedSec = Math.max(1, (Date.now() - startTime) / 1000);
+    const speed = completed > 0 ? (completed / elapsedSec) * 60 : 0;
+    const speedText = speed > 0 ? ` · 約 ${Math.round(speed)} 張/分` : '';
+    $('aiBatchStatus').textContent = `${turboMode ? '⚡ 極速併發' : '一般模式'} ${completed} / ${queue.length}（成功 ${done}、失敗 ${failed}${speedText}）· ${currentTitle}`;
+    $('aiBar').style.width = `${Math.round((completed / queue.length) * 100)}%`;
+    $('aiBatchLog').textContent = logs.slice(0, 60).join('\n');
+  };
 
+  async function worker() {
+    while (cursor < queue.length && !aiBatchStopRequested) {
+      const p = queue[cursor++];
       try {
-        const thumb = (await getThumbBlobForPhoto(p)) || (await getOriginalBlobForPhoto(p));
+        const thumb = await getAiImageBlobForPhoto(p);
         if (!thumb) throw new Error('無法讀取縮圖');
 
         const res = await analyzeImageWithGemini({
@@ -1090,7 +1232,7 @@ $('startAiBatchBtn').onclick = async () => {
           apiKey: settings.geminiApiKey,
           model: settings.geminiModel,
           groups: GROUPS,
-          customTags: customTagList()
+          customTags: customTagsSnapshot
         });
 
         const mergedTags = keepExisting ? tagsOf([...(p.tags || []), ...res.tags]) : tagsOf(res.tags);
@@ -1104,11 +1246,9 @@ $('startAiBatchBtn').onclick = async () => {
         };
 
         if (cloudMode) {
+          await updateFirebasePhoto(nextPhoto);
           const idx = photos.findIndex((x) => x.id === p.id);
           if (idx >= 0) photos[idx] = nextPhoto;
-          if ((done + 1) % 5 === 0) {
-            await saveCloudIndex(photos);
-          }
         } else {
           await saveLocalRecord(db, nextPhoto);
         }
@@ -1118,25 +1258,29 @@ $('startAiBatchBtn').onclick = async () => {
       } catch (e) {
         failed++;
         logs.unshift(`✗ ${p.title}：${errorText(e)}`);
+      } finally {
+        completed++;
+        updateProgressUI(p.title);
       }
 
-      $('aiBatchLog').textContent = logs.slice(0, 60).join('\n');
-
-      if (i < queue.length - 1 && !aiBatchStopRequested) {
+      if (cursor < queue.length && !aiBatchStopRequested) {
         await new Promise((r) => setTimeout(r, delayMs));
       }
     }
+  }
 
-    if (cloudMode && done > 0) {
-      await saveCloudIndex(photos);
-    }
+  try {
+    await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, () => worker()));
+
     if (!cloudMode) await reload();
     else {
       renderFilters();
       render();
     }
 
-    const summary = `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張。`;
+    const summary = aiBatchStopRequested
+      ? `已停止：AI 完成 ${done} 張（全部已存檔），失敗 ${failed} 張。`
+      : `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張！`;
     $('aiBatchStatus').textContent = summary;
     toast(summary, 6000);
   } finally {
@@ -1148,7 +1292,7 @@ $('startAiBatchBtn').onclick = async () => {
 
 $('stopAiBatchBtn').onclick = () => {
   aiBatchStopRequested = true;
-  $('aiBatchStatus').textContent = '正在停止並儲存目前進度…';
+  $('aiBatchStatus').textContent = '正在等待進行中的圖片完成並停止…';
 };
 
 // ---------- Batch Manual Edit, Undo, Delete ----------
@@ -1228,21 +1372,12 @@ $('undoBatch').onclick = async () => {
 
 $('batchDeleteBtn').onclick = async () => {
   if (!selected.size || busy) return;
-  if (!confirm(`確定要刪除已勾選的 ${selected.size} 張圖片？${cloudMode ? '（會移至 Google 雲端硬碟垃圾桶）' : ''}`)) return;
+  if (!confirm(`確定要刪除已勾選的 ${selected.size} 張圖片？`)) return;
   busy = true;
   try {
     const targets = photos.filter((p) => selected.has(p.id));
     for (const p of targets) {
-      if (cloudMode) {
-        if (p.driveFileId) await trashDriveFile(p.driveFileId).catch(() => {});
-        if (p.thumbDriveId) await trashDriveFile(p.thumbDriveId).catch(() => {});
-      } else {
-        await removeLocalRecord(db, p.id);
-      }
-    }
-    if (cloudMode) {
-      photos = photos.filter((p) => !selected.has(p.id));
-      await saveCloudIndex(photos);
+      await deletePhotoRecord(p);
     }
     selected.clear();
     if (!cloudMode) await reload();
@@ -1263,9 +1398,10 @@ $('batchDeleteBtn').onclick = async () => {
 
 $('exportIndexJson').onclick = () => {
   if (!photos.length) return toast('圖庫目前沒有圖片');
-  const blob = new Blob([JSON.stringify({ format: 'nature-atelier-cloud', version: 2, updatedAt: Date.now(), photos }, null, 2)], {
-    type: 'application/json'
-  });
+  const blob = new Blob(
+    [JSON.stringify({ format: 'nature-atelier-firebase', version: 3, updatedAt: Date.now(), photos }, null, 2)],
+    { type: 'application/json' }
+  );
   downloadBlob(blob, `nature-index-${new Date().toISOString().slice(0, 10)}.json`);
   toast('已下載標籤索引 JSON');
 };
@@ -1300,7 +1436,15 @@ $('exportBackup').onclick = async () => {
       for (let j = 0; j < chunks[i].length; j++) {
         const p = chunks[i][j];
         $('backupStatus').textContent = `讀取第 ${i + 1} / ${chunks.length} 卷原圖（${j + 1}/${chunks[i].length}）…`;
-        const orig = await getOriginalBlobForPhoto(p);
+        let orig = null;
+        if (cloudMode && p.origUrl) {
+          const r = await fetch(p.origUrl);
+          if (!r.ok) throw new Error('無法讀取雲端原圖（請先設定儲存桶 CORS 或改用索引備份）');
+          orig = await r.blob();
+        } else {
+          const b = await getLocalBlob(db, p.id);
+          orig = b ? b.original : null;
+        }
         if (!orig) throw new Error('找不到原圖：' + p.title);
         zip.file('images/' + p.id, orig);
       }
@@ -1364,7 +1508,7 @@ $('restoreBackup').onclick = async () => {
         if (!entry) throw new Error('備份缺少原圖');
         const raw = await entry.async('blob');
         const original = new Blob([raw], { type: p.type || 'image/png' });
-        const t = await createThumbnail(original);
+        const t = await createThumbnails(original);
         let safe = {
           id: p.id,
           title: String(p.title || '未命名圖片').slice(0, 120),
@@ -1379,19 +1523,17 @@ $('restoreBackup').onclick = async () => {
           height: t.height
         };
         if (cloudMode) {
-          safe = await uploadCloudPhoto(safe, original, t.thumb);
-          await putCachedThumb(db, safe.id, t.thumb);
+          safe = await uploadFirebasePhoto(safe, original, t.thumb, t.aiThumbDataUrl);
+          putCachedThumb(db, safe.id, t.thumb).catch(() => {});
           photos.unshift(safe);
-          if ((ok + 1) % 5 === 0) await saveCloudIndex(photos);
         } else {
           await saveLocalRecord(db, safe, { original, thumb: t.thumb });
         }
         known.add(safe.id);
         ok++;
-        $('backupStatus').textContent = `已還原 ${ok} 張${cloudMode ? '至雲端' : ''}；重複略過 ${skip} 張`;
+        $('backupStatus').textContent = `已還原 ${ok} 張${cloudMode ? '至 Firebase 雲端' : ''}；重複略過 ${skip} 張`;
       }
     }
-    if (cloudMode && ok > 0) await saveCloudIndex(photos);
     $('backupStatus').textContent = `完成：已還原 ${ok} 張；重複略過 ${skip} 張。`;
   } catch (e) {
     $('backupStatus').textContent = `還原中止：${errorText(e)}\n已成功還原 ${ok} 張，修正後可重試。`;
@@ -1416,6 +1558,7 @@ function openSettingsDialog() {
   $('setGeminiModel').value = settings.geminiModel || 'gemini-3.5-flash-lite';
   $('setAiDelay').value = settings.aiDelayMs || 4500;
   $('setAiAutoDesc').checked = settings.aiAutoDescription !== false;
+  updateCloudUI();
   showDialog('settingsDialog');
 }
 
@@ -1426,20 +1569,20 @@ $('saveSettingsBtn').onclick = async () => {
     driveFolderInput: $('setDriveFolder').value.trim() || '內恰的收藏室',
     geminiApiKey: $('setGeminiKey').value.trim(),
     geminiModel: $('setGeminiModel').value.trim() || 'gemini-3.5-flash-lite',
-    aiDelayMs: Math.max(1000, Number($('setAiDelay').value) || 4500),
+    aiDelayMs: Math.max(200, Number($('setAiDelay').value) || 4500),
     aiAutoDescription: $('setAiAutoDesc').checked
   });
   updateCloudUI();
   $('settingsDialog').close();
-  if (cloudMode && isSignedIn()) {
+  if (cloudMode && getCurrentUser()) {
     try {
-      await saveCloudConfig({
+      await saveFirebaseConfig({
         geminiApiKey: settings.geminiApiKey,
         geminiModel: settings.geminiModel,
         aiDelayMs: settings.aiDelayMs,
         aiAutoDescription: settings.aiAutoDescription
       });
-      toast('設定已儲存並同步至你的私人 Google Drive（其他裝置登入會自動套用）！');
+      toast('設定已儲存並同步至你的私人雲端（換手機自動套用）！');
       return;
     } catch {}
   }
@@ -1449,7 +1592,7 @@ $('saveSettingsBtn').onclick = async () => {
 $('clearCacheBtn').onclick = async () => {
   try {
     await clearThumbCache(db);
-    toast('已清除本機縮圖快取');
+    toast('已清除本機快取');
   } catch (e) {
     toast(errorText(e));
   }
@@ -1574,6 +1717,8 @@ $('selectVisible').onclick = () => {
 };
 
 $('uploadBtn').onclick = () => openUpload('uploadDirect');
+$('sideUploadBtn').onclick = () => openUpload('uploadDirect');
+$('bannerMigrateBtn').onclick = () => openUpload('uploadDriveMigrate');
 $('helpBtn').onclick = () => showDialog('helpDialog');
 $('backupBtn').onclick = () => showDialog('backupDialog');
 $('settingsBtn').onclick = openSettingsDialog;
@@ -1584,21 +1729,18 @@ $('openGuideFromSettings').onclick = () => {
   showDialog('helpDialog');
 };
 
-$('connectDriveBtn').onclick = () => connectGoogleDrive();
-$('bannerConnectBtn').onclick = () => connectGoogleDrive();
-$('syncDriveBtn').onclick = syncFromDrive;
-$('disconnectDriveBtn').onclick = async () => {
-  signOut();
-  cloudMode = false;
-  selected.clear();
-  updateCloudUI();
-  await reload();
-  toast('已切換回本機模式');
+$('connectCloudBtn').onclick = handleGoogleLogin;
+$('bannerConnectBtn').onclick = handleGoogleLogin;
+$('settingsLoginBtn').onclick = async () => {
+  $('settingsDialog').close();
+  await handleGoogleLogin();
 };
-
-$('sideScanBtn').onclick = () => openUpload('uploadDriveScan');
-$('bannerScanBtn').onclick = scanDriveFolderFlow;
-$('startDriveScanBtn').onclick = scanDriveFolderFlow;
+$('syncCloudBtn').onclick = () => loadCloudGallery(true);
+$('disconnectCloudBtn').onclick = handleGoogleLogout;
+$('settingsLogoutBtn').onclick = async () => {
+  $('settingsDialog').close();
+  await handleGoogleLogout();
+};
 
 $('aiBatchOpenBtn').onclick = () => openAiBatchDialog('untagged');
 $('sideAiBatchBtn').onclick = () => openAiBatchDialog('untagged');
@@ -1650,7 +1792,7 @@ $('saveNext').onclick = () => saveDetail(true);
 
 $('deletePhoto').onclick = async () => {
   if (!current) return;
-  const note = cloudMode ? '（原圖將移至 Google 雲端硬碟垃圾桶）' : '（不會刪除你電腦原本的檔案）';
+  const note = cloudMode ? '（將從 Firebase 雲端永久刪除）' : '（不會刪除你電腦原本的檔案）';
   if (!confirm(`確定刪除「${current.title}」？${note}`)) return;
   try {
     await deletePhotoRecord(current);
@@ -1671,9 +1813,20 @@ $('deletePhoto').onclick = async () => {
 $('downloadOriginal').onclick = async () => {
   if (!current) return;
   try {
-    const orig = await getOriginalBlobForPhoto(current);
-    if (!orig) throw new Error('找不到原圖');
-    downloadBlob(orig, current.title || 'nature-image.png');
+    if (cloudMode && current.origUrl) {
+      try {
+        const res = await fetch(current.origUrl);
+        if (res.ok) {
+          downloadBlob(await res.blob(), current.title || 'nature-image.png');
+          return;
+        }
+      } catch {}
+      window.open(current.origUrl, '_blank', 'noopener');
+      return;
+    }
+    const b = await getLocalBlob(db, current.id);
+    if (!b?.original) throw new Error('找不到原圖');
+    downloadBlob(b.original, current.title || 'nature-image.png');
   } catch (e) {
     toast(errorText(e));
   }
@@ -1686,7 +1839,6 @@ window.addEventListener('beforeunload', (e) => {
   }
 });
 
-// Collapse filter panel by default on mobile to maximize gallery viewport
 if (window.matchMedia('(max-width: 720px)').matches) {
   $('filterPanel').removeAttribute('open');
 }
@@ -1698,10 +1850,18 @@ if (window.matchMedia('(max-width: 720px)').matches) {
     db = await openDB();
     db.onversionchange = () => db.close();
     updateCloudUI();
-    const restored = hasSavedValidToken() ? await connectGoogleDrive({ silent: true }) : false;
-    if (!restored) {
-      await reload();
-    }
+
+    let firstAuthHandled = false;
+    observeAuth(async (user) => {
+      if (user) {
+        await loadCloudGallery(!firstAuthHandled ? false : true);
+      } else {
+        cloudMode = false;
+        updateCloudUI();
+        await reload();
+      }
+      firstAuthHandled = true;
+    });
   } catch (e) {
     $('grid').innerHTML = `<div class="empty"><h2>目前無法開啟瀏覽器儲存</h2><p>${esc(errorText(e))}</p></div>`;
     $('uploadBtn').disabled = true;
