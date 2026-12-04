@@ -1026,6 +1026,10 @@ function submitReceiving(payload) {
     }
 
     const nowTime = getNowHHMM_();
+    let photoUrl = String(payload.photoUrl || '').trim();
+    if (payload.photoBase64) {
+      photoUrl = savePhotoToDrive_(payload.photoBase64, product || '備貨照片');
+    }
     const weighJson = Array.isArray(payload.weighDetails) && payload.weighDetails.length > 0
       ? JSON.stringify(payload.weighDetails)
       : '';
@@ -1086,6 +1090,9 @@ function submitReceiving(payload) {
         rowVals[16] = noteText;
       }
 
+      if (photoUrl) {
+        rowVals[19] = photoUrl;
+      }
       rowVals[20] = weighJson;
       rowVals[21] = nextStatus;
 
@@ -1114,7 +1121,8 @@ function submitReceiving(payload) {
       nowTime,
       '', '', '', '',
       noteText,
-      '', '', '',
+      '', '',
+      photoUrl,
       weighJson,
       status
     ];
