@@ -3678,8 +3678,27 @@
         unsignedAlert.classList.add('hidden');
       }
 
+      function groupRowsByVendor(rows) {
+        if (!Array.isArray(rows) || rows.length <= 1) return rows || [];
+        const buckets = new Map();
+        const tail = [];
+        rows.forEach(r => {
+          const v = String(r.vendor || '').trim();
+          if (!v || v === '未建檔廠商') {
+            tail.push(r);
+            return;
+          }
+          if (!buckets.has(v)) buckets.set(v, []);
+          buckets.get(v).push(r);
+        });
+        const out = [];
+        buckets.forEach(list => out.push(...list));
+        if (tail.length) out.push(...tail);
+        return out;
+      }
+
       printArea.innerHTML = dates.map((dStr, idx) => {
-        const dayRows = grouped[dStr] || [];
+        const dayRows = groupRowsByVendor(grouped[dStr] || []);
         const emptyCount = Math.max(0, 12 - dayRows.length);
         const rowsHtml = dayRows.map(r => {
           const packMark = r.pack === '可以' ? '✓' : (r.pack === '不可以' ? '<span style="color:#dc2626;font-weight:700;">✕</span>' : '');

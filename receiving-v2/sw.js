@@ -1,4 +1,4 @@
-const CACHE_NAME = 'receiving-v2-shell-v29';
+const CACHE_NAME = 'receiving-v2-shell-v30';
 const SHELL_ASSETS = [
   './',
   './index.html',
