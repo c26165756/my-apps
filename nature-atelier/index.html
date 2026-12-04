@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>內恰的收藏室 · 雲端 AI 版</title>
-  <meta name="description" content="專為賽馬娘優秀素質（內恰）AI 生成圖打造的私人雲端分類圖庫，支援 Google Drive 跨裝置同步、手機批次整理與 Gemini AI 自動看圖打標籤。">
+  <title>內恰的收藏室 · 雲端極速 AI 版</title>
+  <meta name="description" content="專為賽馬娘優秀素質（內恰）AI 生成圖打造的純私人雲端圖庫，支援 Firebase 永久登入、CDN 極速滑圖與 Gemini AI 併發自動打標籤。">
   <meta name="theme-color" content="#3b5f4f">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=3">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 </head>
@@ -19,7 +19,7 @@
         <div class="mark" aria-hidden="true">❧</div>
         <div>
           <b>內恰的收藏室</b>
-          <small>NATURE ATELIER CLOUD</small>
+          <small>NATURE ATELIER PRO</small>
         </div>
       </div>
 
@@ -41,9 +41,9 @@
 
       <div class="nav-title">雲端與工具</div>
       <nav class="nav" aria-label="快捷工具">
-        <button id="sideScanBtn"><span>☁ 掃描雲端新圖</span></button>
-        <button id="sideAiBatchBtn"><span>✨ AI 批次分類</span></button>
-        <button id="sideSettingsBtn"><span>⚙ 雲端與 AI 設定</span></button>
+        <button id="sideUploadBtn"><span>＋ 上傳／搬家匯入</span></button>
+        <button id="sideAiBatchBtn"><span>✨ AI 極速分類</span></button>
+        <button id="sideSettingsBtn"><span>⚙ AI 與雲端設定</span></button>
       </nav>
 
       <div class="cloud-card">
@@ -51,11 +51,11 @@
           <span id="cloudDot" class="status-dot"></span>
           <span id="cloudStatusTitle">目前：本機模式</span>
         </div>
-        <p id="cloudStatusDesc">資料暫存在本機瀏覽器。連線 Google Drive 後即可在手機與電腦同步 2,500+ 張收藏。</p>
+        <p id="cloudStatusDesc">登入 Google 帳號即可啟用 Firebase 永久登入、手機電腦跨裝置即時同步與 CDN 極速看圖。</p>
         <div class="stack">
-          <button id="connectDriveBtn" class="primary">連線 Google Drive</button>
-          <button id="syncDriveBtn" hidden>重新同步索引</button>
-          <button id="disconnectDriveBtn" class="ghost" hidden>切換回本機模式</button>
+          <button id="connectCloudBtn" class="primary">Google 登入（永久保持）</button>
+          <button id="syncCloudBtn" hidden>重新整理雲端圖庫</button>
+          <button id="disconnectCloudBtn" class="ghost" hidden>登出（切回本機）</button>
         </div>
       </div>
     </aside>
@@ -64,31 +64,31 @@
       <header class="topbar">
         <div>
           <div class="eyebrow">YOUR PRIVATE ARCHIVE</div>
-          <small id="topSubtitle">讓喜歡的每一張內恰，在手機與電腦都有自己的位置。</small>
+          <small id="topSubtitle">讓喜歡的每一張內恰，在手機與電腦都能秒開收藏。</small>
         </div>
         <div class="actions">
           <button id="settingsBtn">⚙ 設定</button>
-          <button id="helpBtn">使用教學</button>
+          <button id="helpBtn">使用說明</button>
           <button id="manageTagsBtn">管理標籤</button>
           <button id="backupBtn">備份與還原</button>
-          <button class="primary" id="uploadBtn">＋ 匯入圖片</button>
+          <button class="primary" id="uploadBtn">＋ 上傳圖片</button>
         </div>
       </header>
 
       <section class="hero">
         <div>
-          <div class="eyebrow" style="margin-bottom:6px">COLLECT · AI TAG · SYNC</div>
+          <div class="eyebrow" style="margin-bottom:6px">PERMANENT LOGIN · CDN GALLERY · TURBO AI</div>
           <h1>把每一種內恰，好好收藏。</h1>
-          <p>支援 Google Drive 私人雲端同步、2,500+ 張手機相簿批次匯入，以及 Gemini AI 自動辨識服裝、姿勢與場景。</p>
+          <p>Firebase 私人永久登入、Google Cloud CDN 秒開滑圖，支援 5 併發 Gemini AI 極速自動分類。</p>
         </div>
         <div class="hero-symbol" aria-hidden="true">❦</div>
       </section>
 
       <div id="modeBanner" class="mode-banner">
-        <span id="modeBannerText">本機模式：可立即試用所有功能；若要跨手機與電腦同步，請點右側設定 Google Drive。</span>
+        <span id="modeBannerText">尚未登入雲端：點擊右側「Google 登入」即可啟用永久保持登入，手機與電腦跨裝置同步。</span>
         <div class="row">
-          <button id="bannerScanBtn" hidden>☁ 掃描雲端新圖</button>
-          <button id="bannerConnectBtn" class="primary">連線 Google Drive</button>
+          <button id="bannerMigrateBtn" hidden>☁ 從 Drive 搬家</button>
+          <button id="bannerConnectBtn" class="primary">Google 登入（永久保持）</button>
         </div>
       </div>
 
@@ -126,7 +126,7 @@
             <option value="old">最早匯入</option>
             <option value="name">名稱排序</option>
           </select>
-          <button id="aiBatchOpenBtn" class="ai-btn">✨ AI 批次分類</button>
+          <button id="aiBatchOpenBtn" class="ai-btn">✨ AI 極速分類</button>
           <button id="undoBatch" hidden>復原最近批次</button>
           <button id="selectMode">批次選取</button>
         </div>
@@ -158,24 +158,24 @@
     <button data-view="all" class="active"><span class="m-icon">▦</span><span>全部</span></button>
     <button data-view="favorites"><span class="m-icon">♡</span><span>收藏</span></button>
     <button data-view="untagged"><span class="m-icon">♧</span><span>待分類</span></button>
-    <button id="mobileCloudBtn"><span class="m-icon">☁</span><span>雲端設定</span></button>
+    <button id="mobileCloudBtn"><span class="m-icon">⚙</span><span>帳號設定</span></button>
   </nav>
 
   <!-- Upload / Import Dialog -->
   <dialog id="uploadDialog">
     <div class="dialog-inner">
       <div class="dialog-head">
-        <h2>匯入新的收藏</h2>
+        <h2>上傳新的收藏</h2>
         <button class="close" data-close aria-label="關閉">×</button>
       </div>
 
       <div class="tabs" role="tablist">
-        <button class="active" data-tab="uploadDirect">直接上傳圖片／資料夾</button>
-        <button data-tab="uploadDriveScan">手機 2,500 張大批匯入（推薦）</button>
+        <button class="active" data-tab="uploadDirect">直接上傳圖片／資料夾（3 併發極速）</button>
+        <button data-tab="uploadDriveMigrate">從 Google Drive 一鍵搬家</button>
       </div>
 
       <div id="tab-uploadDirect" class="tab-panel">
-        <p class="muted">支援重複自動略過。建議手機瀏覽器每次選取 30～100 張；若要一次匯入上千張，請改用右側分頁「Google Drive 掃描匯入」。</p>
+        <p class="muted">採用 3 併發上傳並自動略過重複圖片（SHA-256 比對）。手機建議每次選取 100～300 張；電腦可直接選整個資料夾一次上傳！</p>
         <label class="drop">
           ＋ 選擇手機或電腦裡的圖片<br>
           <small>JPG、PNG、WebP、GIF · 每張上限 20 MB</small>
@@ -209,26 +209,23 @@
 
         <div class="progress-bar" id="uploadBarWrap" hidden><div id="uploadBar"></div></div>
         <div class="dialog-foot">
-          <span class="status" id="uploadStatus">原圖完整保留，重複圖片會自動略過。</span>
-          <button id="startUpload" class="primary">開始匯入</button>
+          <span class="status" id="uploadStatus">原圖與高速縮圖自動存至私人雲端，重複會自動略過。</span>
+          <button id="startUpload" class="primary">開始上傳</button>
         </div>
         <div id="uploadLog" class="progress" role="status"></div>
       </div>
 
-      <div id="tab-uploadDriveScan" class="tab-panel" hidden>
+      <div id="tab-uploadDriveMigrate" class="tab-panel" hidden>
         <div class="hint">
-          <b>為什麼 2,500 張照片建議這樣傳？</b><br>
-          手機瀏覽器一次選取上千張容易閃退或鎖屏中斷。直接用手機上的 <b>Google 雲端硬碟 App</b> 批次上傳到指定資料夾，可以背景續傳、不佔手機瀏覽器記憶體；傳完後再回這裡按「一鍵掃描」，幾秒鐘就能全部進圖庫！
+          <b>把之前傳到 Google Drive 的照片一鍵搬到 Firebase！</b><br>
+          如果你已經把手機 2,500 張照片傳進 Google Drive 的 <code>內恰的收藏室 / originals</code>，只要點下方按鈕，系統會自動把原圖、既有標籤與收藏紀錄搬進 Firebase（已存在的圖片會自動略過，隨時可中斷續傳）。
         </div>
-        <ol class="step-list">
-          <li>先點擊「連線 Google Drive」，系統會自動在你的雲端建立資料夾（預設名稱：<code>內恰的收藏室</code>，裡面會有 <code>originals</code> 子資料夾）。</li>
-          <li>打開手機的 <b>Google 雲端硬碟 App</b>，進入 <code>內恰的收藏室 / originals</code>，從手機相簿把 2,500 張內恰圖片分批上傳進去。</li>
-          <li>回到這個網頁，點擊下方按鈕，就會自動把所有新圖片建立索引加入「待分類」（不重複、不需重新下載原圖）。</li>
-          <li>接著點「✨ AI 批次分類」，讓 Gemini 分批幫你把服裝、姿勢、場景自動打好標籤！</li>
-        </ol>
+        <div class="progress-bar" id="migrateBarWrap" hidden><div id="migrateBar"></div></div>
+        <p id="migrateStatus" class="status">請先確認已登入上方 Google 帳號（Firebase）。</p>
+        <div id="migrateLog" class="progress"></div>
         <div class="dialog-foot">
-          <span id="scanModalStatus" class="status">連線 Google Drive 後即可掃描。</span>
-          <button id="startDriveScanBtn" class="primary">☁ 立即掃描雲端資料夾</button>
+          <button id="stopMigrateBtn" class="danger" hidden>暫停搬家</button>
+          <button id="startDriveMigrateBtn" class="primary">☁ 連線 Drive 並開始搬家</button>
         </div>
       </div>
     </div>
@@ -324,10 +321,10 @@
   <dialog id="aiBatchDialog">
     <div class="dialog-inner">
       <div class="dialog-head">
-        <h2>✨ AI 批次自動打標籤</h2>
+        <h2>✨ AI 極速批次自動分類</h2>
         <button class="close" data-close aria-label="關閉">×</button>
       </div>
-      <p class="muted">使用 Gemini Vision 逐張觀察縮圖，自動套用「角色、服裝、姿勢、場景、構圖」標籤並補上簡短畫面描述。每處理 5 張會自動存檔一次，隨時可停止不遺失進度。</p>
+      <p class="muted">使用 Gemini Vision 自動辨識「角色、服裝、姿勢、場景、構圖」並補上簡短畫面描述。每完成一張立即存檔雲端，隨時可停止不遺失任何進度。</p>
 
       <label class="field" for="aiBatchTarget">處理對象</label>
       <select id="aiBatchTarget" class="wide">
@@ -335,13 +332,18 @@
         <option value="selected">目前「批次選取」的圖片</option>
       </select>
 
-      <label class="field" for="aiBatchLimit">本次最多處理張數（建議分批執行）</label>
+      <label class="field" for="aiBatchLimit">本次最多處理張數</label>
       <select id="aiBatchLimit" class="wide">
-        <option value="20">20 張（約 1.5 分鐘，快速測試）</option>
-        <option value="50" selected>50 張（約 4 分鐘，日常推薦）</option>
-        <option value="150">150 張（約 12 分鐘）</option>
-        <option value="500">500 張（長時間掛機）</option>
+        <option value="20">20 張（快速測試）</option>
+        <option value="50" selected>50 張</option>
+        <option value="200">200 張</option>
+        <option value="500">500 張</option>
+        <option value="3000">全部待分類（最高 3,000 張）</option>
       </select>
+
+      <label class="field">
+        <input type="checkbox" id="aiTurboMode" checked> ⚡ 極速併發模式（同時 5 張並行 · 已綁 Google 抵免額／Tier 1 推薦，2,500 張約 10 分鐘完成；純免費額度請取消勾選）
+      </label>
 
       <label class="field">
         <input type="checkbox" id="aiBatchKeepExisting" checked> 保留圖片原有的標籤（僅新增 AI 辨識結果）
@@ -352,7 +354,7 @@
       <div id="aiBatchLog" class="progress"></div>
 
       <div class="dialog-foot">
-        <button id="stopAiBatchBtn" class="danger" hidden>停止並保存目前進度</button>
+        <button id="stopAiBatchBtn" class="danger" hidden>停止（已完成的都會保留）</button>
         <button id="startAiBatchBtn" class="primary">開始 AI 自動分類</button>
       </div>
     </div>
@@ -362,20 +364,20 @@
   <dialog id="settingsDialog">
     <div class="dialog-inner">
       <div class="dialog-head">
-        <h2>⚙ 雲端與 AI 設定</h2>
+        <h2>⚙ AI 與雲端設定</h2>
         <button class="close" data-close aria-label="關閉">×</button>
       </div>
-      <p class="muted">設定會儲存在瀏覽器 <code>localStorage</code>；連線 Google Drive 後，Gemini API Key 與 AI 設定也會自動備份在你的私人雲端資料夾（<code>config.json</code>），換手機或瀏覽器只要登入 Google 就會自動帶入，不需重貼。</p>
+      <p class="muted">登入 Google 帳號後，你的 Gemini API Key 與 AI 設定會自動同步保存在私人 Firebase 資料庫，換任何手機或電腦登入都會自動套用。</p>
 
-      <label class="field" for="setGoogleClientId">Google OAuth Client ID（用於私人 Google Drive 同步）</label>
-      <input id="setGoogleClientId" type="text" class="wide" placeholder="例如：1234567890-xxxx.apps.googleusercontent.com">
+      <div class="hint" id="settingsAccountBox">
+        <span id="settingsAccountText">目前未登入雲端（本機模式）。</span>
+        <div class="row" style="margin-top:8px">
+          <button id="settingsLoginBtn" class="primary" type="button">Google 登入（永久保持）</button>
+          <button id="settingsLogoutBtn" class="ghost" type="button" hidden>登出</button>
+        </div>
+      </div>
 
-      <label class="field" for="setDriveFolder">Google Drive 圖庫資料夾名稱、網址或 Folder ID</label>
-      <input id="setDriveFolder" type="text" class="wide" placeholder="內恰的收藏室（或直接貼上雲端資料夾連結）">
-
-      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
-
-      <label class="field" for="setGeminiKey">Gemini API Key（免費額度即可，用於 AI 自動看圖打標籤）</label>
+      <label class="field" for="setGeminiKey">Gemini API Key（AI 自動看圖打標籤用）</label>
       <input id="setGeminiKey" type="password" class="wide" placeholder="AIza...">
 
       <div class="row" style="margin-top:8px">
@@ -383,14 +385,15 @@
           <label class="field" for="setGeminiModel" style="margin-top:4px">Gemini 模型（可選或自訂）</label>
           <input id="setGeminiModel" type="text" list="geminiModels" class="wide" value="gemini-3.5-flash-lite" placeholder="gemini-3.5-flash-lite">
           <datalist id="geminiModels">
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推薦：最新免費額度高）</option>
-            <option value="gemini-3.5-flash">gemini-3.5-flash（更精準）</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推薦：極速省額度）</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash（精準辨識細節）</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash（最新旗艦 Flash）</option>
             <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（備用）</option>
           </datalist>
         </div>
         <div style="flex:1;min-width:160px">
-          <label class="field" for="setAiDelay" style="margin-top:4px">批次 AI 間隔（毫秒）</label>
-          <input id="setAiDelay" type="number" class="wide" min="1000" max="30000" step="500" value="4500">
+          <label class="field" for="setAiDelay" style="margin-top:4px">非極速模式間隔（毫秒）</label>
+          <input id="setAiDelay" type="number" class="wide" min="200" max="30000" step="200" value="4500">
         </div>
       </div>
 
@@ -398,18 +401,24 @@
         <input type="checkbox" id="setAiAutoDesc" checked> AI 打標籤時，若描述為空則自動填入 AI 畫面描述
       </label>
 
+      <details style="margin-top:16px">
+        <summary class="status" style="cursor:pointer">進階：Google Drive 搬家設定（選填）</summary>
+        <label class="field" for="setDriveFolder">原本的 Google Drive 資料夾名稱或連結</label>
+        <input id="setDriveFolder" type="text" class="wide" placeholder="內恰的收藏室">
+        <label class="field" for="setGoogleClientId">Google OAuth Client ID（僅搬家時使用）</label>
+        <input id="setGoogleClientId" type="text" class="wide">
+      </details>
+
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
 
       <div class="row" style="justify-content:space-between">
-        <span class="status">縮圖快取可讓 2,500 張圖滑動秒開；若覺得佔空間可隨時清除。</span>
-        <button id="clearCacheBtn" type="button">清除本機縮圖快取</button>
+        <span class="status">若覺得瀏覽器佔空間，可隨時清除本機縮圖快取。</span>
+        <button id="clearCacheBtn" type="button">清除本機快取</button>
       </div>
 
       <div class="dialog-foot">
-        <button id="openGuideFromSettings" type="button" class="ghost">查看申請教學 →</button>
-        <div class="row">
-          <button id="saveSettingsBtn" class="primary">儲存設定</button>
-        </div>
+        <button id="openGuideFromSettings" type="button" class="ghost">使用說明 →</button>
+        <button id="saveSettingsBtn" class="primary">儲存並同步設定</button>
       </div>
     </div>
   </dialog>
@@ -421,13 +430,12 @@
         <h2>備份與還原（相容舊版 ZIP）</h2>
         <button class="close" data-close aria-label="關閉">×</button>
       </div>
-      <p class="muted">完全相容你之前舊版 <code>nature-atelier.html</code> 匯出的分卷 ZIP 備份。若已在雲端模式，匯入備份會直接幫你上傳並同步到 Google Drive！</p>
+      <p class="muted">完全相容你之前舊版 <code>nature-atelier.html</code> 匯出的分卷 ZIP 備份。在登入狀態下匯入備份，會直接上傳並同步到 Firebase 雲端！</p>
       <div class="row">
-        <button class="primary" id="exportBackup">匯出完整備份 ZIP</button>
-        <button id="exportIndexJson">只匯出標籤索引 JSON（超快）</button>
+        <button class="primary" id="exportIndexJson">下載標籤索引 JSON（秒完成）</button>
+        <button id="exportBackup">匯出完整備份 ZIP</button>
       </div>
-      <p class="status" style="margin-top:8px">完整備份依原圖大小分卷（每卷約 150 MB）；若在雲端模式，平常只備份 <code>index.json</code> 即可（原圖都在 Google Drive）。</p>
-      <div id="backupDownloads" class="row"></div>
+      <div id="backupDownloads" class="row" style="margin-top:10px"></div>
 
       <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
       <label class="field" for="restoreFile">還原先前的備份 ZIP（可選多卷）</label>
@@ -459,43 +467,27 @@
     </div>
   </dialog>
 
-  <!-- Help & Setup Guide Dialog -->
+  <!-- Help Dialog -->
   <dialog id="helpDialog">
     <div class="dialog-inner">
       <div class="dialog-head">
-        <h2>雲端與 AI 設定教學</h2>
+        <h2>內恰的收藏室 · 極速雲端版說明</h2>
         <button class="close" data-close aria-label="關閉">×</button>
       </div>
       <div class="hint">
-        <b>全程零月費、免綁信用卡：</b>網頁可免費放在 GitHub Pages / Cloudflare Pages，圖片存在你的 Google Drive，AI 使用 Google AI Studio 免費額度。
+        <b>永久保持登入 ＋ 純私人防護：</b>使用 Firebase Google 帳號登入，手機加到主畫面即可當專屬 App 使用；資料庫與雲端儲存皆限定只有你本人的 Google 帳號能讀寫。
       </div>
-      <h3>一、取得 Google OAuth Client ID（約 5 分鐘）</h3>
       <ol class="step-list">
-        <li>前往 <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>，建立一個新專案（例如 <code>nature-atelier</code>）。</li>
-        <li>左側選單「API 和服務 → 程式庫」，搜尋並啟用 <b>Google Drive API</b>。</li>
-        <li>前往「OAuth 同意畫面」，選擇「外部」，填寫 App 名稱與你的 Email；在「測試使用者（Test users）」把<b>你自己的 Gmail</b> 加進去（這樣保持測試模式就完全免費、免審核，而且只有你本人能登入！）。</li>
-        <li>前往「憑證 → 建立憑證 → OAuth 用戶端 ID」，類型選「網頁應用程式」。</li>
-        <li>在「已授權的 JavaScript 來源」填入你部署這個網站的網址（例如 <code>https://你的帳號.github.io</code> 或本機測試 <code>http://localhost:8080</code>）。</li>
-        <li>複製產生的 <code>Client ID</code>，貼到本頁的「⚙ 設定」即可！</li>
-      </ol>
-
-      <h3>二、取得免費 Gemini API Key（約 1 分鐘）</h3>
-      <ol class="step-list">
-        <li>前往 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>，點「Create API key」。</li>
-        <li>複製 <code>AIza...</code> 開頭的金鑰，貼到本頁的「⚙ 設定」即可啟用單張與批次 AI 自動打標籤。</li>
-      </ol>
-
-      <h3>三、手機 2,500 張照片搬家技巧</h3>
-      <ol class="step-list">
-        <li>用手機的 <b>Google 雲端硬碟 App</b>，把照片直接上傳到雲端的 <code>內恰的收藏室 / originals</code> 資料夾（支援背景上傳，最穩）。</li>
-        <li>在這個網頁點「☁ 掃描雲端新圖」，幾秒內 2,500 張就會全部出現在「待分類」。</li>
-        <li>點「✨ AI 批次分類」，每次設 50～150 張，讓 Gemini 自動幫你打好服裝、姿勢、場景標籤！</li>
+        <li><b>登入一次即可</b>：點「Google 登入（永久保持）」，之後電腦與手機都不用每次重連，也不必重貼 Gemini API Key。</li>
+        <li><b>大批上傳 2,500 張圖</b>：電腦版可按「＋ 上傳圖片 → 選擇整個資料夾」以 3 併發極速上傳；或用「從 Google Drive 一鍵搬家」把 Drive 裡的照片直接轉進 Firebase。</li>
+        <li><b>AI 極速自動分類</b>：按「✨ AI 極速分類」，勾選「⚡ 極速併發模式（同時 5 張並行）」，2,500 張圖大約 10 分鐘內就能全部分類完成，且每張即時存檔。</li>
+        <li><b>手機滑圖體驗</b>：點開圖片可左右滑動切換上一張／下一張；在手機瀏覽器選單點「加入主畫面」就能獲得全螢幕 App 體驗。</li>
       </ol>
     </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=2"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>

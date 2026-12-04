@@ -7,12 +7,13 @@ const SETTINGS_KEY = 'nature-atelier-cloud-settings-v1';
 const DEFAULT_CLIENT_ID = '802156515776-qvvcq2rcqfot6i6s3gd0e82us64je0pf.apps.googleusercontent.com';
 
 const DEFAULT_SETTINGS = {
-  mode: 'local', // 'local' | 'cloud'
+  mode: 'firebase',
   googleClientId: DEFAULT_CLIENT_ID,
-  driveFolderInput: '內恰的收藏室', // folder name or Drive folder ID
+  driveFolderInput: '內恰的收藏室', // used for optional Drive migration
   geminiApiKey: '',
   geminiModel: 'gemini-3.5-flash-lite',
-  aiDelayMs: 4500, // safe for Gemini Free Tier RPM
+  aiDelayMs: 4500, // safe for Free Tier RPM; reduced automatically in turbo mode
+  aiConcurrency: 1, // 1 for free tier, 5 for Tier 1 / billing credits
   aiAutoDescription: true
 };
 
