@@ -43,6 +43,7 @@ const CACHE_HIST_MAP = 'recv_v26_hist_map';
 const CACHE_DAILY_PREFIX = 'recv_v25_daily_';
 const CACHE_TX_PREFIX = 'recv_v25_tx_';
 const PROP_DATA_VER = 'RECEIVING_V2_DATA_VERSION';
+const PROP_CHANGE_REQS = 'RECEIVING_V2_CHANGE_REQUESTS';
 
 // 寫入時都會即時失效或增量更新快取，因此可安心拉長 TTL，讓大部分讀取 0 次存取試算表
 const TTL_BOOT_CORE = 600;
@@ -81,6 +82,70 @@ function writeCacheJson_(key, obj, ttlSec) {
   } catch (_) {}
 }
 
+function readChangeRequests_() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(PROP_CHANGE_REQS);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function writeChangeRequests_(list) {
+  const safe = Array.isArray(list) ? list.slice(-50) : [];
+  PropertiesService.getScriptProperties().setProperty(PROP_CHANGE_REQS, JSON.stringify(safe));
+  return safe;
+}
+
+function removeChangeRequestByRecordId_(recordId) {
+  const id = String(recordId || '').trim();
+  if (!id) return false;
+  const list = readChangeRequests_();
+  const next = list.filter(function (x) { return String(x.recordId || '').trim() !== id; });
+  if (next.length !== list.length) {
+    writeChangeRequests_(next);
+    return true;
+  }
+  return false;
+}
+
+function parseBatchKeyNum_(raw) {
+  const s = String(raw || '').trim();
+  let m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m) return Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+  m = s.match(/^(\d{3})(\d{2})(\d{2})$/);
+  if (m) return (Number(m[1]) + 1911) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+  m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
+  if (m) return Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+  m = s.match(/^(\d{3})[-./](\d{1,2})[-./](\d{1,2})$/);
+  if (m) return (Number(m[1]) + 1911) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+  return 0;
+}
+
+/**
+ * 支援多批號（如 "20270223(30箱)\n20270310(30箱)" 或 "20270223 / 20270324"）
+ * 萃取出最新的一組純批號，作為下次來貨的 FIFO 比對基準
+ */
+function extractBestBatchToken_(rawBatch) {
+  const s = String(rawBatch || '').trim();
+  if (!s) return '';
+  const parts = s.split(/[\n\r\/／,，;；]+/).map(function (p) {
+    return String(p || '').replace(/[（(][^）)]*[）)]/g, '').trim();
+  }).filter(Boolean);
+  if (parts.length === 0) return s;
+  let best = parts[0];
+  let bestKey = parseBatchKeyNum_(best);
+  for (let i = 1; i < parts.length; i++) {
+    const k = parseBatchKeyNum_(parts[i]);
+    if (k > bestKey) {
+      bestKey = k;
+      best = parts[i];
+    }
+  }
+  return best;
+}
+
 function patchHistoryCache_(rec) {
   if (!rec || !rec.product || rec.status === '未到貨') return;
   try {
@@ -90,22 +155,23 @@ function patchHistoryCache_(rec) {
     const hasP = rec.pack ? 1 : 0;
     const hasA = rec.appearance ? 1 : 0;
     const hasF = rec.foreign ? 1 : 0;
+    const cleanBatch = extractBestBatchToken_(rec.batch);
 
     let nextB = prev.b || '';
     let nextD = prev.d || '';
     let nextPb = prev.pb || '';
     let nextPd = prev.pd || '';
-    if (rec.batch && rec.date) {
+    if (cleanBatch && rec.date) {
       if (!nextD || rec.date === nextD) {
-        nextB = rec.batch;
+        nextB = cleanBatch;
         nextD = rec.date;
       } else if (rec.date > nextD) {
         nextPb = nextB;
         nextPd = nextD;
-        nextB = rec.batch;
+        nextB = cleanBatch;
         nextD = rec.date;
       } else if (rec.date < nextD && (!nextPd || rec.date >= nextPd)) {
-        nextPb = rec.batch;
+        nextPb = cleanBatch;
         nextPd = rec.date;
       }
     }
@@ -248,6 +314,8 @@ function dispatchApi_(action, payload) {
     case 'getProductHistory': return getProductHistory(payload);
     case 'submitReceiving': return submitReceiving(payload);
     case 'deleteReceiving': return deleteReceiving(payload);
+    case 'requestRecordChange': return requestRecordChange(payload);
+    case 'resolveRecordChange': return resolveRecordChange(payload);
     case 'submitQC': return submitQC(payload);
     case 'batchSign': return batchSign(payload);
     case 'saveSignature': return saveSignature(payload);
@@ -607,7 +675,8 @@ function buildHistoryMap_(ss, products) {
     return map[name];
   }
 
-  function recordBatch(entry, batch, recDate) {
+  function recordBatch(entry, rawBatch, recDate) {
+    const batch = extractBestBatchToken_(rawBatch);
     if (!batch || !recDate) return;
     if (!entry.bd) {
       entry.b = batch;
@@ -791,7 +860,10 @@ function getDailyData(payload, ssOpt) {
   const cacheKey = CACHE_DAILY_PREFIX + reqDate;
   if (!skipCache) {
     const cached = readCacheJson_(cacheKey);
-    if (cached) return cached;
+    if (cached) {
+      cached.changeRequests = readChangeRequests_();
+      return cached;
+    }
   }
 
   const ss = typeof ssOpt === 'function' ? ssOpt() : (ssOpt || getSpreadsheet_());
@@ -882,7 +954,8 @@ function getDailyData(payload, ssOpt) {
     overdueSchedule: overdueSchedule,
     records: dailyRecords,
     pendingQcQueue: pendingQcQueue,
-    pendingPrepQueue: pendingPrepQueue
+    pendingPrepQueue: pendingPrepQueue,
+    changeRequests: readChangeRequests_()
   };
   writeCacheJson_(cacheKey, result, TTL_DAILY);
   return result;
@@ -1232,6 +1305,7 @@ function deleteReceiving(payload) {
     const ss = getSpreadsheet_();
     const sheet = ensureV2Sheet_(ss);
     const recordId = String((payload && payload.id) || '').trim();
+    const actorRole = String((payload && payload.role) || 'prep').trim();
     if (!recordId) throw new Error('缺少紀錄ID');
 
     const rowNum = findV2RowById_(sheet, recordId);
@@ -1239,13 +1313,93 @@ function deleteReceiving(payload) {
     const recDate = formatDateISO_(sheet.getRange(rowNum, 2).getValue());
     const viewDate = formatDateISO_(payload && payload.viewDate) || recDate || getTodayISO_();
     const currentStatus = String(sheet.getRange(rowNum, 22).getValue() || '').trim();
-    if (currentStatus === '已結案') {
-      throw new Error('此紀錄已結案鎖定，不可刪除');
+    if (currentStatus === '已結案' && actorRole !== 'qc') {
+      throw new Error('此紀錄已結案鎖定，備貨不可直接刪除，請點「申請調整」由衛管確認');
     }
     sheet.deleteRow(rowNum);
+    removeChangeRequestByRecordId_(recordId);
     invalidateCaches_({ histMap: true, dates: [recDate, viewDate] });
     const daily = getDailyData({ date: viewDate, nocache: true }, ss);
     return { deletedId: recordId, daily: daily };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function requestRecordChange(payload) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    const recordId = String((payload && payload.recordId) || '').trim();
+    const type = String((payload && payload.type) || 'edit').trim() === 'delete' ? 'delete' : 'edit';
+    const reason = String((payload && payload.reason) || '').trim();
+    const requester = String((payload && payload.requester) || '').trim() || '備貨人員';
+    const viewDate = formatDateISO_(payload && payload.viewDate) || getTodayISO_();
+    if (!recordId) throw new Error('缺少紀錄ID');
+    if (!reason) throw new Error('請填寫申請調整或刪除的原因');
+
+    const ss = getSpreadsheet_();
+    const sheet = ensureV2Sheet_(ss);
+    const rowNum = findV2RowById_(sheet, recordId);
+    if (rowNum === -1) throw new Error('找不到該筆紀錄：' + recordId);
+    const rowVals = sheet.getRange(rowNum, 1, 1, V2_HEADERS.length).getValues()[0];
+    const rec = parseV2Row_(rowVals, rowNum);
+
+    const list = readChangeRequests_().filter(function (x) {
+      return String(x.recordId || '').trim() !== recordId;
+    });
+    const reqObj = {
+      recordId: recordId,
+      date: rec.date,
+      product: rec.product,
+      company: rec.company,
+      qty: rec.qty,
+      unit: rec.unit,
+      batch: rec.batch,
+      prepSigner: rec.prepSigner,
+      qcSigner: rec.qcSigner,
+      type: type,
+      reason: reason,
+      requester: requester,
+      createdAt: getTodayISO_() + ' ' + getNowHHMM_()
+    };
+    list.push(reqObj);
+    writeChangeRequests_(list);
+    invalidateCaches_({ dates: [rec.date, viewDate] });
+    const daily = getDailyData({ date: viewDate, nocache: true }, ss);
+    return { request: reqObj, daily: daily };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+function resolveRecordChange(payload) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    const recordId = String((payload && payload.recordId) || '').trim();
+    const decision = String((payload && payload.decision) || 'reject').trim();
+    const viewDate = formatDateISO_(payload && payload.viewDate) || getTodayISO_();
+    if (!recordId) throw new Error('缺少紀錄ID');
+
+    const ss = getSpreadsheet_();
+    const sheet = ensureV2Sheet_(ss);
+    let recDate = viewDate;
+    let deleted = false;
+
+    if (decision === 'approve_delete') {
+      const rowNum = findV2RowById_(sheet, recordId);
+      if (rowNum !== -1) {
+        recDate = formatDateISO_(sheet.getRange(rowNum, 2).getValue()) || viewDate;
+        sheet.deleteRow(rowNum);
+        deleted = true;
+      }
+    }
+
+    removeChangeRequestByRecordId_(recordId);
+    invalidateCaches_({ histMap: deleted, dates: [recDate, viewDate] });
+    const daily = getDailyData({ date: viewDate, nocache: true }, ss);
+    return { recordId: recordId, decision: decision, deleted: deleted, daily: daily };
   } finally {
     try { lock.releaseLock(); } catch (_) {}
   }
@@ -1332,6 +1486,7 @@ function submitQC(payload) {
       rowVals[21] = hasPrep ? '已結案' : '待備貨收貨';
 
       writeV2RowSafe_(sheet, targetRow, rowVals);
+      if (existingId) removeChangeRequestByRecordId_(existingId);
       const recDate = formatDateISO_(rowVals[1]) || dateISO;
       invalidateCaches_({ dates: [recDate, viewDate] });
       const updated = parseV2Row_(rowVals, targetRow);

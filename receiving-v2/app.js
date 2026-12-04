@@ -77,9 +77,44 @@
       if (m) return (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]);
       m = s.match(/^(\d{3})(\d{2})(\d{2})$/);
       if (m) return (+m[1] + 1911) * 10000 + (+m[2]) * 100 + (+m[3]);
-      m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+      m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
       if (m) return (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]);
+      m = s.match(/^(\d{3})[-./](\d{1,2})[-./](\d{1,2})$/);
+      if (m) return (+m[1] + 1911) * 10000 + (+m[2]) * 100 + (+m[3]);
       return null;
+    },
+    parseBatchEntries(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return [];
+      return s.split(/[\n\r\/／]+/).map(part => {
+        const clean = String(part || '').trim();
+        if (!clean) return null;
+        const m = clean.match(/^(.+?)\s*[（(]([^）)]+)[）)]\s*$/);
+        if (m) return { batch: m[1].trim(), qty: m[2].trim() };
+        return { batch: clean, qty: '' };
+      }).filter(Boolean);
+    },
+    formatBatchEntries(entries) {
+      const valid = (entries || [])
+        .map(e => ({ batch: String((e && e.batch) || '').trim(), qty: String((e && e.qty) || '').trim() }))
+        .filter(e => e.batch);
+      if (valid.length === 0) return '';
+      if (valid.length === 1 && !valid[0].qty) return valid[0].batch;
+      return valid.map(e => e.qty ? `${e.batch}(${e.qty})` : e.batch).join('\n');
+    },
+    extractBatchTokens(raw) {
+      return DOMAIN.parseBatchEntries(raw).map(e => e.batch).filter(Boolean);
+    },
+    extractBestBatchToken(raw) {
+      const tokens = DOMAIN.extractBatchTokens(raw);
+      if (tokens.length === 0) return '';
+      let best = tokens[0];
+      let bestKey = DOMAIN.parseBatchKey(best) || 0;
+      for (let i = 1; i < tokens.length; i++) {
+        const k = DOMAIN.parseBatchKey(tokens[i]) || 0;
+        if (k > bestKey) { bestKey = k; best = tokens[i]; }
+      }
+      return best;
     },
     formatHHMM(d) {
       return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -179,7 +214,8 @@
     overdueSchedule: [],
     records: [],
     pendingQcQueue: [],
-    pendingPrepQueue: []
+    pendingPrepQueue: [],
+    changeRequests: []
   };
   let HISTORY_MAP = {};
 
@@ -205,22 +241,29 @@
   let weighBoxes = [];
   let prepNoteOpen = false;
   let prepPhotoBase64 = '';
+  let prepMultiBatchOpen = false;
+  let prepBatchRows = [];
   let isPrepSubmitting = false;
 
   // 衛管表單狀態
   let qcTargetId = null;
+  let qcEditingClosed = false;
   let qcNewCompany = '注春';
   let qcManualTempOpen = false;
   let qcCurrentPattern = { pack: true, appearance: true, foreign: false, hasHistory: false };
   let qcFormState = { pack: '', appearance: '', foreignMode: '', photoBase64: '' };
   let qcNoteOpen = false;
   let qcPhotoOpen = false;
+  let qcMultiBatchOpen = false;
+  let qcBatchRows = [];
   let isQcSubmitting = false;
 
   // 彈窗狀態
   let qpEditingItems = [];
   let addProdSourceSide = ''; // '' | 'prep' | 'qc'
   let addProdCompany = '注春';
+  let changeReqTargetId = '';
+  let changeReqType = 'edit';
 
   // PDF 狀態
   let pdfCompany = '注春';
@@ -532,17 +575,18 @@
     let nextD = prev.d || '';
     let nextPb = prev.pb || '';
     let nextPd = prev.pd || '';
-    if (o.batch && recDate) {
+    const cleanBatch = DOMAIN.extractBestBatchToken(o.batch);
+    if (cleanBatch && recDate) {
       if (!nextD || recDate === nextD) {
-        nextB = o.batch;
+        nextB = cleanBatch;
         nextD = recDate;
       } else if (recDate > nextD) {
         nextPb = nextB;
         nextPd = nextD;
-        nextB = o.batch;
+        nextB = cleanBatch;
         nextD = recDate;
       } else if (recDate < nextD && (!nextPd || recDate >= nextPd)) {
-        nextPb = o.batch;
+        nextPb = cleanBatch;
         nextPd = recDate;
       }
     }
@@ -817,13 +861,32 @@
                 </div>
               </div>
 
-              <!-- 批號 / 有效日期＋先進先出比對 -->
+              <!-- 批號 / 有效日期＋多批號＋先進先出比對 -->
               <div>
-                <div class="flex items-center justify-between mb-1">
+                <div class="flex items-center justify-between gap-2 mb-1">
                   <label class="text-xs font-bold text-slate-700">批號 / 有效日期 <span class="text-slate-400 font-normal">選填（自動比對先進先出）</span></label>
+                  <button type="button" id="p_multiBatchToggleBtn" onclick="APP.toggleMultiBatch('prep')"
+                    class="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition">
+                    ＋ 多批號
+                  </button>
                 </div>
                 <input type="text" id="p_batch" placeholder="例如：1151204 或 20270130" oninput="APP.checkPrepFifo()"
                   class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition tabular-nums" />
+                <div id="p_multiBatchWrap" class="hidden bg-amber-50/60 border border-amber-200 rounded-xl p-2.5 space-y-2">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-extrabold text-amber-950">📦 同批多效期明細（各批箱數／數量選填）</span>
+                    <span id="p_multiBatchSum" class="font-bold text-amber-800 tabular-nums"></span>
+                  </div>
+                  <div id="p_multiBatchRows" class="space-y-1.5"></div>
+                  <div class="flex items-center justify-between pt-0.5">
+                    <button type="button" onclick="APP.addMultiBatchRow('prep')"
+                      class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 transition">
+                      ＋ 再加一批
+                    </button>
+                    <button type="button" onclick="APP.toggleMultiBatch('prep', false)"
+                      class="text-[11px] font-bold text-slate-500 hover:text-slate-700">切回單一輸入</button>
+                  </div>
+                </div>
                 <div id="p_lastBatchBar" class="hidden mt-1.5 flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
                   <span id="p_lastBatchText" class="text-slate-600 tabular-nums"></span>
                   <button type="button" id="p_lastBatchBtn" onclick="APP.applyPrepLastBatch()"
@@ -879,6 +942,13 @@
                 <div id="qcProgressBar" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width:0%"></div>
               </div>
 
+              <!-- 備貨申請異動／刪除單行提醒（無申請時完全隱藏，不佔空間） -->
+              <button type="button" id="qcChangeReqShortcut" onclick="APP.openQcChangeReqModal()"
+                class="hidden w-full flex items-center justify-between px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-300 text-xs font-bold text-amber-950 transition">
+                <span id="qcChangeReqShortcutText">🔔 備貨申請異動，待衛管確認</span>
+                <span class="text-amber-700 shrink-0">查看處理 →</span>
+              </button>
+
               <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100/80 text-[11px] font-bold">
                 <button type="button" id="qsub-handoff" onclick="APP.setQcSubTab('handoff')" class="qsub-btn py-1.5 rounded-lg transition">待抽驗 <span id="qCntHandoff" class="tabular-nums">0</span></button>
                 <button type="button" id="qsub-schedule" onclick="APP.setQcSubTab('schedule')" class="qsub-btn py-1.5 rounded-lg transition">今日清單 <span id="qCntSchedule" class="tabular-nums">0</span></button>
@@ -898,12 +968,18 @@
                 <div id="qcCompanyBadge" class="shrink-0"></div>
               </div>
 
-              <div id="qcHandoffBox" class="hidden bg-sky-50/90 border border-sky-200 rounded-xl px-3 py-2 text-xs text-sky-950 space-y-0.5">
+              <div id="qcHandoffBox" class="hidden bg-sky-50/90 border border-sky-200 rounded-xl px-3 py-2 text-xs text-sky-950 space-y-1">
                 <div class="flex items-center justify-between gap-2 font-bold">
                   <span id="qcHandoffOrder">採購：- ｜ 已交：-</span>
                   <span id="qcHandoffPrep">收貨：-</span>
                 </div>
                 <div id="qcHandoffNote" class="text-[11px] text-sky-800"></div>
+                <div id="qcEditQtyWrap" class="hidden pt-1 border-t border-sky-200/80 flex items-center gap-2">
+                  <label class="text-[11px] font-bold text-sky-900 shrink-0">勘誤已交數量：</label>
+                  <input type="text" inputmode="decimal" id="q_editQty" placeholder="留空維持原數量"
+                    class="w-28 bg-white border border-sky-300 rounded-lg px-2 py-1 text-xs font-extrabold text-slate-900 outline-none tabular-nums" />
+                  <span id="q_editQtyUnit" class="text-[11px] font-bold text-sky-800"></span>
+                </div>
               </div>
 
               <!-- 產品名稱 + 單行快選 -->
@@ -962,15 +1038,36 @@
                 </div>
               </div>
 
-              <!-- 有效日期 / 批號 + FIFO -->
+              <!-- 有效日期 / 批號 + 多批號 + FIFO -->
               <div>
-                <div class="flex items-center justify-between mb-1">
+                <div class="flex items-center justify-between gap-2 mb-1">
                   <label class="text-xs font-bold text-slate-700">有效日期 / 批號 <span class="text-slate-400 font-normal">選填</span></label>
-                  <button type="button" id="q_lastBatchBtn" onclick="APP.applyQcLastBatch()"
-                    class="hidden text-[11px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-lg transition tabular-nums"></button>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" id="q_lastBatchBtn" onclick="APP.applyQcLastBatch()"
+                      class="hidden text-[11px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-lg transition tabular-nums"></button>
+                    <button type="button" id="q_multiBatchToggleBtn" onclick="APP.toggleMultiBatch('qc')"
+                      class="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 transition">
+                      ＋ 多批號
+                    </button>
+                  </div>
                 </div>
                 <input type="text" id="q_batch" placeholder="例如：1151204 或 20270130" oninput="APP.checkQcFifo()"
                   class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm font-bold outline-none transition tabular-nums" />
+                <div id="q_multiBatchWrap" class="hidden bg-sky-50/60 border border-sky-200 rounded-xl p-2.5 space-y-2">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-extrabold text-sky-950">📦 同批多效期明細（可補寫或修正各批箱數）</span>
+                    <span id="q_multiBatchSum" class="font-bold text-sky-800 tabular-nums"></span>
+                  </div>
+                  <div id="q_multiBatchRows" class="space-y-1.5"></div>
+                  <div class="flex items-center justify-between pt-0.5">
+                    <button type="button" onclick="APP.addMultiBatchRow('qc')"
+                      class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white hover:bg-sky-100 border border-sky-300 text-sky-950 transition">
+                      ＋ 再加一批
+                    </button>
+                    <button type="button" onclick="APP.toggleMultiBatch('qc', false)"
+                      class="text-[11px] font-bold text-slate-500 hover:text-slate-700">切回單一輸入</button>
+                  </div>
+                </div>
                 <div id="q_fifoBanner" class="hidden mt-1.5 text-xs font-bold rounded-xl px-3 py-2"></div>
               </div>
 
@@ -1293,6 +1390,50 @@
         <img id="modalImg" src="" class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl" alt="放大照片" />
       </div>
 
+      <!-- 備貨申請異動／刪除（已結案紀錄需衛管確認） -->
+      <div id="changeReqModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+          <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">📋 申請異動／刪除（需衛管確認）</h3>
+              <p id="crTargetSummary" class="text-[11px] text-slate-500 mt-0.5"></p>
+            </div>
+            <button type="button" onclick="APP.closeChangeReqModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+          </div>
+          <div class="p-4 space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="crTypeEditBtn" onclick="APP.selectChangeReqType('edit')"
+                class="py-2 rounded-xl text-xs font-extrabold border-2 transition">✏️ 申請修改內容</button>
+              <button type="button" id="crTypeDelBtn" onclick="APP.selectChangeReqType('delete')"
+                class="py-2 rounded-xl text-xs font-extrabold border-2 transition">🗑️ 申請刪除此筆</button>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">說明調整內容或刪除原因 <span class="text-rose-500">*</span></label>
+              <textarea id="crReasonInput" rows="3" placeholder="例如：補寫第 3 個批號 20270324 (20箱)／實到數量更正為 780／多打重複一筆..."
+                class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-amber-500 rounded-xl px-3 py-2 text-sm outline-none transition"></textarea>
+            </div>
+          </div>
+          <div class="px-4 py-3 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
+            <button type="button" onclick="APP.closeChangeReqModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-600">取消</button>
+            <button type="button" id="crSubmitBtn" onclick="APP.submitChangeRequest()" class="px-5 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-xs transition">送出給衛管確認</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 衛管審核備貨異動申請視窗 -->
+      <div id="qcChangeReqModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[82vh] overflow-hidden flex flex-col">
+          <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">🔔 備貨異動申請待確認</h3>
+              <p class="text-[11px] text-slate-400">衛管可直接核准刪除、帶入勘誤修改或駁回</p>
+            </div>
+            <button type="button" onclick="APP.closeQcChangeReqModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+          </div>
+          <div id="qcChangeReqList" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+        </div>
+      </div>
+
       <!-- 新增產品／新廠商主檔彈窗 -->
       <div id="addProductModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-2 sm:p-4">
         <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden animate-fade">
@@ -1516,7 +1657,8 @@
       overdueSchedule: res.overdueSchedule || [],
       records: res.records || [],
       pendingQcQueue: res.pendingQcQueue || [],
-      pendingPrepQueue: res.pendingPrepQueue || []
+      pendingPrepQueue: res.pendingPrepQueue || [],
+      changeRequests: res.changeRequests || []
     };
     if (res.version) dataVersion = res.version;
     silentFailCount = 0;
@@ -1546,7 +1688,8 @@
         overdueSchedule: [],
         records: [],
         pendingQcQueue: [],
-        pendingPrepQueue: []
+        pendingPrepQueue: [],
+        changeRequests: []
       }, bundle.daily);
       if (DAILY.date) currentDate = DAILY.date;
     }
@@ -2088,8 +2231,11 @@
       if (prepRecs.length === 0) {
         body.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">本日尚無收貨紀錄</div>';
       } else {
+        const reqByRecId = {};
+        (DAILY.changeRequests || []).forEach(cr => { reqByRecId[cr.recordId] = cr; });
         body.innerHTML = `<div class="space-y-2 max-h-72 overflow-y-auto pr-0.5">${prepRecs.map(r => {
           const isLocked = r.status === '已結案';
+          const pendingReq = reqByRecId[r.id];
           const badge = isLocked
             ? '<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">已結案 🔒</span>'
             : (r.status === '未到貨'
@@ -2098,13 +2244,17 @@
           const photoBtn = r.photoUrl
             ? `<button type="button" onclick="APP.openImgModal('${DOMAIN.escapeAttr(r.photoUrl)}')" class="text-[11px] font-bold text-sky-600 hover:underline">照片</button>`
             : '';
+          const lockedBtn = pendingReq
+            ? `<button type="button" onclick="APP.openChangeReqModal('${DOMAIN.escapeAttr(r.id)}')" class="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-lg whitespace-nowrap">🟠 待衛管確認</button>`
+            : `<button type="button" onclick="APP.openChangeReqModal('${DOMAIN.escapeAttr(r.id)}')" class="text-[11px] font-bold text-slate-500 hover:text-amber-900 bg-white border border-slate-200 hover:border-amber-300 px-2 py-0.5 rounded-lg whitespace-nowrap transition">申請調整</button>`;
           const actions = isLocked
-            ? photoBtn
-            : `<div class="flex items-center gap-1.5">
+            ? `<div class="flex items-center gap-1.5 shrink-0">${photoBtn}${lockedBtn}</div>`
+            : `<div class="flex items-center gap-1.5 shrink-0">
                 ${photoBtn}
                 <button type="button" onclick="APP.editPrepRecord('${DOMAIN.escapeAttr(r.id)}')" class="text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg">修改</button>
                 <button type="button" onclick="APP.deletePrepRecord('${DOMAIN.escapeAttr(r.id)}')" class="text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg">刪除</button>
               </div>`;
+          const batchInline = r.batch ? String(r.batch).replace(/\s*\n+\s*/g, ' / ') : '';
           return `<div class="p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 min-w-0">
@@ -2114,14 +2264,15 @@
               ${badge}
             </div>
             <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-              <div class="flex flex-wrap gap-1.5">
+              <div class="flex flex-wrap gap-1.5 min-w-0">
                 <span class="font-bold text-slate-700 tabular-nums">${DOMAIN.escapeHtml(r.qty || '0')} ${DOMAIN.escapeHtml(r.unit)}</span>
-                ${r.batch ? `<span class="tabular-nums">批號 ${DOMAIN.escapeHtml(r.batch)}</span>` : ''}
+                ${batchInline ? `<span class="tabular-nums">批號 ${DOMAIN.escapeHtml(batchInline)}</span>` : ''}
                 <span>備貨:${DOMAIN.escapeHtml(r.prepSigner || '-')}</span>
                 ${r.qcSigner ? `<span>衛管:${DOMAIN.escapeHtml(r.qcSigner)}</span>` : ''}
               </div>
               ${actions}
             </div>
+            ${pendingReq ? `<div class="text-[11px] text-amber-800 bg-amber-50/80 rounded-lg px-2 py-1">已申請${pendingReq.type === 'delete' ? '刪除' : '修改'}：${DOMAIN.escapeHtml(pendingReq.reason)}</div>` : ''}
             ${r.note ? `<div class="text-[11px] text-slate-500 truncate">備註：${DOMAIN.escapeHtml(r.note)}</div>` : ''}
           </div>`;
         }).join('')}</div>`;
@@ -2302,8 +2453,7 @@
     document.getElementById('p_orderQty').value = effOrderQty || '';
     document.getElementById('p_qty').value = rec.qty || effOrderQty || '';
     if (rec.unit) setUnitValue('prep', rec.unit);
-    document.getElementById('p_batch').value = rec.batch || '';
-    checkPrepFifo();
+    loadBatchIntoSide('prep', rec.batch || '');
     document.getElementById('p_note').value = '';
     togglePrepNote(false);
     updatePrepQtyDiffHint();
@@ -2492,37 +2642,211 @@
     const btn = document.getElementById('p_lastBatchBtn');
     const b = btn && btn.dataset.batch;
     if (b) {
-      document.getElementById('p_batch').value = b;
+      if (prepMultiBatchOpen) {
+        const emptyIdx = prepBatchRows.findIndex(r => !String(r.batch || '').trim());
+        if (emptyIdx !== -1) prepBatchRows[emptyIdx].batch = b;
+        else prepBatchRows.push({ batch: b, qty: '' });
+        renderMultiBatchRows('prep');
+        syncMultiBatchToInput('prep');
+      } else {
+        document.getElementById('p_batch').value = b;
+      }
       checkPrepFifo();
       showToast('已帶入上次效期：' + b);
     }
   }
 
-  function checkPrepFifo() {
-    const prod = document.getElementById('p_product').value.trim();
-    const cur = document.getElementById('p_batch').value.trim();
-    const banner = document.getElementById('p_fifoBanner');
-    const hist = getCachedProductHistory(prod);
-    const prev = hist ? hist.latestBatch : '';
-    if (!cur || !prev) { banner.classList.add('hidden'); return; }
+  function getBatchValue(side) {
+    const isPrep = side === 'prep';
+    if (isPrep ? prepMultiBatchOpen : qcMultiBatchOpen) {
+      return DOMAIN.formatBatchEntries(isPrep ? prepBatchRows : qcBatchRows);
+    }
+    const el = document.getElementById(isPrep ? 'p_batch' : 'q_batch');
+    return el ? el.value.trim() : '';
+  }
 
+  function syncMultiBatchToInput(side) {
+    const isPrep = side === 'prep';
+    const rows = isPrep ? prepBatchRows : qcBatchRows;
+    const formatted = DOMAIN.formatBatchEntries(rows);
+    const inp = document.getElementById(isPrep ? 'p_batch' : 'q_batch');
+    if (inp) inp.value = formatted;
+
+    // 計算各批純數字加總提示（如 30箱+30箱+20箱 = 80）
+    const sumEl = document.getElementById(isPrep ? 'p_multiBatchSum' : 'q_multiBatchSum');
+    if (sumEl) {
+      const validCount = rows.filter(r => String(r.batch || '').trim()).length;
+      let numSum = 0, numCnt = 0;
+      rows.forEach(r => {
+        const m = String(r.qty || '').trim().match(/^(\d+(?:\.\d+)?)/);
+        if (m) { numSum += parseFloat(m[1]); numCnt++; }
+      });
+      if (validCount > 0) {
+        sumEl.textContent = numCnt > 0
+          ? `共 ${validCount} 批 · 明細合計 ${Number(numSum.toFixed(3))}`
+          : `共 ${validCount} 批`;
+      } else {
+        sumEl.textContent = '';
+      }
+    }
+    if (isPrep) checkPrepFifo();
+    else checkQcFifo();
+  }
+
+  function renderMultiBatchRows(side) {
+    const isPrep = side === 'prep';
+    const rows = isPrep ? prepBatchRows : qcBatchRows;
+    const wrap = document.getElementById(isPrep ? 'p_multiBatchRows' : 'q_multiBatchRows');
+    if (!wrap) return;
+    const borderCls = isPrep ? 'border-amber-200 focus:border-amber-500' : 'border-sky-200 focus:border-sky-500';
+    wrap.innerHTML = rows.map((r, i) => `
+      <div class="flex items-center gap-1.5">
+        <span class="text-[11px] font-extrabold text-slate-400 w-5 text-center shrink-0">#${i + 1}</span>
+        <input type="text" value="${DOMAIN.escapeAttr(r.batch || '')}" placeholder="效期 / 批號 (如 20270223)"
+          oninput="APP.onMultiBatchInput('${side}', ${i}, 'batch', this.value)"
+          class="flex-1 min-w-0 bg-white border ${borderCls} rounded-lg px-2.5 py-1.5 text-xs font-bold outline-none tabular-nums" />
+        <input type="text" value="${DOMAIN.escapeAttr(r.qty || '')}" placeholder="幾箱/包 (選填)"
+          oninput="APP.onMultiBatchInput('${side}', ${i}, 'qty', this.value)"
+          class="w-24 sm:w-28 bg-white border ${borderCls} rounded-lg px-2 py-1.5 text-xs font-semibold outline-none tabular-nums" />
+        <button type="button" onclick="APP.removeMultiBatchRow('${side}', ${i})"
+          class="shrink-0 w-7 h-7 rounded-lg bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 text-xs font-extrabold transition">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function toggleMultiBatch(side, forceState) {
+    const isPrep = side === 'prep';
+    const next = typeof forceState === 'boolean' ? forceState : !(isPrep ? prepMultiBatchOpen : qcMultiBatchOpen);
+    const inp = document.getElementById(isPrep ? 'p_batch' : 'q_batch');
+    const wrap = document.getElementById(isPrep ? 'p_multiBatchWrap' : 'q_multiBatchWrap');
+    const btn = document.getElementById(isPrep ? 'p_multiBatchToggleBtn' : 'q_multiBatchToggleBtn');
+
+    if (next) {
+      const existing = DOMAIN.parseBatchEntries(inp ? inp.value : '');
+      const seed = existing.length >= 2
+        ? existing
+        : (existing.length === 1 ? [existing[0], { batch: '', qty: '' }] : [{ batch: '', qty: '' }, { batch: '', qty: '' }]);
+      if (isPrep) { prepMultiBatchOpen = true; prepBatchRows = seed; }
+      else { qcMultiBatchOpen = true; qcBatchRows = seed; }
+      if (inp) inp.classList.add('hidden');
+      if (wrap) wrap.classList.remove('hidden');
+      if (btn) btn.textContent = '收起多批號';
+      renderMultiBatchRows(side);
+      syncMultiBatchToInput(side);
+    } else {
+      const formatted = DOMAIN.formatBatchEntries(isPrep ? prepBatchRows : qcBatchRows);
+      if (isPrep) { prepMultiBatchOpen = false; prepBatchRows = []; }
+      else { qcMultiBatchOpen = false; qcBatchRows = []; }
+      if (inp) {
+        inp.value = formatted.replace(/\n+/g, ' / ');
+        inp.classList.remove('hidden');
+      }
+      if (wrap) wrap.classList.add('hidden');
+      if (btn) btn.textContent = '＋ 多批號';
+      if (isPrep) checkPrepFifo();
+      else checkQcFifo();
+    }
+  }
+
+  function addMultiBatchRow(side) {
+    const rows = side === 'prep' ? prepBatchRows : qcBatchRows;
+    rows.push({ batch: '', qty: '' });
+    renderMultiBatchRows(side);
+    syncMultiBatchToInput(side);
+  }
+
+  function removeMultiBatchRow(side, idx) {
+    const rows = side === 'prep' ? prepBatchRows : qcBatchRows;
+    rows.splice(idx, 1);
+    if (rows.length === 0) rows.push({ batch: '', qty: '' });
+    renderMultiBatchRows(side);
+    syncMultiBatchToInput(side);
+  }
+
+  function onMultiBatchInput(side, idx, field, val) {
+    const rows = side === 'prep' ? prepBatchRows : qcBatchRows;
+    if (!rows[idx]) return;
+    rows[idx][field] = val;
+    syncMultiBatchToInput(side);
+  }
+
+  function loadBatchIntoSide(side, rawBatch) {
+    const entries = DOMAIN.parseBatchEntries(rawBatch);
+    const needMulti = entries.length > 1 || (entries.length === 1 && Boolean(entries[0].qty));
+    const isPrep = side === 'prep';
+    const inp = document.getElementById(isPrep ? 'p_batch' : 'q_batch');
+    if (needMulti) {
+      if (isPrep) { prepMultiBatchOpen = true; prepBatchRows = entries.map(e => Object.assign({}, e)); }
+      else { qcMultiBatchOpen = true; qcBatchRows = entries.map(e => Object.assign({}, e)); }
+      if (inp) { inp.value = DOMAIN.formatBatchEntries(entries); inp.classList.add('hidden'); }
+      const wrap = document.getElementById(isPrep ? 'p_multiBatchWrap' : 'q_multiBatchWrap');
+      const btn = document.getElementById(isPrep ? 'p_multiBatchToggleBtn' : 'q_multiBatchToggleBtn');
+      if (wrap) wrap.classList.remove('hidden');
+      if (btn) btn.textContent = '收起多批號';
+      renderMultiBatchRows(side);
+      syncMultiBatchToInput(side);
+    } else {
+      if (isPrep) { prepMultiBatchOpen = false; prepBatchRows = []; }
+      else { qcMultiBatchOpen = false; qcBatchRows = []; }
+      if (inp) { inp.value = String(rawBatch || '').trim(); inp.classList.remove('hidden'); }
+      const wrap = document.getElementById(isPrep ? 'p_multiBatchWrap' : 'q_multiBatchWrap');
+      const btn = document.getElementById(isPrep ? 'p_multiBatchToggleBtn' : 'q_multiBatchToggleBtn');
+      if (wrap) wrap.classList.add('hidden');
+      if (btn) btn.textContent = '＋ 多批號';
+      if (isPrep) checkPrepFifo();
+      else checkQcFifo();
+    }
+  }
+
+  function evaluateFifoBanner(banner, rawCur, prev, prevDate) {
+    if (!banner) return;
+    const tokens = DOMAIN.extractBatchTokens(rawCur);
+    if (tokens.length === 0 || !prev) { banner.classList.add('hidden'); return; }
     const prevKey = DOMAIN.parseBatchKey(prev);
-    const curKey = DOMAIN.parseBatchKey(cur);
-    if (cur === prev || (prevKey && curKey && prevKey === curKey)) {
-      banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-sky-50 text-sky-800 border border-sky-200';
-      banner.textContent = `ℹ️ 與上次效期相同（${prev}，同一批貨）`;
-      banner.classList.remove('hidden');
-    } else if (prevKey && curKey && curKey < prevKey) {
+    const dTag = prevDate ? ` (${prevDate.slice(5)})` : '';
+
+    const older = [];
+    const same = [];
+    let newerCount = 0;
+
+    tokens.forEach(tok => {
+      const ck = DOMAIN.parseBatchKey(tok);
+      if (tok === prev || (prevKey && ck && prevKey === ck)) {
+        same.push(tok);
+      } else if (prevKey && ck && ck < prevKey) {
+        older.push(tok);
+      } else if (prevKey && ck && ck > prevKey) {
+        newerCount++;
+      }
+    });
+
+    if (older.length > 0) {
       banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-rose-50 text-rose-800 border border-rose-300';
-      banner.textContent = `⚠️ FIFO 警告：效期早於上次（${prev}），請確認廠商先進先出！`;
+      banner.textContent = `⚠️ FIFO 警告：批號 ${older.join('、')} 早於上次${dTag}（${prev}），請確認廠商先進先出！`;
       banner.classList.remove('hidden');
-    } else if (prevKey && curKey && curKey > prevKey) {
+    } else if (same.length > 0) {
+      banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-sky-50 text-sky-800 border border-sky-200';
+      banner.textContent = tokens.length > 1
+        ? `ℹ️ 包含與上次${dTag}相同效期（${same.join('、')}），其餘較新`
+        : `ℹ️ 與上次${dTag}效期相同（${prev}，同一批貨）`;
+      banner.classList.remove('hidden');
+    } else if (newerCount > 0) {
       banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-emerald-50 text-emerald-800 border border-emerald-200';
-      banner.textContent = '✅ 效期較上次更新（符合先進先出）';
+      banner.textContent = tokens.length > 1
+        ? `✅ 全部 ${tokens.length} 組效期皆較上次${dTag}更新（符合先進先出）`
+        : `✅ 效期較上次${dTag}更新（符合先進先出）`;
       banner.classList.remove('hidden');
     } else {
       banner.classList.add('hidden');
     }
+  }
+
+  function checkPrepFifo() {
+    const prod = document.getElementById('p_product').value.trim();
+    const cur = getBatchValue('prep');
+    const banner = document.getElementById('p_fifoBanner');
+    const hist = getCachedProductHistory(prod, currentDate);
+    evaluateFifoBanner(banner, cur, hist ? hist.latestBatch : '', hist ? hist.latestDate : '');
   }
 
   function triggerPrepPhoto() {
@@ -2750,7 +3074,7 @@
       unit: unitVal,
       orderQty,
       qty,
-      batch: document.getElementById('p_batch').value.trim(),
+      batch: getBatchValue('prep'),
       prepSigner: signer,
       note: document.getElementById('p_note').value.trim(),
       weighDetails: weighBoxes.slice(),
@@ -2820,8 +3144,7 @@
     document.getElementById('p_orderQty').value = rec.orderQty || '';
     document.getElementById('p_qty').value = rec.qty || '';
     if (rec.unit) setUnitValue('prep', rec.unit);
-    document.getElementById('p_batch').value = rec.batch || '';
-    checkPrepFifo();
+    loadBatchIntoSide('prep', rec.batch || '');
     document.getElementById('p_note').value = rec.note || '';
     togglePrepNote(Boolean(rec.note));
     if (Array.isArray(rec.weighDetails) && rec.weighDetails.length > 0) {
@@ -2846,7 +3169,7 @@
     document.getElementById('p_product').value = '';
     document.getElementById('p_orderQty').value = '';
     document.getElementById('p_qty').value = '';
-    document.getElementById('p_batch').value = '';
+    loadBatchIntoSide('prep', '');
     document.getElementById('p_note').value = '';
     document.getElementById('p_fifoBanner').classList.add('hidden');
     togglePrepNote(false);
@@ -2860,7 +3183,7 @@
   async function deletePrepRecord(id) {
     if (!confirm('確定要刪除這筆尚未結案的收貨紀錄嗎？')) return;
     try {
-      const res = await API.post('deleteReceiving', { id, viewDate: currentDate });
+      const res = await API.post('deleteReceiving', { id, role: 'prep', viewDate: currentDate });
       showToast('🗑️ 已刪除該筆紀錄');
       if (res && res.daily) applyDailyPayload(res.daily);
       else await loadDaily({ force: true, nocache: true });
@@ -2897,9 +3220,24 @@
     document.getElementById('qcProgressBar').style.width = pct + '%';
 
     const tabBadge = document.getElementById('qcTabBadge');
+    const pendingReqs = DAILY.changeRequests || [];
+    const totalQcAlerts = qcRelayQueue.length + pendingReqs.length;
     if (tabBadge) {
-      tabBadge.textContent = String(qcRelayQueue.length);
-      tabBadge.classList.toggle('hidden', qcRelayQueue.length === 0);
+      tabBadge.textContent = String(totalQcAlerts);
+      tabBadge.classList.toggle('hidden', totalQcAlerts === 0);
+    }
+
+    const crBar = document.getElementById('qcChangeReqShortcut');
+    if (crBar) {
+      if (pendingReqs.length > 0) {
+        const first = pendingReqs[0];
+        const actLabel = first.type === 'delete' ? '申請刪除' : '申請修改';
+        document.getElementById('qcChangeReqShortcutText').textContent =
+          `🔔 備貨申請異動 ${pendingReqs.length} 筆（${first.product} · ${actLabel}）`;
+        crBar.classList.remove('hidden');
+      } else {
+        crBar.classList.add('hidden');
+      }
     }
 
     document.getElementById('qCntHandoff').textContent = String(qcRelayQueue.length);
@@ -2953,6 +3291,7 @@
             : (r.status === '已結案'
               ? '<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">已結案</span>'
               : '<span class="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">待備貨補數</span>');
+          const batchInline = r.batch ? String(r.batch).replace(/\s*\n+\s*/g, ' / ') : '';
           return `<div class="p-2.5 rounded-xl border ${isBad ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200/80 bg-slate-50/50'} space-y-1">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 min-w-0">
@@ -2963,7 +3302,7 @@
               ${statusBadge}
             </div>
             <div class="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
-              ${r.batch ? `<span class="bg-white border border-slate-200 px-1.5 py-0.5 rounded tabular-nums">批號:${DOMAIN.escapeHtml(r.batch)}</span>` : ''}
+              ${batchInline ? `<span class="bg-white border border-slate-200 px-1.5 py-0.5 rounded tabular-nums">批號:${DOMAIN.escapeHtml(batchInline)}</span>` : ''}
               ${r.temp !== '' ? `<span class="bg-sky-50 text-sky-800 border border-sky-200 px-1.5 py-0.5 rounded font-bold tabular-nums">${DOMAIN.escapeHtml(r.temp)}°C</span>` : ''}
               ${r.pack ? `<span class="px-1.5 py-0.5 rounded ${r.pack === '不可以' ? 'bg-rose-100 text-rose-700 font-bold' : 'bg-white border border-slate-200'}">包裝:${r.pack}</span>` : ''}
               ${r.appearance ? `<span class="px-1.5 py-0.5 rounded ${r.appearance === '不可以' ? 'bg-rose-100 text-rose-700 font-bold' : 'bg-white border border-slate-200'}">外觀:${r.appearance}</span>` : ''}
@@ -2971,9 +3310,10 @@
             </div>
             <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
               <span>備貨:${DOMAIN.escapeHtml(r.prepSigner || '待補')} · 衛管:${DOMAIN.escapeHtml(r.qcSigner)}</span>
-              <div class="flex items-center gap-2">
-                ${r.photoUrl ? `<button type="button" onclick="APP.openImgModal('${DOMAIN.escapeAttr(r.photoUrl)}')" class="text-sky-600 font-bold hover:underline">照片</button>` : ''}
-                <button type="button" onclick="APP.loadQcHandoff('${DOMAIN.escapeAttr(r.id)}')" class="text-slate-700 font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-lg">勘誤</button>
+              <div class="flex items-center gap-1.5">
+                ${r.photoUrl ? `<button type="button" onclick="APP.openImgModal('${DOMAIN.escapeAttr(r.photoUrl)}')" class="text-sky-600 font-bold hover:underline mr-0.5">照片</button>` : ''}
+                <button type="button" onclick="APP.loadQcHandoff('${DOMAIN.escapeAttr(r.id)}')" class="text-slate-700 font-bold bg-white border border-slate-200 hover:bg-slate-100 px-2 py-0.5 rounded-lg">勘誤</button>
+                <button type="button" onclick="APP.deleteQcRecord('${DOMAIN.escapeAttr(r.id)}')" class="text-rose-600 font-bold bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-lg">刪除</button>
               </div>
             </div>
           </div>`;
@@ -2996,9 +3336,10 @@
     if (!rec) return;
     resetQcForm();
     qcTargetId = id;
-    document.getElementById('qcFormTitle').textContent = rec.status === '已結案' ? `✏️ 衛管勘誤：${rec.product}` : `🔬 接力抽驗：${rec.product}`;
-    document.getElementById('qcFormSub').textContent = rec.status === '已結案' ? '修改後將更新此筆結案紀錄' : '已帶入備貨資料，送出即雙簽結案';
-    document.getElementById('qcSubmitBtn').textContent = rec.status === '已結案' ? '💾 儲存勘誤' : '✅ 完成抽驗並結案';
+    qcEditingClosed = rec.status === '已結案';
+    document.getElementById('qcFormTitle').textContent = qcEditingClosed ? `✏️ 衛管勘誤：${rec.product}` : `🔬 接力抽驗：${rec.product}`;
+    document.getElementById('qcFormSub').textContent = qcEditingClosed ? '可補寫多批號、修改已交數量或抽驗結果' : '已帶入備貨資料，送出即雙簽結案';
+    document.getElementById('qcSubmitBtn').textContent = qcEditingClosed ? '💾 儲存勘誤' : '✅ 完成抽驗並結案';
     document.getElementById('qcCancelBtn').classList.remove('hidden');
 
     document.getElementById('q_product').value = rec.product;
@@ -3010,9 +3351,21 @@
       ? ` <button type="button" onclick="APP.openImgModal('${DOMAIN.escapeAttr(rec.photoUrl)}')" class="ml-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-white border border-sky-200 text-sky-700 font-bold hover:bg-sky-50">📷 查看備貨照片</button>`
       : '';
     noteEl.innerHTML = noteText + photoLink;
+
+    const editQtyWrap = document.getElementById('qcEditQtyWrap');
+    if (editQtyWrap) {
+      if (qcEditingClosed) {
+        document.getElementById('q_editQty').value = rec.qty || '';
+        document.getElementById('q_editQtyUnit').textContent = rec.unit || '';
+        editQtyWrap.classList.remove('hidden');
+      } else {
+        document.getElementById('q_editQty').value = '';
+        editQtyWrap.classList.add('hidden');
+      }
+    }
     document.getElementById('qcHandoffBox').classList.remove('hidden');
 
-    document.getElementById('q_batch').value = rec.batch || '';
+    loadBatchIntoSide('qc', rec.batch || '');
     document.getElementById('q_note').value = rec.note || '';
     if (rec.note) toggleQcNote(true);
 
@@ -3128,7 +3481,15 @@
     const btn = document.getElementById('q_lastBatchBtn');
     const b = btn && btn.dataset.batch;
     if (b) {
-      document.getElementById('q_batch').value = b;
+      if (qcMultiBatchOpen) {
+        const emptyIdx = qcBatchRows.findIndex(r => !String(r.batch || '').trim());
+        if (emptyIdx !== -1) qcBatchRows[emptyIdx].batch = b;
+        else qcBatchRows.push({ batch: b, qty: '' });
+        renderMultiBatchRows('qc');
+        syncMultiBatchToInput('qc');
+      } else {
+        document.getElementById('q_batch').value = b;
+      }
       checkQcFifo();
       showToast('已帶入上次批號：' + b);
     }
@@ -3136,29 +3497,10 @@
 
   function checkQcFifo() {
     const prod = document.getElementById('q_product').value.trim();
-    const cur = document.getElementById('q_batch').value.trim();
+    const cur = getBatchValue('qc');
     const banner = document.getElementById('q_fifoBanner');
-    const hist = getCachedProductHistory(prod);
-    const prev = hist ? hist.latestBatch : '';
-    if (!cur || !prev) { banner.classList.add('hidden'); return; }
-
-    const prevKey = DOMAIN.parseBatchKey(prev);
-    const curKey = DOMAIN.parseBatchKey(cur);
-    if (cur === prev || (prevKey && curKey && prevKey === curKey)) {
-      banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-sky-50 text-sky-800 border border-sky-200';
-      banner.textContent = `ℹ️ 與上次批號相同（${prev}）`;
-      banner.classList.remove('hidden');
-    } else if (prevKey && curKey && curKey < prevKey) {
-      banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-rose-50 text-rose-800 border border-rose-300';
-      banner.textContent = `⚠️ FIFO 警告：批號早於上次（${prev}），請確認先進先出！`;
-      banner.classList.remove('hidden');
-    } else if (prevKey && curKey && curKey > prevKey) {
-      banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-emerald-50 text-emerald-800 border border-emerald-200';
-      banner.textContent = '✅ 批號較上次更新（符合 FIFO）';
-      banner.classList.remove('hidden');
-    } else {
-      banner.classList.add('hidden');
-    }
+    const hist = getCachedProductHistory(prod, currentDate);
+    evaluateFifoBanner(banner, cur, hist ? hist.latestBatch : '', hist ? hist.latestDate : '');
   }
 
   function openQcManualTemp() {
@@ -3301,6 +3643,8 @@
     const customUnitEl = document.getElementById('q_unit');
     const unitVal = master ? master.unit : ((customUnitEl && customUnitEl.value.trim()) || (schedMatch ? schedMatch.unit : '件'));
 
+    const editQtyEl = document.getElementById('q_editQty');
+    const editedQty = (qcEditingClosed && editQtyEl && editQtyEl.value.trim()) ? editQtyEl.value.trim() : undefined;
     const payload = {
       clientTxId: makeClientTxId('qc'),
       viewDate: currentDate,
@@ -3314,7 +3658,8 @@
       spec: master ? master.spec : (schedMatch ? schedMatch.spec : ''),
       unit: unitVal,
       orderQty: schedMatch ? schedMatch.orderQty : '',
-      batch: document.getElementById('q_batch').value.trim(),
+      qty: editedQty,
+      batch: getBatchValue('qc'),
       temp: tempVisible ? document.getElementById('q_temp').value.trim() : '',
       pack: qcFormState.pack,
       appearance: qcFormState.appearance,
@@ -3359,16 +3704,20 @@
   }
 
   function resetQcForm() {
-    qcTargetId = null; qcManualTempOpen = false;
+    qcTargetId = null; qcEditingClosed = false; qcManualTempOpen = false;
     updateQcSmartPassUI(null, '');
     document.getElementById('qcFormTitle').textContent = '品質抽驗登錄';
     document.getElementById('qcFormSub').textContent = '可接力備貨完成，或先於備貨提前抽驗';
     document.getElementById('qcSubmitBtn').textContent = '✅ 完成品質抽驗';
     document.getElementById('qcCompanyBadge').innerHTML = '';
     document.getElementById('qcHandoffBox').classList.add('hidden');
+    const editQtyWrap = document.getElementById('qcEditQtyWrap');
+    if (editQtyWrap) editQtyWrap.classList.add('hidden');
+    const editQtyInp = document.getElementById('q_editQty');
+    if (editQtyInp) editQtyInp.value = '';
     document.getElementById('qcCancelBtn').classList.add('hidden');
     document.getElementById('q_product').value = '';
-    document.getElementById('q_batch').value = '';
+    loadBatchIntoSide('qc', '');
     document.getElementById('q_temp').value = '';
     document.getElementById('q_note').value = '';
     document.getElementById('q_metaInfo').classList.add('hidden');
@@ -3382,6 +3731,173 @@
     setQcToggleUI('pack', ''); setQcToggleUI('appearance', ''); setQcForeignUI('', '');
     toggleQcNote(false);
     clearQcPhoto();
+  }
+
+  async function deleteQcRecord(id) {
+    const rec = (DAILY.records || []).find(r => r.id === id);
+    const label = rec
+      ? `「${rec.product}」（${rec.qty ? rec.qty + (rec.unit || '') : '無數量'} · ${rec.status}）`
+      : id;
+    if (!confirm(`⚠️ 確定要永久刪除 ${label} 這筆驗收紀錄嗎？\n刪除後將一併從試算表與電子表單移除。`)) return;
+    try {
+      const res = await API.post('deleteReceiving', { id, role: 'qc', viewDate: currentDate });
+      if (qcTargetId === id) resetQcForm();
+      showToast('🗑️ 已刪除該筆驗收紀錄');
+      if (res && res.daily) applyDailyPayload(res.daily);
+      else await loadDaily({ force: true, nocache: true });
+    } catch (err) {
+      showToast('刪除失敗：' + err.message);
+    }
+  }
+
+  // ==================== 備貨異動申請 & 衛管核准 ====================
+  function openChangeReqModal(recordId) {
+    const rec = (DAILY.records || []).find(r => r.id === recordId);
+    if (!rec) return;
+    changeReqTargetId = recordId;
+    const existing = (DAILY.changeRequests || []).find(cr => cr.recordId === recordId);
+    changeReqType = existing ? existing.type : 'edit';
+    const summary = `${rec.product} · ${rec.qty || '0'}${rec.unit || ''} · ${rec.batch ? '批號 ' + String(rec.batch).replace(/\n+/g, '/') : '無批號'}`;
+    document.getElementById('crTargetSummary').textContent = summary;
+    document.getElementById('crReasonInput').value = existing ? existing.reason : '';
+    selectChangeReqType(changeReqType);
+    document.getElementById('changeReqModal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('crReasonInput').focus(), 40);
+  }
+
+  function selectChangeReqType(type) {
+    changeReqType = type === 'delete' ? 'delete' : 'edit';
+    const editBtn = document.getElementById('crTypeEditBtn');
+    const delBtn = document.getElementById('crTypeDelBtn');
+    if (editBtn) {
+      editBtn.className = changeReqType === 'edit'
+        ? 'py-2 rounded-xl text-xs font-extrabold border-2 border-amber-500 bg-amber-50 text-amber-950 transition'
+        : 'py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-500 transition';
+    }
+    if (delBtn) {
+      delBtn.className = changeReqType === 'delete'
+        ? 'py-2 rounded-xl text-xs font-extrabold border-2 border-rose-500 bg-rose-50 text-rose-800 transition'
+        : 'py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-500 transition';
+    }
+  }
+
+  function closeChangeReqModal() {
+    changeReqTargetId = '';
+    document.getElementById('changeReqModal').classList.add('hidden');
+  }
+
+  async function submitChangeRequest() {
+    const reason = document.getElementById('crReasonInput').value.trim();
+    if (!changeReqTargetId) return;
+    if (!reason) { showToast('請填寫要調整的內容或刪除原因'); return; }
+    const btn = document.getElementById('crSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = '⏳ 送出中...';
+    try {
+      const requester = getRememberedStaff('prep').name || '備貨人員';
+      const res = await API.post('requestRecordChange', {
+        recordId: changeReqTargetId,
+        type: changeReqType,
+        reason,
+        requester,
+        viewDate: currentDate
+      });
+      closeChangeReqModal();
+      showToast('📨 已送出異動申請，待衛管確認處理');
+      if (res && res.daily) applyDailyPayload(res.daily);
+      else await loadDaily({ force: true, nocache: true });
+    } catch (err) {
+      showToast('送出申請失敗：' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '送出給衛管確認';
+    }
+  }
+
+  function openQcChangeReqModal() {
+    renderQcChangeReqModal();
+    document.getElementById('qcChangeReqModal').classList.remove('hidden');
+  }
+
+  function closeQcChangeReqModal() {
+    document.getElementById('qcChangeReqModal').classList.add('hidden');
+  }
+
+  function renderQcChangeReqModal() {
+    const listEl = document.getElementById('qcChangeReqList');
+    if (!listEl) return;
+    const reqs = DAILY.changeRequests || [];
+    if (reqs.length === 0) {
+      listEl.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">目前沒有待處理的備貨異動申請</div>';
+      return;
+    }
+    listEl.innerHTML = reqs.map(cr => {
+      const isDel = cr.type === 'delete';
+      const tag = isDel
+        ? '<span class="text-[10px] font-extrabold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">申請刪除</span>'
+        : '<span class="text-[10px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">申請修改</span>';
+      const batchStr = cr.batch ? String(cr.batch).replace(/\s*\n+\s*/g, ' / ') : '無批號';
+      const actionBtn = isDel
+        ? `<button type="button" onclick="APP.approveDeleteChangeReq('${DOMAIN.escapeAttr(cr.recordId)}')" class="flex-1 py-2 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white transition">🗑️ 核准並刪除</button>`
+        : `<button type="button" onclick="APP.openEditFromChangeReq('${DOMAIN.escapeAttr(cr.recordId)}','${DOMAIN.escapeAttr(cr.date || '')}')" class="flex-1 py-2 rounded-xl text-xs font-extrabold bg-sky-600 hover:bg-sky-700 text-white transition">✏️ 帶入勘誤修改</button>`;
+      return `<div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            ${getCompanyBadgeHtml(cr.company)}
+            <span class="font-extrabold text-sm text-slate-900 truncate">${DOMAIN.escapeHtml(cr.product)}</span>
+            <span class="text-[11px] text-slate-400 tabular-nums">${DOMAIN.escapeHtml((cr.date || '').slice(5))}</span>
+          </div>
+          ${tag}
+        </div>
+        <div class="text-[11px] text-slate-500">原資料：${DOMAIN.escapeHtml(cr.qty || '-')}${DOMAIN.escapeHtml(cr.unit || '')} · 批號 ${DOMAIN.escapeHtml(batchStr)} · 備貨:${DOMAIN.escapeHtml(cr.prepSigner || '-')}</div>
+        <div class="text-xs font-bold text-amber-950 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-2">
+          ${DOMAIN.escapeHtml(cr.requester || '備貨')}（${DOMAIN.escapeHtml((cr.createdAt || '').slice(5))}）：${DOMAIN.escapeHtml(cr.reason)}
+        </div>
+        <div class="flex items-center gap-2 pt-0.5">
+          ${actionBtn}
+          <button type="button" onclick="APP.rejectChangeReq('${DOMAIN.escapeAttr(cr.recordId)}')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 transition">駁回／忽略</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function approveDeleteChangeReq(recordId) {
+    if (!confirm('確定核准備貨的刪除申請，並將此筆紀錄永久刪除嗎？')) return;
+    try {
+      const res = await API.post('resolveRecordChange', { recordId, decision: 'approve_delete', viewDate: currentDate });
+      showToast('🗑️ 已核准並刪除該筆紀錄');
+      if (res && res.daily) applyDailyPayload(res.daily);
+      else await loadDaily({ force: true, nocache: true });
+      renderQcChangeReqModal();
+      if (!(DAILY.changeRequests && DAILY.changeRequests.length)) closeQcChangeReqModal();
+    } catch (err) {
+      showToast('核准刪除失敗：' + err.message);
+    }
+  }
+
+  async function rejectChangeReq(recordId) {
+    if (!confirm('確定駁回此筆異動申請並維持原紀錄不變嗎？')) return;
+    try {
+      const res = await API.post('resolveRecordChange', { recordId, decision: 'reject', viewDate: currentDate });
+      showToast('已清除該筆異動申請');
+      if (res && res.daily) applyDailyPayload(res.daily);
+      else await loadDaily({ force: true, nocache: true });
+      renderQcChangeReqModal();
+      if (!(DAILY.changeRequests && DAILY.changeRequests.length)) closeQcChangeReqModal();
+    } catch (err) {
+      showToast('操作失敗：' + err.message);
+    }
+  }
+
+  async function openEditFromChangeReq(recordId, recDate) {
+    closeQcChangeReqModal();
+    if (recDate && recDate !== currentDate) {
+      currentDate = recDate;
+      document.getElementById('datePicker').value = currentDate;
+      await loadDaily({ force: true, nocache: true });
+    }
+    loadQcHandoff(recordId);
+    showToast('✏️ 已帶入該筆紀錄，修改後按「儲存勘誤」即完成處理');
   }
 
   // ==================== 新增產品／新廠商彈窗 ====================
@@ -3711,7 +4227,7 @@
             <td style="text-align:center;">${DOMAIN.escapeHtml(r.unit)}</td>
             <td style="text-align:center;">${DOMAIN.escapeHtml(r.orderQty)}</td>
             <td style="text-align:center;font-weight:700;">${DOMAIN.escapeHtml(r.qty)}</td>
-            <td style="text-align:center;">${DOMAIN.escapeHtml(r.batch)}</td>
+            <td style="text-align:center;white-space:pre-line;line-height:1.25;">${DOMAIN.escapeHtml(String(r.batch || '').replace(/\s*\/\s*/g, '\n'))}</td>
             <td style="text-align:center;">${getStaffSigHtml(r.prepSigner)}</td>
             <td style="text-align:center;">${r.temp !== '' ? DOMAIN.escapeHtml(r.temp) : ''}</td>
             <td style="text-align:center;font-size:13px;">${packMark}</td>
@@ -4007,6 +4523,10 @@
     loadPrepRelay,
     applyPrepLastBatch,
     checkPrepFifo,
+    toggleMultiBatch,
+    addMultiBatchRow,
+    removeMultiBatchRow,
+    onMultiBatchInput,
     triggerPrepPhoto,
     handlePrepPhoto,
     clearPrepPhoto,
@@ -4021,6 +4541,16 @@
     editPrepRecord,
     cancelPrepEdit,
     deletePrepRecord,
+    deleteQcRecord,
+    openChangeReqModal,
+    selectChangeReqType,
+    closeChangeReqModal,
+    submitChangeRequest,
+    openQcChangeReqModal,
+    closeQcChangeReqModal,
+    approveDeleteChangeReq,
+    rejectChangeReq,
+    openEditFromChangeReq,
     pickQcScheduleItem,
     loadQcHandoff,
     applyQcSmartPass,
