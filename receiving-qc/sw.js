@@ -1,4 +1,4 @@
-const CACHE_NAME = 'receiving-qc-shell-v26';
+const CACHE_NAME = 'receiving-qc-shell-v27';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -46,6 +46,21 @@ self.addEventListener('fetch', (event) => {
   const isSameOrigin = url.origin === self.location.origin;
   const isTailwindCdn = url.hostname === 'cdn.tailwindcss.com';
   if (!isSameOrigin && !isTailwindCdn) return;
+
+  const isCodeAsset = isSameOrigin && (req.mode === 'navigate' || /\.(html|js|css)$/i.test(url.pathname) || url.pathname.endsWith('/'));
+  if (isCodeAsset) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        fetch(req)
+          .then((res) => {
+            if (res && res.status === 200) cache.put(req, res.clone());
+            return res;
+          })
+          .catch(() => cache.match(req))
+      )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>

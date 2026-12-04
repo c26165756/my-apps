@@ -9,7 +9,7 @@
   const STORAGE_CACHE = 'receiving_v25_cache_v1';
   const STORAGE_ROLE = 'receiving_v2_role';
   const STORAGE_USER_PREFIX = 'receiving_v2_user_';
-  const AUTO_SYNC_INTERVAL_MS = 35000;
+  const AUTO_SYNC_INTERVAL_MS = 60000;
 
   const COMMON_UNITS = ['斤', 'kg', '箱', '包', '桶', '罐', '盒', '袋', '條', '瓶', '個', '件'];
   const DEFAULT_QUICK_PICKS = ['青蔥', '紅蔥頭', '大辣椒', '薑母', '蒜仁', '小辣椒', '酸菜', '薑絲', '紅蘿蔔'];
@@ -230,27 +230,41 @@
   let isSyncInFlight = false;
   let pendingForceReload = false;
   let lastSyncAt = 0;
+  let silentFailCount = 0;
 
   // 簽名板狀態
   let sigCtx = null;
   let sigDrawing = false;
   let sigPenColor = '#1e3a8a';
 
-  // ==================== 網路層（直接 fetch + 逾時保護，永不卡死） ====================
-  function setSyncIndicator(state, text) {
+  // ==================== 網路層（直接 fetch + 逾時保護 + GET 自動重試，永不卡死） ====================
+  function setSyncIndicator(state, text, detail) {
     const dot = document.getElementById('syncDot');
     const lbl = document.getElementById('syncText');
+    const btn = document.getElementById('syncBtn');
     if (!dot || !lbl) return;
     if (state === 'syncing') {
       dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
       lbl.textContent = text || '同步中...';
+      if (btn) btn.title = detail || '正在與試算表同步...';
     } else if (state === 'error') {
       dot.className = 'w-2 h-2 rounded-full bg-rose-500';
       lbl.textContent = text || '連線異常';
+      if (btn) btn.title = detail ? ('同步失敗：' + detail + '（點擊立即重試）') : '連線異常，點擊立即重試';
     } else {
       dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
       lbl.textContent = text || ('同步 ' + DOMAIN.formatHHMM(new Date()));
+      if (btn) btn.title = detail || '已連線，點擊立即同步試算表';
     }
+  }
+
+  function isRetryableNetworkError(err) {
+    if (!err) return true;
+    if (err.code === 'AUTH_FAILED' || err.nonRetryable) return false;
+    const msg = String(err.message || '');
+    return err.name === 'AbortError'
+      || err.name === 'TypeError'
+      || /逾時|timeout|Failed to fetch|NetworkError|Load failed|HTTP 5\d\d|HTTP 429/i.test(msg);
   }
 
   async function fetchWithTimeout(url, options, timeoutMs) {
@@ -264,7 +278,9 @@
       try {
         json = JSON.parse(text);
       } catch (_) {
-        throw new Error('伺服器回應格式異常（請確認 GAS 已更新部署）');
+        const e = new Error('伺服器回應格式異常（請確認 GAS 已更新部署）');
+        e.nonRetryable = true;
+        throw e;
       }
       if (json && json.code === 'AUTH_FAILED') {
         const err = new Error(json.error || '暗號錯誤');
@@ -272,12 +288,16 @@
         throw err;
       }
       if (!json || json.ok === false) {
-        throw new Error((json && json.error) || '伺服器處理失敗');
+        const e = new Error((json && json.error) || '伺服器處理失敗');
+        e.nonRetryable = true;
+        throw e;
       }
       return json;
     } catch (err) {
       if (err && err.name === 'AbortError') {
-        throw new Error('連線逾時，請檢查網路後再試一次');
+        const e = new Error('連線逾時，請檢查網路後再試一次');
+        e.name = 'AbortError';
+        throw e;
       }
       throw err;
     } finally {
@@ -299,14 +319,33 @@
   }
 
   const API = {
-    async get(action, params = {}, timeoutMs = 18000) {
-      const qs = new URLSearchParams(Object.assign({ action, key: accessKey, t: String(Date.now()) }, params));
-      try {
-        return await fetchWithTimeout(GAS_URL + '?' + qs.toString(), { method: 'GET', redirect: 'follow' }, timeoutMs);
-      } catch (err) {
-        if (err && err.code === 'AUTH_FAILED') handleAuthFailure(err.message);
-        throw err;
+    async get(action, params = {}, timeoutMs = 18000, maxRetries = 2) {
+      let lastErr = null;
+      // Google Apps Script 的 googleusercontent.com 偶發轉址停滯，快速切斷並自動重試可於 1~2 秒內恢復
+      const timeouts = [
+        Math.min(timeoutMs, 10000),
+        Math.min(timeoutMs, 13000),
+        timeoutMs
+      ];
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const qs = new URLSearchParams(Object.assign({ action, key: accessKey, t: String(Date.now()) + '_' + attempt }, params));
+        const curTimeout = timeouts[Math.min(attempt, timeouts.length - 1)];
+        try {
+          return await fetchWithTimeout(GAS_URL + '?' + qs.toString(), { method: 'GET', redirect: 'follow' }, curTimeout);
+        } catch (err) {
+          lastErr = err;
+          if (err && err.code === 'AUTH_FAILED') {
+            handleAuthFailure(err.message);
+            throw err;
+          }
+          if (attempt < maxRetries && isRetryableNetworkError(err)) {
+            await new Promise(r => setTimeout(r, 350));
+            continue;
+          }
+          throw err;
+        }
       }
+      throw lastErr;
     },
     async post(action, payload = {}, timeoutMs = 28000) {
       const body = Object.assign({ action, key: accessKey }, payload);
@@ -1282,7 +1321,10 @@
       if (pre && pre.key === key && pre.promise) {
         window.__receivingPrefetch = null;
         try {
-          const resp = await pre.promise;
+          const resp = await Promise.race([
+            pre.promise,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('prefetch_timeout')), 10000))
+          ]);
           if (resp && resp.ok) {
             const parsed = await resp.json();
             if (parsed && parsed.code === 'AUTH_FAILED') {
@@ -1299,9 +1341,10 @@
           date: currentDate,
           clientVersion: hasCachedToday ? dataVersion : '',
           clientDate: hasCachedToday ? DAILY.date : ''
-        }, 22000);
+        }, 22000, 2);
       }
 
+      silentFailCount = 0;
       if (bundle.notModified) {
         lastSyncAt = Date.now();
         setSyncIndicator('ok');
@@ -1310,7 +1353,7 @@
       }
     } catch (err) {
       if (err && err.code === 'AUTH_FAILED') return;
-      setSyncIndicator('error', '同步失敗');
+      setSyncIndicator('error', '同步失敗', err && err.message);
       showToast('連線同步失敗：' + err.message);
     }
   }
@@ -1397,7 +1440,7 @@
       const res = await API.get('getDailyData', {
         date: currentDate,
         nocache: nocache ? '1' : ''
-      }, 18000);
+      }, 18000, showNotice || force ? 2 : 1);
       DAILY = {
         date: res.date || currentDate,
         schedule: res.schedule || [],
@@ -1408,6 +1451,7 @@
         pendingPrepQueue: res.pendingPrepQueue || []
       };
       if (res.version) dataVersion = res.version;
+      silentFailCount = 0;
       lastSyncAt = Date.now();
       saveLocalCache();
       refreshAllViews();
@@ -1415,8 +1459,17 @@
       if (showNotice) showToast('✅ 已同步最新試算表資料');
     } catch (err) {
       if (err && err.code === 'AUTH_FAILED') return;
-      setSyncIndicator('error', '同步失敗');
-      if (showNotice) showToast('同步失敗：' + err.message);
+      if (showNotice || force) {
+        setSyncIndicator('error', '同步失敗', err && err.message);
+        if (showNotice) showToast('同步失敗：' + err.message);
+      } else {
+        silentFailCount += 1;
+        if (silentFailCount >= 2 || !lastSyncAt) {
+          setSyncIndicator('error', '同步失敗', err && err.message);
+        } else {
+          setSyncIndicator('ok', '同步 ' + DOMAIN.formatHHMM(new Date(lastSyncAt)), '背景更新遇暫時波動，下次將自動重試');
+        }
+      }
     } finally {
       isSyncInFlight = false;
       if (pendingForceReload) {
@@ -1494,8 +1547,15 @@
   function getRememberedStaff(role) {
     const list = (BOOT.staff && BOOT.staff[role]) || [];
     if (currentRole === role && currentUser && currentUser.name) return currentUser;
+    if (currentRole === role) {
+      const sel = document.getElementById('userSelect');
+      if (sel && sel.value) {
+        return list.find(u => u.name === sel.value) || { name: sel.value, sigDataUrl: '' };
+      }
+    }
     const saved = localStorage.getItem(STORAGE_USER_PREFIX + role);
-    return list.find(u => u.name === saved) || list[0] || { name: '', sigDataUrl: '' };
+    if (saved) return list.find(u => u.name === saved) || { name: saved, sigDataUrl: '' };
+    return list[0] || { name: '', sigDataUrl: '' };
   }
 
   function renderSigThumbnail(name, dataUrl, fallbackText) {
@@ -1792,13 +1852,14 @@
     const dayRecs = DAILY.records || [];
     const prepRelayQueue = DAILY.pendingPrepQueue || [];
 
+    const isPrepDone = r => Boolean(r.prepSigner || r.prepTime || r.status === '未到貨' || r.status === '待衛管驗收');
     const prepDoneMap = {};
-    dayRecs.forEach(r => { if (r.prepSigner || r.status === '未到貨') prepDoneMap[r.product] = true; });
+    dayRecs.forEach(r => { if (isPrepDone(r)) prepDoneMap[r.product] = true; });
     const todayRelaySet = {};
     prepRelayQueue.forEach(r => { if (r.date === currentDate) todayRelaySet[r.product] = true; });
 
     const pendingSched = sched.filter(s => !prepDoneMap[s.product] && !todayRelaySet[s.product]);
-    const prepRecs = dayRecs.filter(r => r.prepSigner || r.status === '未到貨');
+    const prepRecs = dayRecs.filter(isPrepDone);
     const totalSched = sched.length;
     const doneSchedCount = sched.filter(s => prepDoneMap[s.product]).length;
     const pct = totalSched > 0 ? Math.round((doneSchedCount / totalSched) * 100) : 0;
@@ -2384,6 +2445,10 @@
     const info = findMasterProduct(product);
     const schedMatch = (DAILY.schedule || []).concat(DAILY.upcomingSchedule || [], DAILY.overdueSchedule || []).find(s => s.product === product);
     const signer = getRememberedStaff('prep').name || '';
+    if (!signer) {
+      showToast('請先等待人員名單載入完成，或點右上角選擇收貨人員');
+      return;
+    }
 
     const payload = {
       id: targetId,
@@ -2919,6 +2984,10 @@
     const tempVisible = !document.getElementById('q_tempBox').classList.contains('hidden');
     const foreign = qcFormState.foreignMode === '無' ? '無' : (qcFormState.foreignMode === '其他' ? (document.getElementById('q_foreignText').value.trim() || '有異物') : '');
     const qcSigner = getRememberedStaff('qc').name || '';
+    if (!qcSigner) {
+      showToast('請先等待人員名單載入完成，或點右上角選擇衛管人員');
+      return;
+    }
     const customUnitEl = document.getElementById('q_unit');
     const unitVal = master ? master.unit : ((customUnitEl && customUnitEl.value.trim()) || (schedMatch ? schedMatch.unit : '件'));
 
@@ -3577,7 +3646,12 @@
 
   // 匯出統一全域命名空間給事件屬性使用
   window.APP = {
-    manualSync: () => loadDaily({ showNotice: true, force: true, nocache: true }),
+    manualSync: () => {
+      if (!(BOOT.products && BOOT.products.length) || !(BOOT.staff && BOOT.staff.prep && BOOT.staff.prep.length)) {
+        return startAppWithKey(accessKey);
+      }
+      return loadDaily({ showNotice: true, force: true, nocache: true });
+    },
     onUserChanged,
     switchRole,
     switchTab,
