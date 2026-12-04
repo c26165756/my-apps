@@ -4,9 +4,11 @@ const DB_NAME = 'nature-atelier-local-v1';
 const DB_VERSION = 2;
 const SETTINGS_KEY = 'nature-atelier-cloud-settings-v1';
 
+const DEFAULT_CLIENT_ID = '802156515776-qvvcq2rcqfot6i6s3gd0e82us64je0pf.apps.googleusercontent.com';
+
 const DEFAULT_SETTINGS = {
   mode: 'local', // 'local' | 'cloud'
-  googleClientId: '',
+  googleClientId: DEFAULT_CLIENT_ID,
   driveFolderInput: '內恰的收藏室', // folder name or Drive folder ID
   geminiApiKey: '',
   geminiModel: 'gemini-3.5-flash-lite',
@@ -19,6 +21,9 @@ export function loadSettings() {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
     const merged = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    if (!merged.googleClientId) {
+      merged.googleClientId = DEFAULT_CLIENT_ID;
+    }
     if (merged.geminiModel === 'gemini-2.5-flash' || merged.geminiModel === 'gemini-2.0-flash') {
       merged.geminiModel = 'gemini-3.5-flash-lite';
     }

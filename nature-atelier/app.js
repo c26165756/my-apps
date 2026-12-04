@@ -11,24 +11,27 @@ import {
   getCachedThumb,
   putCachedThumb,
   clearThumbCache
-} from './db.js';
+} from './db.js?v=2';
 
 import {
   isSignedIn,
+  hasSavedValidToken,
   getWorkspaceInfo,
   signIn,
   signOut,
   ensureWorkspace,
   loadCloudIndex,
   saveCloudIndex,
+  loadCloudConfig,
+  saveCloudConfig,
   uploadCloudPhoto,
   scanWorkspaceForNewImages,
   fetchDriveMediaBlob,
   fetchDriveThumbnailBlob,
   trashDriveFile
-} from './drive.js';
+} from './drive.js?v=2';
 
-import { analyzeImageWithGemini } from './ai.js';
+import { analyzeImageWithGemini } from './ai.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 
@@ -340,21 +343,59 @@ function updateCloudUI(syncingText = '') {
   }
 }
 
-async function connectGoogleDrive() {
-  if (!settings.googleClientId) {
-    toast('請先填入 Google OAuth Client ID（免費申請只需 5 分鐘）');
-    openSettingsDialog();
-    return;
-  }
-  if (busy) return;
-  busy = true;
-  updateCloudUI('連線 Google Drive 中…');
+async function syncCloudConfigAfterConnect() {
   try {
-    await signIn(settings.googleClientId, 'consent');
+    const cloudCfg = await loadCloudConfig();
+    if (cloudCfg && cloudCfg.geminiApiKey && !settings.geminiApiKey) {
+      settings = saveSettings({
+        ...settings,
+        geminiApiKey: cloudCfg.geminiApiKey,
+        geminiModel:
+          cloudCfg.geminiModel && cloudCfg.geminiModel !== 'gemini-2.5-flash' && cloudCfg.geminiModel !== 'gemini-2.0-flash'
+            ? cloudCfg.geminiModel
+            : settings.geminiModel,
+        aiDelayMs: Number(cloudCfg.aiDelayMs) || settings.aiDelayMs,
+        aiAutoDescription: cloudCfg.aiAutoDescription !== undefined ? cloudCfg.aiAutoDescription : settings.aiAutoDescription
+      });
+      return 'pulled';
+    }
+    if (settings.geminiApiKey && (!cloudCfg || !cloudCfg.geminiApiKey)) {
+      await saveCloudConfig({
+        geminiApiKey: settings.geminiApiKey,
+        geminiModel: settings.geminiModel,
+        aiDelayMs: settings.aiDelayMs,
+        aiAutoDescription: settings.aiAutoDescription
+      });
+      return 'pushed';
+    }
+  } catch {}
+  return 'none';
+}
+
+async function connectGoogleDrive({ silent = false } = {}) {
+  if (!settings.googleClientId) {
+    if (!silent) {
+      toast('請先填入 Google OAuth Client ID（免費申請只需 5 分鐘）');
+      openSettingsDialog();
+    }
+    return false;
+  }
+  if (silent && !hasSavedValidToken()) return false;
+  if (busy) return false;
+  busy = true;
+  updateCloudUI(silent ? '自動恢復雲端連線…' : '連線 Google Drive 中…');
+  try {
+    if (!hasSavedValidToken()) {
+      await signIn(settings.googleClientId, 'auto');
+    }
     updateCloudUI('初始化雲端資料夾…');
     await ensureWorkspace(settings.driveFolderInput || '內恰的收藏室');
     updateCloudUI('載入雲端索引…');
-    photos = await loadCloudIndex();
+    const [loadedPhotos, cfgSyncState] = await Promise.all([
+      loadCloudIndex(),
+      syncCloudConfigAfterConnect()
+    ]);
+    photos = loadedPhotos;
     cloudMode = true;
     selected.clear();
     pageLimit = 60;
@@ -362,11 +403,19 @@ async function connectGoogleDrive() {
     renderFilters();
     render();
     updateStorageLine();
-    toast(`已連線 Google Drive，載入 ${photos.length} 張收藏！`);
+    if (cfgSyncState === 'pulled') {
+      toast(`已連線 Google Drive（${photos.length} 張），並自動同步你的 Gemini API Key！`);
+    } else if (!silent) {
+      toast(`已連線 Google Drive，載入 ${photos.length} 張收藏！`);
+    }
+    return true;
   } catch (e) {
     cloudMode = false;
     updateCloudUI();
-    toast(errorText(e), 6500);
+    if (!silent) {
+      toast(errorText(e), 6500);
+    }
+    return false;
   } finally {
     busy = false;
   }
@@ -610,8 +659,8 @@ function render() {
             <div class="example"><small>分類示例</small>內恰 ＋ 泳裝 ＋ 躺著 ＋ 海邊</div>
           </div>
         </div>`;
-    if ($('emptyUpload')) $('emptyUpload').onclick = openUpload;
-    if ($('emptyCloudBtn')) $('emptyCloudBtn').onclick = connectGoogleDrive;
+    if ($('emptyUpload')) $('emptyUpload').onclick = () => openUpload('uploadDirect');
+    if ($('emptyCloudBtn')) $('emptyCloudBtn').onclick = () => connectGoogleDrive();
     return;
   }
 
@@ -1370,7 +1419,7 @@ function openSettingsDialog() {
   showDialog('settingsDialog');
 }
 
-$('saveSettingsBtn').onclick = () => {
+$('saveSettingsBtn').onclick = async () => {
   settings = saveSettings({
     ...settings,
     googleClientId: $('setGoogleClientId').value.trim(),
@@ -1382,6 +1431,18 @@ $('saveSettingsBtn').onclick = () => {
   });
   updateCloudUI();
   $('settingsDialog').close();
+  if (cloudMode && isSignedIn()) {
+    try {
+      await saveCloudConfig({
+        geminiApiKey: settings.geminiApiKey,
+        geminiModel: settings.geminiModel,
+        aiDelayMs: settings.aiDelayMs,
+        aiAutoDescription: settings.aiAutoDescription
+      });
+      toast('設定已儲存並同步至你的私人 Google Drive（其他裝置登入會自動套用）！');
+      return;
+    } catch {}
+  }
   toast('設定已儲存！');
 };
 
@@ -1523,8 +1584,8 @@ $('openGuideFromSettings').onclick = () => {
   showDialog('helpDialog');
 };
 
-$('connectDriveBtn').onclick = connectGoogleDrive;
-$('bannerConnectBtn').onclick = connectGoogleDrive;
+$('connectDriveBtn').onclick = () => connectGoogleDrive();
+$('bannerConnectBtn').onclick = () => connectGoogleDrive();
 $('syncDriveBtn').onclick = syncFromDrive;
 $('disconnectDriveBtn').onclick = async () => {
   signOut();
@@ -1637,7 +1698,10 @@ if (window.matchMedia('(max-width: 720px)').matches) {
     db = await openDB();
     db.onversionchange = () => db.close();
     updateCloudUI();
-    await reload();
+    const restored = hasSavedValidToken() ? await connectGoogleDrive({ silent: true }) : false;
+    if (!restored) {
+      await reload();
+    }
   } catch (e) {
     $('grid').innerHTML = `<div class="empty"><h2>目前無法開啟瀏覽器儲存</h2><p>${esc(errorText(e))}</p></div>`;
     $('uploadBtn').disabled = true;

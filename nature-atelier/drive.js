@@ -4,20 +4,61 @@ const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
 const SUPPORTED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const SESSION_KEY = 'nature-atelier-drive-session-v1';
 
 let tokenClient = null;
 let accessToken = null;
 let tokenExpiresAt = 0;
+let hasAuthorizedOnce = false;
 let workspace = {
   rootId: null,
   rootName: '',
   originalsId: null,
   thumbsId: null,
-  indexFileId: null
+  indexFileId: null,
+  configFileId: null
 };
+
+function restoreSavedSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    hasAuthorizedOnce = Boolean(saved.hasAuthorizedOnce);
+    if (saved.accessToken && Number(saved.tokenExpiresAt) > Date.now() + 30_000) {
+      accessToken = saved.accessToken;
+      tokenExpiresAt = Number(saved.tokenExpiresAt);
+    }
+  } catch {}
+}
+
+function persistSession() {
+  try {
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({
+        accessToken,
+        tokenExpiresAt,
+        hasAuthorizedOnce
+      })
+    );
+  } catch {}
+}
+
+function clearSavedToken() {
+  accessToken = null;
+  tokenExpiresAt = 0;
+  persistSession();
+}
+
+restoreSavedSession();
 
 export function isSignedIn() {
   return Boolean(accessToken && Date.now() < tokenExpiresAt - 30_000);
+}
+
+export function hasSavedValidToken() {
+  return isSignedIn();
 }
 
 export function getWorkspaceInfo() {
@@ -30,9 +71,8 @@ export function signOut() {
       window.google.accounts.oauth2.revoke(accessToken, () => {});
     } catch {}
   }
-  accessToken = null;
-  tokenExpiresAt = 0;
-  workspace = { rootId: null, rootName: '', originalsId: null, thumbsId: null, indexFileId: null };
+  clearSavedToken();
+  workspace = { rootId: null, rootName: '', originalsId: null, thumbsId: null, indexFileId: null, configFileId: null };
 }
 
 function waitForGIS(timeoutMs = 8000) {
@@ -51,22 +91,22 @@ function waitForGIS(timeoutMs = 8000) {
   });
 }
 
-export async function signIn(clientId, prompt = 'consent') {
-  if (!clientId || !clientId.trim()) {
-    throw new Error('請先在「雲端與 AI 設定」填入 Google OAuth Client ID。');
-  }
-  await waitForGIS();
+function requestTokenOnce(clientId, prompt) {
   return new Promise((resolve, reject) => {
     tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId.trim(),
       scope: DRIVE_SCOPE,
       callback: (resp) => {
         if (resp.error) {
-          reject(new Error('Google 授權失敗：' + (resp.error_description || resp.error)));
+          const err = new Error('Google 授權失敗：' + (resp.error_description || resp.error));
+          err.oauthError = resp.error;
+          reject(err);
           return;
         }
         accessToken = resp.access_token;
         tokenExpiresAt = Date.now() + (Number(resp.expires_in) || 3500) * 1000;
+        hasAuthorizedOnce = true;
+        persistSession();
         resolve(accessToken);
       },
       error_callback: (err) => {
@@ -75,6 +115,28 @@ export async function signIn(clientId, prompt = 'consent') {
     });
     tokenClient.requestAccessToken({ prompt });
   });
+}
+
+export async function signIn(clientId, prompt = 'auto') {
+  if (!clientId || !clientId.trim()) {
+    throw new Error('請先在「雲端與 AI 設定」填入 Google OAuth Client ID。');
+  }
+  if (isSignedIn() && prompt !== 'consent') {
+    return accessToken;
+  }
+  await waitForGIS();
+  if (prompt === 'auto') {
+    const initialPrompt = hasAuthorizedOnce ? '' : 'select_account';
+    try {
+      return await requestTokenOnce(clientId, initialPrompt);
+    } catch (err) {
+      if (initialPrompt === '' && ['consent_required', 'interaction_required', 'login_required'].includes(err?.oauthError)) {
+        return await requestTokenOnce(clientId, 'select_account');
+      }
+      throw err;
+    }
+  }
+  return requestTokenOnce(clientId, prompt);
 }
 
 async function ensureToken(clientId) {
@@ -89,8 +151,7 @@ async function driveFetch(url, options = {}, clientId = '') {
   headers.set('Authorization', `Bearer ${token}`);
   const res = await fetch(url, { ...options, headers });
   if (res.status === 401) {
-    accessToken = null;
-    tokenExpiresAt = 0;
+    clearSavedToken();
     throw new Error('Google 登入憑證已過期，請重新點擊「連線 Google Drive」。');
   }
   if (!res.ok) {
@@ -159,21 +220,55 @@ export async function ensureWorkspace(folderInput = '內恰的收藏室') {
     findOrCreateFolder('thumbs', root.id)
   ]);
 
-  const idxQuery = `name='index.json' and '${root.id}' in parents and trashed=false`;
-  const idxRes = await driveFetch(
-    `${DRIVE_API}/files?q=${encodeURIComponent(idxQuery)}&fields=files(id,name,modifiedTime)&pageSize=5`
+  const jsonQuery = `(name='index.json' or name='config.json') and '${root.id}' in parents and trashed=false`;
+  const jsonRes = await driveFetch(
+    `${DRIVE_API}/files?q=${encodeURIComponent(jsonQuery)}&fields=files(id,name,modifiedTime)&pageSize=10`
   );
-  const idxData = await idxRes.json();
-  const indexFileId = idxData.files?.[0]?.id || null;
+  const jsonData = await jsonRes.json();
+  const filesList = jsonData.files || [];
+  const indexFileId = filesList.find((f) => f.name === 'index.json')?.id || null;
+  const configFileId = filesList.find((f) => f.name === 'config.json')?.id || null;
 
   workspace = {
     rootId: root.id,
     rootName: root.name,
     originalsId: originals.id,
     thumbsId: thumbs.id,
-    indexFileId
+    indexFileId,
+    configFileId
   };
   return { ...workspace };
+}
+
+async function saveJsonFileInRoot(fileName, existingFileId, obj) {
+  const payload = JSON.stringify(obj);
+  if (existingFileId) {
+    await driveFetch(`${UPLOAD_API}/files/${existingFileId}?uploadType=media`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: payload
+    });
+    return existingFileId;
+  }
+
+  const boundary = '-------natureAtelierBoundary' + Date.now() + Math.random().toString(36).slice(2);
+  const meta = JSON.stringify({
+    name: fileName,
+    parents: [workspace.rootId],
+    mimeType: 'application/json'
+  });
+  const body =
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${payload}\r\n` +
+    `--${boundary}--`;
+
+  const res = await driveFetch(`${UPLOAD_API}/files?uploadType=multipart&fields=id`, {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+    body
+  });
+  const created = await res.json();
+  return created.id;
 }
 
 export async function loadCloudIndex() {
@@ -190,41 +285,36 @@ export async function loadCloudIndex() {
 
 export async function saveCloudIndex(photos) {
   if (!workspace.rootId) throw new Error('尚未初始化雲端資料夾');
-  const payload = JSON.stringify({
+  workspace.indexFileId = await saveJsonFileInRoot('index.json', workspace.indexFileId, {
     format: 'nature-atelier-cloud',
     version: 2,
     updatedAt: Date.now(),
     photos
   });
+  return workspace.indexFileId;
+}
 
-  if (workspace.indexFileId) {
-    await driveFetch(`${UPLOAD_API}/files/${workspace.indexFileId}?uploadType=media`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-      body: payload
-    });
-    return workspace.indexFileId;
+export async function loadCloudConfig() {
+  if (!workspace.rootId || !workspace.configFileId) return null;
+  try {
+    const res = await driveFetch(`${DRIVE_API}/files/${workspace.configFileId}?alt=media`);
+    const text = await res.text();
+    if (!text.trim()) return null;
+    return JSON.parse(text);
+  } catch {
+    return null;
   }
+}
 
-  const boundary = '-------natureAtelierBoundary' + Date.now();
-  const meta = JSON.stringify({
-    name: 'index.json',
-    parents: [workspace.rootId],
-    mimeType: 'application/json'
+export async function saveCloudConfig(config) {
+  if (!workspace.rootId) throw new Error('尚未初始化雲端資料夾');
+  workspace.configFileId = await saveJsonFileInRoot('config.json', workspace.configFileId, {
+    format: 'nature-atelier-config',
+    version: 1,
+    updatedAt: Date.now(),
+    ...config
   });
-  const body =
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n` +
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${payload}\r\n` +
-    `--${boundary}--`;
-
-  const res = await driveFetch(`${UPLOAD_API}/files?uploadType=multipart&fields=id`, {
-    method: 'POST',
-    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-    body
-  });
-  const created = await res.json();
-  workspace.indexFileId = created.id;
-  return created.id;
+  return workspace.configFileId;
 }
 
 async function uploadBlobToFolder(blob, name, parentId, mimeType) {
