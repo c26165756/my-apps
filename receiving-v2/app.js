@@ -1,0 +1,3422 @@
+(function () {
+  'use strict';
+
+  const CFG = window.RECEIVING_CONFIG || {};
+  const GAS_URL = CFG.gasUrl || 'https://script.google.com/macros/s/AKfycbwnZgveDdkZUahlXaHXvolR5_ExEphICupMUnZgn-p-QeaLcap3DLVai3Ytr1y4owQnbA/exec';
+  const ENTRY_MODE = (CFG.mode === 'prep' || CFG.mode === 'qc') ? CFG.mode : 'all';
+
+  const STORAGE_KEY = 'factory_group_secret_key';
+  const STORAGE_CACHE = 'receiving_v25_cache_v1';
+  const STORAGE_ROLE = 'receiving_v2_role';
+  const STORAGE_USER_PREFIX = 'receiving_v2_user_';
+  const AUTO_SYNC_INTERVAL_MS = 35000;
+
+  const COMMON_UNITS = ['斤', 'kg', '箱', '包', '桶', '罐', '盒', '袋', '條', '瓶', '個', '件'];
+  const DEFAULT_QUICK_PICKS = ['青蔥', '紅蔥頭', '大辣椒', '薑母', '蒜仁', '小辣椒', '酸菜', '薑絲', '紅蘿蔔'];
+  const TEMP_HINT_PRODUCTS = new Set([
+    '下肉', '絞肉', '細絞肉', '排骨', '大骨', '肉絲',
+    '四分干', '四分干-真空包裝', '花枝丸', '米血', '米血3斤',
+    '牛蒡天婦羅3kg', '干貝-4S', '冬蝦(蝦仁)'
+  ]);
+
+  const THEME_META = {
+    prep: {
+      icon: '🚚',
+      title: '備貨收貨',
+      lockTitle: '備貨收貨系統解鎖',
+      lockBtn: '進入備貨收貨',
+      grad: 'from-amber-600 via-amber-700 to-slate-900',
+      iconBg: 'from-amber-500 to-amber-600',
+      btnBg: 'bg-amber-500 hover:bg-amber-600 text-slate-950',
+      accentText: 'text-amber-700',
+      ring: 'focus:border-amber-500'
+    },
+    qc: {
+      icon: '🔬',
+      title: '衛管驗收',
+      lockTitle: '衛管驗收系統解鎖',
+      lockBtn: '進入衛管驗收',
+      grad: 'from-sky-700 via-blue-800 to-slate-900',
+      iconBg: 'from-sky-500 to-blue-600',
+      btnBg: 'bg-sky-600 hover:bg-sky-700 text-white',
+      accentText: 'text-sky-700',
+      ring: 'focus:border-sky-500'
+    },
+    all: {
+      icon: '📦',
+      title: '進料驗收 V2',
+      lockTitle: '進料驗收系統解鎖',
+      lockBtn: '進入管理介面',
+      grad: 'from-emerald-700 via-teal-800 to-slate-900',
+      iconBg: 'from-emerald-500 to-teal-600',
+      btnBg: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+      accentText: 'text-emerald-700',
+      ring: 'focus:border-emerald-600'
+    }
+  }[ENTRY_MODE];
+
+  // ==================== 工具函式 ====================
+  const DOMAIN = {
+    getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+    shiftISO(dateISO, delta) {
+      const p = String(dateISO).split('-');
+      const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + delta);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+    toRocDateDot(isoDate) {
+      const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return isoDate;
+      return `${Number(m[1]) - 1911}.${m[2]}.${m[3]}`;
+    },
+    parseBatchKey(raw) {
+      const s = String(raw || '').trim();
+      let m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+      if (m) return (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]);
+      m = s.match(/^(\d{3})(\d{2})(\d{2})$/);
+      if (m) return (+m[1] + 1911) * 10000 + (+m[2]) * 100 + (+m[3]);
+      m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+      if (m) return (+m[1]) * 10000 + (+m[2]) * 100 + (+m[3]);
+      return null;
+    },
+    formatHHMM(d) {
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    },
+    escapeHtml(str) {
+      return String(str == null ? '' : str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    },
+    escapeAttr(str) {
+      return DOMAIN.escapeHtml(str).replace(/'/g, '&#39;');
+    },
+    generateStampDataUrl(name, style) {
+      const c = document.createElement('canvas');
+      c.width = 240; c.height = 84;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      if (style === 'box') {
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4;
+        ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+      }
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 42px "DFKai-SB", "BiauKai", "PMingLiU", serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(name, c.width / 2, c.height / 2 + 2);
+      return c.toDataURL('image/png');
+    },
+    compressImageFile(file, maxDim = 1200, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio); h = Math.round(h * ratio);
+            }
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    },
+    cropAndResizeCanvasToPng(srcCanvas, maxWidth = 280) {
+      const w = srcCanvas.width, h = srcCanvas.height;
+      const ctx = srcCanvas.getContext('2d');
+      const data = ctx.getImageData(0, 0, w, h).data;
+      let minX = w, minY = h, maxX = -1, maxY = -1;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (data[(y * w + x) * 4 + 3] > 12) {
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX === -1) return '';
+      const pad = 8;
+      minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+      maxX = Math.min(w - 1, maxX + pad); maxY = Math.min(h - 1, maxY + pad);
+      const cw = maxX - minX + 1, ch = maxY - minY + 1;
+      const scale = cw > maxWidth ? maxWidth / cw : 1;
+      const out = document.createElement('canvas');
+      out.width = Math.max(1, Math.round(cw * scale));
+      out.height = Math.max(1, Math.round(ch * scale));
+      out.getContext('2d').drawImage(srcCanvas, minX, minY, cw, ch, 0, 0, out.width, out.height);
+      return out.toDataURL('image/png');
+    }
+  };
+
+  // ==================== 狀態管理 ====================
+  let accessKey = '';
+  let dataVersion = '';
+  let BOOT = {
+    todayStr: DOMAIN.getTodayISO(),
+    products: [],
+    companies: {},
+    staff: { prep: [], qc: [] },
+    staffSignatures: {},
+    maintenance: { scheduleRetentionDays: 30, recordRetentionDays: 730 },
+    quickPicks: DEFAULT_QUICK_PICKS.slice(),
+    quickPicksSmart: true,
+    frequentProducts: [],
+    lineWorksStatus: { enabled: false, configured: false, events: [] }
+  };
+  let DAILY = {
+    date: DOMAIN.getTodayISO(),
+    schedule: [],
+    upcomingSchedule: [],
+    overdueSchedule: [],
+    records: [],
+    pendingQcQueue: [],
+    pendingPrepQueue: []
+  };
+  let HISTORY_MAP = {};
+
+  let currentRole = ENTRY_MODE === 'qc' ? 'qc' : 'prep';
+  let currentUser = null;
+  let currentDate = DOMAIN.getTodayISO();
+  let activeTab = ENTRY_MODE === 'qc' ? 'qc' : 'prep';
+
+  // 子分頁狀態（將原本 5 層彩色堆疊收斂為乾淨分段）
+  let prepSubTab = 'pending'; // pending | relay | done | other
+  let qcSubTab = 'handoff';   // handoff | schedule | done
+  let qcSubTabUserPicked = false;
+
+  // 備貨表單狀態
+  let prepEditingId = null;
+  let prepRelayOrigDate = '';
+  let prepMoveMode = ''; // '' | 'early' | 'late'
+  let prepMoveOrigDate = '';
+  let prepNewCompany = '注春';
+  let weigherOpen = false;
+  let weighBoxes = [];
+  let prepNoteOpen = false;
+  let isPrepSubmitting = false;
+
+  // 衛管表單狀態
+  let qcTargetId = null;
+  let qcNewCompany = '注春';
+  let qcManualTempOpen = false;
+  let qcCurrentPattern = { pack: true, appearance: true, foreign: false, hasHistory: false };
+  let qcFormState = { pack: '', appearance: '', foreignMode: '', photoBase64: '' };
+  let qcNoteOpen = false;
+  let qcPhotoOpen = false;
+  let isQcSubmitting = false;
+
+  // 彈窗狀態
+  let qpEditingItems = [];
+  let addProdSourceSide = ''; // '' | 'prep' | 'qc'
+  let addProdCompany = '注春';
+
+  // PDF 狀態
+  let pdfCompany = '注春';
+  let pdfMode = 'month';
+
+  // 同步控制（防止背景輪詢吃掉送出後的強制重整）
+  let isSyncInFlight = false;
+  let pendingForceReload = false;
+  let lastSyncAt = 0;
+
+  // 簽名板狀態
+  let sigCtx = null;
+  let sigDrawing = false;
+  let sigPenColor = '#1e3a8a';
+
+  // ==================== 網路層（直接 fetch + 逾時保護，永不卡死） ====================
+  function setSyncIndicator(state, text) {
+    const dot = document.getElementById('syncDot');
+    const lbl = document.getElementById('syncText');
+    if (!dot || !lbl) return;
+    if (state === 'syncing') {
+      dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+      lbl.textContent = text || '同步中...';
+    } else if (state === 'error') {
+      dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      lbl.textContent = text || '連線異常';
+    } else {
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      lbl.textContent = text || ('同步 ' + DOMAIN.formatHHMM(new Date()));
+    }
+  }
+
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (_) {
+        throw new Error('伺服器回應格式異常（請確認 GAS 已更新部署）');
+      }
+      if (json && json.code === 'AUTH_FAILED') {
+        const err = new Error(json.error || '暗號錯誤');
+        err.code = 'AUTH_FAILED';
+        throw err;
+      }
+      if (!json || json.ok === false) {
+        throw new Error((json && json.error) || '伺服器處理失敗');
+      }
+      return json;
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('連線逾時，請檢查網路後再試一次');
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function handleAuthFailure(msg) {
+    localStorage.removeItem(STORAGE_KEY);
+    accessKey = '';
+    const appRoot = document.getElementById('appRoot');
+    const lockScreen = document.getElementById('lockScreen');
+    if (appRoot) appRoot.classList.add('hidden');
+    if (lockScreen) lockScreen.classList.remove('hidden');
+    const errEl = document.getElementById('lockErrMsg');
+    if (errEl) errEl.textContent = msg || '暗號錯誤，請重新輸入！';
+    const inp = document.getElementById('keyInput');
+    if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 60); }
+  }
+
+  const API = {
+    async get(action, params = {}, timeoutMs = 18000) {
+      const qs = new URLSearchParams(Object.assign({ action, key: accessKey, t: String(Date.now()) }, params));
+      try {
+        return await fetchWithTimeout(GAS_URL + '?' + qs.toString(), { method: 'GET', redirect: 'follow' }, timeoutMs);
+      } catch (err) {
+        if (err && err.code === 'AUTH_FAILED') handleAuthFailure(err.message);
+        throw err;
+      }
+    },
+    async post(action, payload = {}, timeoutMs = 28000) {
+      const body = Object.assign({ action, key: accessKey }, payload);
+      try {
+        return await fetchWithTimeout(GAS_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body)
+        }, timeoutMs);
+      } catch (err) {
+        if (err && err.code === 'AUTH_FAILED') handleAuthFailure(err.message);
+        throw err;
+      }
+    }
+  };
+
+  // ==================== 本機瞬開快取 ====================
+  function loadLocalCache() {
+    try {
+      const raw = localStorage.getItem(STORAGE_CACHE);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveLocalCache() {
+    try {
+      localStorage.setItem(STORAGE_CACHE, JSON.stringify({
+        version: dataVersion,
+        date: DAILY.date,
+        bootstrap: BOOT,
+        daily: DAILY,
+        historyMap: HISTORY_MAP,
+        savedAt: Date.now()
+      }));
+    } catch (_) {}
+  }
+
+  function getCachedProductHistory(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return null;
+    let e = HISTORY_MAP[clean];
+    if (!e) {
+      const master = findMasterProduct(clean);
+      if (master && master.alias) {
+        const aliases = master.alias.split(/[,，、;；]+/).map(s => s.trim()).filter(Boolean);
+        for (const a of aliases) {
+          if (HISTORY_MAP[a]) { e = HISTORY_MAP[a]; break; }
+        }
+      }
+    }
+    if (!e) {
+      return {
+        product: clean,
+        latestBatch: '',
+        latestDate: '',
+        hasTempHistory: false,
+        latestTemp: '',
+        checkPattern: { pack: true, appearance: true, foreign: false, hasHistory: false }
+      };
+    }
+    return {
+      product: clean,
+      latestBatch: e.b || '',
+      latestDate: e.d || '',
+      hasTempHistory: Boolean(e.t),
+      latestTemp: e.lt || '',
+      checkPattern: {
+        pack: Boolean(e.p && e.p[0]),
+        appearance: Boolean(e.p && e.p[1]),
+        foreign: Boolean(e.p && e.p[2]),
+        hasHistory: Boolean(e.h)
+      }
+    };
+  }
+
+  // ==================== 渲染主外殼 HTML ====================
+  function buildShellHtml() {
+    const isPrepOnly = ENTRY_MODE === 'prep';
+    const isQcOnly = ENTRY_MODE === 'qc';
+    const tabCols = isPrepOnly ? 'grid-cols-2' : (isQcOnly ? 'grid-cols-3' : 'grid-cols-4');
+
+    const unitOptionsHtml = COMMON_UNITS.map(u => `<option value="${u}"></option>`).join('');
+
+    return `
+      <datalist id="commonUnitsList">${unitOptionsHtml}</datalist>
+
+      <!-- 解鎖畫面 -->
+      <div id="lockScreen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 bg-gradient-to-br ${THEME_META.grad}">
+        <div class="bg-white/95 backdrop-blur rounded-3xl w-full max-w-xs p-7 shadow-2xl border border-white/30 text-center space-y-4 animate-fade">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br ${THEME_META.iconBg} text-white text-2xl flex items-center justify-center shadow-lg">${THEME_META.icon}</div>
+          <div>
+            <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">${THEME_META.lockTitle}</h2>
+            <p class="text-xs text-slate-500 mt-1">請輸入廠內專屬暗號進入系統</p>
+          </div>
+          <input type="password" id="keyInput" placeholder="請輸入廠內專屬暗號" autocomplete="off"
+            class="w-full px-4 py-3 text-base text-center font-semibold bg-slate-50 border-2 border-slate-200 rounded-2xl focus:outline-none ${THEME_META.ring} focus:bg-white transition" />
+          <button type="button" id="unlockBtn"
+            class="w-full py-3 rounded-2xl ${THEME_META.btnBg} active:scale-[0.98] font-extrabold text-base shadow-md transition cursor-pointer">
+            ${THEME_META.lockBtn}
+          </button>
+          <div id="lockErrMsg" class="text-xs font-semibold text-rose-600 min-h-[18px]"></div>
+        </div>
+      </div>
+
+      <!-- 主介面 -->
+      <div id="appRoot" class="hidden min-h-screen pb-28">
+        <!-- 頂部精簡黏滯標頭 -->
+        <header class="sticky top-0 z-30 header-blur">
+          <div class="max-w-2xl mx-auto px-3 pt-2.5 pb-2 space-y-2">
+            <!-- 第 1 列：標題＋同步狀態＋操作人 -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-br ${THEME_META.iconBg} text-white text-sm flex items-center justify-center shadow-sm shrink-0">${THEME_META.icon}</div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight truncate">${THEME_META.title}</h1>
+                    <button type="button" id="syncBtn" onclick="APP.manualSync()" title="點擊立即同步試算表"
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 transition shrink-0">
+                      <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                      <span id="syncText" class="tabular-nums">準備中</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="rolePill" class="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">備貨</span>
+                <select id="userSelect" onchange="APP.onUserChanged()"
+                  class="bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-xs font-bold border border-slate-200 rounded-xl px-2.5 py-1.5 outline-none max-w-[104px] transition"></select>
+              </div>
+            </div>
+
+            <!-- 第 2 列：精簡日期控制列 -->
+            <div id="dateBarWrap" class="flex items-center gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70">
+              <button type="button" onclick="APP.shiftDate(-1)" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition">◀</button>
+              <input type="date" id="datePicker" onchange="APP.onDateChanged()"
+                class="flex-1 min-w-0 bg-white text-slate-900 rounded-lg px-2 py-1 text-xs sm:text-sm font-bold text-center outline-none border border-slate-200/80 tabular-nums" />
+              <button type="button" onclick="APP.goToday()" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700 bg-white border border-slate-200/80 hover:bg-slate-50 transition">今天</button>
+              <button type="button" onclick="APP.shiftDate(1)" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-white transition">▶</button>
+            </div>
+
+            <!-- 第 3 列：膠囊分頁切換 -->
+            <nav class="grid ${tabCols} gap-1 p-1 rounded-xl bg-slate-100/90 border border-slate-200/70">
+              ${!isQcOnly ? `
+                <button type="button" id="tab-prep" onclick="APP.switchTab('prep')" class="tab-btn py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1">
+                  <span>收貨作業</span>
+                  <span id="prepTabBadge" class="hidden min-w-[18px] px-1 py-0.2 rounded-full text-[10px] font-extrabold bg-sky-600 text-white tabular-nums">0</span>
+                </button>` : ''}
+              ${!isPrepOnly ? `
+                <button type="button" id="tab-qc" onclick="APP.switchTab('qc')" class="tab-btn py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1">
+                  <span>品質抽驗</span>
+                  <span id="qcTabBadge" class="hidden min-w-[18px] px-1 py-0.2 rounded-full text-[10px] font-extrabold bg-amber-500 text-slate-950 tabular-nums">0</span>
+                </button>
+                <button type="button" id="tab-pdf" onclick="APP.switchTab('pdf')" class="tab-btn py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center">
+                  電子表單
+                </button>` : ''}
+              <button type="button" id="tab-settings" onclick="APP.switchTab('settings')" class="tab-btn py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center">
+                設定
+              </button>
+            </nav>
+          </div>
+        </header>
+
+        <main class="max-w-2xl mx-auto px-3 pt-3 space-y-3">
+
+          <!-- ==================== 分頁 1：備貨收貨 ==================== -->
+          <section id="panel-prep" class="hidden space-y-3">
+            <!-- 精簡待辦狀態卡（單一分段切換，告別五色堆疊） -->
+            <div class="card-surface p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="prepProgressTitle" class="text-xs font-extrabold text-slate-700">收貨進度</span>
+                <span id="prepProgressText" class="text-xs font-extrabold text-slate-900 tabular-nums">0 / 0 (0%)</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="prepProgressBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width:0%"></div>
+              </div>
+
+              <!-- 衛管已先驗單行快跳提醒（當不在衛管先驗分頁且有筆數時顯示） -->
+              <button type="button" id="prepRelayShortcut" onclick="APP.setPrepSubTab('relay')"
+                class="hidden w-full flex items-center justify-between px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100/80 border border-sky-200/90 text-xs font-bold text-sky-900 transition">
+                <span id="prepRelayShortcutText">衛管已先抽驗，待補收貨數量</span>
+                <span class="text-sky-600">前往補數 →</span>
+              </button>
+
+              <!-- 分段切換膠囊 -->
+              <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100/80 text-[11px] font-bold">
+                <button type="button" id="psub-pending" onclick="APP.setPrepSubTab('pending')" class="psub-btn py-1.5 rounded-lg transition truncate">待收 <span id="pCntPending" class="tabular-nums">0</span></button>
+                <button type="button" id="psub-relay" onclick="APP.setPrepSubTab('relay')" class="psub-btn py-1.5 rounded-lg transition truncate">先驗 <span id="pCntRelay" class="tabular-nums">0</span></button>
+                <button type="button" id="psub-done" onclick="APP.setPrepSubTab('done')" class="psub-btn py-1.5 rounded-lg transition truncate">已收 <span id="pCntDone" class="tabular-nums">0</span></button>
+                <button type="button" id="psub-other" onclick="APP.setPrepSubTab('other')" class="psub-btn py-1.5 rounded-lg transition truncate relative">
+                  他日 <span id="pCntOther" class="tabular-nums">0</span>
+                  <span id="pOverdueDot" class="hidden absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                </button>
+              </div>
+
+              <!-- 動態佇列內容區 -->
+              <div id="prepQueueBody" class="pt-0.5"></div>
+            </div>
+
+            <!-- 備貨收貨表單 -->
+            <div class="card-surface p-4 space-y-3.5">
+              <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <h2 id="prepFormHeader" class="text-sm font-extrabold text-slate-900">登錄到貨資訊</h2>
+                <div id="prepCompanyBadge"></div>
+              </div>
+
+              <!-- 接力補數提示 -->
+              <div id="prepRelayHandoffBox" class="hidden bg-sky-50/90 border border-sky-200 rounded-xl px-3 py-2 text-xs text-sky-950 space-y-0.5">
+                <div class="flex items-center justify-between gap-2 font-bold">
+                  <span id="prepRelayQcInfo">衛管已先抽驗</span>
+                  <span id="prepRelayBatchInfo" class="tabular-nums">批號：-</span>
+                </div>
+                <div id="prepRelayNoteInfo" class="text-[11px] text-sky-800"></div>
+              </div>
+
+              <!-- 提早／延遲橫幅 -->
+              <div id="prepMoveBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs text-indigo-950">
+                <span id="prepMoveBannerText" class="font-bold"></span>
+                <button type="button" onclick="APP.clearMoveMode()" class="text-[11px] font-bold text-indigo-700 bg-white border border-indigo-200 px-2 py-0.5 rounded-lg shrink-0">取消</button>
+              </div>
+
+              <!-- 產品名稱 + 單行快選 -->
+              <div class="space-y-2">
+                <div class="relative">
+                  <label class="block text-xs font-bold text-slate-700 mb-1">產品名稱 <span class="text-rose-500">*</span></label>
+                  <input type="text" id="p_product" autocomplete="off" placeholder="點上方品項，或輸入關鍵字搜尋品名／廠商..."
+                    oninput="APP.onProductInput('prep')" onfocus="APP.onProductInput('prep')"
+                    class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition" />
+                  <div id="p_acDropdown" class="hidden absolute left-0 right-0 top-[68px] z-30 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+                </div>
+
+                <!-- 單行精簡常用快選 -->
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-slate-400 shrink-0">快選</span>
+                  <div id="p_quickPicksWrap" class="flex-1 flex gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+                  <button type="button" onclick="APP.openQuickPickModal()" title="設定全廠常用快選"
+                    class="shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">⚙️</button>
+                </div>
+
+                <div id="p_metaInfo" class="hidden text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-1.5"></div>
+
+                <!-- 未建檔提醒＋立即建檔＋歸屬公司 -->
+                <div id="p_unregisteredBox" class="hidden bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-amber-900">主檔查無此品項（可調整單位直接收貨，或立即建檔）</span>
+                    <button type="button" onclick="APP.openAddProductModal('prep')"
+                      class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold shadow-xs transition">
+                      ⚡ 立即建檔
+                    </button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-bold text-amber-900/80 shrink-0">歸屬公司</span>
+                    <div class="grid grid-cols-3 gap-1.5 flex-1">
+                      <button type="button" onclick="APP.selectNewCompany('prep','注春')" class="p-new-comp-btn py-1 rounded-lg text-xs font-bold border transition">注春</button>
+                      <button type="button" onclick="APP.selectNewCompany('prep','春水堂')" class="p-new-comp-btn py-1 rounded-lg text-xs font-bold border transition">春水堂</button>
+                      <button type="button" onclick="APP.selectNewCompany('prep','香山')" class="p-new-comp-btn py-1 rounded-lg text-xs font-bold border transition">香山</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 數量與可調整單位 -->
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-xs font-bold text-slate-700">數量紀錄 <span class="text-rose-500">*</span></label>
+                  <button type="button" id="weigherToggleBtn" onclick="APP.toggleWeigher()"
+                    class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition">
+                    ⚖️ 多箱秤重 (斤)
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-12 gap-2">
+                  <div class="col-span-4">
+                    <span class="block text-[11px] font-semibold text-slate-400 mb-1">採購數量</span>
+                    <input type="text" inputmode="decimal" id="p_orderQty" placeholder="選填" oninput="APP.updatePrepQtyDiffHint()"
+                      class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2.5 text-sm font-bold text-slate-600 outline-none focus:border-amber-500 focus:bg-white tabular-nums" />
+                  </div>
+                  <div class="col-span-5">
+                    <span class="block text-[11px] font-bold text-slate-700 mb-1">已交數量 <span class="text-rose-500">*</span></span>
+                    <input type="text" inputmode="decimal" id="p_qty" placeholder="實到" oninput="APP.updatePrepQtyDiffHint()"
+                      class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-extrabold text-slate-900 outline-none focus:border-amber-500 tabular-nums" />
+                  </div>
+                  <div class="col-span-3">
+                    <span class="block text-[11px] font-semibold text-slate-500 mb-1">單位 <span id="p_unitEditHint" class="hidden text-amber-600">(可調)</span></span>
+                    <input type="text" id="p_unit" list="commonUnitsList" value="件" placeholder="單位"
+                      oninput="APP.updatePrepQtyDiffHint()"
+                      class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-amber-500 rounded-xl px-2 py-2.5 text-sm font-bold text-center text-slate-800 outline-none transition" />
+                  </div>
+                </div>
+
+                <div id="p_qtyDiffHint" class="hidden text-[11px] font-bold px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900"></div>
+
+                <!-- 多箱秤重累加器 -->
+                <div id="weigherPanel" class="hidden bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-1.5">
+                    <span class="text-xs font-extrabold text-emerald-900">⚖️ 多箱秤重累加器（斤）</span>
+                    <div class="flex items-center gap-2">
+                      <button type="button" id="weighRememberBtn" onclick="APP.toggleProductWeighPreference()"
+                        class="hidden text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 transition"></button>
+                      <button type="button" onclick="APP.clearWeigherBoxes()" class="text-[11px] font-bold text-rose-600 hover:underline">清空</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <input type="text" inputmode="decimal" id="w_boxInput" placeholder="單箱重量（如 16.09）"
+                      onkeydown="if(event.key==='Enter'){event.preventDefault();APP.addWeighBox();}"
+                      class="flex-1 min-w-0 bg-white border border-emerald-300 rounded-xl px-3 py-2 text-sm font-bold outline-none tabular-nums" />
+                    <button type="button" onclick="APP.addWeighBox()"
+                      class="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-xs transition">＋ 下一箱</button>
+                  </div>
+                  <div class="flex items-center justify-between bg-white rounded-xl px-3 py-2 border border-emerald-200/80 text-xs">
+                    <span>已秤 <strong id="w_boxCount" class="text-emerald-700 text-sm tabular-nums">0</strong> 箱</span>
+                    <span>總重 <strong id="w_totalWeight" class="text-emerald-700 text-base tabular-nums">0</strong> 斤</span>
+                  </div>
+                  <div id="w_boxChips" class="flex flex-wrap gap-1.5"></div>
+                </div>
+              </div>
+
+              <!-- 批號 / 有效日期 -->
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-bold text-slate-700">批號 / 有效日期 <span class="text-slate-400 font-normal">選填</span></label>
+                  <button type="button" id="p_lastBatchBtn" onclick="APP.applyPrepLastBatch()"
+                    class="hidden text-[11px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-lg transition tabular-nums"></button>
+                </div>
+                <input type="text" id="p_batch" placeholder="例如：1151204 或 20270130"
+                  class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition tabular-nums" />
+              </div>
+
+              <!-- 選填備註（精簡收合鈕，有內容自動展開） -->
+              <div>
+                <button type="button" id="p_noteToggleBtn" onclick="APP.togglePrepNote()"
+                  class="text-xs font-bold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200/70 px-3 py-1.5 rounded-xl transition">
+                  ＋ 填寫備註（短交／分批說明）
+                </button>
+                <div id="p_noteWrap" class="hidden mt-2 space-y-1">
+                  <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-700">備註</label>
+                    <button type="button" onclick="APP.togglePrepNote(false)" class="text-[11px] text-slate-400 hover:text-slate-600">收起</button>
+                  </div>
+                  <textarea id="p_note" rows="2" placeholder="秤重明細會自動帶入，可補充短交或分批說明..."
+                    class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-amber-500 rounded-xl px-3 py-2 text-sm outline-none transition"></textarea>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 分頁 2：衛管驗收 ==================== -->
+          <section id="panel-qc" class="hidden space-y-3">
+            <!-- 精簡待辦狀態卡 -->
+            <div class="card-surface p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="qcProgressTitle" class="text-xs font-extrabold text-slate-700">驗收進度</span>
+                <span id="qcProgressText" class="text-xs font-extrabold text-slate-900 tabular-nums">0 / 0 (0%)</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="qcProgressBar" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width:0%"></div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100/80 text-[11px] font-bold">
+                <button type="button" id="qsub-handoff" onclick="APP.setQcSubTab('handoff')" class="qsub-btn py-1.5 rounded-lg transition">待抽驗 <span id="qCntHandoff" class="tabular-nums">0</span></button>
+                <button type="button" id="qsub-schedule" onclick="APP.setQcSubTab('schedule')" class="qsub-btn py-1.5 rounded-lg transition">今日清單 <span id="qCntSchedule" class="tabular-nums">0</span></button>
+                <button type="button" id="qsub-done" onclick="APP.setQcSubTab('done')" class="qsub-btn py-1.5 rounded-lg transition">已驗收 <span id="qCntDone" class="tabular-nums">0</span></button>
+              </div>
+
+              <div id="qcQueueBody" class="pt-0.5"></div>
+            </div>
+
+            <!-- 衛管品質抽驗表單 -->
+            <div id="qcFormCard" class="card-surface p-4 space-y-3.5">
+              <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div class="min-w-0">
+                  <h2 id="qcFormTitle" class="text-sm font-extrabold text-slate-900 truncate">品質抽驗登錄</h2>
+                  <p id="qcFormSub" class="text-[11px] text-slate-400">可接力備貨完成，或先於備貨提前抽驗</p>
+                </div>
+                <div id="qcCompanyBadge" class="shrink-0"></div>
+              </div>
+
+              <div id="qcHandoffBox" class="hidden bg-sky-50/90 border border-sky-200 rounded-xl px-3 py-2 text-xs text-sky-950 space-y-0.5">
+                <div class="flex items-center justify-between gap-2 font-bold">
+                  <span id="qcHandoffOrder">採購：- ｜ 已交：-</span>
+                  <span id="qcHandoffPrep">收貨：-</span>
+                </div>
+                <div id="qcHandoffNote" class="text-[11px] text-sky-800"></div>
+              </div>
+
+              <!-- 產品名稱 + 單行快選 -->
+              <div class="space-y-2">
+                <div class="relative">
+                  <label class="block text-xs font-bold text-slate-700 mb-1">產品名稱 <span class="text-rose-500">*</span></label>
+                  <input type="text" id="q_product" autocomplete="off" placeholder="點上方品項，或輸入關鍵字搜尋品名／廠商..."
+                    oninput="APP.onProductInput('qc')" onfocus="APP.onProductInput('qc')"
+                    class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition" />
+                  <div id="q_acDropdown" class="hidden absolute left-0 right-0 top-[68px] z-30 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-slate-400 shrink-0">快選</span>
+                  <div id="q_quickPicksWrap" class="flex-1 flex gap-1.5 overflow-x-auto no-scrollbar py-0.5"></div>
+                  <button type="button" onclick="APP.openQuickPickModal()" title="設定全廠常用快選"
+                    class="shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">⚙️</button>
+                </div>
+
+                <div id="q_metaInfo" class="hidden text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-1.5"></div>
+
+                <!-- 衛管未建檔提醒＋立即建檔＋歸屬公司＋自調單位 -->
+                <div id="q_unregisteredBox" class="hidden bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-amber-900">主檔查無此品項（可先抽驗或立即建檔）</span>
+                    <button type="button" onclick="APP.openAddProductModal('qc')"
+                      class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold shadow-xs transition">
+                      ⚡ 立即建檔
+                    </button>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <div class="grid grid-cols-3 gap-1 flex-1">
+                      <button type="button" onclick="APP.selectNewCompany('qc','注春')" class="q-new-comp-btn py-1 rounded-lg text-xs font-bold border transition">注春</button>
+                      <button type="button" onclick="APP.selectNewCompany('qc','春水堂')" class="q-new-comp-btn py-1 rounded-lg text-xs font-bold border transition">春水堂</button>
+                      <button type="button" onclick="APP.selectNewCompany('qc','香山')" class="q-new-comp-btn py-1 rounded-lg text-xs font-bold border transition">香山</button>
+                    </div>
+                    <input type="text" id="q_unit" list="commonUnitsList" value="件" placeholder="單位"
+                      class="w-16 bg-white border border-amber-300 rounded-lg px-2 py-1 text-xs font-bold text-center outline-none" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- 有效日期 / 批號 + FIFO -->
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-bold text-slate-700">有效日期 / 批號 <span class="text-slate-400 font-normal">選填</span></label>
+                  <button type="button" id="q_lastBatchBtn" onclick="APP.applyQcLastBatch()"
+                    class="hidden text-[11px] font-bold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded-lg transition tabular-nums"></button>
+                </div>
+                <input type="text" id="q_batch" placeholder="例如：1151204 或 20270130" oninput="APP.checkQcFifo()"
+                  class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-sky-500 rounded-xl px-3 py-2.5 text-sm font-bold outline-none transition tabular-nums" />
+                <div id="q_fifoBanner" class="hidden mt-1.5 text-xs font-bold rounded-xl px-3 py-2"></div>
+              </div>
+
+              <!-- 智慧測溫 -->
+              <div id="q_tempBox" class="hidden bg-sky-50/70 border border-sky-200 rounded-xl p-3 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label class="text-xs font-extrabold text-sky-950">🌡️ 中心／品溫 (°C)</label>
+                  <button type="button" id="q_closeTempBtn" onclick="APP.closeQcManualTemp()" class="hidden text-[11px] font-bold text-slate-400 hover:text-slate-600">收起</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input type="text" inputmode="decimal" id="q_temp" placeholder="例如：-18 或 5.6"
+                    class="flex-1 min-w-0 bg-white border border-sky-300 rounded-xl px-3 py-2 text-sm font-bold outline-none tabular-nums" />
+                  <button type="button" onclick="APP.toggleQcTempSign()"
+                    class="shrink-0 bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-200 px-3 py-2 rounded-xl text-xs font-extrabold transition">± 負號</button>
+                </div>
+              </div>
+              <div id="q_manualTempTrigger">
+                <button type="button" onclick="APP.openQcManualTemp()"
+                  class="w-full py-2 border border-dashed border-slate-300 hover:border-sky-400 rounded-xl text-xs font-bold text-slate-500 hover:text-sky-700 bg-slate-50/70 transition">
+                  ＋ 🌡️ 記錄中心／品溫 (°C)
+                </button>
+              </div>
+
+              <!-- 智慧一鍵合格 + 三項檢驗 -->
+              <div class="space-y-2.5">
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="qcSmartPassBtn" onclick="APP.applyQcSmartPass()"
+                    class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold py-2.5 px-3 rounded-xl shadow-xs transition">
+                    ✨ 依慣例一鍵合格（包裝＋外觀）
+                  </button>
+                  <button type="button" onclick="APP.applyQcAllThreePass()"
+                    class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold py-2.5 px-2.5 rounded-xl whitespace-nowrap transition">
+                    ✓ 全合格
+                  </button>
+                  <button type="button" onclick="APP.clearQcChecks()"
+                    class="bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-bold py-2.5 px-2.5 rounded-xl whitespace-nowrap transition">
+                    清空
+                  </button>
+                </div>
+                <div id="qcPatternHint" class="text-[11px] text-slate-500 px-0.5">選取品項後會自動比對歷史檢查慣例</div>
+
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="space-y-1">
+                    <span class="block text-[11px] font-bold text-slate-500 text-center">包裝</span>
+                    <div class="grid grid-cols-2 gap-1">
+                      <button type="button" data-qfield="pack" data-qval="可以" onclick="APP.toggleQcChoice(this)" class="q-toggle py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition">✓</button>
+                      <button type="button" data-qfield="pack" data-qval="不可以" onclick="APP.toggleQcChoice(this)" class="q-toggle py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition">✕</button>
+                    </div>
+                  </div>
+                  <div class="space-y-1">
+                    <span class="block text-[11px] font-bold text-slate-500 text-center">外觀</span>
+                    <div class="grid grid-cols-2 gap-1">
+                      <button type="button" data-qfield="appearance" data-qval="可以" onclick="APP.toggleQcChoice(this)" class="q-toggle py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition">✓</button>
+                      <button type="button" data-qfield="appearance" data-qval="不可以" onclick="APP.toggleQcChoice(this)" class="q-toggle py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition">✕</button>
+                    </div>
+                  </div>
+                  <div class="space-y-1">
+                    <span class="block text-[11px] font-bold text-slate-500 text-center">異物</span>
+                    <div class="grid grid-cols-2 gap-1">
+                      <button type="button" data-qfield="foreignMode" data-qval="無" onclick="APP.toggleQcForeign(this)" class="q-toggle py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition">無</button>
+                      <button type="button" data-qfield="foreignMode" data-qval="其他" onclick="APP.toggleQcForeign(this)" class="q-toggle py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition">有</button>
+                    </div>
+                  </div>
+                </div>
+                <input type="text" id="q_foreignText" placeholder="請描述發現的異物內容..."
+                  class="hidden w-full border border-rose-300 bg-rose-50/40 rounded-xl px-3 py-2 text-xs font-bold outline-none" />
+              </div>
+
+              <div id="q_abnormalHint" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-3 py-2 text-xs font-bold">
+                ⚠️ 偵測到異常項目，請於備註填寫退貨或異常處理說明
+              </div>
+
+              <!-- 選填：備註＋拍照（精簡展開列） -->
+              <div class="space-y-2.5">
+                <div class="flex items-center gap-2">
+                  <button type="button" id="q_noteToggleBtn" onclick="APP.toggleQcNote()"
+                    class="text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/70 px-3 py-1.5 rounded-xl transition">
+                    ＋ 填寫備註
+                  </button>
+                  <button type="button" id="q_photoToggleBtn" onclick="APP.triggerQcPhoto()"
+                    class="text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/70 px-3 py-1.5 rounded-xl transition">
+                    📷 拍照 / 附圖
+                  </button>
+                  <input type="file" id="q_photoInput" accept="image/*" class="hidden" onchange="APP.handleQcPhoto(this)" />
+                </div>
+
+                <div id="q_noteWrap" class="hidden space-y-1">
+                  <div class="flex items-center justify-between">
+                    <label class="text-xs font-bold text-slate-700">驗收備註</label>
+                    <button type="button" onclick="APP.toggleQcNote(false)" class="text-[11px] text-slate-400 hover:text-slate-600">收起</button>
+                  </div>
+                  <textarea id="q_note" rows="2" placeholder="例如：pH 4.3、6車、異常退貨處理說明..."
+                    class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-sky-500 rounded-xl px-3 py-2 text-sm outline-none transition"></textarea>
+                </div>
+
+                <div id="q_photoWrap" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <img id="q_photoPreview" class="h-14 w-14 object-cover rounded-lg border border-slate-200 cursor-pointer" onclick="APP.openImgModal(this.src)" alt="照片預覽" />
+                    <div class="min-w-0">
+                      <div id="q_photoHint" class="text-xs font-bold text-emerald-700">照片已壓縮就緒</div>
+                      <button type="button" onclick="document.getElementById('q_photoInput').click()" class="text-[11px] font-bold text-sky-700 underline">更換照片</button>
+                    </div>
+                  </div>
+                  <button type="button" onclick="APP.clearQcPhoto()" class="text-xs font-bold text-rose-600 px-2 py-1 rounded-lg hover:bg-rose-50">移除</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== 分頁 3：電子表單 A4 橫式 14 欄 ==================== -->
+          <section id="panel-pdf" class="hidden space-y-3">
+            <div class="card-surface p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-sm font-extrabold text-slate-900">電子表單預覽（A4 橫式 14 欄）</h2>
+                  <p class="text-[11px] text-slate-400">同日集中獨立頁面，不同日期自動換頁</p>
+                </div>
+                <button type="button" onclick="window.print()"
+                  class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition shrink-0">
+                  🖨️ 匯出 PDF
+                </button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" id="pdfComp-注春" onclick="APP.selectPdfCompany('注春')"
+                  class="pdf-comp-btn py-2 px-2 rounded-xl text-xs font-bold border transition">
+                  注春<br><span class="text-[10px] font-normal opacity-75">P-009-02-B</span>
+                </button>
+                <button type="button" id="pdfComp-春水堂" onclick="APP.selectPdfCompany('春水堂')"
+                  class="pdf-comp-btn py-2 px-2 rounded-xl text-xs font-bold border transition">
+                  春水堂<br><span class="text-[10px] font-normal opacity-75">P-009-02-A</span>
+                </button>
+                <button type="button" id="pdfComp-香山" onclick="APP.selectPdfCompany('香山')"
+                  class="pdf-comp-btn py-2 px-2 rounded-xl text-xs font-bold border transition">
+                  香山<br><span class="text-[10px] font-normal opacity-75">P-009-02-A</span>
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" id="pdfMode-month" onclick="APP.selectPdfMode('month')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition">整月總表</button>
+                <button type="button" id="pdfMode-day" onclick="APP.selectPdfMode('day')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition">單一日期</button>
+                <button type="button" id="pdfMode-range" onclick="APP.selectPdfMode('range')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition">自訂區間</button>
+              </div>
+
+              <div id="pdfRangeBar" class="hidden flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200 text-xs">
+                <input type="date" id="pdfStartDate" onchange="APP.renderPdfPreview()" class="border border-slate-300 rounded-lg px-2 py-1 font-bold bg-white tabular-nums" />
+                <span class="text-slate-400">至</span>
+                <input type="date" id="pdfEndDate" onchange="APP.renderPdfPreview()" class="border border-slate-300 rounded-lg px-2 py-1 font-bold bg-white tabular-nums" />
+              </div>
+
+              <div id="pdfUnsignedAlert" class="hidden text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl"></div>
+            </div>
+
+            <div class="overflow-x-auto pb-4">
+              <div id="printArea" class="min-w-[840px] space-y-6"></div>
+            </div>
+          </section>
+
+          <!-- ==================== 分頁 4：設定、主檔與簽名 ==================== -->
+          <section id="panel-settings" class="hidden space-y-3">
+            <!-- 產品與廠商主檔管理 -->
+            <div class="card-surface p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-sm font-extrabold text-slate-900">主檔與快選管理</h2>
+                  <p class="text-[11px] text-slate-400">目前啟用主檔 <span id="masterCountText" class="font-bold text-slate-700 tabular-nums">0</span> 項</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="APP.openAddProductModal('')"
+                  class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition">
+                  ➕ 新增產品／新廠商
+                </button>
+                <button type="button" onclick="APP.openQuickPickModal()"
+                  class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+                  ⚙️ 管理全廠常用快選
+                </button>
+              </div>
+            </div>
+
+            <!-- 簽名檔設定 -->
+            <div class="card-surface p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div>
+                  <h2 class="text-sm font-extrabold text-slate-900">我的簽名檔</h2>
+                  <p class="text-[11px] text-slate-400">對象：<strong id="sigTargetUser" class="text-slate-700">-</strong></p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  ${ENTRY_MODE === 'all' ? `
+                    <button type="button" id="setRole-prep" onclick="APP.switchRole('prep')" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition">備貨</button>
+                    <button type="button" id="setRole-qc" onclick="APP.switchRole('qc')" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition">衛管</button>` : ''}
+                  <div id="sigCurrentBox" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 h-8 min-w-[60px] flex items-center justify-center"></div>
+                </div>
+              </div>
+
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-700">手寫簽名板</span>
+                  <button type="button" onclick="APP.clearSigCanvas()" class="text-xs font-bold text-slate-400 hover:text-slate-600">清除</button>
+                </div>
+                <div class="border border-slate-300 rounded-xl bg-white overflow-hidden touch-none">
+                  <canvas id="sigCanvas" width="520" height="160" class="w-full h-32 cursor-crosshair block"></canvas>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="APP.setPenColor('#1e3a8a')" title="藍筆" class="w-6 h-6 rounded-full bg-blue-900 border-2 border-white shadow"></button>
+                  <button type="button" onclick="APP.setPenColor('#0f172a')" title="黑筆" class="w-6 h-6 rounded-full bg-slate-900 border-2 border-white shadow"></button>
+                  <button type="button" onclick="document.getElementById('sigPhotoUpload').click()"
+                    class="ml-auto text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl transition">
+                    📷 白紙拍照去背
+                  </button>
+                  <input type="file" id="sigPhotoUpload" accept="image/*" class="hidden" onchange="APP.processPaperSigPhoto(this)" />
+                  <button type="button" onclick="APP.saveCanvasSignature()"
+                    class="text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-1.5 rounded-xl shadow-xs transition">
+                    💾 儲存手寫簽名
+                  </button>
+                </div>
+              </div>
+
+              <hr class="border-slate-100" />
+
+              <div class="space-y-2">
+                <span class="block text-xs font-bold text-slate-700">電子姓名章</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <input type="text" id="stampNameInput" placeholder="姓名"
+                    class="flex-1 min-w-[110px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold outline-none" />
+                  <select id="stampStyleSelect" class="border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold bg-white">
+                    <option value="box">黑框標楷章</option>
+                    <option value="plain">無框楷體</option>
+                  </select>
+                  <button type="button" onclick="APP.generateAndSaveStamp()"
+                    class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-xs transition">
+                    生成並儲存
+                  </button>
+                </div>
+              </div>
+
+              <div id="sigPreviewResult" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 flex items-center justify-between text-xs">
+                <span id="sigSizeInfo" class="font-bold text-emerald-900"></span>
+                <img id="sigSavedImgPreview" class="h-7 bg-white px-2 py-0.5 rounded border border-emerald-200" alt="簽名預覽" />
+              </div>
+            </div>
+
+            <!-- 系統維護與帳號 -->
+            <div class="card-surface p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-extrabold text-slate-900">系統維護與連線</h2>
+                <span id="lwStatusBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">LINE WORKS 未啟用</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+                  <div class="text-slate-400">排程保留</div>
+                  <div class="text-sm font-extrabold text-slate-800 tabular-nums"><span id="maintSchedDays">30</span> 天</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+                  <div class="text-slate-400">紀錄保留</div>
+                  <div class="text-sm font-extrabold text-slate-800 tabular-nums"><span id="maintRecDays">730</span> 天</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="APP.runCleanupSchedule()"
+                  class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                  🧹 清理過期排程
+                </button>
+                <button type="button" onclick="APP.runArchiveRecords()"
+                  class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                  📦 封存過期紀錄
+                </button>
+              </div>
+              <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span class="text-slate-400">獨立 PWA v2.5（高速快取版）</span>
+                <button type="button" onclick="APP.resetAuth()" class="text-rose-600 hover:underline font-bold">清除暗號重新登入</button>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <!-- 手機底部固定送出列：備貨 -->
+        <div id="prepStickyBar" class="hidden fixed bottom-0 left-0 right-0 z-30 sticky-bar-blur">
+          <div class="max-w-2xl mx-auto px-3 py-2.5 flex items-center gap-2">
+            <button type="button" id="prepSubmitBtn" onclick="APP.submitPrepReceiving('normal')"
+              class="flex-1 bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 font-extrabold py-3 rounded-xl text-sm shadow-sm transition">
+              ✅ 確認收貨
+            </button>
+            <button type="button" id="prepEarlyBtn" onclick="APP.submitPrepReceiving('early')" title="將此品項記於今天並自動對銷未來排程"
+              class="px-3 py-3 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 font-bold rounded-xl text-xs whitespace-nowrap transition">
+              ⏩ 提早
+            </button>
+            <button type="button" id="prepNoShowBtn" onclick="APP.submitPrepReceiving('noshow')" title="標記當日未到貨"
+              class="px-3 py-3 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 font-bold rounded-xl text-xs whitespace-nowrap transition">
+              🚫 未到
+            </button>
+            <button type="button" id="prepCancelEditBtn" onclick="APP.cancelPrepEdit()"
+              class="hidden px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs whitespace-nowrap transition">
+              取消
+            </button>
+          </div>
+        </div>
+
+        <!-- 手機底部固定送出列：衛管 -->
+        <div id="qcStickyBar" class="hidden fixed bottom-0 left-0 right-0 z-30 sticky-bar-blur">
+          <div class="max-w-2xl mx-auto px-3 py-2.5 flex items-center gap-2">
+            <button type="button" id="qcSubmitBtn" onclick="APP.submitQcInspection()"
+              class="flex-1 bg-sky-600 hover:bg-sky-700 active:scale-[0.99] text-white font-extrabold py-3 rounded-xl text-sm shadow-sm transition">
+              ✅ 完成品質抽驗
+            </button>
+            <button type="button" id="qcCancelBtn" onclick="APP.resetQcForm()"
+              class="hidden px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs whitespace-nowrap transition">
+              取消
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast & 圖片燈箱 -->
+      <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] bg-slate-900/95 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-bold text-center leading-relaxed"></div>
+      <div id="imgModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4">
+        <img id="modalImg" src="" class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl" alt="放大照片" />
+      </div>
+
+      <!-- 新增產品／新廠商主檔彈窗 -->
+      <div id="addProductModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-2 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden animate-fade">
+          <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold">➕ 新增產品／新廠商至主檔</h3>
+              <p class="text-[11px] text-slate-300">存檔直接寫入《產品主檔》，立即生效免開試算表</p>
+            </div>
+            <button type="button" onclick="APP.closeAddProductModal()" class="text-white/80 hover:text-white text-lg font-bold px-2">✕</button>
+          </div>
+          <div class="p-4 space-y-3 overflow-y-auto flex-1">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">歸屬公司 <span class="text-rose-500">*</span></label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" onclick="APP.selectAddProdCompany('注春')" class="ap-comp-btn py-2 rounded-xl text-xs font-bold border transition">注春</button>
+                <button type="button" onclick="APP.selectAddProdCompany('春水堂')" class="ap-comp-btn py-2 rounded-xl text-xs font-bold border transition">春水堂</button>
+                <button type="button" onclick="APP.selectAddProdCompany('香山')" class="ap-comp-btn py-2 rounded-xl text-xs font-bold border transition">香山</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-bold text-slate-700">廠商簡稱 <span class="text-rose-500">*</span></label>
+                <span id="ap_newVendorBadge" class="hidden text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">🆕 新廠商</span>
+              </div>
+              <input type="text" id="ap_vendor" list="existingVendorsList" placeholder="選取既有廠商，或直接輸入新廠商名稱..."
+                oninput="APP.onAddProdVendorInput()"
+                class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition" />
+              <datalist id="existingVendorsList"></datalist>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">產品名稱 <span class="text-rose-500">*</span></label>
+              <input type="text" id="ap_name" placeholder="請輸入正式品名"
+                class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">規格 <span class="text-slate-400 font-normal">選填</span></label>
+                <input type="text" id="ap_spec" placeholder="例：箱/6桶"
+                  class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2 text-sm font-semibold outline-none transition" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">單位 <span class="text-rose-500">*</span></label>
+                <input type="text" id="ap_unit" list="commonUnitsList" placeholder="例：箱、斤、kg"
+                  class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2 text-sm font-bold outline-none transition" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1">
+              ${COMMON_UNITS.slice(0, 10).map(u => `<button type="button" onclick="document.getElementById('ap_unit').value='${u}'" class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-600 transition">${u}</button>`).join('')}
+            </div>
+
+            <label class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer">
+              <div>
+                <div class="text-xs font-bold text-slate-800">⚖️ 預設啟用多箱秤重（斤）</div>
+                <div class="text-[11px] text-slate-400">肉品或散裝斤重品項可開啟，收貨時自動展開秤重器</div>
+              </div>
+              <input type="checkbox" id="ap_isWeigh" class="w-4 h-4 accent-emerald-600" />
+            </label>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">備註／別名 <span class="text-slate-400 font-normal">選填</span></label>
+              <input type="text" id="ap_note" placeholder="選填說明"
+                class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2 text-xs font-medium outline-none transition" />
+            </div>
+          </div>
+          <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+            <button type="button" onclick="APP.closeAddProductModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700">取消</button>
+            <button type="button" id="ap_saveBtn" onclick="APP.submitAddProductMaster()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition">💾 寫入產品主檔</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 全廠共用快選設定彈窗 -->
+      <div id="quickPickModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-2 sm:p-4">
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 max-h-[88vh] flex flex-col overflow-hidden animate-fade">
+          <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold">⚙️ 全廠共用快選品項</h3>
+              <p class="text-[11px] text-slate-300">儲存後同步至《系統設定》，備貨與衛管共用</p>
+            </div>
+            <button type="button" onclick="APP.closeQuickPickModal()" class="text-white/80 hover:text-white text-lg font-bold px-2">✕</button>
+          </div>
+          <div class="p-4 space-y-3 overflow-y-auto flex-1">
+            <label class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer">
+              <div>
+                <div class="text-xs font-extrabold text-slate-800">✨ 智慧依收貨頻率排序</div>
+                <div class="text-[11px] text-slate-500">依近 45 天收貨頻率自動將最常用項排最前</div>
+              </div>
+              <input type="checkbox" id="qpSmartToggle" class="w-4 h-4 accent-slate-900" />
+            </label>
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700">目前快選（<span id="qpCountText">0</span> 項）</span>
+                <button type="button" onclick="APP.applyFrequentQuickPicks()" class="text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-lg">🔥 帶入高頻 Top 9</button>
+              </div>
+              <div id="qpCurrentList" class="flex flex-wrap gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-2.5 min-h-[44px]"></div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="block text-xs font-bold text-slate-700">從主檔搜尋或自訂加入</label>
+              <div class="flex items-center gap-1.5">
+                <input type="text" id="qpSearchInput" oninput="APP.renderQuickPickCandidates()" placeholder="搜尋品名或廠商..."
+                  class="flex-1 min-w-0 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold outline-none focus:border-slate-800" />
+                <button type="button" onclick="APP.addCustomQuickPick()" class="shrink-0 bg-slate-900 text-white text-xs font-bold px-3 py-2 rounded-xl">＋ 加入</button>
+              </div>
+              <div id="qpCandidateList" class="max-h-44 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white"></div>
+            </div>
+          </div>
+          <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+            <button type="button" onclick="APP.closeQuickPickModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700">取消</button>
+            <button type="button" id="qpSaveBtn" onclick="APP.saveQuickPickModal()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white shadow-xs">💾 儲存設定</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ==================== 初始化流程 ====================
+  async function startAppWithKey(key) {
+    accessKey = key;
+    document.getElementById('lockScreen').classList.add('hidden');
+    document.getElementById('appRoot').classList.remove('hidden');
+
+    initSignatureCanvas();
+
+    const savedRole = localStorage.getItem(STORAGE_ROLE);
+    if (ENTRY_MODE === 'prep') currentRole = 'prep';
+    else if (ENTRY_MODE === 'qc') currentRole = 'qc';
+    else if (savedRole === 'qc' || savedRole === 'prep') currentRole = savedRole;
+
+    // 1. 先從本機快取秒開渲染（0ms 無白屏）
+    const cached = loadLocalCache();
+    let hasCachedToday = false;
+    if (cached && cached.bootstrap) {
+      dataVersion = cached.version || '';
+      BOOT = Object.assign({}, BOOT, cached.bootstrap);
+      HISTORY_MAP = cached.historyMap || {};
+      if (cached.daily && cached.daily.date === DOMAIN.getTodayISO()) {
+        DAILY = cached.daily;
+        hasCachedToday = true;
+      }
+      currentDate = BOOT.todayStr || DOMAIN.getTodayISO();
+      applyBootstrapToDom();
+      applyInitialTabAndRole();
+      refreshAllViews();
+    } else {
+      currentDate = DOMAIN.getTodayISO();
+      document.getElementById('datePicker').value = currentDate;
+      document.getElementById('pdfStartDate').value = currentDate.slice(0, 7) + '-01';
+      document.getElementById('pdfEndDate').value = currentDate;
+      applyInitialTabAndRole();
+    }
+
+    // 2. 背景／預抓同步最新資料包
+    setSyncIndicator('syncing', hasCachedToday ? '更新中...' : '讀取中...');
+    try {
+      let bundle = null;
+      const pre = window.__receivingPrefetch;
+      if (pre && pre.key === key && pre.promise) {
+        window.__receivingPrefetch = null;
+        try {
+          const resp = await pre.promise;
+          if (resp && resp.ok) {
+            const parsed = await resp.json();
+            if (parsed && parsed.code === 'AUTH_FAILED') {
+              handleAuthFailure(parsed.error || '暗號錯誤，請重新輸入！');
+              return;
+            }
+            if (parsed && parsed.ok !== false) bundle = parsed;
+          }
+        } catch (_) {}
+      }
+
+      if (!bundle) {
+        bundle = await API.get('getInitBundle', {
+          date: currentDate,
+          clientVersion: hasCachedToday ? dataVersion : '',
+          clientDate: hasCachedToday ? DAILY.date : ''
+        }, 22000);
+      }
+
+      if (bundle.notModified) {
+        lastSyncAt = Date.now();
+        setSyncIndicator('ok');
+      } else {
+        applyInitBundle(bundle);
+      }
+    } catch (err) {
+      if (err && err.code === 'AUTH_FAILED') return;
+      setSyncIndicator('error', '同步失敗');
+      showToast('連線同步失敗：' + err.message);
+    }
+  }
+
+  function applyInitBundle(bundle) {
+    if (bundle.version) dataVersion = bundle.version;
+    if (bundle.bootstrap) {
+      BOOT = Object.assign({
+        quickPicks: DEFAULT_QUICK_PICKS.slice(),
+        quickPicksSmart: true,
+        frequentProducts: [],
+        lineWorksStatus: { enabled: false, configured: false, events: [] }
+      }, bundle.bootstrap);
+    }
+    if (bundle.historyMap) HISTORY_MAP = bundle.historyMap;
+    if (bundle.daily) {
+      DAILY = Object.assign({
+        date: currentDate,
+        schedule: [],
+        upcomingSchedule: [],
+        overdueSchedule: [],
+        records: [],
+        pendingQcQueue: [],
+        pendingPrepQueue: []
+      }, bundle.daily);
+      if (DAILY.date) currentDate = DAILY.date;
+    }
+    lastSyncAt = Date.now();
+    saveLocalCache();
+    applyBootstrapToDom();
+    populateUserDropdown();
+
+    // 衛管端若剛打開且有備貨待抽驗，預設切到待抽驗子分頁
+    if (!qcSubTabUserPicked) {
+      qcSubTab = (DAILY.pendingQcQueue && DAILY.pendingQcQueue.length > 0) ? 'handoff' : 'schedule';
+    }
+    refreshAllViews();
+    setSyncIndicator('ok');
+  }
+
+  function applyBootstrapToDom() {
+    document.getElementById('datePicker').value = currentDate;
+    if (!document.getElementById('pdfStartDate').value) {
+      document.getElementById('pdfStartDate').value = currentDate.slice(0, 7) + '-01';
+    }
+    if (!document.getElementById('pdfEndDate').value) {
+      document.getElementById('pdfEndDate').value = currentDate;
+    }
+    document.getElementById('maintSchedDays').textContent = (BOOT.maintenance && BOOT.maintenance.scheduleRetentionDays) || 30;
+    document.getElementById('maintRecDays').textContent = (BOOT.maintenance && BOOT.maintenance.recordRetentionDays) || 730;
+    const mc = document.getElementById('masterCountText');
+    if (mc) mc.textContent = String((BOOT.products || []).length);
+    renderQuickPickChips('prep');
+    renderQuickPickChips('qc');
+    selectNewCompany('prep', prepNewCompany);
+    selectNewCompany('qc', qcNewCompany);
+    refreshVendorDatalist();
+  }
+
+  function applyInitialTabAndRole() {
+    if (ENTRY_MODE === 'prep') {
+      currentRole = 'prep';
+      switchTab('prep');
+    } else if (ENTRY_MODE === 'qc') {
+      currentRole = 'qc';
+      switchTab('qc');
+    } else {
+      switchTab(currentRole === 'qc' ? 'qc' : 'prep');
+    }
+  }
+
+  async function loadDaily(opts = {}) {
+    const showNotice = Boolean(opts.showNotice);
+    const force = Boolean(opts.force);
+    const nocache = Boolean(opts.nocache || force);
+
+    if (isSyncInFlight) {
+      if (force) pendingForceReload = true;
+      return;
+    }
+    isSyncInFlight = true;
+    setSyncIndicator('syncing', showNotice ? '同步中...' : '更新中...');
+    try {
+      const res = await API.get('getDailyData', {
+        date: currentDate,
+        nocache: nocache ? '1' : ''
+      }, 18000);
+      DAILY = {
+        date: res.date || currentDate,
+        schedule: res.schedule || [],
+        upcomingSchedule: res.upcomingSchedule || [],
+        overdueSchedule: res.overdueSchedule || [],
+        records: res.records || [],
+        pendingQcQueue: res.pendingQcQueue || [],
+        pendingPrepQueue: res.pendingPrepQueue || []
+      };
+      if (res.version) dataVersion = res.version;
+      lastSyncAt = Date.now();
+      saveLocalCache();
+      refreshAllViews();
+      setSyncIndicator('ok');
+      if (showNotice) showToast('✅ 已同步最新試算表資料');
+    } catch (err) {
+      if (err && err.code === 'AUTH_FAILED') return;
+      setSyncIndicator('error', '同步失敗');
+      if (showNotice) showToast('同步失敗：' + err.message);
+    } finally {
+      isSyncInFlight = false;
+      if (pendingForceReload) {
+        pendingForceReload = false;
+        loadDaily({ force: true, nocache: true });
+      }
+    }
+  }
+
+  function autoSilentSync() {
+    if (!accessKey || document.visibilityState !== 'visible' || isSyncInFlight) return;
+    if (prepEditingId || qcTargetId || isPrepSubmitting || isQcSubmitting) return;
+    if (activeTab === 'settings' || activeTab === 'pdf') return;
+    const pProd = document.getElementById('p_product');
+    const pQty = document.getElementById('p_qty');
+    const qProd = document.getElementById('q_product');
+    const qBatch = document.getElementById('q_batch');
+    if (activeTab === 'prep' && ((pProd && pProd.value.trim()) || (pQty && pQty.value.trim()))) return;
+    if (activeTab === 'qc' && ((qProd && qProd.value.trim()) || (qBatch && qBatch.value.trim()))) return;
+    loadDaily({ showNotice: false, nocache: false });
+  }
+
+  // ==================== 角色、人員與分頁 ====================
+  function switchRole(role) {
+    if (ENTRY_MODE === 'prep' && role !== 'prep') return;
+    if (ENTRY_MODE === 'qc' && role !== 'qc') return;
+    currentRole = role;
+    localStorage.setItem(STORAGE_ROLE, role);
+    applyRoleUI(role);
+  }
+
+  function applyRoleUI(role) {
+    const pill = document.getElementById('rolePill');
+    if (pill) {
+      pill.textContent = role === 'prep' ? '備貨組' : '衛管組';
+      pill.className = role === 'prep'
+        ? 'hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900'
+        : 'hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-100 text-sky-900';
+    }
+    const setPrep = document.getElementById('setRole-prep');
+    const setQc = document.getElementById('setRole-qc');
+    if (setPrep && setQc) {
+      setPrep.className = role === 'prep'
+        ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 border border-amber-600'
+        : 'px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200';
+      setQc.className = role === 'qc'
+        ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-sky-600 text-white border border-sky-700'
+        : 'px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200';
+    }
+    populateUserDropdown();
+    renderSettingsTab();
+  }
+
+  function populateUserDropdown() {
+    const sel = document.getElementById('userSelect');
+    if (!sel) return;
+    const list = (BOOT.staff && BOOT.staff[currentRole]) || [];
+    sel.innerHTML = list.map(u => `<option value="${DOMAIN.escapeAttr(u.name)}">${DOMAIN.escapeHtml(u.name)}</option>`).join('');
+    const savedName = localStorage.getItem(STORAGE_USER_PREFIX + currentRole);
+    const matched = list.find(u => u.name === savedName) || list[0] || { name: '', sigDataUrl: '' };
+    if (matched.name) sel.value = matched.name;
+    currentUser = matched;
+  }
+
+  function onUserChanged() {
+    const sel = document.getElementById('userSelect');
+    const list = (BOOT.staff && BOOT.staff[currentRole]) || [];
+    currentUser = list.find(u => u.name === sel.value) || list[0] || { name: '', sigDataUrl: '' };
+    if (currentUser && currentUser.name) {
+      localStorage.setItem(STORAGE_USER_PREFIX + currentRole, currentUser.name);
+    }
+    renderSettingsTab();
+  }
+
+  function getRememberedStaff(role) {
+    const list = (BOOT.staff && BOOT.staff[role]) || [];
+    if (currentRole === role && currentUser && currentUser.name) return currentUser;
+    const saved = localStorage.getItem(STORAGE_USER_PREFIX + role);
+    return list.find(u => u.name === saved) || list[0] || { name: '', sigDataUrl: '' };
+  }
+
+  function renderSigThumbnail(name, dataUrl, fallbackText) {
+    if (dataUrl && dataUrl.startsWith('data:image/')) {
+      return `<img src="${dataUrl}" alt="${DOMAIN.escapeAttr(name)}" class="h-6 max-w-[66px] object-contain" />`;
+    }
+    return `<span class="text-[11px] font-bold text-slate-400">${DOMAIN.escapeHtml(fallbackText || name || '未設定')}</span>`;
+  }
+
+  function getStaffSigHtml(name) {
+    if (!name) return '';
+    const all = ((BOOT.staff && BOOT.staff.prep) || []).concat((BOOT.staff && BOOT.staff.qc) || []);
+    const found = all.find(s => s.name === name);
+    const sigUrl = (found && found.sigDataUrl) || (BOOT.staffSignatures && BOOT.staffSignatures[name]) || '';
+    if (sigUrl && sigUrl.startsWith('data:image/')) {
+      return `<img src="${sigUrl}" alt="${DOMAIN.escapeAttr(name)}" class="sig-img-cell" />`;
+    }
+    return `<span style="font-weight:700;font-size:11px;">${DOMAIN.escapeHtml(name)}</span>`;
+  }
+
+  function switchTab(tabName) {
+    if (ENTRY_MODE === 'prep' && (tabName === 'qc' || tabName === 'pdf')) tabName = 'prep';
+    if (ENTRY_MODE === 'qc' && tabName === 'prep') tabName = 'qc';
+
+    activeTab = tabName;
+    ['prep', 'qc', 'pdf', 'settings'].forEach(t => {
+      const panel = document.getElementById('panel-' + t);
+      if (panel) panel.classList.toggle('hidden', t !== tabName);
+      const btn = document.getElementById('tab-' + t);
+      if (btn) {
+        btn.className = t === tabName
+          ? 'tab-btn py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-xs transition flex items-center justify-center gap-1'
+          : 'tab-btn py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-800 transition flex items-center justify-center gap-1';
+      }
+    });
+
+    const dateBar = document.getElementById('dateBarWrap');
+    if (dateBar) dateBar.classList.toggle('hidden', tabName === 'settings');
+
+    const prepBar = document.getElementById('prepStickyBar');
+    const qcBar = document.getElementById('qcStickyBar');
+    if (prepBar) prepBar.classList.toggle('hidden', tabName !== 'prep');
+    if (qcBar) qcBar.classList.toggle('hidden', tabName !== 'qc');
+
+    if (tabName === 'prep') {
+      currentRole = 'prep';
+      applyRoleUI('prep');
+    } else if (tabName === 'qc' || tabName === 'pdf') {
+      currentRole = 'qc';
+      applyRoleUI('qc');
+    } else {
+      applyRoleUI(currentRole);
+    }
+
+    if (tabName === 'pdf') {
+      updatePdfControlsUI();
+      renderPdfPreview();
+    }
+    if (tabName === 'settings') renderSettingsTab();
+  }
+
+  function goToday() {
+    currentDate = BOOT.todayStr || DOMAIN.getTodayISO();
+    document.getElementById('datePicker').value = currentDate;
+    onDateChanged();
+  }
+
+  function shiftDate(delta) {
+    currentDate = DOMAIN.shiftISO(currentDate, delta);
+    document.getElementById('datePicker').value = currentDate;
+    onDateChanged();
+  }
+
+  function onDateChanged() {
+    currentDate = document.getElementById('datePicker').value || DOMAIN.getTodayISO();
+    loadDaily({ showNotice: false, force: true, nocache: false });
+    if (activeTab === 'pdf') renderPdfPreview();
+  }
+
+  function refreshAllViews() {
+    renderPrepTab();
+    renderQcTab();
+    renderQuickPickChips('prep');
+    renderQuickPickChips('qc');
+    renderSettingsTab();
+    if (activeTab === 'pdf') renderPdfPreview();
+  }
+
+  // ==================== 共用元件：公司標籤、主檔查找、快選 ====================
+  function getCompanyBadgeHtml(comp) {
+    if (!comp) return '';
+    if (comp === '注春') return '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">注春</span>';
+    if (comp === '春水堂') return '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-sky-100 text-sky-800">春水堂</span>';
+    if (comp === '香山') return '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">香山</span>';
+    return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">${DOMAIN.escapeHtml(comp)}</span>`;
+  }
+
+  function findMasterProduct(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return null;
+    return (BOOT.products || []).find(p => p.name === clean) || null;
+  }
+
+  function getEffectiveQuickPicks() {
+    const base = (Array.isArray(BOOT.quickPicks) && BOOT.quickPicks.length > 0) ? BOOT.quickPicks.slice() : DEFAULT_QUICK_PICKS.slice();
+    if (!BOOT.quickPicksSmart) return base;
+    const freqMap = {};
+    (BOOT.frequentProducts || []).forEach(f => { freqMap[f.name] = f.count || 0; });
+    return base.sort((a, b) => (freqMap[b] || 0) - (freqMap[a] || 0));
+  }
+
+  function renderQuickPickChips(side) {
+    const wrap = document.getElementById(side === 'prep' ? 'p_quickPicksWrap' : 'q_quickPicksWrap');
+    if (!wrap) return;
+    const items = getEffectiveQuickPicks();
+    if (items.length === 0) {
+      wrap.innerHTML = '<span class="text-[11px] text-slate-400">尚未設定快選</span>';
+      return;
+    }
+    wrap.innerHTML = items.map(name => `
+      <button type="button" onclick="APP.pickExtraProduct('${side}','${DOMAIN.escapeAttr(name)}')"
+        class="shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-full text-[11px] font-bold transition whitespace-nowrap">
+        ${DOMAIN.escapeHtml(name)}
+      </button>
+    `).join('');
+  }
+
+  function pickExtraProduct(side, name) {
+    if (side === 'prep') {
+      const relay = (DAILY.pendingPrepQueue || []).find(r => r.date === currentDate && r.product === name);
+      if (relay) { loadPrepRelay(relay.id); return; }
+      pickPrepScheduleItem(name, '');
+    } else {
+      const relay = (DAILY.pendingQcQueue || []).find(r => r.date === currentDate && r.product === name);
+      if (relay) { loadQcHandoff(relay.id); return; }
+      pickQcScheduleItem(name, '');
+    }
+  }
+
+  let inputDebounceTimer = null;
+  function onProductInput(side) {
+    const isPrep = side === 'prep';
+    const inputEl = document.getElementById(isPrep ? 'p_product' : 'q_product');
+    const dd = document.getElementById(isPrep ? 'p_acDropdown' : 'q_acDropdown');
+    const kw = inputEl.value.trim();
+
+    clearTimeout(inputDebounceTimer);
+    inputDebounceTimer = setTimeout(() => {
+      if (isPrep) applyPrepProductMeta(kw, null);
+      else applyQcProductMeta(kw);
+    }, 90);
+
+    const low = kw.toLowerCase();
+    const list = kw
+      ? (BOOT.products || []).filter(p =>
+          p.name.toLowerCase().includes(low) ||
+          (p.vendor && p.vendor.toLowerCase().includes(low)) ||
+          (p.alias && p.alias.toLowerCase().includes(low))
+        )
+      : (BOOT.products || []).slice(0, 20);
+
+    if (list.length === 0) {
+      dd.classList.add('hidden');
+      return;
+    }
+    dd.innerHTML = list.slice(0, 35).map(p => {
+      const esc = DOMAIN.escapeAttr(p.name);
+      const fn = isPrep ? `APP.pickPrepScheduleItem('${esc}','')` : `APP.pickQcScheduleItem('${esc}','')`;
+      return `<div onclick="${fn}" class="px-3 py-2.5 hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-800 truncate">${p.isWeigh ? '⚖️ ' : ''}${DOMAIN.escapeHtml(p.name)}</div>
+          <div class="text-[10px] text-slate-400 truncate">${DOMAIN.escapeHtml(p.vendor)}${p.spec ? ' · ' + DOMAIN.escapeHtml(p.spec) : ''} · ${DOMAIN.escapeHtml(p.unit)}</div>
+        </div>
+        ${getCompanyBadgeHtml(p.company)}
+      </div>`;
+    }).join('');
+    dd.classList.remove('hidden');
+  }
+
+  function selectNewCompany(side, comp) {
+    if (side === 'prep') {
+      prepNewCompany = comp;
+      const prod = document.getElementById('p_product');
+      if (prod && prod.value.trim() && !findMasterProduct(prod.value.trim())) {
+        document.getElementById('prepCompanyBadge').innerHTML = getCompanyBadgeHtml(comp);
+      }
+      document.querySelectorAll('.p-new-comp-btn').forEach(b => {
+        const active = b.textContent.trim() === comp;
+        b.className = active
+          ? 'p-new-comp-btn py-1 rounded-lg text-xs font-extrabold border-2 border-slate-900 bg-slate-900 text-white transition'
+          : 'p-new-comp-btn py-1 rounded-lg text-xs font-bold border border-amber-300 bg-white text-slate-700 transition';
+      });
+    } else {
+      qcNewCompany = comp;
+      const prod = document.getElementById('q_product');
+      if (prod && prod.value.trim() && !findMasterProduct(prod.value.trim())) {
+        document.getElementById('qcCompanyBadge').innerHTML = getCompanyBadgeHtml(comp);
+      }
+      document.querySelectorAll('.q-new-comp-btn').forEach(b => {
+        const active = b.textContent.trim() === comp;
+        b.className = active
+          ? 'q-new-comp-btn py-1 rounded-lg text-xs font-extrabold border-2 border-slate-900 bg-slate-900 text-white transition'
+          : 'q-new-comp-btn py-1 rounded-lg text-xs font-bold border border-amber-300 bg-white text-slate-700 transition';
+      });
+    }
+  }
+
+  // ==================== 分頁 1：備貨收貨邏輯 ====================
+  function setPrepSubTab(sub) {
+    prepSubTab = sub;
+    renderPrepTab();
+  }
+
+  function renderPrepTab() {
+    const sched = DAILY.schedule || [];
+    const upcoming = DAILY.upcomingSchedule || [];
+    const overdue = DAILY.overdueSchedule || [];
+    const dayRecs = DAILY.records || [];
+    const prepRelayQueue = DAILY.pendingPrepQueue || [];
+
+    const prepDoneMap = {};
+    dayRecs.forEach(r => { if (r.prepSigner || r.status === '未到貨') prepDoneMap[r.product] = true; });
+    const todayRelaySet = {};
+    prepRelayQueue.forEach(r => { if (r.date === currentDate) todayRelaySet[r.product] = true; });
+
+    const pendingSched = sched.filter(s => !prepDoneMap[s.product] && !todayRelaySet[s.product]);
+    const prepRecs = dayRecs.filter(r => r.prepSigner || r.status === '未到貨');
+    const totalSched = sched.length;
+    const doneSchedCount = sched.filter(s => prepDoneMap[s.product]).length;
+    const pct = totalSched > 0 ? Math.round((doneSchedCount / totalSched) * 100) : 0;
+
+    document.getElementById('prepProgressTitle').textContent = `${currentDate.slice(5).replace('-', '/')} 收貨進度`;
+    document.getElementById('prepProgressText').textContent = `${doneSchedCount} / ${totalSched} 項 (${pct}%)`;
+    document.getElementById('prepProgressBar').style.width = pct + '%';
+
+    const tabBadge = document.getElementById('prepTabBadge');
+    if (tabBadge) {
+      tabBadge.textContent = String(prepRelayQueue.length);
+      tabBadge.classList.toggle('hidden', prepRelayQueue.length === 0);
+    }
+
+    document.getElementById('pCntPending').textContent = String(pendingSched.length);
+    document.getElementById('pCntRelay').textContent = String(prepRelayQueue.length);
+    document.getElementById('pCntDone').textContent = String(prepRecs.length);
+    document.getElementById('pCntOther').textContent = String(overdue.length + upcoming.length);
+    document.getElementById('pOverdueDot').classList.toggle('hidden', overdue.length === 0);
+
+    const shortcut = document.getElementById('prepRelayShortcut');
+    if (prepRelayQueue.length > 0 && prepSubTab !== 'relay') {
+      shortcut.classList.remove('hidden');
+      document.getElementById('prepRelayShortcutText').textContent = `🔔 衛管已先抽驗 ${prepRelayQueue.length} 筆，待補收貨數量`;
+    } else {
+      shortcut.classList.add('hidden');
+    }
+
+    ['pending', 'relay', 'done', 'other'].forEach(k => {
+      const btn = document.getElementById('psub-' + k);
+      if (!btn) return;
+      const isActive = prepSubTab === k;
+      btn.className = isActive
+        ? 'psub-btn py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition truncate relative'
+        : 'psub-btn py-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition truncate relative';
+    });
+
+    const body = document.getElementById('prepQueueBody');
+    if (prepSubTab === 'pending') {
+      if (pendingSched.length === 0) {
+        body.innerHTML = `<div class="text-xs text-slate-400 text-center py-2">${totalSched > 0 ? '🎉 本日排程已全數收貨或進入接力' : '本日無預排清單，請從下方輸入或點選快選'}</div>`;
+      } else {
+        body.innerHTML = `<div class="flex flex-wrap gap-1.5">${pendingSched.map(s => {
+          const qtyTag = s.orderQty ? `${s.orderQty}${s.unit}` : '';
+          return `<button type="button" onclick="APP.pickPrepScheduleItem('${DOMAIN.escapeAttr(s.product)}','${DOMAIN.escapeAttr(s.orderQty)}')"
+            class="bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200/90 px-3 py-1.5 rounded-full text-xs font-bold transition">
+            ${s.isWeigh ? '⚖️ ' : ''}${DOMAIN.escapeHtml(s.product)}${qtyTag ? ` <span class="text-[10px] text-amber-700 font-semibold">${DOMAIN.escapeHtml(qtyTag)}</span>` : ''}
+          </button>`;
+        }).join('')}</div>`;
+      }
+    } else if (prepSubTab === 'relay') {
+      if (prepRelayQueue.length === 0) {
+        body.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">目前沒有衛管先驗待補數量的品項</div>';
+      } else {
+        body.innerHTML = `<div class="flex flex-wrap gap-1.5">${prepRelayQueue.map(r => `
+          <button type="button" onclick="APP.loadPrepRelay('${DOMAIN.escapeAttr(r.id)}')"
+            class="bg-sky-50 hover:bg-sky-100 text-sky-950 border border-sky-300 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition">
+            <span>🔵 ${DOMAIN.escapeHtml(r.product)}</span>
+            <span class="text-[10px] text-sky-700">(${r.date.slice(5)} · ${DOMAIN.escapeHtml(r.qcSigner || '衛管')})</span>
+          </button>
+        `).join('')}</div>`;
+      }
+    } else if (prepSubTab === 'done') {
+      if (prepRecs.length === 0) {
+        body.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">本日尚無收貨紀錄</div>';
+      } else {
+        body.innerHTML = `<div class="space-y-2 max-h-72 overflow-y-auto pr-0.5">${prepRecs.map(r => {
+          const isLocked = r.status === '已結案';
+          const badge = isLocked
+            ? '<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">已結案 🔒</span>'
+            : (r.status === '未到貨'
+              ? '<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">未到貨</span>'
+              : '<span class="text-[10px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">待衛管</span>');
+          const actions = isLocked ? '' : `
+            <div class="flex gap-1.5">
+              <button type="button" onclick="APP.editPrepRecord('${DOMAIN.escapeAttr(r.id)}')" class="text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg">修改</button>
+              <button type="button" onclick="APP.deletePrepRecord('${DOMAIN.escapeAttr(r.id)}')" class="text-[11px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-lg">刪除</button>
+            </div>`;
+          return `<div class="p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${getCompanyBadgeHtml(r.company)}
+                <span class="font-bold text-xs sm:text-sm text-slate-900 truncate">${DOMAIN.escapeHtml(r.product)}</span>
+              </div>
+              ${badge}
+            </div>
+            <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+              <div class="flex flex-wrap gap-1.5">
+                <span class="font-bold text-slate-700 tabular-nums">${DOMAIN.escapeHtml(r.qty || '0')} ${DOMAIN.escapeHtml(r.unit)}</span>
+                ${r.batch ? `<span class="tabular-nums">批號 ${DOMAIN.escapeHtml(r.batch)}</span>` : ''}
+                <span>備貨:${DOMAIN.escapeHtml(r.prepSigner || '-')}</span>
+                ${r.qcSigner ? `<span>衛管:${DOMAIN.escapeHtml(r.qcSigner)}</span>` : ''}
+              </div>
+              ${actions}
+            </div>
+            ${r.note ? `<div class="text-[11px] text-slate-500 truncate">備註：${DOMAIN.escapeHtml(r.note)}</div>` : ''}
+          </div>`;
+        }).join('')}</div>`;
+      }
+    } else {
+      const sections = [];
+      if (overdue.length > 0) {
+        sections.push(`<div class="space-y-1.5">
+          <div class="text-[11px] font-extrabold text-rose-700">⚠️ 過去 7 天未處理排程（${overdue.length}）</div>
+          ${overdue.map(s => {
+            const mmdd = s.date.slice(5).replace('-', '/');
+            const escD = DOMAIN.escapeAttr(s.date), escP = DOMAIN.escapeAttr(s.product), escQ = DOMAIN.escapeAttr(s.orderQty);
+            return `<div class="p-2 rounded-xl border border-rose-200 bg-rose-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <div class="text-xs font-bold text-slate-800"><span class="text-[10px] bg-rose-600 text-white px-1.5 py-0.5 rounded-md mr-1 tabular-nums">${mmdd}</span>${DOMAIN.escapeHtml(s.product)} ${s.orderQty ? `<span class="text-slate-400 font-normal">(${DOMAIN.escapeHtml(s.orderQty)}${DOMAIN.escapeHtml(s.unit)})</span>` : ''}</div>
+              <div class="flex gap-1 shrink-0">
+                <button type="button" onclick="APP.pickLateScheduleItem('${escD}','${escP}','${escQ}')" class="text-[11px] font-bold bg-amber-500 text-slate-950 px-2 py-1 rounded-lg">今日補到</button>
+                <button type="button" onclick="APP.jumpToOverdueDate('${escD}','${escP}','${escQ}')" class="text-[11px] font-bold bg-white border border-slate-300 text-slate-700 px-2 py-1 rounded-lg">補記原日</button>
+                <button type="button" onclick="APP.markOverdueNoShow('${escD}','${escP}','${escQ}')" class="text-[11px] font-bold bg-rose-100 text-rose-700 px-2 py-1 rounded-lg">未到貨</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>`);
+      }
+      if (upcoming.length > 0) {
+        sections.push(`<div class="space-y-1.5">
+          <div class="text-[11px] font-extrabold text-indigo-700">⏩ 未來 7 天排程（點選即提早來貨，${upcoming.length}）</div>
+          <div class="flex flex-wrap gap-1.5">${upcoming.map(s => {
+            const mmdd = s.date.slice(5).replace('-', '/');
+            return `<button type="button" onclick="APP.pickEarlyScheduleItem('${DOMAIN.escapeAttr(s.date)}','${DOMAIN.escapeAttr(s.product)}','${DOMAIN.escapeAttr(s.orderQty)}')"
+              class="bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1 rounded-full text-xs font-bold transition">
+              <span class="text-[10px] text-indigo-600 mr-1 tabular-nums">${mmdd}</span>${DOMAIN.escapeHtml(s.product)}
+            </button>`;
+          }).join('')}</div>
+        </div>`);
+      }
+      body.innerHTML = sections.length > 0
+        ? `<div class="space-y-3 max-h-72 overflow-y-auto">${sections.join('')}</div>`
+        : '<div class="text-xs text-slate-400 text-center py-2">前後 7 天無其他待處理排程</div>';
+    }
+  }
+
+  function clearMoveMode() {
+    prepMoveMode = '';
+    prepMoveOrigDate = '';
+    document.getElementById('prepMoveBanner').classList.add('hidden');
+    if (!prepEditingId) {
+      document.getElementById('prepSubmitBtn').textContent = '✅ 確認收貨';
+      document.getElementById('prepEarlyBtn').classList.remove('hidden');
+      document.getElementById('prepNoShowBtn').classList.remove('hidden');
+      document.getElementById('prepCancelEditBtn').classList.add('hidden');
+    }
+  }
+
+  function pickEarlyScheduleItem(origDate, name, orderQty) {
+    cancelPrepEdit();
+    prepMoveMode = 'early';
+    prepMoveOrigDate = origDate;
+    document.getElementById('prepMoveBannerText').textContent = `⏩ 提早來貨：原訂 ${origDate.slice(5).replace('-', '/')}，將記於 ${currentDate.slice(5).replace('-', '/')} 並自動對銷`;
+    document.getElementById('prepMoveBanner').classList.remove('hidden');
+    document.getElementById('prepSubmitBtn').textContent = '⏩ 確認提早來貨';
+    document.getElementById('prepEarlyBtn').classList.add('hidden');
+    document.getElementById('prepNoShowBtn').classList.add('hidden');
+    document.getElementById('prepCancelEditBtn').classList.remove('hidden');
+    document.getElementById('p_product').value = name;
+    applyPrepProductMeta(name, orderQty);
+    document.getElementById('p_qty').focus();
+  }
+
+  function pickLateScheduleItem(origDate, name, orderQty) {
+    cancelPrepEdit();
+    prepMoveMode = 'late';
+    prepMoveOrigDate = origDate;
+    document.getElementById('prepMoveBannerText').textContent = `📦 延遲補到：原訂 ${origDate.slice(5).replace('-', '/')}，將記於 ${currentDate.slice(5).replace('-', '/')} 並消除逾期`;
+    document.getElementById('prepMoveBanner').classList.remove('hidden');
+    document.getElementById('prepSubmitBtn').textContent = '📦 確認延遲補到貨';
+    document.getElementById('prepEarlyBtn').classList.add('hidden');
+    document.getElementById('prepNoShowBtn').classList.add('hidden');
+    document.getElementById('prepCancelEditBtn').classList.remove('hidden');
+    document.getElementById('p_product').value = name;
+    applyPrepProductMeta(name, orderQty);
+    document.getElementById('p_qty').focus();
+  }
+
+  async function jumpToOverdueDate(origDate, name, orderQty) {
+    cancelPrepEdit();
+    currentDate = origDate;
+    document.getElementById('datePicker').value = currentDate;
+    await loadDaily({ showNotice: false, force: true });
+    pickPrepScheduleItem(name, orderQty);
+    showToast(`📅 已切至 ${origDate} 補登「${name}」`);
+  }
+
+  async function markOverdueNoShow(origDate, name, orderQty) {
+    if (!confirm(`確定要將 ${origDate} 的「${name}」標記為「未到貨」嗎？`)) return;
+    const info = findMasterProduct(name);
+    const schedMatch = (DAILY.overdueSchedule || []).find(s => s.date === origDate && s.product === name);
+    const signer = getRememberedStaff('prep').name || '';
+    try {
+      await API.post('submitReceiving', {
+        id: '',
+        date: origDate,
+        company: info ? info.company : (schedMatch ? schedMatch.company : prepNewCompany),
+        vendor: info ? info.vendor : (schedMatch ? schedMatch.vendor : '未建檔廠商'),
+        product: name,
+        spec: info ? info.spec : (schedMatch ? schedMatch.spec : ''),
+        unit: info ? info.unit : (schedMatch ? schedMatch.unit : '件'),
+        orderQty: orderQty || '',
+        qty: '0',
+        batch: '',
+        prepSigner: signer,
+        note: '逾期未到貨補標記',
+        weighDetails: [],
+        markNoShow: true
+      });
+      showToast(`🚫 已標記 ${origDate.slice(5).replace('-', '/')}「${name}」為未到貨`);
+      await loadDaily({ force: true, nocache: true });
+    } catch (err) {
+      showToast('標記失敗：' + err.message);
+    }
+  }
+
+  function pickPrepScheduleItem(name, orderQty) {
+    clearMoveMode();
+    const relay = (DAILY.pendingPrepQueue || []).find(r => r.date === currentDate && r.product === name);
+    if (relay) { loadPrepRelay(relay.id); return; }
+    if (prepEditingId) cancelPrepEdit();
+    document.getElementById('p_product').value = name;
+    document.getElementById('p_acDropdown').classList.add('hidden');
+    applyPrepProductMeta(name, orderQty);
+    const qtyEl = document.getElementById('p_qty');
+    if (qtyEl) qtyEl.focus();
+  }
+
+  function loadPrepRelay(id) {
+    const rec = (DAILY.pendingPrepQueue || []).concat(DAILY.records || []).find(r => r.id === id);
+    if (!rec || rec.status === '已結案') return;
+    clearMoveMode();
+    prepEditingId = id;
+    prepRelayOrigDate = rec.date || currentDate;
+    document.getElementById('prepFormHeader').textContent = `🔵 接力補收貨：${rec.product}`;
+    document.getElementById('prepSubmitBtn').textContent = '✅ 補齊收貨並結案';
+    document.getElementById('prepEarlyBtn').classList.add('hidden');
+    document.getElementById('prepNoShowBtn').classList.add('hidden');
+    document.getElementById('prepCancelEditBtn').classList.remove('hidden');
+
+    document.getElementById('prepRelayQcInfo').textContent = `衛管已先驗：${rec.qcSigner || '-'} (${rec.qcTime || '-'})`;
+    document.getElementById('prepRelayBatchInfo').textContent = `批號：${rec.batch || '無'}`;
+    document.getElementById('prepRelayNoteInfo').textContent = rec.note ? `衛管備註：${rec.note}` : '衛管無額外備註';
+    document.getElementById('prepRelayHandoffBox').classList.remove('hidden');
+
+    document.getElementById('p_product').value = rec.product;
+    applyPrepProductMeta(rec.product, rec.orderQty);
+    document.getElementById('p_orderQty').value = rec.orderQty || '';
+    document.getElementById('p_qty').value = rec.qty || rec.orderQty || '';
+    if (rec.unit) document.getElementById('p_unit').value = rec.unit;
+    document.getElementById('p_batch').value = rec.batch || '';
+    document.getElementById('p_note').value = '';
+    togglePrepNote(false);
+    updatePrepQtyDiffHint();
+    document.getElementById('p_qty').focus();
+  }
+
+  function applyPrepProductMeta(name, orderQty) {
+    const clean = String(name || '').trim();
+    const info = findMasterProduct(clean);
+    const schedMatch = (DAILY.schedule || []).concat(DAILY.upcomingSchedule || [], DAILY.overdueSchedule || []).find(s => s.product === clean);
+    const compBadge = document.getElementById('prepCompanyBadge');
+    const metaEl = document.getElementById('p_metaInfo');
+    const unregBox = document.getElementById('p_unregisteredBox');
+    const unitInput = document.getElementById('p_unit');
+    const unitHint = document.getElementById('p_unitEditHint');
+    const lastBatchBtn = document.getElementById('p_lastBatchBtn');
+
+    if (!clean) {
+      compBadge.innerHTML = '';
+      metaEl.classList.add('hidden');
+      unregBox.classList.add('hidden');
+      unitHint.classList.add('hidden');
+      unitInput.value = '件';
+      unitInput.className = 'w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-amber-500 rounded-xl px-2 py-2.5 text-sm font-bold text-center text-slate-800 outline-none transition';
+      lastBatchBtn.classList.add('hidden');
+      document.getElementById('p_qtyDiffHint').classList.add('hidden');
+      updateWeighRememberBtn('');
+      return;
+    }
+
+    const effOrderQty = (orderQty !== null && orderQty !== '') ? orderQty : (schedMatch ? schedMatch.orderQty : '');
+    if (!prepEditingId && effOrderQty !== '') {
+      document.getElementById('p_orderQty').value = effOrderQty;
+      if (!info || !info.isWeigh) document.getElementById('p_qty').value = effOrderQty;
+    }
+
+    if (info) {
+      compBadge.innerHTML = getCompanyBadgeHtml(info.company);
+      unregBox.classList.add('hidden');
+      unitHint.classList.add('hidden');
+      metaEl.textContent = `廠商：${info.vendor || '-'}${info.spec ? ' ｜ 規格：' + info.spec : ''}`;
+      metaEl.classList.remove('hidden');
+      unitInput.value = weigherOpen ? '斤' : (info.unit || '件');
+      unitInput.className = 'w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-amber-500 rounded-xl px-2 py-2.5 text-sm font-bold text-center text-slate-800 outline-none transition';
+      updateWeighRememberBtn(clean);
+      if (info.isWeigh && !weigherOpen) toggleWeigher(true);
+      else if (!info.isWeigh && weigherOpen && weighBoxes.length === 0) toggleWeigher(false);
+    } else {
+      compBadge.innerHTML = getCompanyBadgeHtml(prepNewCompany);
+      metaEl.classList.add('hidden');
+      unregBox.classList.remove('hidden');
+      unitHint.classList.remove('hidden');
+      if (schedMatch && schedMatch.unit) unitInput.value = schedMatch.unit;
+      else if (!unitInput.value.trim()) unitInput.value = '件';
+      unitInput.className = 'w-full bg-amber-50 focus:bg-white border-2 border-amber-400 rounded-xl px-2 py-2.5 text-sm font-extrabold text-center text-amber-950 outline-none transition';
+      updateWeighRememberBtn('');
+    }
+
+    // 0ms 即時歷史批號（直接讀本機 HISTORY_MAP，零卡頓！）
+    const hist = getCachedProductHistory(clean);
+    if (hist && hist.latestBatch) {
+      lastBatchBtn.textContent = `帶入上次批號 ${hist.latestBatch}`;
+      lastBatchBtn.dataset.batch = hist.latestBatch;
+      lastBatchBtn.classList.remove('hidden');
+    } else {
+      lastBatchBtn.classList.add('hidden');
+    }
+    updatePrepQtyDiffHint();
+  }
+
+  function applyPrepLastBatch() {
+    const btn = document.getElementById('p_lastBatchBtn');
+    const b = btn && btn.dataset.batch;
+    if (b) {
+      document.getElementById('p_batch').value = b;
+      showToast('已帶入上次批號：' + b);
+    }
+  }
+
+  function updatePrepQtyDiffHint() {
+    const oStr = document.getElementById('p_orderQty').value.trim();
+    const qStr = document.getElementById('p_qty').value.trim();
+    const hint = document.getElementById('p_qtyDiffHint');
+    const o = parseFloat(oStr), q = parseFloat(qStr);
+    if (!oStr || !qStr || isNaN(o) || isNaN(q) || Math.abs(q - o) < 0.0001) {
+      hint.classList.add('hidden');
+      return;
+    }
+    const diff = Number((q - o).toFixed(3));
+    const unit = document.getElementById('p_unit').value.trim() || '';
+    hint.textContent = diff < 0
+      ? `⚠️ 實到比採購少 ${Math.abs(diff)} ${unit}（短交），建議點下方「＋ 填寫備註」說明`
+      : `ℹ️ 實到比採購多 +${diff} ${unit}（超交），請確認數量`;
+    hint.classList.remove('hidden');
+  }
+
+  function togglePrepNote(forceState) {
+    prepNoteOpen = typeof forceState === 'boolean' ? forceState : !prepNoteOpen;
+    document.getElementById('p_noteWrap').classList.toggle('hidden', !prepNoteOpen);
+    document.getElementById('p_noteToggleBtn').classList.toggle('hidden', prepNoteOpen);
+    if (prepNoteOpen) setTimeout(() => document.getElementById('p_note').focus(), 40);
+  }
+
+  function updateWeighRememberBtn(productName) {
+    const btn = document.getElementById('weighRememberBtn');
+    const info = findMasterProduct(productName);
+    if (!info) { btn.classList.add('hidden'); return; }
+    btn.classList.remove('hidden');
+    btn.textContent = info.isWeigh ? '🔕 取消自動秤重' : '📌 下次自動開啟';
+  }
+
+  async function toggleProductWeighPreference() {
+    const prod = document.getElementById('p_product').value.trim();
+    const info = findMasterProduct(prod);
+    if (!info) return;
+    const nextVal = !info.isWeigh;
+    const btn = document.getElementById('weighRememberBtn');
+    btn.disabled = true;
+    btn.textContent = '儲存中...';
+    try {
+      await API.post('updateProductWeighFlag', { product: prod, isWeigh: nextVal });
+      info.isWeigh = nextVal;
+      (DAILY.schedule || []).forEach(s => { if (s.product === prod) s.isWeigh = nextVal; });
+      saveLocalCache();
+      updateWeighRememberBtn(prod);
+      renderPrepTab();
+      if (!nextVal) {
+        weighBoxes = [];
+        recalcWeigher();
+        toggleWeigher(false);
+        document.getElementById('p_unit').value = info.unit || '件';
+        showToast(`🔕 已關閉「${prod}」自動秤重`);
+      } else {
+        showToast(`📌 已記住「${prod}」下次自動開啟秤重`);
+      }
+    } catch (err) {
+      showToast('更新失敗：' + err.message);
+      updateWeighRememberBtn(prod);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function toggleWeigher(forceState) {
+    weigherOpen = typeof forceState === 'boolean' ? forceState : !weigherOpen;
+    document.getElementById('weigherPanel').classList.toggle('hidden', !weigherOpen);
+    document.getElementById('weigherToggleBtn').textContent = weigherOpen ? '⚖️ 收起秤重器' : '⚖️ 多箱秤重 (斤)';
+    if (weigherOpen) {
+      document.getElementById('p_unit').value = '斤';
+      updateWeighRememberBtn(document.getElementById('p_product').value.trim());
+    } else {
+      const info = findMasterProduct(document.getElementById('p_product').value.trim());
+      if (info && info.unit) document.getElementById('p_unit').value = info.unit;
+    }
+  }
+
+  function addWeighBox() {
+    const inp = document.getElementById('w_boxInput');
+    const raw = inp.value.trim().replace(/[。，,]/g, '.');
+    const val = parseFloat(raw);
+    if (isNaN(val) || val <= 0) { showToast('請輸入大於 0 的單箱重量'); return; }
+    weighBoxes.push(Number(val.toFixed(3)));
+    inp.value = '';
+    inp.focus();
+    recalcWeigher();
+  }
+
+  function removeWeighBox(idx) {
+    weighBoxes.splice(idx, 1);
+    recalcWeigher();
+  }
+
+  function clearWeigherBoxes() {
+    weighBoxes = [];
+    recalcWeigher();
+  }
+
+  function recalcWeigher() {
+    const total = Number(weighBoxes.reduce((a, b) => a + b, 0).toFixed(3));
+    document.getElementById('w_boxCount').textContent = String(weighBoxes.length);
+    document.getElementById('w_totalWeight').textContent = String(total);
+    document.getElementById('w_boxChips').innerHTML = weighBoxes.map((w, i) => `
+      <span class="inline-flex items-center gap-1 bg-white border border-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums">
+        #${i + 1}: ${w}
+        <button type="button" onclick="APP.removeWeighBox(${i})" class="text-rose-500 font-extrabold ml-0.5">×</button>
+      </span>
+    `).join('');
+
+    if (weighBoxes.length > 0) {
+      document.getElementById('p_qty').value = String(total);
+      document.getElementById('p_unit').value = '斤';
+      const noteEl = document.getElementById('p_note');
+      const detailStr = `共${weighBoxes.length}箱(${weighBoxes.join('+')}=${total}斤)`;
+      const cleaned = noteEl.value.replace(/共\d+箱\([^)]+\)/g, '').replace(/^｜+|｜+$/g, '').trim();
+      noteEl.value = cleaned ? `${detailStr}｜${cleaned}` : detailStr;
+      togglePrepNote(true);
+    }
+    updatePrepQtyDiffHint();
+  }
+
+  async function submitPrepReceiving(mode) {
+    if (isPrepSubmitting) return;
+    const markNoShow = mode === 'noshow';
+    const isEarly = !markNoShow && (mode === 'early' || prepMoveMode === 'early');
+    const isLate = !markNoShow && !isEarly && prepMoveMode === 'late';
+
+    if (!markNoShow && weigherOpen) {
+      const pendingW = parseFloat(document.getElementById('w_boxInput').value.trim().replace(/[。，,]/g, '.'));
+      if (!isNaN(pendingW) && pendingW > 0) addWeighBox();
+    }
+
+    const product = document.getElementById('p_product').value.trim();
+    const orderQty = document.getElementById('p_orderQty').value.trim();
+    const qty = markNoShow ? '0' : document.getElementById('p_qty').value.trim();
+    const unitVal = weigherOpen ? '斤' : (document.getElementById('p_unit').value.trim() || '件');
+    if (!product) { showToast('請先輸入或選擇產品名稱'); return; }
+    if (!markNoShow && !qty) { showToast('請輸入實際已交數量'); return; }
+
+    const todayStr = BOOT.todayStr || DOMAIN.getTodayISO();
+    let actualDate = prepRelayOrigDate || currentDate;
+    let origSchedDate = prepMoveOrigDate || '';
+    if (isEarly) {
+      actualDate = currentDate;
+      if (currentDate > todayStr) {
+        origSchedDate = origSchedDate || currentDate;
+        actualDate = todayStr;
+      } else if (!origSchedDate) {
+        const upMatch = (DAILY.upcomingSchedule || []).find(s => s.product === product);
+        if (upMatch) origSchedDate = upMatch.date;
+      }
+    } else if (isLate) {
+      actualDate = currentDate;
+    }
+
+    let targetId = prepEditingId || '';
+    if (!targetId && !markNoShow) {
+      const relay = (DAILY.pendingPrepQueue || []).find(r => r.date === actualDate && r.product === product);
+      if (relay) targetId = relay.id;
+    }
+
+    const info = findMasterProduct(product);
+    const schedMatch = (DAILY.schedule || []).concat(DAILY.upcomingSchedule || [], DAILY.overdueSchedule || []).find(s => s.product === product);
+    const signer = getRememberedStaff('prep').name || '';
+
+    const payload = {
+      id: targetId,
+      date: actualDate,
+      company: info ? info.company : prepNewCompany,
+      vendor: info ? info.vendor : '未建檔廠商',
+      product,
+      spec: info ? info.spec : (schedMatch ? schedMatch.spec : ''),
+      unit: unitVal,
+      orderQty,
+      qty,
+      batch: document.getElementById('p_batch').value.trim(),
+      prepSigner: signer,
+      note: document.getElementById('p_note').value.trim(),
+      weighDetails: weighBoxes.slice(),
+      markNoShow,
+      isEarlyArrival: isEarly,
+      isLateArrival: isLate,
+      originalScheduleDate: origSchedDate
+    };
+
+    isPrepSubmitting = true;
+    const submitBtn = document.getElementById('prepSubmitBtn');
+    const earlyBtn = document.getElementById('prepEarlyBtn');
+    const noShowBtn = document.getElementById('prepNoShowBtn');
+    const origText = submitBtn.textContent;
+    submitBtn.disabled = true; earlyBtn.disabled = true; noShowBtn.disabled = true;
+    submitBtn.textContent = '⏳ 上傳中...';
+
+    try {
+      const res = await API.post('submitReceiving', payload, 26000);
+      // 同步更新本機歷史批號
+      if (payload.batch) {
+        HISTORY_MAP[product] = Object.assign({ b: '', d: '', t: 0, lt: '', p: [1, 1, 0], h: 0 }, HISTORY_MAP[product] || {}, { b: payload.batch, d: actualDate });
+      }
+      cancelPrepEdit();
+      if (markNoShow) {
+        showToast(`🚫 已標記「${product}」未到貨`);
+      } else if (res.record && res.record.status === '已結案') {
+        showToast(`🔒 「${product}」已完成雙簽結案！`);
+      } else if (isEarly || isLate) {
+        const tag = isEarly ? '⏩ 提早來貨' : '📦 延遲補到';
+        showToast(`${tag}「${product}」已完成並對銷排程！`);
+        if (currentDate !== actualDate) {
+          currentDate = actualDate;
+          document.getElementById('datePicker').value = currentDate;
+        }
+      } else {
+        showToast(`✅ 「${product}」收貨完成，已推至衛管抽驗`);
+      }
+      await loadDaily({ force: true, nocache: true });
+    } catch (err) {
+      showToast('上傳失敗：' + err.message);
+      submitBtn.textContent = origText;
+    } finally {
+      isPrepSubmitting = false;
+      submitBtn.disabled = false; earlyBtn.disabled = false; noShowBtn.disabled = false;
+      if (!prepEditingId && !prepMoveMode) submitBtn.textContent = '✅ 確認收貨';
+    }
+  }
+
+  function editPrepRecord(id) {
+    const rec = (DAILY.records || []).find(r => r.id === id);
+    if (!rec || rec.status === '已結案') return;
+    clearMoveMode();
+    prepEditingId = id;
+    prepRelayOrigDate = '';
+    document.getElementById('prepFormHeader').textContent = `✏️ 修改收貨：${rec.product}`;
+    document.getElementById('prepSubmitBtn').textContent = '💾 儲存修改';
+    document.getElementById('prepEarlyBtn').classList.add('hidden');
+    document.getElementById('prepNoShowBtn').classList.add('hidden');
+    document.getElementById('prepCancelEditBtn').classList.remove('hidden');
+    document.getElementById('prepRelayHandoffBox').classList.add('hidden');
+
+    document.getElementById('p_product').value = rec.product;
+    applyPrepProductMeta(rec.product, rec.orderQty);
+    document.getElementById('p_orderQty').value = rec.orderQty || '';
+    document.getElementById('p_qty').value = rec.qty || '';
+    if (rec.unit) document.getElementById('p_unit').value = rec.unit;
+    document.getElementById('p_batch').value = rec.batch || '';
+    document.getElementById('p_note').value = rec.note || '';
+    togglePrepNote(Boolean(rec.note));
+    if (Array.isArray(rec.weighDetails) && rec.weighDetails.length > 0) {
+      weighBoxes = rec.weighDetails.slice();
+      toggleWeigher(true);
+      recalcWeigher();
+    }
+    updatePrepQtyDiffHint();
+    document.getElementById('p_qty').focus();
+  }
+
+  function cancelPrepEdit() {
+    prepEditingId = null;
+    prepRelayOrigDate = '';
+    clearMoveMode();
+    document.getElementById('prepFormHeader').textContent = '登錄到貨資訊';
+    document.getElementById('prepSubmitBtn').textContent = '✅ 確認收貨';
+    document.getElementById('prepEarlyBtn').classList.remove('hidden');
+    document.getElementById('prepNoShowBtn').classList.remove('hidden');
+    document.getElementById('prepCancelEditBtn').classList.add('hidden');
+    document.getElementById('prepRelayHandoffBox').classList.add('hidden');
+    document.getElementById('p_product').value = '';
+    document.getElementById('p_orderQty').value = '';
+    document.getElementById('p_qty').value = '';
+    document.getElementById('p_batch').value = '';
+    document.getElementById('p_note').value = '';
+    togglePrepNote(false);
+    weighBoxes = [];
+    recalcWeigher();
+    toggleWeigher(false);
+    applyPrepProductMeta('', null);
+  }
+
+  async function deletePrepRecord(id) {
+    if (!confirm('確定要刪除這筆尚未結案的收貨紀錄嗎？')) return;
+    try {
+      await API.post('deleteReceiving', { id });
+      showToast('🗑️ 已刪除該筆紀錄');
+      await loadDaily({ force: true, nocache: true });
+    } catch (err) {
+      showToast('刪除失敗：' + err.message);
+    }
+  }
+
+  // ==================== 分頁 2：衛管驗收邏輯 ====================
+  function setQcSubTab(sub) {
+    qcSubTab = sub;
+    qcSubTabUserPicked = true;
+    renderQcTab();
+  }
+
+  function renderQcTab() {
+    const sched = DAILY.schedule || [];
+    const dayRecs = DAILY.records || [];
+    const qcRelayQueue = DAILY.pendingQcQueue || [];
+
+    const qcDoneMap = {};
+    dayRecs.forEach(r => { if (r.qcSigner || r.status === '未到貨') qcDoneMap[r.product] = true; });
+    const todayRelaySet = {};
+    qcRelayQueue.forEach(r => { if (r.date === currentDate) todayRelaySet[r.product] = true; });
+
+    const pendingSched = sched.filter(s => !qcDoneMap[s.product] && !todayRelaySet[s.product]);
+    const qcRecs = dayRecs.filter(r => r.qcSigner);
+    const totalSched = sched.length;
+    const doneSchedCount = sched.filter(s => qcDoneMap[s.product]).length;
+    const pct = totalSched > 0 ? Math.round((doneSchedCount / totalSched) * 100) : 0;
+
+    document.getElementById('qcProgressTitle').textContent = `${currentDate.slice(5).replace('-', '/')} 驗收進度`;
+    document.getElementById('qcProgressText').textContent = `${doneSchedCount} / ${totalSched} 項 (${pct}%)`;
+    document.getElementById('qcProgressBar').style.width = pct + '%';
+
+    const tabBadge = document.getElementById('qcTabBadge');
+    if (tabBadge) {
+      tabBadge.textContent = String(qcRelayQueue.length);
+      tabBadge.classList.toggle('hidden', qcRelayQueue.length === 0);
+    }
+
+    document.getElementById('qCntHandoff').textContent = String(qcRelayQueue.length);
+    document.getElementById('qCntSchedule').textContent = String(pendingSched.length);
+    document.getElementById('qCntDone').textContent = String(qcRecs.length);
+
+    ['handoff', 'schedule', 'done'].forEach(k => {
+      const btn = document.getElementById('qsub-' + k);
+      if (!btn) return;
+      btn.className = qcSubTab === k
+        ? 'qsub-btn py-1.5 rounded-lg bg-white text-slate-900 shadow-xs transition'
+        : 'qsub-btn py-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition';
+    });
+
+    const body = document.getElementById('qcQueueBody');
+    if (qcSubTab === 'handoff') {
+      if (qcRelayQueue.length === 0) {
+        body.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">目前沒有備貨待抽驗項目（可切「今日清單」先驗）</div>';
+      } else {
+        body.innerHTML = `<div class="flex flex-wrap gap-1.5">${qcRelayQueue.map(r => `
+          <button type="button" onclick="APP.loadQcHandoff('${DOMAIN.escapeAttr(r.id)}')"
+            class="bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition">
+            <span>🟡 ${DOMAIN.escapeHtml(r.product)}</span>
+            <span class="text-[10px] text-amber-800 tabular-nums">(${DOMAIN.escapeHtml(r.qty)}${DOMAIN.escapeHtml(r.unit)} · ${DOMAIN.escapeHtml(r.prepSigner || '備貨')})</span>
+          </button>
+        `).join('')}</div>`;
+      }
+    } else if (qcSubTab === 'schedule') {
+      if (pendingSched.length === 0) {
+        body.innerHTML = `<div class="text-xs text-slate-400 text-center py-2">${totalSched > 0 ? '🎉 本日清單已全部抽驗或進入待抽驗' : '本日無預排清單，請從下方輸入或點選快選'}</div>`;
+      } else {
+        body.innerHTML = `<div class="flex flex-wrap gap-1.5">${pendingSched.map(s => {
+          const hist = getCachedProductHistory(s.product);
+          const isTemp = (hist && hist.hasTempHistory) || TEMP_HINT_PRODUCTS.has(s.product);
+          return `<button type="button" onclick="APP.pickQcScheduleItem('${DOMAIN.escapeAttr(s.product)}','${DOMAIN.escapeAttr(s.orderQty)}')"
+            class="bg-slate-100 hover:bg-sky-50 text-slate-800 hover:text-sky-900 border border-slate-200 px-3 py-1.5 rounded-full text-xs font-bold transition">
+            ${isTemp ? '🌡️ ' : ''}${DOMAIN.escapeHtml(s.product)}
+          </button>`;
+        }).join('')}</div>`;
+      }
+    } else {
+      if (qcRecs.length === 0) {
+        body.innerHTML = '<div class="text-xs text-slate-400 text-center py-2">本日尚無抽驗紀錄</div>';
+      } else {
+        body.innerHTML = `<div class="space-y-2 max-h-72 overflow-y-auto pr-0.5">${qcRecs.map(r => {
+          const isBad = r.pack === '不可以' || r.appearance === '不可以' || (r.foreign && r.foreign !== '無');
+          const statusBadge = isBad
+            ? '<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">⚠️ 異常</span>'
+            : (r.status === '已結案'
+              ? '<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">已結案</span>'
+              : '<span class="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">待備貨補數</span>');
+          return `<div class="p-2.5 rounded-xl border ${isBad ? 'border-rose-200 bg-rose-50/40' : 'border-slate-200/80 bg-slate-50/50'} space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${getCompanyBadgeHtml(r.company)}
+                <span class="font-bold text-xs sm:text-sm text-slate-900 truncate">${DOMAIN.escapeHtml(r.product)}</span>
+                ${r.qty ? `<span class="text-[11px] text-slate-500 tabular-nums">${DOMAIN.escapeHtml(r.qty)}${DOMAIN.escapeHtml(r.unit)}</span>` : ''}
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-[11px] text-slate-600">
+              ${r.batch ? `<span class="bg-white border border-slate-200 px-1.5 py-0.5 rounded tabular-nums">批號:${DOMAIN.escapeHtml(r.batch)}</span>` : ''}
+              ${r.temp !== '' ? `<span class="bg-sky-50 text-sky-800 border border-sky-200 px-1.5 py-0.5 rounded font-bold tabular-nums">${DOMAIN.escapeHtml(r.temp)}°C</span>` : ''}
+              ${r.pack ? `<span class="px-1.5 py-0.5 rounded ${r.pack === '不可以' ? 'bg-rose-100 text-rose-700 font-bold' : 'bg-white border border-slate-200'}">包裝:${r.pack}</span>` : ''}
+              ${r.appearance ? `<span class="px-1.5 py-0.5 rounded ${r.appearance === '不可以' ? 'bg-rose-100 text-rose-700 font-bold' : 'bg-white border border-slate-200'}">外觀:${r.appearance}</span>` : ''}
+              ${r.foreign ? `<span class="px-1.5 py-0.5 rounded ${r.foreign !== '無' ? 'bg-rose-100 text-rose-700 font-bold' : 'bg-white border border-slate-200'}">異物:${DOMAIN.escapeHtml(r.foreign)}</span>` : ''}
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+              <span>備貨:${DOMAIN.escapeHtml(r.prepSigner || '待補')} · 衛管:${DOMAIN.escapeHtml(r.qcSigner)}</span>
+              <div class="flex items-center gap-2">
+                ${r.photoUrl ? `<button type="button" onclick="APP.openImgModal('${DOMAIN.escapeAttr(r.photoUrl)}')" class="text-sky-600 font-bold hover:underline">照片</button>` : ''}
+                <button type="button" onclick="APP.loadQcHandoff('${DOMAIN.escapeAttr(r.id)}')" class="text-slate-700 font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-lg">勘誤</button>
+              </div>
+            </div>
+          </div>`;
+        }).join('')}</div>`;
+      }
+    }
+  }
+
+  function pickQcScheduleItem(name) {
+    const relay = (DAILY.pendingQcQueue || []).find(r => r.date === currentDate && r.product === name);
+    if (relay) { loadQcHandoff(relay.id); return; }
+    resetQcForm();
+    document.getElementById('q_product').value = name;
+    document.getElementById('q_acDropdown').classList.add('hidden');
+    applyQcProductMeta(name);
+  }
+
+  function loadQcHandoff(id) {
+    const rec = (DAILY.pendingQcQueue || []).concat(DAILY.records || []).find(r => r.id === id);
+    if (!rec) return;
+    resetQcForm();
+    qcTargetId = id;
+    document.getElementById('qcFormTitle').textContent = rec.status === '已結案' ? `✏️ 衛管勘誤：${rec.product}` : `🔬 接力抽驗：${rec.product}`;
+    document.getElementById('qcFormSub').textContent = rec.status === '已結案' ? '修改後將更新此筆結案紀錄' : '已帶入備貨資料，送出即雙簽結案';
+    document.getElementById('qcSubmitBtn').textContent = rec.status === '已結案' ? '💾 儲存勘誤' : '✅ 完成抽驗並結案';
+    document.getElementById('qcCancelBtn').classList.remove('hidden');
+
+    document.getElementById('q_product').value = rec.product;
+    document.getElementById('qcHandoffOrder').textContent = `採購：${rec.orderQty || '-'} ｜ 已交：${rec.qty || '-'} ${rec.unit}`;
+    document.getElementById('qcHandoffPrep').textContent = `收貨：${rec.prepSigner || '未收'} (${rec.prepTime || '-'})`;
+    document.getElementById('qcHandoffNote').textContent = rec.note ? `備註：${rec.note}` : '無備註';
+    document.getElementById('qcHandoffBox').classList.remove('hidden');
+
+    document.getElementById('q_batch').value = rec.batch || '';
+    document.getElementById('q_note').value = rec.note || '';
+    if (rec.note) toggleQcNote(true);
+
+    if (rec.temp !== '') {
+      openQcManualTemp();
+      document.getElementById('q_temp').value = rec.temp;
+    }
+    if (rec.pack) setQcToggleUI('pack', rec.pack);
+    if (rec.appearance) setQcToggleUI('appearance', rec.appearance);
+    if (rec.foreign) {
+      if (rec.foreign === '無') setQcForeignUI('無', '');
+      else setQcForeignUI('其他', rec.foreign);
+    }
+
+    applyQcProductMeta(rec.product);
+    document.getElementById('qcFormCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function applyQcProductMeta(prod) {
+    const clean = String(prod || '').trim();
+    const master = findMasterProduct(clean);
+    const compBadge = document.getElementById('qcCompanyBadge');
+    const metaEl = document.getElementById('q_metaInfo');
+    const unregBox = document.getElementById('q_unregisteredBox');
+    const lastBatchBtn = document.getElementById('q_lastBatchBtn');
+
+    if (!clean) {
+      compBadge.innerHTML = '';
+      metaEl.classList.add('hidden');
+      unregBox.classList.add('hidden');
+      lastBatchBtn.classList.add('hidden');
+      document.getElementById('q_fifoBanner').classList.add('hidden');
+      updateQcSmartPassUI(null, '');
+      return;
+    }
+
+    if (master) {
+      compBadge.innerHTML = getCompanyBadgeHtml(master.company);
+      unregBox.classList.add('hidden');
+      metaEl.textContent = `廠商：${master.vendor || '-'}${master.spec ? ' ｜ 規格：' + master.spec : ''} ｜ 單位：${master.unit || '件'}`;
+      metaEl.classList.remove('hidden');
+    } else {
+      compBadge.innerHTML = getCompanyBadgeHtml(qcNewCompany);
+      metaEl.classList.add('hidden');
+      unregBox.classList.remove('hidden');
+    }
+
+    // 0ms 即時歷史紀錄（批號、測溫、慣例檢查點）
+    const hist = getCachedProductHistory(clean);
+    updateQcSmartPassUI(hist ? hist.checkPattern : null, clean);
+
+    const needTemp = (hist && hist.hasTempHistory) || TEMP_HINT_PRODUCTS.has(clean);
+    if (needTemp && !qcManualTempOpen && !document.getElementById('q_temp').value) {
+      document.getElementById('q_tempBox').classList.remove('hidden');
+      document.getElementById('q_manualTempTrigger').classList.add('hidden');
+      document.getElementById('q_closeTempBtn').classList.add('hidden');
+    } else if (!qcManualTempOpen && !document.getElementById('q_temp').value) {
+      document.getElementById('q_tempBox').classList.add('hidden');
+      document.getElementById('q_manualTempTrigger').classList.remove('hidden');
+    }
+
+    if (hist && hist.latestBatch) {
+      lastBatchBtn.textContent = `帶入上次批號 ${hist.latestBatch}`;
+      lastBatchBtn.dataset.batch = hist.latestBatch;
+      lastBatchBtn.classList.remove('hidden');
+    } else {
+      lastBatchBtn.classList.add('hidden');
+    }
+    checkQcFifo();
+  }
+
+  function formatCheckPatternLabel(pat) {
+    const parts = [];
+    if (pat.pack) parts.push('包裝');
+    if (pat.appearance) parts.push('外觀');
+    if (pat.foreign) parts.push('無異物');
+    return parts.length > 0 ? parts.join('＋') : '包裝＋外觀';
+  }
+
+  function updateQcSmartPassUI(pat, prodName) {
+    qcCurrentPattern = pat || { pack: true, appearance: true, foreign: false, hasHistory: false };
+    const lbl = formatCheckPatternLabel(qcCurrentPattern);
+    document.getElementById('qcSmartPassBtn').textContent = `✨ 一鍵合格（${lbl}）`;
+    const hint = document.getElementById('qcPatternHint');
+    if (!prodName) hint.textContent = '選取品項後自動對應歷史檢查慣例';
+    else if (qcCurrentPattern.hasHistory) hint.textContent = `依「${prodName}」慣例對應【${lbl}】，不需填項留空`;
+    else hint.textContent = `尚無歷史慣例，預設【${lbl}】，各項可自由點選`;
+  }
+
+  function applyQcSmartPass() {
+    const pat = qcCurrentPattern || { pack: true, appearance: true, foreign: false };
+    setQcToggleUI('pack', pat.pack ? '可以' : '');
+    setQcToggleUI('appearance', pat.appearance ? '可以' : '');
+    setQcForeignUI(pat.foreign ? '無' : '', '');
+  }
+
+  function applyQcAllThreePass() {
+    setQcToggleUI('pack', '可以');
+    setQcToggleUI('appearance', '可以');
+    setQcForeignUI('無', '');
+  }
+
+  function clearQcChecks() {
+    setQcToggleUI('pack', '');
+    setQcToggleUI('appearance', '');
+    setQcForeignUI('', '');
+  }
+
+  function applyQcLastBatch() {
+    const btn = document.getElementById('q_lastBatchBtn');
+    const b = btn && btn.dataset.batch;
+    if (b) {
+      document.getElementById('q_batch').value = b;
+      checkQcFifo();
+      showToast('已帶入上次批號：' + b);
+    }
+  }
+
+  function checkQcFifo() {
+    const prod = document.getElementById('q_product').value.trim();
+    const cur = document.getElementById('q_batch').value.trim();
+    const banner = document.getElementById('q_fifoBanner');
+    const hist = getCachedProductHistory(prod);
+    const prev = hist ? hist.latestBatch : '';
+    if (!cur || !prev) { banner.classList.add('hidden'); return; }
+
+    const prevKey = DOMAIN.parseBatchKey(prev);
+    const curKey = DOMAIN.parseBatchKey(cur);
+    if (cur === prev || (prevKey && curKey && prevKey === curKey)) {
+      banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-sky-50 text-sky-800 border border-sky-200';
+      banner.textContent = `ℹ️ 與上次批號相同（${prev}）`;
+      banner.classList.remove('hidden');
+    } else if (prevKey && curKey && curKey < prevKey) {
+      banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-rose-50 text-rose-800 border border-rose-300';
+      banner.textContent = `⚠️ FIFO 警告：批號早於上次（${prev}），請確認先進先出！`;
+      banner.classList.remove('hidden');
+    } else if (prevKey && curKey && curKey > prevKey) {
+      banner.className = 'mt-1.5 text-xs font-bold rounded-xl px-3 py-2 bg-emerald-50 text-emerald-800 border border-emerald-200';
+      banner.textContent = '✅ 批號較上次更新（符合 FIFO）';
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  function openQcManualTemp() {
+    qcManualTempOpen = true;
+    document.getElementById('q_tempBox').classList.remove('hidden');
+    document.getElementById('q_manualTempTrigger').classList.add('hidden');
+    document.getElementById('q_closeTempBtn').classList.remove('hidden');
+    document.getElementById('q_temp').focus();
+  }
+
+  function closeQcManualTemp() {
+    qcManualTempOpen = false;
+    document.getElementById('q_temp').value = '';
+    document.getElementById('q_tempBox').classList.add('hidden');
+    document.getElementById('q_manualTempTrigger').classList.remove('hidden');
+  }
+
+  function toggleQcTempSign() {
+    const el = document.getElementById('q_temp');
+    const v = el.value.trim();
+    el.value = !v ? '-' : (v.startsWith('-') ? v.slice(1) : '-' + v);
+    el.focus();
+  }
+
+  function setQcToggleUI(field, val) {
+    qcFormState[field] = val;
+    document.querySelectorAll(`.q-toggle[data-qfield="${field}"]`).forEach(b => {
+      b.className = 'q-toggle py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition';
+      if (val && b.dataset.qval === val) {
+        b.className = val === '可以'
+          ? 'q-toggle py-2 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-700 text-xs font-extrabold transition'
+          : 'q-toggle py-2 rounded-xl border-2 border-rose-600 bg-rose-50 text-rose-700 text-xs font-extrabold transition';
+      }
+    });
+    updateAbnormalHint();
+  }
+
+  function toggleQcChoice(btn) {
+    setQcToggleUI(btn.dataset.qfield, qcFormState[btn.dataset.qfield] === btn.dataset.qval ? '' : btn.dataset.qval);
+  }
+
+  function setQcForeignUI(mode, txt) {
+    qcFormState.foreignMode = mode;
+    const input = document.getElementById('q_foreignText');
+    document.querySelectorAll('.q-toggle[data-qfield="foreignMode"]').forEach(b => {
+      b.className = 'q-toggle py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition';
+      if (mode && b.dataset.qval === mode) {
+        b.className = mode === '無'
+          ? 'q-toggle py-2 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-700 text-xs font-extrabold transition'
+          : 'q-toggle py-2 rounded-xl border-2 border-rose-600 bg-rose-50 text-rose-700 text-xs font-extrabold transition';
+      }
+    });
+    if (mode === '其他') { input.classList.remove('hidden'); input.value = txt || ''; }
+    else { input.classList.add('hidden'); input.value = ''; }
+    updateAbnormalHint();
+  }
+
+  function toggleQcForeign(btn) {
+    setQcForeignUI(qcFormState.foreignMode === btn.dataset.qval ? '' : btn.dataset.qval, '');
+  }
+
+  function updateAbnormalHint() {
+    const isBad = qcFormState.pack === '不可以' || qcFormState.appearance === '不可以' || qcFormState.foreignMode === '其他';
+    document.getElementById('q_abnormalHint').classList.toggle('hidden', !isBad);
+    if (isBad && !qcNoteOpen) toggleQcNote(true);
+  }
+
+  function toggleQcNote(forceState) {
+    qcNoteOpen = typeof forceState === 'boolean' ? forceState : !qcNoteOpen;
+    document.getElementById('q_noteWrap').classList.toggle('hidden', !qcNoteOpen);
+    document.getElementById('q_noteToggleBtn').classList.toggle('hidden', qcNoteOpen);
+    if (qcNoteOpen) setTimeout(() => document.getElementById('q_note').focus(), 40);
+  }
+
+  function triggerQcPhoto() {
+    document.getElementById('q_photoInput').click();
+  }
+
+  async function handleQcPhoto(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    try {
+      const dataUrl = await DOMAIN.compressImageFile(file, 1200, 0.72);
+      qcFormState.photoBase64 = dataUrl;
+      qcPhotoOpen = true;
+      document.getElementById('q_photoPreview').src = dataUrl;
+      document.getElementById('q_photoWrap').classList.remove('hidden');
+      document.getElementById('q_photoHint').textContent = '✅ 照片已壓縮就緒';
+    } catch (_) {
+      showToast('照片讀取失敗');
+    }
+  }
+
+  function clearQcPhoto() {
+    qcFormState.photoBase64 = '';
+    qcPhotoOpen = false;
+    document.getElementById('q_photoInput').value = '';
+    document.getElementById('q_photoWrap').classList.add('hidden');
+  }
+
+  async function submitQcInspection() {
+    if (isQcSubmitting) return;
+    const prod = document.getElementById('q_product').value.trim();
+    if (!prod) { showToast('請先輸入或選擇要驗收的品項'); return; }
+
+    let targetId = qcTargetId || '';
+    let isAutoRelay = false;
+    if (!targetId) {
+      const relay = (DAILY.pendingQcQueue || []).find(r => r.date === currentDate && r.product === prod);
+      if (relay) {
+        targetId = relay.id;
+        isAutoRelay = true;
+      }
+    }
+
+    const master = findMasterProduct(prod);
+    const schedMatch = (DAILY.schedule || []).find(s => s.product === prod);
+    const tempVisible = !document.getElementById('q_tempBox').classList.contains('hidden');
+    const foreign = qcFormState.foreignMode === '無' ? '無' : (qcFormState.foreignMode === '其他' ? (document.getElementById('q_foreignText').value.trim() || '有異物') : '');
+    const qcSigner = getRememberedStaff('qc').name || '';
+    const customUnitEl = document.getElementById('q_unit');
+    const unitVal = master ? master.unit : ((customUnitEl && customUnitEl.value.trim()) || (schedMatch ? schedMatch.unit : '件'));
+
+    const payload = {
+      id: targetId,
+      isAutoRelay,
+      date: currentDate,
+      company: master ? master.company : qcNewCompany,
+      vendor: master ? master.vendor : '未建檔廠商',
+      product: prod,
+      spec: master ? master.spec : (schedMatch ? schedMatch.spec : ''),
+      unit: unitVal,
+      orderQty: schedMatch ? schedMatch.orderQty : '',
+      batch: document.getElementById('q_batch').value.trim(),
+      temp: tempVisible ? document.getElementById('q_temp').value.trim() : '',
+      pack: qcFormState.pack,
+      appearance: qcFormState.appearance,
+      foreign,
+      note: document.getElementById('q_note').value.trim(),
+      qcSigner,
+      photoBase64: qcFormState.photoBase64
+    };
+
+    isQcSubmitting = true;
+    const btn = document.getElementById('qcSubmitBtn');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ 上傳中...';
+
+    try {
+      const res = await API.post('submitQC', payload, 30000);
+      // 即時更新本機歷史索引
+      const prevH = HISTORY_MAP[prod] || { b: '', d: '', t: 0, lt: '', p: [1, 1, 0], h: 0 };
+      HISTORY_MAP[prod] = {
+        b: payload.batch || prevH.b,
+        d: payload.batch ? currentDate : prevH.d,
+        t: payload.temp !== '' ? 1 : prevH.t,
+        lt: payload.temp !== '' ? payload.temp : prevH.lt,
+        p: (payload.pack || payload.appearance || payload.foreign)
+          ? [payload.pack ? 1 : 0, payload.appearance ? 1 : 0, payload.foreign ? 1 : 0]
+          : prevH.p,
+        h: (payload.pack || payload.appearance || payload.foreign) ? 1 : prevH.h
+      };
+      resetQcForm();
+      if (res.record && res.record.status === '已結案') {
+        showToast(`🔒 「${prod}」雙簽結案完成（${qcSigner}）`);
+      } else {
+        showToast(`✅ 「${prod}」抽驗完成，已推送給備貨補數量`);
+      }
+      await loadDaily({ force: true, nocache: true });
+    } catch (err) {
+      showToast('驗收上傳失敗：' + err.message);
+      btn.textContent = origText;
+    } finally {
+      isQcSubmitting = false;
+      btn.disabled = false;
+      if (!qcTargetId) btn.textContent = '✅ 完成品質抽驗';
+    }
+  }
+
+  function resetQcForm() {
+    qcTargetId = null; qcManualTempOpen = false;
+    updateQcSmartPassUI(null, '');
+    document.getElementById('qcFormTitle').textContent = '品質抽驗登錄';
+    document.getElementById('qcFormSub').textContent = '可接力備貨完成，或先於備貨提前抽驗';
+    document.getElementById('qcSubmitBtn').textContent = '✅ 完成品質抽驗';
+    document.getElementById('qcCompanyBadge').innerHTML = '';
+    document.getElementById('qcHandoffBox').classList.add('hidden');
+    document.getElementById('qcCancelBtn').classList.add('hidden');
+    document.getElementById('q_product').value = '';
+    document.getElementById('q_batch').value = '';
+    document.getElementById('q_temp').value = '';
+    document.getElementById('q_note').value = '';
+    document.getElementById('q_metaInfo').classList.add('hidden');
+    document.getElementById('q_unregisteredBox').classList.add('hidden');
+    document.getElementById('q_lastBatchBtn').classList.add('hidden');
+    document.getElementById('q_fifoBanner').classList.add('hidden');
+    document.getElementById('q_tempBox').classList.add('hidden');
+    document.getElementById('q_manualTempTrigger').classList.remove('hidden');
+    qcFormState = { pack: '', appearance: '', foreignMode: '', photoBase64: '' };
+    setQcToggleUI('pack', ''); setQcToggleUI('appearance', ''); setQcForeignUI('', '');
+    toggleQcNote(false);
+    clearQcPhoto();
+  }
+
+  // ==================== 新增產品／新廠商彈窗 ====================
+  function getUniqueVendors() {
+    const set = new Set();
+    (BOOT.products || []).forEach(p => { if (p.vendor) set.add(p.vendor.trim()); });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+  }
+
+  function refreshVendorDatalist() {
+    const dl = document.getElementById('existingVendorsList');
+    if (!dl) return;
+    dl.innerHTML = getUniqueVendors().map(v => `<option value="${DOMAIN.escapeAttr(v)}"></option>`).join('');
+  }
+
+  function openAddProductModal(sourceSide) {
+    addProdSourceSide = sourceSide || '';
+    refreshVendorDatalist();
+    const isPrep = sourceSide === 'prep';
+    const isQc = sourceSide === 'qc';
+    const preName = isPrep
+      ? document.getElementById('p_product').value.trim()
+      : (isQc ? document.getElementById('q_product').value.trim() : '');
+    const preUnit = isPrep
+      ? (document.getElementById('p_unit').value.trim() || '件')
+      : (isQc ? (document.getElementById('q_unit').value.trim() || '件') : '箱');
+    const preComp = isPrep ? prepNewCompany : (isQc ? qcNewCompany : '注春');
+
+    selectAddProdCompany(preComp);
+    document.getElementById('ap_vendor').value = '';
+    document.getElementById('ap_name').value = preName;
+    document.getElementById('ap_spec').value = '';
+    document.getElementById('ap_unit').value = preUnit;
+    document.getElementById('ap_isWeigh').checked = (preUnit === '斤' && weigherOpen);
+    document.getElementById('ap_note').value = '';
+    document.getElementById('ap_newVendorBadge').classList.add('hidden');
+    document.getElementById('addProductModal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('ap_vendor').focus(), 80);
+  }
+
+  function closeAddProductModal() {
+    document.getElementById('addProductModal').classList.add('hidden');
+  }
+
+  function selectAddProdCompany(comp) {
+    addProdCompany = comp;
+    document.querySelectorAll('.ap-comp-btn').forEach(b => {
+      const active = b.textContent.trim() === comp;
+      b.className = active
+        ? 'ap-comp-btn py-2 rounded-xl text-xs font-extrabold border-2 border-slate-900 bg-slate-900 text-white transition'
+        : 'ap-comp-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 transition';
+    });
+  }
+
+  function onAddProdVendorInput() {
+    const val = document.getElementById('ap_vendor').value.trim();
+    const badge = document.getElementById('ap_newVendorBadge');
+    if (!val) { badge.classList.add('hidden'); return; }
+    const exists = getUniqueVendors().includes(val);
+    badge.classList.toggle('hidden', exists);
+  }
+
+  async function submitAddProductMaster() {
+    const vendor = document.getElementById('ap_vendor').value.trim();
+    const name = document.getElementById('ap_name').value.trim();
+    const spec = document.getElementById('ap_spec').value.trim();
+    const unit = document.getElementById('ap_unit').value.trim();
+    const isWeigh = document.getElementById('ap_isWeigh').checked;
+    const note = document.getElementById('ap_note').value.trim();
+
+    if (!vendor) { showToast('請輸入或選擇廠商簡稱'); return; }
+    if (!name) { showToast('請輸入產品名稱'); return; }
+    if (!unit) { showToast('請輸入計量單位'); return; }
+
+    const btn = document.getElementById('ap_saveBtn');
+    btn.disabled = true;
+    btn.textContent = '寫入中...';
+    try {
+      const res = await API.post('addProductMaster', {
+        company: addProdCompany,
+        vendor,
+        name,
+        spec,
+        unit,
+        isWeigh,
+        note
+      });
+      if (res.product) {
+        BOOT.products = (BOOT.products || []).concat([res.product]);
+        saveLocalCache();
+        refreshVendorDatalist();
+        const mc = document.getElementById('masterCountText');
+        if (mc) mc.textContent = String(BOOT.products.length);
+      }
+      closeAddProductModal();
+      showToast(`✅ 已建檔「${name}」（${vendor}），立即可用！`);
+
+      if (addProdSourceSide === 'prep') {
+        document.getElementById('p_product').value = name;
+        applyPrepProductMeta(name, null);
+      } else if (addProdSourceSide === 'qc') {
+        document.getElementById('q_product').value = name;
+        applyQcProductMeta(name);
+      }
+    } catch (err) {
+      showToast('建檔失敗：' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '💾 寫入產品主檔';
+    }
+  }
+
+  // ==================== 快選設定彈窗 ====================
+  function openQuickPickModal() {
+    qpEditingItems = (Array.isArray(BOOT.quickPicks) && BOOT.quickPicks.length > 0) ? BOOT.quickPicks.slice() : DEFAULT_QUICK_PICKS.slice();
+    document.getElementById('qpSmartToggle').checked = Boolean(BOOT.quickPicksSmart);
+    document.getElementById('qpSearchInput').value = '';
+    renderQuickPickModalCurrent();
+    renderQuickPickCandidates();
+    document.getElementById('quickPickModal').classList.remove('hidden');
+  }
+
+  function closeQuickPickModal() {
+    document.getElementById('quickPickModal').classList.add('hidden');
+  }
+
+  function renderQuickPickModalCurrent() {
+    document.getElementById('qpCountText').textContent = String(qpEditingItems.length);
+    const box = document.getElementById('qpCurrentList');
+    if (qpEditingItems.length === 0) {
+      box.innerHTML = '<span class="text-xs text-slate-400">清單為空，請從下方加入</span>';
+      return;
+    }
+    box.innerHTML = qpEditingItems.map(name => `
+      <span class="inline-flex items-center gap-1 bg-white border border-slate-200 text-slate-800 px-2.5 py-1 rounded-full text-xs font-bold">
+        ${DOMAIN.escapeHtml(name)}
+        <button type="button" onclick="APP.removeQuickPickItem('${DOMAIN.escapeAttr(name)}')" class="text-rose-500 font-extrabold ml-0.5">✕</button>
+      </span>
+    `).join('');
+  }
+
+  function renderQuickPickCandidates() {
+    const kw = document.getElementById('qpSearchInput').value.trim().toLowerCase();
+    const box = document.getElementById('qpCandidateList');
+    const selectedSet = new Set(qpEditingItems);
+    const list = (BOOT.products || []).filter(p =>
+      !kw || p.name.toLowerCase().includes(kw) || (p.vendor && p.vendor.toLowerCase().includes(kw))
+    ).slice(0, 40);
+    if (list.length === 0) {
+      box.innerHTML = '<div class="p-3 text-center text-xs text-slate-400">查無主檔品項，可直接按「＋ 加入」</div>';
+      return;
+    }
+    box.innerHTML = list.map(p => {
+      const added = selectedSet.has(p.name);
+      return `<div class="px-3 py-2 flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-800 truncate">${DOMAIN.escapeHtml(p.name)}</div>
+          <div class="text-[10px] text-slate-400 truncate">${DOMAIN.escapeHtml(p.company)} · ${DOMAIN.escapeHtml(p.vendor)}</div>
+        </div>
+        ${added
+          ? '<span class="text-[11px] font-bold text-emerald-700 shrink-0">✓ 已加入</span>'
+          : `<button type="button" onclick="APP.addQuickPickItem('${DOMAIN.escapeAttr(p.name)}')" class="shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-800 px-2.5 py-1 rounded-lg font-bold">＋</button>`}
+      </div>`;
+    }).join('');
+  }
+
+  function addQuickPickItem(name) {
+    const clean = String(name || '').trim();
+    if (!clean || qpEditingItems.includes(clean)) return;
+    qpEditingItems.push(clean);
+    renderQuickPickModalCurrent();
+    renderQuickPickCandidates();
+  }
+
+  function removeQuickPickItem(name) {
+    qpEditingItems = qpEditingItems.filter(x => x !== name);
+    renderQuickPickModalCurrent();
+    renderQuickPickCandidates();
+  }
+
+  function addCustomQuickPick() {
+    const inp = document.getElementById('qpSearchInput');
+    const val = inp.value.trim();
+    if (!val) return;
+    addQuickPickItem(val);
+    inp.value = '';
+    renderQuickPickCandidates();
+  }
+
+  function applyFrequentQuickPicks() {
+    const top = (BOOT.frequentProducts || []).slice(0, 9).map(f => f.name);
+    if (top.length === 0) { showToast('尚無足夠紀錄可推薦'); return; }
+    qpEditingItems = top;
+    renderQuickPickModalCurrent();
+    renderQuickPickCandidates();
+  }
+
+  async function saveQuickPickModal() {
+    const btn = document.getElementById('qpSaveBtn');
+    const smartMode = document.getElementById('qpSmartToggle').checked;
+    btn.disabled = true;
+    btn.textContent = '儲存中...';
+    try {
+      const res = await API.post('saveQuickPicks', { items: qpEditingItems, smartMode });
+      BOOT.quickPicks = res.quickPicks || qpEditingItems.slice();
+      BOOT.quickPicksSmart = res.quickPicksSmart !== undefined ? res.quickPicksSmart : smartMode;
+      saveLocalCache();
+      renderQuickPickChips('prep');
+      renderQuickPickChips('qc');
+      closeQuickPickModal();
+      showToast(`✅ 已更新全廠共用快選（${BOOT.quickPicks.length} 項）`);
+    } catch (err) {
+      showToast('儲存失敗：' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '💾 儲存設定';
+    }
+  }
+
+  // ==================== 分頁 3：電子表單 A4 橫式 14 欄 ====================
+  function updatePdfControlsUI() {
+    document.querySelectorAll('.pdf-comp-btn').forEach(b => {
+      const active = b.id === 'pdfComp-' + pdfCompany;
+      b.className = active
+        ? 'pdf-comp-btn py-2 px-2 rounded-xl text-xs font-extrabold border-2 border-slate-900 bg-slate-900 text-white transition'
+        : 'pdf-comp-btn py-2 px-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 transition';
+    });
+    ['month', 'day', 'range'].forEach(m => {
+      const el = document.getElementById('pdfMode-' + m);
+      if (!el) return;
+      el.className = m === pdfMode
+        ? 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white transition'
+        : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 transition';
+    });
+    const rb = document.getElementById('pdfRangeBar');
+    if (rb) rb.classList.toggle('hidden', pdfMode !== 'range');
+  }
+
+  function selectPdfCompany(comp) {
+    pdfCompany = comp;
+    updatePdfControlsUI();
+    renderPdfPreview();
+  }
+
+  function selectPdfMode(mode) {
+    pdfMode = mode;
+    updatePdfControlsUI();
+    renderPdfPreview();
+  }
+
+  async function renderPdfPreview() {
+    let startDate = currentDate, endDate = currentDate;
+    if (pdfMode === 'month') {
+      const ym = currentDate.slice(0, 7);
+      startDate = ym + '-01'; endDate = ym + '-31';
+    } else if (pdfMode === 'range') {
+      startDate = document.getElementById('pdfStartDate').value || currentDate;
+      endDate = document.getElementById('pdfEndDate').value || currentDate;
+    }
+
+    const compCfg = (BOOT.companies && BOOT.companies[pdfCompany]) || {
+      fullName: pdfCompany,
+      docCode: pdfCompany === '注春' ? 'P-009-02-B' : 'P-009-02-A',
+      footerText: '備貨組及衛管依『原物料驗收標準』驗收'
+    };
+
+    const printArea = document.getElementById('printArea');
+    const unsignedAlert = document.getElementById('pdfUnsignedAlert');
+    printArea.innerHTML = '<div class="card-surface p-8 text-center text-xs text-slate-400">載入報表中...</div>';
+
+    try {
+      const res = await API.get('getReportRecords', { company: pdfCompany, startDate, endDate });
+      const dates = res.dates || [], grouped = res.grouped || {};
+      if (dates.length === 0) {
+        unsignedAlert.classList.add('hidden');
+        printArea.innerHTML = `<div class="card-surface p-10 text-center text-sm text-slate-400">「${DOMAIN.escapeHtml(compCfg.fullName)}」於 ${startDate} ～ ${endDate} 尚無驗收紀錄</div>`;
+        return;
+      }
+
+      let missingPrep = 0, missingQc = 0;
+      dates.forEach(d => {
+        (grouped[d] || []).forEach(r => {
+          if (!r.prepSigner) missingPrep++;
+          if (!r.qcSigner) missingQc++;
+        });
+      });
+      if (missingPrep + missingQc > 0) {
+        const parts = [];
+        if (missingQc > 0) parts.push(`缺衛管簽章 ${missingQc} 筆`);
+        if (missingPrep > 0) parts.push(`缺備貨簽章 ${missingPrep} 筆`);
+        unsignedAlert.textContent = `⚠️ 此匯出範圍尚有未雙簽結案紀錄（${parts.join('、')}），建議補齊後再匯出正式 PDF。`;
+        unsignedAlert.classList.remove('hidden');
+      } else {
+        unsignedAlert.classList.add('hidden');
+      }
+
+      printArea.innerHTML = dates.map((dStr, idx) => {
+        const dayRows = grouped[dStr] || [];
+        const emptyCount = Math.max(0, 12 - dayRows.length);
+        const rowsHtml = dayRows.map(r => {
+          const packMark = r.pack === '可以' ? '✓' : (r.pack === '不可以' ? '<span style="color:#dc2626;font-weight:700;">✕</span>' : '');
+          const appMark = r.appearance === '可以' ? '✓' : (r.appearance === '不可以' ? '<span style="color:#dc2626;font-weight:700;">✕</span>' : '');
+          const forMark = r.foreign === '無' ? '✓' : (r.foreign ? `<span style="color:#dc2626;font-weight:700;">${DOMAIN.escapeHtml(r.foreign)}</span>` : '');
+          return `<tr style="height:30px;">
+            <td>${DOMAIN.escapeHtml(r.vendor)}</td>
+            <td style="font-weight:700;">${DOMAIN.escapeHtml(r.product)}</td>
+            <td>${DOMAIN.escapeHtml(r.spec)}</td>
+            <td style="text-align:center;">${DOMAIN.escapeHtml(r.unit)}</td>
+            <td style="text-align:center;">${DOMAIN.escapeHtml(r.orderQty)}</td>
+            <td style="text-align:center;font-weight:700;">${DOMAIN.escapeHtml(r.qty)}</td>
+            <td style="text-align:center;">${DOMAIN.escapeHtml(r.batch)}</td>
+            <td style="text-align:center;">${getStaffSigHtml(r.prepSigner)}</td>
+            <td style="text-align:center;">${r.temp !== '' ? DOMAIN.escapeHtml(r.temp) : ''}</td>
+            <td style="text-align:center;font-size:13px;">${packMark}</td>
+            <td style="text-align:center;font-size:13px;">${appMark}</td>
+            <td style="text-align:center;font-size:12px;">${forMark}</td>
+            <td>${DOMAIN.escapeHtml(r.note)}</td>
+            <td style="text-align:center;">${getStaffSigHtml(r.qcSigner)}</td>
+          </tr>`;
+        }).join('');
+        const emptyHtml = Array.from({ length: emptyCount }).map(() => `<tr style="height:26px;">${'<td></td>'.repeat(14)}</tr>`).join('');
+        const divider = idx > 0
+          ? '<div class="page-break-indicator text-center text-[11px] font-bold text-slate-500 bg-slate-100 border border-dashed border-slate-300 py-1.5 rounded-lg mb-3">✂️ 自動分頁線（不同日期獨立換頁）</div>'
+          : '';
+
+        return `<div class="day-sheet">${divider}
+          <div class="paper-sheet p-5 rounded-md border border-slate-300">
+            <div style="text-align:center; font-size:19px; font-weight:700; letter-spacing:2px; margin-bottom:4px;">${DOMAIN.escapeHtml(compCfg.fullName)}</div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1.5px solid #000; padding-top:4px; margin-bottom:4px;">
+              <div style="width:150px;"></div>
+              <div style="font-size:15px; font-weight:700; letter-spacing:3px;">進料驗收紀錄表</div>
+              <div style="width:150px; text-align:right; font-size:12px; font-weight:700;">日期 ${DOMAIN.toRocDateDot(dStr)}</div>
+            </div>
+            <table class="paper-table">
+              <thead>
+                <tr>
+                  <th rowspan="2" style="width:10%;">廠商簡稱</th>
+                  <th rowspan="2" style="width:12%;">品名</th>
+                  <th rowspan="2" style="width:11%;">規格</th>
+                  <th rowspan="2" style="width:4%;">單位</th>
+                  <th rowspan="2" style="width:5%;">採購<br>數量</th>
+                  <th rowspan="2" style="width:5%;">已交<br>數量</th>
+                  <th rowspan="2" style="width:8%;">批號</th>
+                  <th rowspan="2" style="width:8%;">驗收人</th>
+                  <th colspan="4" style="width:16%;">品質抽驗(檢查結果)</th>
+                  <th rowspan="2" style="width:13%;">備註</th>
+                  <th rowspan="2" style="width:8%;">衛管</th>
+                </tr>
+                <tr>
+                  <th style="width:4%;">溫度</th>
+                  <th style="width:4%;">包裝</th>
+                  <th style="width:4%;">外觀</th>
+                  <th style="width:4%;">無異物</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}${emptyHtml}</tbody>
+            </table>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:11px; font-weight:700;">
+              <span>${DOMAIN.escapeHtml(compCfg.footerText || '備貨組及衛管依『原物料驗收標準』驗收')}</span>
+              <span>${DOMAIN.escapeHtml(compCfg.docCode)}</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    } catch (err) {
+      printArea.innerHTML = `<div class="card-surface p-6 text-center text-rose-600 text-xs">報表讀取失敗：${DOMAIN.escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // ==================== 分頁 4：設定與簽名檔 ====================
+  function renderSettingsTab() {
+    const u = currentUser || { name: '-', sigDataUrl: '' };
+    const tgt = document.getElementById('sigTargetUser');
+    if (tgt) tgt.textContent = u.name || '-';
+    const box = document.getElementById('sigCurrentBox');
+    if (box) box.innerHTML = renderSigThumbnail(u.name, u.sigDataUrl, '未設定');
+    const stampIn = document.getElementById('stampNameInput');
+    if (stampIn && u.name && u.name !== '-') stampIn.value = u.name;
+
+    const lwBadge = document.getElementById('lwStatusBadge');
+    if (lwBadge) {
+      const lw = BOOT.lineWorksStatus || {};
+      if (lw.enabled && lw.configured) {
+        lwBadge.textContent = '🟢 LINE WORKS 已啟用';
+        lwBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+      } else if (lw.configured) {
+        lwBadge.textContent = '🟡 已填 Webhook';
+        lwBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+      } else {
+        lwBadge.textContent = 'LINE WORKS 未啟用';
+        lwBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+      }
+    }
+  }
+
+  function initSignatureCanvas() {
+    const canvas = document.getElementById('sigCanvas');
+    if (!canvas || canvas.dataset.bound) return;
+    canvas.dataset.bound = '1';
+    sigCtx = canvas.getContext('2d');
+    sigCtx.lineCap = 'round'; sigCtx.lineJoin = 'round'; sigCtx.lineWidth = 4; sigCtx.strokeStyle = sigPenColor;
+    const getPos = e => {
+      const rect = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: (t.clientX - rect.left) * (canvas.width / rect.width), y: (t.clientY - rect.top) * (canvas.height / rect.height) };
+    };
+    const start = e => {
+      sigDrawing = true;
+      const p = getPos(e);
+      sigCtx.strokeStyle = sigPenColor;
+      sigCtx.beginPath();
+      sigCtx.moveTo(p.x, p.y);
+      if (e.cancelable) e.preventDefault();
+    };
+    const move = e => {
+      if (!sigDrawing) return;
+      const p = getPos(e);
+      sigCtx.lineTo(p.x, p.y);
+      sigCtx.stroke();
+      if (e.cancelable) e.preventDefault();
+    };
+    const end = () => { sigDrawing = false; };
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive: false });
+    canvas.addEventListener('touchmove', move, { passive: false });
+    window.addEventListener('touchend', end);
+  }
+
+  function setPenColor(c) { sigPenColor = c; if (sigCtx) sigCtx.strokeStyle = c; }
+  function clearSigCanvas() { const c = document.getElementById('sigCanvas'); if (sigCtx && c) sigCtx.clearRect(0, 0, c.width, c.height); }
+
+  async function saveCanvasSignature() {
+    const dataUrl = DOMAIN.cropAndResizeCanvasToPng(document.getElementById('sigCanvas'), 280);
+    if (!dataUrl) { showToast('請先在畫板上簽名再儲存'); return; }
+    await persistUserSignature(dataUrl);
+  }
+
+  function processPaperSigPhoto(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        const scale = Math.min(1, 320 / img.width);
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        const imgData = ctx.getImageData(0, 0, c.width, c.height), d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          d[i + 3] = lum > 185 ? 0 : 255;
+        }
+        ctx.putImageData(imgData, 0, 0);
+        const cleanUrl = DOMAIN.cropAndResizeCanvasToPng(c, 280);
+        if (!cleanUrl) { showToast('未偵測到深色筆跡，請重拍白紙簽名'); return; }
+        persistUserSignature(cleanUrl);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function generateAndSaveStamp() {
+    const name = document.getElementById('stampNameInput').value.trim();
+    if (!name) { showToast('請輸入姓名'); return; }
+    await persistUserSignature(DOMAIN.generateStampDataUrl(name, document.getElementById('stampStyleSelect').value));
+  }
+
+  async function persistUserSignature(dataUrl) {
+    if (!currentUser || !currentUser.name) return;
+    try {
+      await API.post('saveSignature', { name: currentUser.name, dataUrl });
+      currentUser.sigDataUrl = dataUrl;
+      if (!BOOT.staffSignatures) BOOT.staffSignatures = {};
+      BOOT.staffSignatures[currentUser.name] = dataUrl;
+      saveLocalCache();
+      renderSettingsTab();
+      const kb = (dataUrl.length / 1024).toFixed(1);
+      document.getElementById('sigSizeInfo').textContent = `✅ 已儲存「${currentUser.name}」簽名（${kb} KB）`;
+      document.getElementById('sigSavedImgPreview').src = dataUrl;
+      document.getElementById('sigPreviewResult').classList.remove('hidden');
+      showToast(`✅ 已儲存「${currentUser.name}」簽名檔`);
+    } catch (err) {
+      showToast('儲存簽名失敗：' + err.message);
+    }
+  }
+
+  async function runCleanupSchedule() {
+    if (!confirm('確定要清理超過保留天數的「來貨排程V2」嗎？（未結案來貨會自動保留）')) return;
+    try {
+      const res = await API.post('cleanupOldSchedule', {});
+      showToast(`🧹 已刪除 ${res.deletedCount} 筆過期排程（保留 ${res.skippedPending} 筆未結案）`);
+      await loadDaily({ force: true, nocache: true });
+    } catch (err) { showToast('清理失敗：' + err.message); }
+  }
+
+  async function runArchiveRecords() {
+    if (!confirm('確定要封存超過保留天數的已結案驗收紀錄嗎？')) return;
+    try {
+      const res = await API.post('archiveOldRecords', {});
+      showToast(`📦 已封存 ${res.archivedCount} 筆過期紀錄`);
+      await loadDaily({ force: true, nocache: true });
+    } catch (err) { showToast('封存失敗：' + err.message); }
+  }
+
+  function resetAuth() {
+    if (!confirm('要清除記憶並重新輸入暗號嗎？')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_CACHE);
+    handleAuthFailure('');
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+  }
+
+  function openImgModal(src) {
+    document.getElementById('modalImg').src = src;
+    document.getElementById('imgModal').classList.remove('hidden');
+  }
+
+  // ==================== 啟動入口 ====================
+  function bootstrap() {
+    document.body.classList.add('theme-' + ENTRY_MODE);
+    const root = document.getElementById('appMount');
+    root.innerHTML = buildShellHtml();
+
+    const unlockBtn = document.getElementById('unlockBtn');
+    const keyInput = document.getElementById('keyInput');
+    function doUnlock() {
+      const k = keyInput.value.trim();
+      if (!k) return;
+      document.getElementById('lockErrMsg').textContent = '';
+      localStorage.setItem(STORAGE_KEY, k);
+      startAppWithKey(k);
+    }
+    unlockBtn.addEventListener('click', doUnlock);
+    keyInput.addEventListener('keydown', e => { if (e.key === 'Enter') doUnlock(); });
+
+    if (new URLSearchParams(location.search).get('reset') === '1') {
+      localStorage.removeItem(STORAGE_KEY);
+      history.replaceState(null, '', location.pathname);
+    }
+
+    const savedKey = (localStorage.getItem(STORAGE_KEY) || '').trim();
+    if (savedKey) startAppWithKey(savedKey);
+    else setTimeout(() => keyInput.focus(), 60);
+
+    setInterval(() => autoSilentSync(), AUTO_SYNC_INTERVAL_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSyncAt > 12000) autoSilentSync();
+    });
+    document.addEventListener('click', e => {
+      const pdd = document.getElementById('p_acDropdown');
+      const qdd = document.getElementById('q_acDropdown');
+      if (pdd && !e.target.closest('#p_product') && !e.target.closest('#p_acDropdown')) pdd.classList.add('hidden');
+      if (qdd && !e.target.closest('#q_product') && !e.target.closest('#q_acDropdown')) qdd.classList.add('hidden');
+    });
+  }
+
+  // 匯出統一全域命名空間給事件屬性使用
+  window.APP = {
+    manualSync: () => loadDaily({ showNotice: true, force: true, nocache: true }),
+    onUserChanged,
+    switchRole,
+    switchTab,
+    goToday,
+    shiftDate,
+    onDateChanged,
+    setPrepSubTab,
+    setQcSubTab,
+    pickExtraProduct,
+    onProductInput,
+    selectNewCompany,
+    clearMoveMode,
+    pickEarlyScheduleItem,
+    pickLateScheduleItem,
+    jumpToOverdueDate,
+    markOverdueNoShow,
+    pickPrepScheduleItem,
+    loadPrepRelay,
+    applyPrepLastBatch,
+    updatePrepQtyDiffHint,
+    togglePrepNote,
+    toggleProductWeighPreference,
+    toggleWeigher,
+    addWeighBox,
+    removeWeighBox,
+    clearWeigherBoxes,
+    submitPrepReceiving,
+    editPrepRecord,
+    cancelPrepEdit,
+    deletePrepRecord,
+    pickQcScheduleItem,
+    loadQcHandoff,
+    applyQcSmartPass,
+    applyQcAllThreePass,
+    clearQcChecks,
+    applyQcLastBatch,
+    checkQcFifo,
+    openQcManualTemp,
+    closeQcManualTemp,
+    toggleQcTempSign,
+    toggleQcChoice,
+    toggleQcForeign,
+    toggleQcNote,
+    triggerQcPhoto,
+    handleQcPhoto,
+    clearQcPhoto,
+    submitQcInspection,
+    resetQcForm,
+    openAddProductModal,
+    closeAddProductModal,
+    selectAddProdCompany,
+    onAddProdVendorInput,
+    submitAddProductMaster,
+    openQuickPickModal,
+    closeQuickPickModal,
+    renderQuickPickCandidates,
+    addQuickPickItem,
+    removeQuickPickItem,
+    addCustomQuickPick,
+    applyFrequentQuickPicks,
+    saveQuickPickModal,
+    selectPdfCompany,
+    selectPdfMode,
+    renderPdfPreview,
+    setPenColor,
+    clearSigCanvas,
+    saveCanvasSignature,
+    processPaperSigPhoto,
+    generateAndSaveStamp,
+    runCleanupSchedule,
+    runArchiveRecords,
+    resetAuth,
+    openImgModal
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrap);
+  } else {
+    bootstrap();
+  }
+})();

@@ -1,0 +1,176 @@
+:root {
+  --bg-page: #f3f6f9;
+  --surface: #ffffff;
+  --border-soft: rgba(226, 232, 240, 0.9);
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  font-family: "Inter", "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  margin: 0;
+}
+
+body.theme-prep {
+  background-image: radial-gradient(circle at top center, rgba(217, 119, 6, 0.06), transparent 46%);
+}
+
+body.theme-qc {
+  background-image: radial-gradient(circle at top center, rgba(2, 132, 199, 0.06), transparent 46%);
+}
+
+body.theme-all {
+  background-image: radial-gradient(circle at top center, rgba(5, 150, 105, 0.06), transparent 46%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.card-surface {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 1.125rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -12px rgba(15, 23, 42, 0.08);
+}
+
+.sticky-bar-blur {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(226, 232, 240, 0.95);
+  box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.06);
+}
+
+.header-blur {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade {
+  animation: fadeSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ==================== 紙本電子表單 A4 橫式 14 欄擬真樣式 ==================== */
+.paper-sheet {
+  background: #ffffff;
+  color: #000000;
+  font-family: "PMingLiU", "MingLiU", "Noto Serif TC", serif;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.paper-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.paper-table thead {
+  display: table-header-group;
+}
+
+.paper-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.paper-table th,
+.paper-table td {
+  border: 1px solid #000000;
+  padding: 3px 4px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  word-break: break-word;
+  vertical-align: middle;
+}
+
+.paper-table th {
+  font-weight: 700;
+  text-align: center;
+  background-color: #fafafa;
+}
+
+.sig-img-cell {
+  max-height: 24px;
+  max-width: 68px;
+  margin: 0 auto;
+  display: block;
+  object-fit: contain;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    padding: 0 !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #printArea,
+  #printArea * {
+    visibility: visible;
+  }
+  #printArea {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: #ffffff;
+  }
+  .day-sheet {
+    break-before: page;
+    page-break-before: always;
+  }
+  .day-sheet:first-child {
+    break-before: auto;
+    page-break-before: auto;
+  }
+  .paper-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .page-break-indicator {
+    display: none !important;
+  }
+}
