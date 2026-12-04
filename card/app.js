@@ -1,0 +1,2019 @@
+(function () {
+  'use strict';
+
+  const HTTPS = 'https:' + '/' + '/';
+  const GAS_URL = window.CARD_GAS_URL || 'https://script.google.com/macros/s/AKfycbw6DYAh1HISq1WWhMVxX6pYoxYujH7F5vIYd6n4gMSrKMbNJ4vYsFQlYPdAN5kOdISh3w/exec';
+
+  const STORAGE_KEY_SECRET = 'card_app_secret_key';
+  const STORAGE_KEY_FULL = 'card_picker_manual_full_v3';
+  const STORAGE_KEY_CACHE = 'card_picker_sheet_cache_v4';
+  const STORAGE_KEY_JPY_CASH = 'card_picker_jpy_cash_v3';
+  const STORAGE_KEY_RECENT = 'card_picker_recent_v4';
+
+  const DEFAULT_DATA = {
+    version: '',
+    syncedAt: '',
+    sheetUpdatedAt: '2026/11/27',
+    jpyRate: 4.8683,
+    jpyCash: 41976,
+    hasApiKey: true,
+    cards: [
+      { bank: '永豐銀行', name: '永豐SPORT卡', channels: '實體行動支付感應 (Apple Pay、Samsung Pay、Google Pay)', rateText: '5% (超過5,000元後4.5%)', cap: 10000, spent: 1451, remaining: 8549, quotaStatus: '額度內正常使用', billingCycle: '每月5~6日扣繳 (日曆月結算)', expiry: '2026/12/31', notes: '10,000元額度全數保留給日常實體行動支付無腦感應，需維持運動數據達標', cardState: '使用中', rateNum: 5, keywords: '實體感應, Apple Pay, Google Pay, Samsung Pay, 屈臣氏, 寶雅, 全聯, 餐廳, 飲料, 加油, 超市, 一般實體', fallbackRole: '實體感應保底', gamingRole: '非課金主力' },
+      { bank: '永豐銀行', name: '永豐現金回饋JCB卡', channels: '網購 (PChome、蝦皮購物)、全支付、日本實體', rateText: '網購最高5%、日本實體最高5%', cap: 10000, spent: 0, remaining: 10000, quotaStatus: '未動用', billingCycle: '每月5~6日扣繳 (帳單週期)', expiry: '2026/12/31', notes: '網購加碼上限300元(可刷7,500元)，日本實體上限10,000元', cardState: '使用中', rateNum: 5, keywords: 'PChome, 蝦皮, momo, 酷澎, 網購, 全支付, 日本實體, 電商', fallbackRole: '網購保底', gamingRole: '一般網購備用' },
+      { bank: '永豐銀行', name: '永豐現金回饋Green卡', channels: '固定扣繳 World Gym 健身房 888元、電競遊戲 (Google Play、Nintendo、PlayStation、Steam 備用)、保費代扣繳 1% 無上限', rateText: '綠色通路 5%、保費 1% 無上限', cap: 7500, spent: 958, remaining: 6542, quotaStatus: '額度內正常使用', billingCycle: '每月5~6日扣繳 (帳單週期)', expiry: '2026/12/31', notes: '扣除 World Gym 888元後，剩餘約 6,612 元供電競與綠色通路使用', cardState: '使用中', rateNum: 5, keywords: 'World Gym@5, 健身房@5, Google Play@5, Google Play課金@5, 課金@5, 手遊課金@5, Nintendo@5, 任天堂@5, PlayStation@5, PS@5, Steam@5, 電競@5, 遊戲@5, 捷運@5, 台中捷運@5, 台北捷運@5, 高雄捷運@5, 桃園捷運@5, 台鐵@5, 誠品@5, iRent@5, WeMo@5, GoShare@5, 綠色通路@5, 保費@1', fallbackRole: '無', gamingRole: 'Google Play / 電競遊戲備用 (5%)' },
+      { bank: '永豐銀行', name: '永豐日圓幣倍卡', channels: '日本實體消費、日圓線上消費、海外旅遊特選', rateText: '國外 2%~6% (新申辦行動支付享最高 8%)', cap: 20000, spent: 17717, remaining: 2283, quotaStatus: '額度內正常使用', billingCycle: '每月5~6日外幣帳戶扣繳 (帳單週期)', expiry: '2026/12/31', notes: '雙幣卡直接扣繳日圓帳戶，出國日本大額主力', cardState: '使用中', rateNum: 6, keywords: '日本實體@6, 日本網購@6, 日本VPN課金@6, 日區課金@6, 日圓課金@6, 日圓線上@6, 手遊課金@6, 課金@6, 遊戲儲值@6, DMM@6, 雙幣@6, 海外旅遊@6, 機票@6, 飯店@6, Agoda@6, Booking@6, Klook@6, KKday@6, 保費@1.2, 產險@1.2, 國泰產險@1.2, 機車險@1.2, 旅平險@1.2, 東橫INN@6', fallbackRole: '日本大額保底', gamingRole: '日本VPN日圓線上課金主力 (雙幣扣日圓)' },
+      { bank: '玉山銀行', name: '玉山Unicard', channels: 'LINE Pay、街口支付、百大特店、海外消費', rateText: '3%~5% (UP選最高 4.5%~5%)', cap: 142857, spent: 1440, remaining: 141417, quotaStatus: '額度內正常使用', billingCycle: '每月24日前後扣款 (日曆月結算)', expiry: '2026/12/31', notes: '當月一般消費過 14,900 元切換「UP選」效益最高', cardState: '使用中', rateNum: 4.5, keywords: 'LINE Pay, 街口支付, 百大特店, 餐廳, 百貨, 新光三越, SOGO, 遠百, 全聯, 家樂福, 屈臣氏, 寶雅, 康是美, 麥當勞, Uber, 蝦皮, momo, PChome, 酷澎, 海外消費, 日本VPN課金, 日區課金, 日圓課金, 大額課金, 高鐵, 台灣高鐵, 咖米, Kamee', fallbackRole: '行動掃碼與大額保底', gamingRole: '日本VPN大額課金保底 (海外4.5%~5%)' },
+      { bank: '玉山銀行', name: '玉山U Bear卡', channels: 'AI工具訂閱 (ChatGPT、Gemini)、Steam、Nintendo、指定影音串流、一般網購', rateText: '網購最高3%、指定影音串流與AI工具訂閱10%', cap: 7500, spent: 1702, remaining: 5798, quotaStatus: '額度內正常使用', billingCycle: '每月24日前後扣款 (當期帳單折抵)', expiry: '2027/02/28', notes: '串流/AI訂閱10%上限100元(可刷1,000元)，網購2%加碼上限150元(可刷7,500元)，2026/9/1~2027/2/28', cardState: '使用中', rateNum: 10, keywords: 'ChatGPT@10, ChatGPT Plus@10, Gemini@10, Claude@10, AI訂閱@10, Netflix@10, Disney+@10, YouTube@10, Spotify@10, Steam@10, Nintendo@10, 任天堂@10, OpenAI@3, GPT API@3, 課金@3, 遊戲儲值@3, 日本VPN課金@3, 日區課金@3, 網購@3, 蝦皮@3, momo@3, PChome@3, 露天@3, 露天市集@3, 遠大售票@3, 售票@3, 中租租車@3, PayPal@3, Patreon@3', fallbackRole: '網購與訂閱保底', gamingRole: '線上遊戲 / 日區網購課金備用 (網購3%)' },
+      { bank: '玉山銀行', name: '玉山熊本熊雙幣卡', channels: '日本指定特店 (交通Suica/PASMO儲值、指定藥妝、熱門景點)、日本消費', rateText: '日本指定特店最高8.5% (需收1.5%國外交易手續費，淨賺7%)', cap: 8333, spent: 5495, remaining: 2838, quotaStatus: '額度內正常使用', billingCycle: '每月24日前後日圓帳戶扣繳', expiry: '2026/12/31', notes: '日本旅遊專用雙幣神卡，日圓帳戶扣款', cardState: '使用中', rateNum: 8.5, keywords: '日本, Suica, PASMO, ICOCA, 交通卡, 松本清, 大國藥妝, 唐吉訶德, Bic Camera, Yodobashi, 藥妝, 日本景點, 日本實體', fallbackRole: '無', gamingRole: '非線上課金主力 (限日本指定特店)' },
+      { bank: '中國信託', name: '中信uniopen卡', channels: '統一集團指定通路 (7-ELEVEN、康是美、統一時代、星巴克等)、日韓海外', rateText: '統一集團最高11%、日韓實體最高11%', cap: 3570, spent: 8960, remaining: 0, quotaStatus: '已達上限', billingCycle: '每月23日扣繳 (日曆月結算)', expiry: '2026/12/31', notes: '統一超商與集團實體消費專用，日韓海外加碼上限6,250元', cardState: '使用中', rateNum: 11, keywords: '7-11, 7-ELEVEN, 康是美, 星巴克, 統一時代, 夢時代, 家樂福, 博客來, 聖娜, 酷聖石, 21世紀, 統一集團, 日韓實體', fallbackRole: '無', gamingRole: '非課金主力' },
+      { bank: '星展銀行', name: '星展傳說對決聯名卡', channels: 'Google Play、MyCard、任天堂、Steam、巴哈姆特、外送、速食、蝦皮、Spotify', rateText: '指定通路10%、海外指定最高5%', cap: 5555, spent: 1607, remaining: 3948, quotaStatus: '額度內正常使用', billingCycle: '每月24日前後繳款 (日曆月結算)', expiry: '2026/12/31', notes: '手遊課金、外送速食與音樂串流首選，扣除Spotify後剩餘5,387元', cardState: '使用中', rateNum: 10, keywords: 'Google Play@10, Google Play課金@10, 課金@10, 手遊課金@10, 遊戲儲值@10, MyCard@10, 任天堂@10, Nintendo@10, Steam@10, 巴哈姆特@10, Uber Eats@10, foodpanda@10, 外送@10, 麥當勞@10, 肯德基@10, 摩斯@10, 速食@10, 蝦皮@10, Spotify@10, 日本VPN課金@5', fallbackRole: '無', gamingRole: 'Google Play / 手遊課金首選 (10%)' },
+      { bank: '星展銀行', name: '星展eco永續卡', channels: '電車電池資費 (Gogoro)、威秀影城、日韓美歐海外實體', rateText: '電車資費10%、日韓泰美歐實體5%', cap: 3333, spent: 1998, remaining: 1335, quotaStatus: '額度內正常使用', billingCycle: '每月24日前後繳款 (帳單週期)', expiry: '2026/12/31', notes: 'Gogoro電池資費專用，海外加碼上限15,000元', cardState: '使用中', rateNum: 10, keywords: 'Gogoro@10, 電車@10, 電池資費@10, 威秀影城@5, 電影@5, 日本實體@5, 韓國@5, 泰國@5, 美國@5, 歐洲@5, 海外實體@5', fallbackRole: '無', gamingRole: '非課金主力' },
+      { bank: '聯邦銀行', name: '聯邦綠卡', channels: '遠傳電信費代扣、綠能消費', rateText: '電信費1%、綠色消費最高6%', cap: 5000, spent: 1433, remaining: 3567, quotaStatus: '額度內正常使用', billingCycle: '每月24日繳款', expiry: '2026/12/31', notes: '目前僅代扣遠傳電信 1% (約14元回饋)，評估停用中', cardState: '評估剪卡', rateNum: 6, keywords: '遠傳@1, 電信費@1, 手機費@1, 綠能@6, 綠色消費@6, 高鐵@6, 台鐵@6, 共享運具@6', fallbackRole: '無', gamingRole: '非課金主力' }
+    ],
+    japanCards: [
+      { rank: 1, name: '中信uniopen卡', rateText: '日韓實體 11%', capTwd: 6250, capJpy: 30427, netText: '扣1.5%手續費後淨賺約9.5%', desc: '日韓所有實體刷卡皆優先刷滿（不限藥妝/超商/餐廳/百貨，先刷到上限再換卡）', netRate: 9.5, scenes: '日本實體全通路, 超商, 7-11, Lawson, FamilyMart, 藥妝, 松本清, 大國藥妝, 杉藥局, 唐吉訶德, 餐廳, 拉麵, 燒肉, 百貨, 服飾, 電器, 統一相關', cardState: '使用中' },
+      { rank: 2, name: '玉山熊本熊雙幣卡', rateText: '日本指定特店 8.5%', capTwd: 8333, capJpy: 40567, netText: '需收1.5%手續費，實質淨賺7.0%', desc: '指定日本商店最高8.5%（需登錄）｜藥妝：松本清/大國藥妝/唐吉訶德｜家電：BicCamera/Yodobashi｜服飾：UNIQLO/GU/無印良品/Montbell/MITSUI/LaLaport｜交通：Suica/PASMO/ICOCA/JR/日航｜美食：一蘭/敘敘苑/牛角/鳥貴族/松屋/SUKIYA/壽司郎/藏壽司｜樂園：迪士尼/環球影城/哈利波特/吉伊卡哇', netRate: 7.0, scenes: '藥妝, 松本清, 大國藥妝, 唐吉訶德, Donki, BicCamera, Yodobashi, 電器, 家電, UNIQLO, GU, 無印良品, MUJI, Montbell, Alpen, MITSUI, LaLaport, 服飾, 購物, Suica, 西瓜卡, PASMO, ICOCA, 交通卡, JR, 日本航空, 租車, TOYOTA, Times, OTS, ORIX, 樂天旅遊, 東橫INN, 星野集團, Prince Hotel, 飯店, 敘敘苑, 牛角, 勝烈亭, 力丸燒肉, 六歌仙, 一蘭拉麵, 鳥貴族, 松屋, SUKIYA, 壽司郎, 藏壽司, 人形町今半, Shake Shack, DOUTOR, Fuglen, 美食, 餐廳, 東京迪士尼, 迪士尼, 環球影城, USJ, 哈利波特影城, 豪斯登堡, 樂高樂園, 吉伊卡哇樂園, 樂園, PayPay', cardState: '使用中' },
+      { rank: 3, name: '永豐日圓幣倍卡', rateText: '日本實體與行動支付 6%~8%', capTwd: 20000, capJpy: 97366, netText: '扣1.5%手續費後淨賺4.5%~6.5%', desc: '雙幣卡直接扣日圓帳戶，日本一般實體、行動支付(Apple/Google Pay)、大額購物與飯店訂房主力', netRate: 6.5, scenes: '日本實體全通路, 行動支付, Apple Pay, Google Pay, 超商, 藥妝, 杉藥局, OS Drug, 百貨, 大額消費, 飯店, 餐廳, 日本網購, 免稅店', cardState: '使用中' },
+      { rank: 4, name: '星展傳說對決卡', rateText: '指定海外 5%', capTwd: 12500, capJpy: 60854, netText: '扣1.5%手續費後淨賺3.5%', desc: '海外實體備用（前 3 張額度刷滿或不在指定名單時接手）', netRate: 3.5, scenes: '日本實體備用, 超商, 餐廳, 藥妝, 杉藥局, 一般實體, 海外備用', cardState: '使用中' },
+      { rank: 5, name: '永豐JCB現金回饋卡', rateText: '日本實體 5%', capTwd: 10000, capJpy: 48683, netText: '扣1.5%手續費後淨賺3.5%', desc: '日本實體消費備用（JCB 通路適用，前幾張刷滿後接手）', netRate: 3.5, scenes: '日本實體備用, 超商, 餐廳, 藥妝, 百貨, 一般實體', cardState: '使用中' },
+      { rank: 6, name: '星展eco永續卡', rateText: '日韓美歐 5%', capTwd: 15000, capJpy: 73024, netText: '扣1.5%手續費後淨賺3.5%', desc: '日韓泰美歐海外實體備用（無指定店家限制）', netRate: 3.5, scenes: '日本實體備用, 日韓美歐實體, 超商, 餐廳, 藥妝, 一般實體', cardState: '使用中' },
+      { rank: 7, name: '玉山Unicard (UP選)', rateText: '海外實體與線上 4.5%', capTwd: 142857, capJpy: 695469, netText: '扣1.5%手續費後淨賺3.0%', desc: '超大額保底無腦刷（上限逾 69 萬日圓，買精品、大額百貨、飯店訂房或日本網購首選保底）', netRate: 3.0, scenes: '超大額保底, 精品, 百貨, 一般實體, 日本網購, 飯店訂房, 機票, 免稅店, 藥妝, 電器', cardState: '使用中' }
+    ],
+    subscriptions: [
+      { item: 'Gemini 訂閱 (Google AI Pro)', amountText: '3,250 元 / 年 (黑五5折，至2027/11)', monthlyEst: 0, card: '星展 傳說對決聯名卡', rateText: '10%', benefit: 'Google Play 10% 加碼 (約回饋 325 點)', note: '已於 2026/11/21 改為年繳，明年 11 月續訂前重新評估', isInstallment: false, isAnnual: true },
+      { item: 'PayPal 訂閱 (Patreon)', amountText: '5.25 USD (約 170 元)', monthlyEst: 170, card: '玉山 U Bear 卡', rateText: '3%', benefit: '網路消費 (扣 1.5% 手續費後淨賺 1.5%)', note: '網購 3% 額度尚餘 9,830 元可供其他電商採買', isInstallment: false, isAnnual: false },
+      { item: 'Spotify 音樂串流', amountText: '168 元 / 月', monthlyEst: 168, card: '星展 傳說對決聯名卡', rateText: '10%', benefit: '生活玩家特店加碼 (每月回饋約 17 元)', note: '傳說卡尚餘 5,387 元供手遊課金、外送、Steam', isInstallment: false, isAnnual: false },
+      { item: 'Gogoro 電池資費', amountText: '529 ~ 750 元 / 月', monthlyEst: 640, card: '星展 eco 永續卡', rateText: '10%', benefit: '指定電動機車資費加碼 (每月回饋約 53 ~ 75 元)', note: '完全落在 3,333 元加碼上限內', isInstallment: false, isAnnual: false },
+      { item: 'World Gym 健身房會費', amountText: '888 元 / 月', monthlyEst: 888, card: '永豐 現金回饋 Green 卡', rateText: '5%', benefit: 'Green 健身通路加碼 (每月回饋 44.4 元)', note: 'Green 卡尚餘 6,612 元供電競/課金/Nintendo/Steam', isInstallment: false, isAnnual: false },
+      { item: '遠傳電信費', amountText: '約 1,385~1,465 元 / 月', monthlyEst: 1425, card: '聯邦 綠卡 (評估中)', rateText: '1%', benefit: '生活代扣繳 (每月回饋約 14 元)', note: '評估整併停用，減少管理一家銀行帳務', isInstallment: false, isAnnual: false },
+      { item: '手機分期款 (至 2027/03)', amountText: '3,848 元 / 月', monthlyEst: 3848, card: '星展 eco 永續卡', rateText: '分期不享回饋', benefit: '固定分期債務支出 (繳至 2027 年 3 月止)', note: '每期星展帳單固定基本盤；不影響 Gogoro 電車 10% 加碼額度 (每月 24 日前需備妥至少約 4,377~4,598 元扣款)', isInstallment: true, isAnnual: false },
+      { item: 'ChatGPT Plus 訂閱', amountText: '20 USD / 月 (約 650 元)', monthlyEst: 650, card: '玉山 U Bear 卡', rateText: '10%', benefit: '指定數位訂閱 (扣1.5%手續費後淨賺8.5%，每月回饋約65元)', note: 'Gemini改年繳後，U Bear 每月1,000元(10%上限100元)訂閱額度剛好留給ChatGPT Plus', isInstallment: false, isAnnual: false }
+    ],
+    bankSchedules: [
+      { bank: '永豐銀行', schedule: '每月 5~6日', dueDay: 5 },
+      { bank: '中國信託', schedule: '每月 23日', dueDay: 23 },
+      { bank: '聯邦銀行', schedule: '每月 24日', dueDay: 24 },
+      { bank: '星展銀行', schedule: '每月 24日前後', dueDay: 24 },
+      { bank: '玉山銀行', schedule: '每月 24日前後', dueDay: 24 }
+    ],
+    otherCards: [
+      { bank: '永豐銀行', name: '永豐DAWAY卡' },
+      { bank: '中國信託', name: '中信ALL ME卡' },
+      { bank: '中國信託', name: '中信英雄聯盟卡' }
+    ]
+  };
+
+  const QUICK_SCENARIOS = [
+    { label: '實體感應支付', query: '實體感應' },
+    { label: '7-11 / 星巴克', query: '7-11' },
+    { label: 'LINE Pay / 街口', query: 'LINE Pay' },
+    { label: '網購 / 蝦皮', query: '蝦皮' },
+    { label: 'Google Play 課金', query: 'Google Play課金' },
+    { label: '日本 VPN 課金', query: '日本VPN課金' },
+    { label: '外送 / 速食', query: '外送' },
+    { label: 'AI / 影音訂閱', query: 'AI訂閱' }
+  ];
+
+  const JAPAN_SCENES = [
+    { id: 'all', label: '全部排序', match: '' },
+    { id: 'drugstore', label: '藥妝（松本清/大國/唐吉）', match: '藥妝|松本清|大國藥妝|唐吉訶德|Donki' },
+    { id: 'shop', label: '電器 / 服飾（Bic/UQ/GU）', match: 'BicCamera|Yodobashi|電器|UNIQLO|GU|無印良品|百貨|服飾' },
+    { id: 'transit', label: 'Suica / 交通 / 租車', match: 'Suica|PASMO|ICOCA|交通卡|JR|租車|日本航空' },
+    { id: 'food', label: '美食（一蘭/敘敘苑/壽司郎）', match: '敘敘苑|牛角|一蘭|鳥貴族|松屋|壽司郎|藏壽司|餐廳|美食' },
+    { id: 'park', label: '樂園（迪士尼/環球/吉伊）', match: '迪士尼|環球影城|哈利波特|樂高樂園|吉伊卡哇|樂園' },
+    { id: 'general', label: '超商 / 大額 / 飯店', match: '超商|大額|飯店|日本網購|日本實體全通路' }
+  ];
+
+  const ALL_FILTERS = [
+    { id: 'active', label: '使用中' },
+    { id: 'full', label: '本月已滿' },
+    { id: 'expiring', label: '即將到期' },
+    { id: 'all', label: '全部（含評估）' },
+    { id: 'other', label: '其他備用卡' }
+  ];
+
+  // 口語簡稱 → 試算表關鍵字容錯字典
+  const SYNONYM_MAP = {
+    '711': '7-11',
+    '小七': '7-11',
+    '7eleven': '7-11',
+    '統一超商': '7-11',
+    '星巴': '星巴克',
+    'starbucks': '星巴克',
+    '麥當當': '麥當勞',
+    '老麥': '麥當勞',
+    'mcd': '麥當勞',
+    'kfc': '肯德基',
+    '肯爺爺': '肯德基',
+    'mos': '摩斯',
+    'ubereats': 'Uber Eats',
+    '熊貓': 'foodpanda',
+    'panda': 'foodpanda',
+    '西瓜卡': 'Suica',
+    '全家': '實體感應',
+    '萊爾富': '實體感應',
+    '好市多': '一般實體',
+    'costco': '一般實體',
+    '中油': '加油',
+    '買菜': '全聯',
+    '保險': '保費',
+    '抽卡': 'Google Play課金',
+    '手遊': '手遊課金',
+    '儲值': '遊戲儲值',
+    'vpn': '日本VPN課金',
+    '日幣課金': '日本VPN課金',
+    '日區': '日區課金',
+    'gpt': 'ChatGPT',
+    'switch': 'Nintendo',
+    'eshop': 'Nintendo',
+    'thsr': '高鐵',
+    'mrt': '捷運',
+    '北捷': '台北捷運',
+    '中捷': '台中捷運',
+    'wg': 'World Gym',
+    'worldgym': 'World Gym',
+    '威秀': '威秀影城',
+    '唐吉': '唐吉訶德',
+    '驚安': '唐吉訶德',
+    '無印': '無印良品',
+    '優衣庫': 'UNIQLO',
+    'uq': 'UNIQLO',
+    '松本': '松本清',
+    '大國': '大國藥妝',
+    '蝦皮購物': '蝦皮',
+    'pchome24': 'PChome',
+    'coupang': '酷澎'
+  };
+
+  // 會產生海外交易手續費 1.5% 的常見關鍵字提示
+  const FX_KEYWORDS = [
+    'vpn', '日區', '日圓', '海外', '國外', '日本', '韓國', '美國', '歐洲', '泰國',
+    'chatgpt', 'openai', 'claude', 'patreon', 'paypal', 'dmm', 'agoda', 'booking',
+    'spotify', 'netflix', 'disney', 'youtube', 'steam', 'nintendo', 'google play'
+  ];
+
+  let appData = loadInitialData();
+  let currentTab = 'picker';
+  let activeQuick = '';
+  let activeJapanScene = 'all';
+  let activeAllFilter = 'active';
+  let manualFullSet = loadManualFull();
+  let localJpyCash = loadLocalJpyCash();
+  let recentSearches = loadRecentSearches();
+  let taxFreeOn = false;
+  let expandedJapanStores = new Set();
+  let toastTimer = null;
+  let recentSaveTimer = null;
+  let pendingImageBase64 = '';
+  let pendingImageMime = 'image/jpeg';
+  let parsedSpendItems = [];
+  let quickEditCardName = '';
+  let quickEditMode = 'set';
+
+  /* ==================== 工具函式 ==================== */
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatSimpleMarkdown(text) {
+    return esc(text)
+      .replace(/\*\*(.+?)\*\*/g, '<strong style="color:#FDE68A;">$1</strong>')
+      .replace(/`([^`]+)`/g, '<code style="background:rgba(255,255,255,0.08);padding:1px 5px;border-radius:5px;font-size:12px;">$1</code>');
+  }
+
+  function fmtNum(n) {
+    return Math.round(Number(n) || 0).toLocaleString('zh-TW');
+  }
+
+  function showToast(msg, duration) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, duration || 2800);
+  }
+
+  function getAuthKey() {
+    try { return String(localStorage.getItem(STORAGE_KEY_SECRET) || '').trim(); } catch (_) { return ''; }
+  }
+
+  function setAuthKey(k) {
+    try { localStorage.setItem(STORAGE_KEY_SECRET, String(k || '').trim()); } catch (_) {}
+  }
+
+  function clearAuthKey() {
+    try { localStorage.removeItem(STORAGE_KEY_SECRET); } catch (_) {}
+  }
+
+  function getCurrentMonthKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function normalizeCardKey(name) {
+    return String(name || '')
+      .replace(/\(.*?\)/g, '')
+      .replace(/聯名卡|現金回饋|雙幣卡|卡/g, '')
+      .replace(/\s+/g, '')
+      .toLowerCase();
+  }
+
+  function loadManualFull() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_FULL);
+      if (!raw) return new Set();
+      const obj = JSON.parse(raw);
+      if (obj.month !== getCurrentMonthKey()) {
+        localStorage.removeItem(STORAGE_KEY_FULL);
+        return new Set();
+      }
+      return new Set(Array.isArray(obj.cards) ? obj.cards : []);
+    } catch (_) {
+      return new Set();
+    }
+  }
+
+  function saveManualFull() {
+    try {
+      localStorage.setItem(STORAGE_KEY_FULL, JSON.stringify({
+        month: getCurrentMonthKey(),
+        cards: Array.from(manualFullSet)
+      }));
+    } catch (_) {}
+  }
+
+  function isManuallyFull(name) {
+    return manualFullSet.has(normalizeCardKey(name));
+  }
+
+  function toggleManualFull(name) {
+    const key = normalizeCardKey(name);
+    if (manualFullSet.has(key)) {
+      manualFullSet.delete(key);
+      showToast('已取消「' + name + '」本月已滿標記');
+    } else {
+      manualFullSet.add(key);
+      showToast('已標記「' + name + '」本月已滿（將移至排序底部）');
+    }
+    saveManualFull();
+    renderAllViews();
+  }
+
+  function loadInitialData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_CACHE);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.cards) && parsed.cards.length > 0) {
+          // 補齊舊快取可能缺少的新欄位
+          if (!Array.isArray(parsed.subscriptions)) parsed.subscriptions = DEFAULT_DATA.subscriptions;
+          if (!Array.isArray(parsed.bankSchedules)) parsed.bankSchedules = DEFAULT_DATA.bankSchedules;
+          if (!Array.isArray(parsed.otherCards)) parsed.otherCards = DEFAULT_DATA.otherCards;
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+  }
+
+  function saveDataCache(data) {
+    try { localStorage.setItem(STORAGE_KEY_CACHE, JSON.stringify(data)); } catch (_) {}
+  }
+
+  function loadLocalJpyCash() {
+    try {
+      const v = localStorage.getItem(STORAGE_KEY_JPY_CASH);
+      if (v !== null && !isNaN(Number(v))) return Number(v);
+    } catch (_) {}
+    return Number(appData.jpyCash) || 41976;
+  }
+
+  function saveLocalJpyCash(val) {
+    localJpyCash = Math.max(0, Math.round(val));
+    try { localStorage.setItem(STORAGE_KEY_JPY_CASH, String(localJpyCash)); } catch (_) {}
+  }
+
+  function loadRecentSearches() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_RECENT);
+      const arr = JSON.parse(raw || '[]');
+      return Array.isArray(arr) ? arr.slice(0, 5) : [];
+    } catch (_) { return []; }
+  }
+
+  function pushRecentSearch(q) {
+    const clean = String(q || '').trim();
+    if (!clean || clean.length < 2) return;
+    recentSearches = [clean].concat(recentSearches.filter(function (x) { return x !== clean; })).slice(0, 5);
+    try { localStorage.setItem(STORAGE_KEY_RECENT, JSON.stringify(recentSearches)); } catch (_) {}
+    renderRecentChips();
+  }
+
+  function getExpiryInfo(expiryStr) {
+    const s = String(expiryStr || '').trim();
+    if (!s) return null;
+    const parts = s.split(/[\/\-]/);
+    if (parts.length < 3) return null;
+    const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 23, 59, 59);
+    if (isNaN(dt.getTime())) return null;
+    const diffDays = Math.ceil((dt.getTime() - Date.now()) / 86400000);
+    if (diffDays < 0) return { type: 'expired', text: '權益已到期 · 請查新制', days: diffDays };
+    if (diffDays <= 45) return { type: 'soon', text: '權益剩 ' + diffDays + ' 天到期', days: diffDays };
+    return { type: 'ok', text: '權益至 ' + s, days: diffDays };
+  }
+
+  function getBankStripClass(bank, name) {
+    const t = (bank || '') + ' ' + (name || '');
+    if (t.indexOf('永豐') >= 0) return 'bank-sinopac';
+    if (t.indexOf('玉山') >= 0) return 'bank-esun';
+    if (t.indexOf('中信') >= 0 || t.indexOf('中國信託') >= 0) return 'bank-ctbc';
+    if (t.indexOf('星展') >= 0) return 'bank-dbs';
+    if (t.indexOf('聯邦') >= 0) return 'bank-ubot';
+    return 'bank-default';
+  }
+
+  function isActiveCard(cardState) {
+    const s = String(cardState || '使用中').trim();
+    return s !== '已剪卡' && s !== '冰凍中';
+  }
+
+  function daysUntilDue(dueDay) {
+    if (!dueDay || dueDay > 31) return 99;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    let target = new Date(now.getFullYear(), now.getMonth(), dueDay);
+    if (target < today) {
+      target = new Date(now.getFullYear(), now.getMonth() + 1, dueDay);
+    }
+    return Math.round((target - today) / 86400000);
+  }
+
+  function isOverseasQuery(query) {
+    const ql = String(query || '').toLowerCase();
+    if (!ql) return false;
+    return FX_KEYWORDS.some(function (k) { return ql.indexOf(k) >= 0; });
+  }
+
+  function getCardTierHint(card) {
+    const n = String(card.name || '');
+    const spent = Number(card.spent) || 0;
+    if (n.indexOf('Unicard') >= 0) {
+      const gap = 14900 - spent;
+      if (gap > 0) {
+        return '💡 距切換「UP選」建議門檻 $14,900 還差 $' + fmtNum(gap) + '（目前試算表已刷 $' + fmtNum(spent) + '）';
+      }
+      return '✨ 試算表已刷 $' + fmtNum(spent) + ' ≥ $14,900，本月切換「UP選」效益最高！';
+    }
+    if (n.indexOf('SPORT') >= 0) {
+      const tier1Left = Math.max(0, 5000 - spent);
+      if (tier1Left > 0) {
+        return '💡 5% 高回饋區間（前 $5,000）參考尚餘 $' + fmtNum(tier1Left) + '，超過後降為 4.5%（上限 $10,000）';
+      }
+      return '💡 已過 $5,000 門檻，目前為 4.5% 區間（上限 $10,000）';
+    }
+    return '';
+  }
+
+  /* ==================== API 連線（直連 GAS JSON API） ==================== */
+
+  function showLockScreen(errText) {
+    $('lockScreen').classList.remove('hidden');
+    $('lockErrMsg').textContent = errText || '';
+    setTimeout(function () { $('lockKeyInput').focus(); }, 60);
+  }
+
+  function hideLockScreen() {
+    $('lockScreen').classList.add('hidden');
+    $('lockErrMsg').textContent = '';
+  }
+
+  async function parseApiResponse(res) {
+    const raw = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(raw);
+    } catch (_) {
+      if (raw.indexOf('AUTH_FAILED') >= 0) {
+        clearAuthKey();
+        showLockScreen('暗號錯誤，請重新輸入！');
+        throw new Error('AUTH_FAILED');
+      }
+      if (raw.indexOf('<html') >= 0 || raw.indexOf('<!DOCTYPE') >= 0) {
+        const err = new Error('GAS_LEGACY_HTML');
+        err.code = 'GAS_LEGACY_HTML';
+        throw err;
+      }
+      throw new Error('伺服器回應格式異常');
+    }
+    if (data && data.authFailed) {
+      clearAuthKey();
+      showLockScreen(data.error || '暗號錯誤，請重新輸入！');
+      const err = new Error(data.error || 'AUTH_FAILED');
+      err.code = 'AUTH_FAILED';
+      throw err;
+    }
+    return data;
+  }
+
+  async function apiGet(action, params, overrideKey) {
+    const key = overrideKey !== undefined ? overrideKey : getAuthKey();
+    const qs = new URLSearchParams(Object.assign({}, params || {}, {
+      action: action,
+      key: key,
+      t: String(Date.now())
+    }));
+    const res = await fetch(GAS_URL + '?' + qs.toString(), {
+      method: 'GET',
+      redirect: 'follow'
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return parseApiResponse(res);
+  }
+
+  async function apiPost(action, payload) {
+    const res = await fetch(GAS_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        key: getAuthKey(),
+        action: action,
+        payload: payload || {}
+      })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return parseApiResponse(res);
+  }
+
+  function applyFreshData(fresh) {
+    if (!fresh || !Array.isArray(fresh.cards)) return;
+    appData = fresh;
+    saveDataCache(fresh);
+    if (fresh.jpyCash !== undefined && localStorage.getItem(STORAGE_KEY_JPY_CASH) === null) {
+      localJpyCash = Number(fresh.jpyCash) || localJpyCash;
+    }
+    renderAllViews();
+  }
+
+  async function syncFromSheet(options) {
+    const opts = options || {};
+    const force = Boolean(opts.force);
+    const key = opts.overrideKey !== undefined ? opts.overrideKey : getAuthKey();
+    if (!key) {
+      showLockScreen('');
+      return false;
+    }
+
+    const btnText = $('syncBtnText');
+    const icon = $('syncIcon');
+    btnText.textContent = '同步中';
+    icon.classList.add('spinning');
+
+    try {
+      let res = null;
+      if (!force && !opts.overrideKey && window.__cardPrefetch && window.__cardPrefetch.promise) {
+        const p = window.__cardPrefetch.promise;
+        window.__cardPrefetch = null;
+        const rawRes = await p;
+        if (rawRes.ok) res = await parseApiResponse(rawRes);
+      }
+      if (!res) {
+        const params = {};
+        if (force) params.force = '1';
+        else if (appData && appData.version) params.clientVersion = String(appData.version);
+        res = await apiGet('init', params, key);
+      }
+
+      icon.classList.remove('spinning');
+      if (res && res.ok) {
+        if (res.notModified) {
+          appData.syncedAt = res.syncedAt || appData.syncedAt;
+          saveDataCache(appData);
+          updateSyncMeta();
+          btnText.textContent = '最新 ✓';
+        } else {
+          applyFreshData(res);
+          btnText.textContent = '已同步 ✓';
+        }
+        setTimeout(function () { btnText.textContent = '同步'; }, 1800);
+        return true;
+      }
+
+      btnText.textContent = '失敗';
+      showToast((res && res.error) ? res.error : '同步失敗，目前顯示離線快取');
+      setTimeout(function () { btnText.textContent = '同步'; }, 2000);
+      return false;
+    } catch (err) {
+      icon.classList.remove('spinning');
+      btnText.textContent = '離線';
+      if (err && err.code === 'GAS_LEGACY_HTML') {
+        showToast('後端尚未更新 v4.0 Code.gs，目前以離線資料運行', 4200);
+      } else if (!err || err.code !== 'AUTH_FAILED') {
+        showToast('無法連線試算表，已使用本機離線快取');
+      }
+      setTimeout(function () { btnText.textContent = '同步'; }, 2200);
+      return false;
+    }
+  }
+
+  /* ==================== Tab 1: 刷哪張（台灣快查 + 拆刷 + 同義詞） ==================== */
+
+  function expandQueryTokens(query) {
+    const rawTokens = String(query || '').toLowerCase().split(/[\s,、/]+/).filter(Boolean);
+    const out = [];
+    const seen = {};
+    function pushTok(t) {
+      const clean = String(t || '').trim().toLowerCase();
+      if (clean && !seen[clean]) {
+        seen[clean] = true;
+        out.push(clean);
+      }
+    }
+    rawTokens.forEach(function (tk) {
+      pushTok(tk);
+      if (SYNONYM_MAP[tk]) {
+        pushTok(SYNONYM_MAP[tk]);
+      }
+      // 部分包含比對常見別名（例如「去小七買咖啡」）
+      Object.keys(SYNONYM_MAP).forEach(function (alias) {
+        if (alias.length >= 2 && tk.indexOf(alias) >= 0) {
+          pushTok(SYNONYM_MAP[alias]);
+        }
+      });
+    });
+    return out;
+  }
+
+  function evaluateCardMatch(card, query) {
+    const baseRate = Number(card.rateNum) || 0;
+    if (!query) return { score: 1, effectiveRate: baseRate, hasOverride: false };
+
+    const tokens = expandQueryTokens(query);
+
+    const kwEntries = String(card.keywords || '')
+      .split(/[,，、]/)
+      .map(function (raw) {
+        const s = raw.trim();
+        if (!s) return null;
+        const atIdx = s.lastIndexOf('@');
+        if (atIdx > 0) {
+          const term = s.slice(0, atIdx).trim().toLowerCase();
+          const r = parseFloat(s.slice(atIdx + 1));
+          return { term: term, rate: isNaN(r) ? null : r };
+        }
+        return { term: s.toLowerCase(), rate: null };
+      })
+      .filter(Boolean);
+
+    let score = 0;
+    const matchedRates = [];
+
+    for (let i = 0; i < tokens.length; i++) {
+      const tk = tokens[i];
+      let hitKw = false;
+      for (let j = 0; j < kwEntries.length; j++) {
+        const ent = kwEntries[j];
+        if (ent.term === tk || ent.term.indexOf(tk) >= 0 || tk.indexOf(ent.term) >= 0) {
+          score += (ent.term === tk ? 14 : 10);
+          hitKw = true;
+          if (ent.rate !== null) matchedRates.push(ent.rate);
+        }
+      }
+      if (!hitKw) {
+        const hayCh = String(card.channels || '').toLowerCase();
+        const hayGame = String(card.gamingRole || '').toLowerCase();
+        const hayName = (String(card.bank || '') + ' ' + String(card.name || '') + ' ' + String(card.notes || '')).toLowerCase();
+        if (hayCh.indexOf(tk) >= 0) score += 8;
+        else if (hayGame.indexOf(tk) >= 0 && hayGame.indexOf('非課金') < 0 && hayGame.indexOf('非線上') < 0) score += 7;
+        else if (hayName.indexOf(tk) >= 0) score += 4;
+      }
+    }
+
+    let effectiveRate = baseRate;
+    let hasOverride = false;
+    if (matchedRates.length > 0) {
+      effectiveRate = Math.max.apply(null, matchedRates);
+      hasOverride = effectiveRate !== baseRate;
+    }
+
+    return { score: score, effectiveRate: effectiveRate, hasOverride: hasOverride };
+  }
+
+  function renderQuotaBarHtml(card) {
+    const cap = Number(card.cap) || 0;
+    const spent = Number(card.spent) || 0;
+    const rem = Number(card.remaining);
+    const pct = cap > 0 ? Math.min(100, Math.round((spent / cap) * 100)) : 0;
+    const barCls = pct >= 100 ? 'quota-full' : (pct >= 80 ? 'quota-warn' : 'quota-ok');
+    const remColor = rem <= 0 && cap > 0 ? '#FDA4AF' : '#E2E8F0';
+
+    return '' +
+      '<div class="quota-wrap">' +
+        '<div class="quota-meta tabular">' +
+          '<span>試算表已刷 $' + fmtNum(spent) + ' / 上限 $' + fmtNum(cap) + '</span>' +
+          '<span>參考剩餘 <strong style="color:' + remColor + ';">$' + fmtNum(rem) + '</strong></span>' +
+        '</div>' +
+        '<div class="quota-track"><div class="quota-fill ' + barCls + '" style="width:' + pct + '%;"></div></div>' +
+      '</div>';
+  }
+
+  function renderSplitAdvisor(items, amount) {
+    const el = $('splitAdvisor');
+    if (!amount || amount <= 0 || items.length < 2) {
+      el.classList.add('hidden');
+      return;
+    }
+
+    const usable = items.filter(function (x) { return !isManuallyFull(x.card.name); });
+    if (usable.length < 2) {
+      el.classList.add('hidden');
+      return;
+    }
+
+    const first = usable[0];
+    const second = usable[1];
+    const cap1 = Number(first.card.cap) || 0;
+    const rem1 = Number(first.card.remaining) || 0;
+
+    // 判斷是否需要拆刷：超過首選卡月上限，或試算表有部分剩餘且低於本次消費金額
+    let splitLimit = 0;
+    let limitLabel = '';
+    if (cap1 > 0 && amount > cap1) {
+      splitLimit = cap1;
+      limitLabel = '依首選卡月上限';
+    } else if (rem1 > 0 && rem1 < cap1 && amount > rem1) {
+      splitLimit = rem1;
+      limitLabel = '依試算表參考剩餘';
+    } else {
+      el.classList.add('hidden');
+      return;
+    }
+
+    const part1 = splitLimit;
+    const part2 = Math.max(0, amount - part1);
+    const cap2 = Number(second.card.cap) || amount;
+    const reward1 = Math.round(part1 * (first.effectiveRate / 100));
+    const reward2 = Math.round(Math.min(part2, cap2) * (second.effectiveRate / 100));
+    const totalReward = reward1 + reward2;
+
+    el.innerHTML =
+      '<div class="split-head">' +
+        '<span>💡 建議拆刷組合（' + esc(limitLabel) + '）</span>' +
+        '<span class="tabular">合計估賺 $' + fmtNum(totalReward) + '</span>' +
+      '</div>' +
+      '<div class="split-steps tabular">' +
+        '<div class="split-step">' +
+          '<span>① 先刷 <strong>' + esc(first.card.name) + '</strong> (' + first.effectiveRate + '%)</span>' +
+          '<span>$' + fmtNum(part1) + ' → <strong style="color:#6EE7B7;">+$' + fmtNum(reward1) + '</strong></span>' +
+        '</div>' +
+        '<div class="split-step">' +
+          '<span>② 尾款改刷 <strong>' + esc(second.card.name) + '</strong> (' + second.effectiveRate + '%)</span>' +
+          '<span>$' + fmtNum(part2) + ' → <strong style="color:#6EE7B7;">+$' + fmtNum(reward2) + '</strong></span>' +
+        '</div>' +
+      '</div>';
+    el.classList.remove('hidden');
+  }
+
+  function renderPicker() {
+    const query = ($('searchInput').value || '').trim();
+    const amount = parseFloat($('amountInput').value) || 0;
+    const activeCards = (appData.cards || []).filter(function (c) { return isActiveCard(c.cardState); });
+    const isFx = isOverseasQuery(query);
+
+    let items = [];
+    let isFallback = false;
+
+    if (!query) {
+      items = activeCards.map(function (c) {
+        return { card: c, score: 1, effectiveRate: Number(c.rateNum) || 0, hasOverride: false };
+      });
+    } else {
+      items = activeCards
+        .map(function (c) {
+          const ev = evaluateCardMatch(c, query);
+          return { card: c, score: ev.score, effectiveRate: ev.effectiveRate, hasOverride: ev.hasOverride };
+        })
+        .filter(function (x) { return x.score > 0; });
+
+      if (items.length === 0) {
+        isFallback = true;
+        items = activeCards
+          .filter(function (c) { return c.fallbackRole && c.fallbackRole !== '無'; })
+          .map(function (c) {
+            return { card: c, score: 1, effectiveRate: Number(c.rateNum) || 0, hasOverride: false };
+          });
+      }
+    }
+
+    // 只依「手動標記本月已滿」沉底，避免試算表忘記清零時誤殺好卡
+    items.sort(function (a, b) {
+      const aFull = isManuallyFull(a.card.name) ? 1 : 0;
+      const bFull = isManuallyFull(b.card.name) ? 1 : 0;
+      if (aFull !== bFull) return aFull - bFull;
+      if (b.effectiveRate !== a.effectiveRate) return b.effectiveRate - a.effectiveRate;
+      return b.score - a.score;
+    });
+
+    renderSplitAdvisor(items, amount);
+
+    const titleEl = $('pickerTitle');
+    const fbEl = $('fallbackBanner');
+    if (isFallback) {
+      titleEl.textContent = '萬用保底推薦（' + items.length + ' 張）';
+      fbEl.classList.remove('hidden');
+      $('fallbackSearchLabel').textContent = 'Google 查「' + query + '」刷哪張卡最划算 ↗';
+    } else {
+      fbEl.classList.add('hidden');
+      titleEl.textContent = query
+        ? ('「' + query + '」找到 ' + items.length + ' 張推薦卡（依此情境回饋排序）')
+        : ('全部使用中卡片（' + items.length + ' 張 · 回饋率優先）');
+    }
+
+    const container = $('pickerResults');
+    container.innerHTML = items.map(function (item, idx) {
+      const c = item.card;
+      const effRate = item.effectiveRate;
+      const full = isManuallyFull(c.name);
+      const sheetFull = (Number(c.cap) > 0 && Number(c.remaining) <= 0);
+      const isTop = idx === 0 && !full;
+      const expInfo = getExpiryInfo(c.expiry);
+      const bankStrip = getBankStripClass(c.bank, c.name);
+      const capNum = Number(c.cap) || 0;
+      const remNum = Number(c.remaining) || 0;
+      const estReward = amount > 0 && effRate > 0 ? Math.round(Math.min(amount, capNum || amount) * (effRate / 100)) : 0;
+      const overCap = amount > 0 && capNum > 0 && amount > capNum;
+      const overRem = !overCap && amount > 0 && remNum > 0 && amount > remNum;
+
+      const rankBadge = full
+        ? '<span class="badge badge-rose">已標記本月滿</span>'
+        : (isTop
+            ? '<span class="badge badge-gold">首選推薦</span>'
+            : '<span class="badge badge-rank">順位 #' + (idx + 1) + '</span>');
+
+      const sheetFullBadge = (!full && sheetFull)
+        ? '<span class="badge badge-amber">試算表參考已滿</span>'
+        : '';
+
+      const stateBadge = c.cardState === '評估剪卡'
+        ? '<span class="badge badge-slate">評估剪卡</span>'
+        : '';
+
+      const roleTag = (isFallback && c.fallbackRole && c.fallbackRole !== '無')
+        ? '<span class="badge badge-emerald">' + esc(c.fallbackRole) + '</span>'
+        : ((query.indexOf('課金') >= 0 || query.indexOf('Google Play') >= 0 || query.indexOf('遊戲') >= 0 || query.indexOf('VPN') >= 0 || query.indexOf('vpn') >= 0) && c.gamingRole && c.gamingRole.indexOf('非') !== 0
+            ? '<span class="badge badge-indigo">' + esc(c.gamingRole) + '</span>'
+            : '');
+
+      const expBadge = expInfo && expInfo.type !== 'ok'
+        ? '<span class="badge ' + (expInfo.type === 'expired' ? 'badge-rose' : 'badge-amber') + '">⚠️ ' + esc(expInfo.text) + '</span>'
+        : '';
+
+      let fxHintHtml = '';
+      if (isFx && effRate > 0) {
+        const netFx = Math.max(0, Math.round((effRate - 1.5) * 10) / 10);
+        const isDual = (c.name.indexOf('雙幣') >= 0 || c.name.indexOf('幣倍') >= 0);
+        fxHintHtml = '<div class="fx-note-box">🌐 外幣請款扣 1.5% 手續費 → <strong>實質淨回饋約 ' + netFx + '%</strong>' + (isDual ? '（雙幣卡直扣外幣帳戶）' : '') + '</div>';
+      }
+
+      const tierHint = getCardTierHint(c);
+      const tierHtml = tierHint ? '<div class="tier-hint">' + esc(tierHint) + '</div>' : '';
+
+      let amountBox = '';
+      if (amount > 0) {
+        let msg = '✓ 在每月上限 $' + fmtNum(capNum) + ' 內';
+        let cls = 'sim-ok';
+        if (overCap) {
+          msg = '⚠️ 超過每月上限 $' + fmtNum(capNum) + '，建議參考上方拆刷';
+          cls = 'sim-warn';
+        } else if (overRem) {
+          msg = '⚠️ 超過試算表參考剩餘 $' + fmtNum(remNum) + '（上限 $' + fmtNum(capNum) + '）';
+          cls = 'sim-warn';
+        }
+        amountBox = '<div class="sim-box ' + cls + '"><span>' + msg + '</span><strong class="tabular">估賺約 $' + fmtNum(estReward) + '</strong></div>';
+      }
+
+      return '' +
+        '<article class="card ' + (isTop ? 'card-top ' : '') + bankStrip + (full ? ' card-dimmed' : '') + '">' +
+          '<div class="card-head">' +
+            '<div style="min-width:0;">' +
+              '<div class="badge-row">' + rankBadge + sheetFullBadge + stateBadge + roleTag + '</div>' +
+              '<div class="card-name-row">' +
+                '<h2 class="card-name">' + esc(c.name) + '</h2>' +
+                '<span class="card-bank">' + esc(c.bank) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="card-rate-col">' +
+              '<div class="rate-big tabular">' + (effRate ? (esc(effRate) + '%') : '—') + '</div>' +
+              '<div class="cap-small tabular">' + (item.hasOverride ? '此情境 · ' : '') + '上限 $' + fmtNum(capNum) + '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="rate-pill-box">' + esc(c.rateText) + '</div>' +
+          fxHintHtml +
+          amountBox +
+          tierHtml +
+
+          '<p class="card-desc"><span style="color:#94A3B8;">主力通路：</span>' + esc(c.channels) + '</p>' +
+          (c.notes ? '<p class="card-note">' + esc(c.notes) + '</p>' : '') +
+
+          renderQuotaBarHtml(c) +
+
+          '<div class="card-foot">' +
+            '<div class="foot-actions">' +
+              '<button type="button" data-action="edit-spent" data-card="' + esc(c.name) + '" class="mini-btn">改已刷</button>' +
+              '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消本月已滿' : '標記本月已滿') + '</button>' +
+            '</div>' +
+            '<button type="button" data-action="web-card" data-bank="' + esc(c.bank) + '" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">查權益 ↗</button>' +
+          '</div>' +
+          (expBadge ? '<div class="expiry-bar">' + expBadge + '<span>' + esc(c.billingCycle) + '</span></div>' : '') +
+        '</article>';
+    }).join('');
+  }
+
+  function renderQuickChips() {
+    $('quickChips').innerHTML = QUICK_SCENARIOS.map(function (item) {
+      const isAct = activeQuick === item.query;
+      return '<button type="button" data-quick="' + esc(item.query) + '" class="chip-btn ' + (isAct ? 'active' : '') + '">' + esc(item.label) + '</button>';
+    }).join('');
+  }
+
+  function renderRecentChips() {
+    const sec = $('recentSection');
+    if (!recentSearches.length) {
+      sec.classList.add('hidden');
+      return;
+    }
+    sec.classList.remove('hidden');
+    $('recentChips').innerHTML = recentSearches.map(function (q) {
+      return '<button type="button" data-recent="' + esc(q) + '" class="recent-chip">' + esc(q) + '</button>';
+    }).join('');
+  }
+
+  /* ==================== Tab 2: 日本旅遊（免稅 + 現金寫回 + 日本 AI） ==================== */
+
+  function renderJapanSceneChips() {
+    $('japanSceneChips').innerHTML = JAPAN_SCENES.map(function (sc) {
+      const isAct = activeJapanScene === sc.id;
+      return '<button type="button" data-jp-scene="' + sc.id + '" class="chip-btn ' + (isAct ? 'active' : '') + '">' + esc(sc.label) + '</button>';
+    }).join('');
+  }
+
+  function renderJapanStoreTags(card, jpTokens, matchParts) {
+    const tags = String(card.scenes || '')
+      .split(/[,，、]/)
+      .map(function (t) { return t.trim(); })
+      .filter(Boolean);
+    if (tags.length === 0) return '';
+
+    const isExpanded = expandedJapanStores.has(card.name);
+    const hasFilter = jpTokens.length > 0 || matchParts.length > 0;
+
+    const annotated = tags.map(function (t) {
+      const tl = t.toLowerCase();
+      let hit = false;
+      if (jpTokens.length > 0) {
+        hit = jpTokens.some(function (tk) { return tl.indexOf(tk) >= 0 || tk.indexOf(tl) >= 0; });
+      } else if (matchParts.length > 0) {
+        hit = matchParts.some(function (p) { return tl.indexOf(p.toLowerCase()) >= 0; });
+      }
+      return { text: t, hit: hit };
+    });
+    if (hasFilter) {
+      annotated.sort(function (a, b) { return (b.hit ? 1 : 0) - (a.hit ? 1 : 0); });
+    }
+
+    const limit = isExpanded ? annotated.length : 10;
+    const shown = annotated.slice(0, limit);
+    const moreCount = annotated.length - shown.length;
+
+    const pills = shown.map(function (item) {
+      return '<span class="store-tag ' + (item.hit ? 'store-tag-hit' : '') + '">' + esc(item.text) + '</span>';
+    }).join('');
+
+    const toggleBtn = annotated.length > 10
+      ? '<button type="button" data-action="toggle-jp-stores" data-card="' + esc(card.name) + '" class="store-toggle-btn">' + (isExpanded ? '收合完整店家名單 ▲' : ('展開全部 ' + annotated.length + ' 個適用店家（還有 ' + moreCount + ' 個）▼')) + '</button>'
+      : '';
+
+    return '<div class="store-tags">' + pills + '</div>' + toggleBtn;
+  }
+
+  function renderJapan() {
+    const rate = Number(appData.jpyRate) || 4.8683;
+    const rateInput = $('jpyRateInput');
+    if (document.activeElement !== rateInput) rateInput.value = rate.toFixed(4);
+
+    const rawJpyAmt = Math.max(0, parseFloat($('jpyAmountInput').value) || 0);
+    const effectiveJpy = taxFreeOn ? Math.round(rawJpyAmt / 1.1) : rawJpyAmt;
+    const baseTwd = effectiveJpy / rate;
+
+    const tfHint = $('taxFreeHint');
+    if (taxFreeOn) {
+      tfHint.textContent = rawJpyAmt >= 5500
+        ? ('已折算免稅未稅價 ¥' + fmtNum(effectiveJpy) + '（省稅 ¥' + fmtNum(rawJpyAmt - effectiveJpy) + '）')
+        : '⚠️ 一般免稅門檻為含稅 ¥5,500（目前仍以未稅價 ¥' + fmtNum(effectiveJpy) + ' 試算）';
+    } else {
+      tfHint.textContent = '開啟後以未稅價 (÷1.1) 試算免稅滿額到手台幣';
+    }
+
+    $('jpyBaseTwd').textContent = (taxFreeOn ? '免稅後付現金約 NT$ ' : '付日幣現金約 NT$ ') + fmtNum(baseTwd);
+    $('jpyCashDisplay').textContent = '¥' + fmtNum(localJpyCash);
+    $('jpyCashTwdDisplay').textContent = '≈ NT$ ' + fmtNum(localJpyCash / rate);
+
+    const jpQuery = ($('japanSearchInput').value || '').trim();
+    const jpTokens = jpQuery ? expandQueryTokens(jpQuery) : [];
+    const sceneObj = JAPAN_SCENES.find(function (s) { return s.id === activeJapanScene; }) || JAPAN_SCENES[0];
+    const matchParts = sceneObj.match ? sceneObj.match.split('|') : [];
+
+    let list = (appData.japanCards || []).filter(function (c) { return isActiveCard(c.cardState); });
+    if (jpTokens.length > 0) {
+      list = list.filter(function (c) {
+        const hay = (String(c.name || '') + ' ' + String(c.scenes || '') + ' ' + String(c.desc || '')).toLowerCase();
+        return jpTokens.some(function (tk) { return hay.indexOf(tk) >= 0; });
+      });
+    } else if (matchParts.length > 0) {
+      list = list.filter(function (c) {
+        const hay = (String(c.scenes || '') + ' ' + String(c.desc || '')).toLowerCase();
+        return matchParts.some(function (p) { return hay.indexOf(p.toLowerCase()) >= 0; });
+      });
+    }
+
+    list.sort(function (a, b) {
+      const aFull = isManuallyFull(a.name) ? 1 : 0;
+      const bFull = isManuallyFull(b.name) ? 1 : 0;
+      if (aFull !== bFull) return aFull - bFull;
+      if ((Number(b.netRate) || 0) !== (Number(a.netRate) || 0)) return (Number(b.netRate) || 0) - (Number(a.netRate) || 0);
+      return (Number(a.rank) || 99) - (Number(b.rank) || 99);
+    });
+
+    const container = $('japanResults');
+    if (list.length === 0) {
+      container.innerHTML =
+        '<div class="fallback-box">' +
+          '<div class="fallback-title">未在指定日本特店名單中找到「' + esc(jpQuery) + '」</div>' +
+          '<p class="fallback-desc">日本一般實體消費不限店家：優先刷 <strong>中信uniopen卡 (11%)</strong> → 刷滿改 <strong>永豐日圓幣倍卡 (6%~8%)</strong> → 超大額用 <strong>玉山Unicard (4.5%)</strong>；也可直接點上方「✨ 日本 AI 連網快查」。</p>' +
+        '</div>';
+      return;
+    }
+
+    container.innerHTML = list.map(function (c, idx) {
+      const full = isManuallyFull(c.name);
+      const isTop = idx === 0 && !full;
+      const netRate = Number(c.netRate) || 0;
+      const capTwd = Number(c.capTwd) || 0;
+      const capJpyLive = Math.round(capTwd * rate);
+      const netSavedTwd = baseTwd * (netRate / 100);
+      const effectiveTwd = Math.max(0, baseTwd - netSavedTwd);
+      const overCap = capTwd > 0 && baseTwd > capTwd;
+      const bankStrip = getBankStripClass('', c.name);
+
+      return '' +
+        '<article class="card ' + (isTop ? 'card-top ' : '') + bankStrip + (full ? ' card-dimmed' : '') + '">' +
+          '<div class="card-head">' +
+            '<div>' +
+              '<div class="badge-row">' +
+                (full
+                  ? '<span class="badge badge-rose">本月已滿</span>'
+                  : (isTop ? '<span class="badge badge-gold">日本首選</span>' : '<span class="badge badge-rank">順位 #' + (idx + 1) + '</span>')) +
+                '<span style="font-size:11px;color:#94A3B8;">' + esc(c.rateText) + '</span>' +
+              '</div>' +
+              '<h3 class="card-name">' + esc(c.name) + '</h3>' +
+            '</div>' +
+            '<div class="card-rate-col">' +
+              '<div class="rate-big-emerald tabular">淨賺 ' + netRate.toFixed(1) + '%</div>' +
+              '<div class="cap-small tabular">上限 ¥' + fmtNum(capJpyLive) + '</div>' +
+            '</div>' +
+          '</div>' +
+
+          (effectiveJpy > 0 ? (
+            '<div class="jp-compare">' +
+              '<div>' +
+                '<div style="font-size:10px;color:#94A3B8;">' + (taxFreeOn ? '免稅＋扣手續費回饋實付' : '扣手續費與回饋後實付') + '</div>' +
+                '<div class="tabular" style="font-size:15px;font-weight:700;color:#FFFFFF;margin-top:2px;">NT$ ' + fmtNum(effectiveTwd) + '</div>' +
+              '</div>' +
+              '<div style="text-align:right;">' +
+                '<div style="font-size:10px;color:#94A3B8;">比付日幣現金省</div>' +
+                '<div class="tabular" style="font-size:15px;font-weight:700;color:#34D399;margin-top:2px;">+NT$ ' + fmtNum(netSavedTwd) + '</div>' +
+              '</div>' +
+            '</div>'
+          ) : '') +
+
+          (overCap ? '<div style="margin-top:8px;font-size:11px;color:#FDE68A;">⚠️ 此筆超過建議上限 NT$ ' + fmtNum(capTwd) + '（約 ¥' + fmtNum(capJpyLive) + '），建議拆刷下一順位卡</div>' : '') +
+
+          '<p class="card-desc">' + esc(c.desc) + '</p>' +
+          renderJapanStoreTags(c, jpTokens, matchParts) +
+          '<div class="card-foot">' +
+            '<span style="font-size:11px;color:#94A3B8;">' + esc(c.netText) + '</span>' +
+            '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
+          '</div>' +
+        '</article>';
+    }).join('');
+  }
+
+  /* ==================== Tab 3: 帳務與固定訂閱 ==================== */
+
+  function renderBills() {
+    const schedules = (appData.bankSchedules || []).slice();
+    const cards = appData.cards || [];
+    const subs = appData.subscriptions || [];
+
+    const totalMonthlyFixed = subs.reduce(function (acc, s) { return acc + (Number(s.monthlyEst) || 0); }, 0);
+    $('billsTotalMonthly').textContent = '每月固定扣款約 NT$ ' + fmtNum(totalMonthlyFixed);
+
+    // 依距離下次扣款日排序
+    const enriched = schedules.map(function (b) {
+      const days = daysUntilDue(b.dueDay);
+      const bankShort = b.bank.replace(/銀行|中國信託/g, function (m) { return m === '中國信託' ? '中信' : ''; });
+      const bankCards = cards.filter(function (c) {
+        return c.bank === b.bank || c.bank.indexOf(bankShort) >= 0;
+      });
+      const bankSpent = bankCards.reduce(function (sum, c) { return sum + (Number(c.spent) || 0); }, 0);
+      const bankSubs = subs.filter(function (s) {
+        return s.card.indexOf(bankShort) >= 0;
+      });
+      const bankFixedMonthly = bankSubs.reduce(function (sum, s) { return sum + (Number(s.monthlyEst) || 0); }, 0);
+      return {
+        bank: b.bank,
+        schedule: b.schedule,
+        days: days,
+        bankCards: bankCards,
+        bankSpent: bankSpent,
+        bankSubs: bankSubs,
+        bankFixedMonthly: bankFixedMonthly
+      };
+    });
+
+    enriched.sort(function (a, b) { return a.days - b.days; });
+
+    $('bankScheduleList').innerHTML = enriched.map(function (b) {
+      const strip = getBankStripClass(b.bank, '');
+      const dueBadgeCls = b.days <= 5 ? 'badge-amber' : 'badge-sky';
+      const dueText = b.days === 0 ? '今天扣款' : ('剩 ' + b.days + ' 天');
+      const subNames = b.bankSubs.map(function (s) { return s.item.split('(')[0].trim(); });
+
+      return '' +
+        '<div class="bank-due-card ' + strip + '">' +
+          '<div class="bank-due-top">' +
+            '<div>' +
+              '<span class="bank-due-name">' + esc(b.bank) + '</span>' +
+              '<span style="font-size:11.5px;color:#94A3B8;margin-left:8px;">' + esc(b.schedule) + '</span>' +
+            '</div>' +
+            '<span class="badge ' + dueBadgeCls + ' tabular">' + esc(dueText) + '</span>' +
+          '</div>' +
+          '<div class="bank-due-meta tabular">' +
+            '試算表已刷合計 <strong style="color:#F1F5F9;">$' + fmtNum(b.bankSpent) + '</strong>' +
+            (b.bankFixedMonthly > 0 ? (' · 固定扣款/分期約 <strong style="color:#FDE68A;">$' + fmtNum(b.bankFixedMonthly) + '/月</strong>') : '') +
+          '</div>' +
+          (subNames.length ? '<div style="font-size:11px;color:#64748B;margin-top:4px;">綁定項目：' + esc(subNames.join('、')) + '</div>' : '') +
+        '</div>';
+    }).join('');
+
+    $('subsHeaderTitle').textContent = '🔁 固定扣款、訂閱與分期（共 ' + subs.length + ' 筆）';
+    $('subscriptionsList').innerHTML = subs.map(function (s) {
+      const strip = getBankStripClass('', s.card);
+      const tag = s.isInstallment
+        ? '<span class="badge badge-rose">分期</span>'
+        : (s.isAnnual ? '<span class="badge badge-indigo">年繳</span>' : '<span class="badge badge-emerald">月扣</span>');
+      const rateBadge = s.rateText
+        ? '<span class="badge badge-gold">' + esc(s.rateText) + '</span>'
+        : '';
+
+      return '' +
+        '<div class="sub-item-card ' + strip + '">' +
+          '<div class="sub-top">' +
+            '<div>' +
+              '<div class="badge-row">' + tag + rateBadge + '</div>' +
+              '<div class="sub-name">' + esc(s.item) + '</div>' +
+            '</div>' +
+            '<div class="sub-amt tabular">' + esc(s.amountText) + '</div>' +
+          '</div>' +
+          '<div class="sub-meta">💳 <strong>' + esc(s.card) + '</strong> · ' + esc(s.benefit) + '</div>' +
+          (s.note ? '<div class="sub-note">' + esc(s.note) + '</div>' : '') +
+        '</div>';
+    }).join('');
+  }
+
+  /* ==================== Tab 4: 全卡總覽 + 2027 AI 權益健檢 ==================== */
+
+  function renderAllFilters() {
+    $('allFilterChips').innerHTML = ALL_FILTERS.map(function (f) {
+      const isAct = activeAllFilter === f.id;
+      return '<button type="button" data-all-filter="' + f.id + '" class="chip-btn ' + (isAct ? 'active' : '') + '">' + esc(f.label) + '</button>';
+    }).join('');
+  }
+
+  function renderAllCards() {
+    const cards = appData.cards || [];
+    const activeList = cards.filter(function (c) { return c.cardState === '使用中'; });
+    const fullList = cards.filter(function (c) { return isActiveCard(c.cardState) && isManuallyFull(c.name); });
+    const expList = cards.filter(function (c) {
+      if (!isActiveCard(c.cardState)) return false;
+      const info = getExpiryInfo(c.expiry);
+      return info && info.type !== 'ok';
+    });
+    const totalSpent = cards.reduce(function (acc, c) { return acc + (Number(c.spent) || 0); }, 0);
+
+    $('statActiveCount').textContent = String(activeList.length);
+    $('statFullCount').textContent = String(fullList.length);
+    $('statExpiryCount').textContent = String(expList.length);
+    $('statTotalSpent').textContent = '$' + fmtNum(totalSpent);
+
+    const container = $('allCardsList');
+
+    if (activeAllFilter === 'other') {
+      const others = appData.otherCards || [];
+      if (!others.length) {
+        container.innerHTML = '<div class="panel" style="text-align:center;font-size:12px;color:#94A3B8;">試算表《所有卡片》中目前沒有其他備用卡</div>';
+        return;
+      }
+      container.innerHTML = others.map(function (o) {
+        return '' +
+          '<div class="card ' + getBankStripClass(o.bank, o.name) + '">' +
+            '<div class="card-head">' +
+              '<div>' +
+                '<div class="badge-row"><span class="badge badge-slate">未列主力 / 備用</span></div>' +
+                '<div class="card-name-row"><span class="card-name">' + esc(o.name) + '</span><span class="card-bank">' + esc(o.bank) + '</span></div>' +
+              '</div>' +
+              '<button type="button" data-action="renewal-ai" data-card="' + esc(o.name) + '" class="mini-btn mini-btn-indigo">✨ AI 查新權益</button>' +
+            '</div>' +
+          '</div>';
+      }).join('');
+      return;
+    }
+
+    let filtered = cards.slice();
+    if (activeAllFilter === 'active') filtered = activeList;
+    else if (activeAllFilter === 'full') filtered = fullList;
+    else if (activeAllFilter === 'expiring') filtered = expList;
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="panel" style="text-align:center;font-size:12px;color:#94A3B8;">這個分類目前沒有卡片</div>';
+      return;
+    }
+
+    const nextYear = new Date().getFullYear() + 1;
+    container.innerHTML = filtered.map(function (c) {
+      const full = isManuallyFull(c.name);
+      const expInfo = getExpiryInfo(c.expiry);
+      const bankStrip = getBankStripClass(c.bank, c.name);
+      const stateCls = c.cardState === '使用中' ? 'badge-emerald' : (c.cardState === '評估剪卡' ? 'badge-amber' : 'badge-slate');
+
+      return '' +
+        '<div class="card ' + bankStrip + (!isActiveCard(c.cardState) ? ' card-dimmed' : '') + '">' +
+          '<div class="card-head">' +
+            '<div style="min-width:0;">' +
+              '<div class="badge-row">' +
+                '<span class="badge ' + stateCls + '">' + esc(c.cardState) + '</span>' +
+                (expInfo && expInfo.type !== 'ok' ? '<span class="badge ' + (expInfo.type === 'expired' ? 'badge-rose' : 'badge-amber') + '">⚠️ ' + esc(expInfo.text) + '</span>' : '') +
+              '</div>' +
+              '<div class="card-name-row">' +
+                '<span class="card-name">' + esc(c.name) + '</span>' +
+                '<span class="card-bank">' + esc(c.bank) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="card-rate-col">' +
+              '<div style="font-size:16px;font-weight:700;color:#F5B942;" class="tabular">' + (c.rateNum ? esc(c.rateNum) + '%' : '—') + '</div>' +
+              '<div class="cap-small tabular">上限 $' + fmtNum(c.cap) + '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div style="font-size:12px;color:#CBD5E1;margin-top:8px;">' + esc(c.rateText) + '</div>' +
+          (c.gamingRole && c.gamingRole.indexOf('非') !== 0 ? '<div style="font-size:11px;color:#A5B4FC;margin-top:4px;">🎮 課金定位：' + esc(c.gamingRole) + '</div>' : '') +
+          renderQuotaBarHtml(c) +
+
+          '<div class="card-foot">' +
+            '<span style="font-size:10.5px;color:#94A3B8;">' + esc(c.billingCycle) + ' · 截止 ' + esc(c.expiry) + '</span>' +
+            '<div class="foot-actions">' +
+              '<button type="button" data-action="edit-spent" data-card="' + esc(c.name) + '" class="mini-btn">改已刷</button>' +
+              '<button type="button" data-action="renewal-ai" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-indigo">✨ AI 查 ' + nextYear + ' 權益</button>' +
+              (isActiveCard(c.cardState)
+                ? '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '已滿 ✓' : '標記已滿') + '</button>'
+                : '') +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  /* ==================== AI 連網查詢（台灣 / 日本 / 2027 健檢 + 一鍵學起來） ==================== */
+
+  function getManualFullNames() {
+    return (appData.cards || [])
+      .filter(function (c) { return isManuallyFull(c.name); })
+      .map(function (c) { return c.name; });
+  }
+
+  async function runAiTaiwan() {
+    const query = ($('searchInput').value || '').trim();
+    const amount = parseFloat($('amountInput').value) || 0;
+    if (!query) {
+      showToast('請先輸入店家或消費項目，再點 AI 連網快查');
+      $('searchInput').focus();
+      return;
+    }
+    pushRecentSearch(query);
+
+    const cardEl = $('aiResultCard');
+    const titleEl = $('aiResultTitle');
+    const bodyEl = $('aiResultBody');
+    const srcEl = $('aiResultSources');
+    const learnEl = $('aiLearnBar');
+    const btn = $('aiOnlineBtn');
+
+    cardEl.classList.remove('hidden');
+    learnEl.classList.add('hidden');
+    titleEl.textContent = '✨ AI 正在連網查詢「' + query + '」...';
+    bodyEl.textContent = '正在比對你的卡片餘額與最新網路實測，請稍候幾秒...';
+    srcEl.innerHTML = '';
+    btn.disabled = true;
+
+    try {
+      const res = await apiPost('ask_ai', {
+        mode: 'tw',
+        query: query,
+        amount: amount,
+        manualFull: getManualFullNames()
+      });
+      btn.disabled = false;
+
+      if (res && res.ok) {
+        const tag = res.usedSearch ? ' · 已連網' : ' · 模型分析';
+        titleEl.textContent = '✨ AI 即時建議 · ' + query + tag;
+        bodyEl.innerHTML = formatSimpleMarkdown(res.answer || '');
+        srcEl.innerHTML = (res.sources || []).map(function (s) {
+          return '<a class="ai-src-link" href="' + esc(s.uri) + '" target="_blank" rel="noopener">🔗 ' + esc(s.title) + '</a>';
+        }).join('');
+
+        if (res.suggestedLearn && res.suggestedLearn.cardName) {
+          const sl = res.suggestedLearn;
+          const rateLabel = sl.rate !== null ? (' ' + sl.rate + '%') : '';
+          learnEl.innerHTML =
+            '<span class="ai-learn-text">💡 記住這家店？下次離線 0.1 秒命中：<strong>' + esc(sl.keyword) + ' → ' + esc(sl.cardName) + esc(rateLabel) + '</strong></span>' +
+            '<button type="button" id="confirmLearnBtn" class="mini-btn mini-btn-emerald">＋ 寫入試算表</button>';
+          learnEl.classList.remove('hidden');
+          $('confirmLearnBtn').onclick = function () {
+            saveLearnedKeyword(sl.cardName, sl.keyword, sl.rate, this);
+          };
+        }
+      } else {
+        titleEl.textContent = '⚠️ 無法完成 AI 查詢';
+        bodyEl.textContent = (res && res.error) ? res.error : '查詢發生未知錯誤，請稍後再試或點「複製問 Gemini ↗」。';
+      }
+    } catch (err) {
+      btn.disabled = false;
+      titleEl.textContent = '⚠️ 連線失敗';
+      bodyEl.textContent = (err && err.code === 'GAS_LEGACY_HTML')
+        ? '請先將新版 card/gas/Code.gs 貼入 Apps Script 並「管理部署作業 → 建立新版本」，即可啟用直連 AI API。'
+        : ('無法連線至後端：' + String(err && err.message ? err.message : err));
+    }
+  }
+
+  async function saveLearnedKeyword(cardName, keyword, rate, btnEl) {
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = '寫入中...';
+    }
+    try {
+      const res = await apiPost('add_keyword', { cardName: cardName, keyword: keyword, rate: rate });
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        showToast('✓ 已將「' + res.entry + '」寫入 ' + res.cardName + '！');
+        if (btnEl) btnEl.textContent = '已寫入 ✓';
+      } else {
+        showToast((res && res.error) || '寫入失敗');
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = '＋ 寫入試算表'; }
+      }
+    } catch (err) {
+      showToast('寫入失敗：' + String(err.message || err));
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = '＋ 寫入試算表'; }
+    }
+  }
+
+  async function runAiJapan() {
+    const query = ($('japanSearchInput').value || '').trim();
+    const amount = parseFloat($('jpyAmountInput').value) || 0;
+    if (!query) {
+      showToast('請先輸入日本店家、PayPay、Suica 或消費項目再查');
+      $('japanSearchInput').focus();
+      return;
+    }
+
+    const cardEl = $('jpAiResultCard');
+    const titleEl = $('jpAiResultTitle');
+    const bodyEl = $('jpAiResultBody');
+    const srcEl = $('jpAiResultSources');
+    const btn = $('jpAiOnlineBtn');
+
+    cardEl.classList.remove('hidden');
+    titleEl.textContent = '✨ AI 正在連網查日本「' + query + '」...';
+    bodyEl.textContent = '正在比對你的 7 張日本卡與最新特店實測...';
+    srcEl.innerHTML = '';
+    btn.disabled = true;
+
+    try {
+      const res = await apiPost('ask_ai', {
+        mode: 'jp',
+        query: query,
+        amount: amount,
+        manualFull: getManualFullNames()
+      });
+      btn.disabled = false;
+
+      if (res && res.ok) {
+        titleEl.textContent = '✨ 日本旅遊 AI 建議 · ' + query + (res.usedSearch ? ' · 已連網' : '');
+        bodyEl.innerHTML = formatSimpleMarkdown(res.answer || '');
+        srcEl.innerHTML = (res.sources || []).map(function (s) {
+          return '<a class="ai-src-link" href="' + esc(s.uri) + '" target="_blank" rel="noopener">🔗 ' + esc(s.title) + '</a>';
+        }).join('');
+      } else {
+        titleEl.textContent = '⚠️ 無法完成查詢';
+        bodyEl.textContent = (res && res.error) || '查詢失敗，請稍後再試。';
+      }
+    } catch (err) {
+      btn.disabled = false;
+      titleEl.textContent = '⚠️ 連線失敗';
+      bodyEl.textContent = String(err.message || err);
+    }
+  }
+
+  async function runAiRenewal(cardName) {
+    const nextYear = new Date().getFullYear() + 1;
+    $('renewalModal').classList.remove('hidden');
+    $('renewalModalTitle').textContent = '✨ ' + cardName + ' · ' + nextYear + ' 權益健檢';
+    $('renewalModalBody').textContent = '正在透過 Google 搜尋查詢「' + cardName + '」最新 ' + nextYear + ' 權益公告與變動...';
+    $('renewalModalSources').innerHTML = '';
+
+    try {
+      const res = await apiPost('ask_ai', {
+        mode: 'card_renewal',
+        cardName: cardName
+      });
+      if (res && res.ok) {
+        $('renewalModalBody').innerHTML = formatSimpleMarkdown(res.answer || '');
+        $('renewalModalSources').innerHTML = (res.sources || []).map(function (s) {
+          return '<a class="ai-src-link" href="' + esc(s.uri) + '" target="_blank" rel="noopener">🔗 ' + esc(s.title) + '</a>';
+        }).join('');
+      } else {
+        $('renewalModalBody').textContent = (res && res.error) || '查詢失敗';
+      }
+    } catch (err) {
+      $('renewalModalBody').textContent = '連線失敗：' + String(err.message || err);
+    }
+  }
+
+  async function runTestAi() {
+    const out = $('aiTestResult');
+    const btn = $('testAiBtn');
+    btn.disabled = true;
+    out.textContent = '正在測試 Gemini API 與 Google 搜尋連線...';
+    out.style.color = '#94A3B8';
+    try {
+      const res = await apiPost('test_ai', {});
+      btn.disabled = false;
+      if (res && res.ok) {
+        out.style.color = '#6EE7B7';
+        out.textContent = '✓ 連線正常｜模型：' + res.model + '｜Google 連網搜尋：' + (res.usedSearch ? '已啟用' : '未啟用') + '｜耗時 ' + res.latencyMs + 'ms';
+      } else {
+        out.style.color = '#FDA4AF';
+        out.textContent = '✕ 測試失敗：' + ((res && res.error) || '未知錯誤');
+      }
+    } catch (err) {
+      btn.disabled = false;
+      out.style.color = '#FDA4AF';
+      out.textContent = '✕ 連線錯誤：' + String(err.message || err);
+    }
+  }
+
+  /* ==================== 懶人批次更新已刷（截圖 / 一句話 + 手動清單） ==================== */
+
+  function openSpendModal(mode) {
+    $('spendModal').classList.remove('hidden');
+    switchSpendModalTab(mode || 'ai');
+  }
+
+  function closeSpendModal() {
+    $('spendModal').classList.add('hidden');
+  }
+
+  function switchSpendModalTab(tab) {
+    const isAi = tab === 'ai';
+    $('spendTabAi').classList.toggle('active', isAi);
+    $('spendTabManual').classList.toggle('active', !isAi);
+    $('spendPaneAi').classList.toggle('hidden', !isAi);
+    $('spendPaneManual').classList.toggle('hidden', isAi);
+    if (!isAi) renderManualBatchList();
+  }
+
+  function renderManualBatchList() {
+    const cards = (appData.cards || []).filter(function (c) { return isActiveCard(c.cardState); });
+    $('manualBatchList').innerHTML = cards.map(function (c, idx) {
+      return '' +
+        '<div class="batch-row">' +
+          '<div style="min-width:0;">' +
+            '<div style="font-size:13px;font-weight:700;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(c.name) + '</div>' +
+            '<div style="font-size:10.5px;color:#94A3B8;" class="tabular">目前 $' + fmtNum(c.spent) + ' / 上限 $' + fmtNum(c.cap) + '</div>' +
+          '</div>' +
+          '<input type="number" inputmode="numeric" class="input-num tabular" data-batch-card="' + esc(c.name) + '" data-orig="' + Math.round(Number(c.spent) || 0) + '" value="' + Math.round(Number(c.spent) || 0) + '">' +
+          '<button type="button" data-batch-zero="' + idx + '" class="mini-btn" style="padding:7px 0;text-align:center;">0</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function compressImageFile(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onerror = function () { reject(new Error('讀取圖片失敗')); };
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onerror = function () { reject(new Error('圖片格式不支援')); };
+        img.onload = function () {
+          const maxDim = 1280;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+            else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          const base64 = dataUrl.split(',')[1] || '';
+          resolve({ dataUrl: dataUrl, base64: base64, mimeType: 'image/jpeg' });
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function runParseSpendAi() {
+    const text = ($('spendTextInput').value || '').trim();
+    if (!text && !pendingImageBase64) {
+      showToast('請先選一張網銀截圖，或輸入一句話（例：sport 3500、傳說 2800）');
+      return;
+    }
+
+    const btn = $('runParseSpendBtn');
+    btn.disabled = true;
+    btn.textContent = '✨ AI 正在辨識中...';
+    $('parsedSpendWrap').classList.add('hidden');
+
+    try {
+      const res = await apiPost('parse_spend_ai', {
+        text: text,
+        imageBase64: pendingImageBase64,
+        imageMimeType: pendingImageMime
+      });
+      btn.disabled = false;
+      btn.textContent = '✨ 讓 AI 解析並預覽更新';
+
+      if (!res || !res.ok) {
+        showToast((res && res.error) || '解析失敗', 3500);
+        return;
+      }
+
+      parsedSpendItems = Array.isArray(res.updates) ? res.updates : [];
+      if (!parsedSpendItems.length) {
+        showToast('沒有辨識到對應的信用卡消費，請再補充卡名或金額', 3500);
+        return;
+      }
+
+      $('parsedSpendSummary').textContent = '✓ ' + (res.summary || ('共解析出 ' + parsedSpendItems.length + ' 張卡，請確認後寫入：'));
+      $('parsedSpendList').innerHTML = parsedSpendItems.map(function (it, idx) {
+        const modeLbl = it.mode === 'add' ? '累加 +' : (it.mode === 'reset' ? '歸零' : '覆寫為');
+        const modeCls = it.mode === 'add' ? 'badge-emerald' : (it.mode === 'reset' ? 'badge-rose' : 'badge-gold');
+        return '' +
+          '<div class="parsed-row">' +
+            '<label style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;cursor:pointer;">' +
+              '<input type="checkbox" checked data-parsed-chk="' + idx + '" style="margin-top:3px;">' +
+              '<div style="min-width:0;">' +
+                '<div style="font-size:13px;font-weight:700;color:#FFFFFF;">' + esc(it.cardName) + ' <span class="badge ' + modeCls + '">' + modeLbl + '</span></div>' +
+                '<div style="font-size:10.5px;color:#94A3B8;">原已刷 $' + fmtNum(it.currentSpent) + (it.note ? (' · ' + esc(it.note)) : '') + '</div>' +
+              '</div>' +
+            '</label>' +
+            '<input type="number" inputmode="numeric" data-parsed-amt="' + idx + '" value="' + Math.round(it.amount) + '" class="input-num tabular" style="width:92px;flex:none;">' +
+          '</div>';
+      }).join('');
+      $('parsedSpendWrap').classList.remove('hidden');
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '✨ 讓 AI 解析並預覽更新';
+      showToast('解析失敗：' + String(err.message || err), 3500);
+    }
+  }
+
+  async function applyParsedSpend() {
+    const updates = [];
+    parsedSpendItems.forEach(function (it, idx) {
+      const chk = document.querySelector('[data-parsed-chk="' + idx + '"]');
+      const amtEl = document.querySelector('[data-parsed-amt="' + idx + '"]');
+      if (chk && chk.checked) {
+        updates.push({
+          cardName: it.cardName,
+          mode: it.mode,
+          amount: parseFloat(amtEl ? amtEl.value : it.amount) || 0
+        });
+      }
+    });
+    if (!updates.length) {
+      showToast('請至少勾選一張卡片');
+      return;
+    }
+
+    const btn = $('applyParsedSpendBtn');
+    btn.disabled = true;
+    btn.textContent = '寫入試算表中...';
+    try {
+      const res = await apiPost('update_spent', { updates: updates });
+      btn.disabled = false;
+      btn.textContent = '✓ 確認寫入試算表';
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        closeSpendModal();
+        clearSpendImage();
+        $('spendTextInput').value = '';
+        $('parsedSpendWrap').classList.add('hidden');
+        showToast('✓ 已更新 ' + (res.applied ? res.applied.length : updates.length) + ' 張卡的本月已刷！');
+      } else {
+        showToast((res && res.error) || '更新失敗');
+      }
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '✓ 確認寫入試算表';
+      showToast('寫入失敗：' + String(err.message || err));
+    }
+  }
+
+  async function applyManualBatch() {
+    const inputs = document.querySelectorAll('[data-batch-card]');
+    const updates = [];
+    inputs.forEach(function (inp) {
+      const orig = Number(inp.getAttribute('data-orig')) || 0;
+      const nextVal = Math.max(0, Math.round(parseFloat(inp.value) || 0));
+      if (nextVal !== orig) {
+        updates.push({
+          cardName: inp.getAttribute('data-batch-card'),
+          mode: nextVal === 0 ? 'reset' : 'set',
+          amount: nextVal
+        });
+      }
+    });
+    if (!updates.length) {
+      showToast('沒有任何數字變動');
+      return;
+    }
+
+    const btn = $('applyManualBatchBtn');
+    btn.disabled = true;
+    btn.textContent = '寫入試算表中...';
+    try {
+      const res = await apiPost('update_spent', { updates: updates });
+      btn.disabled = false;
+      btn.textContent = '✓ 儲存變更至試算表';
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        closeSpendModal();
+        showToast('✓ 已儲存 ' + updates.length + ' 張卡的已刷金額！');
+      } else {
+        showToast((res && res.error) || '儲存失敗');
+      }
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '✓ 儲存變更至試算表';
+      showToast('儲存失敗：' + String(err.message || err));
+    }
+  }
+
+  function clearSpendImage() {
+    pendingImageBase64 = '';
+    $('spendImageInput').value = '';
+    $('spendPreviewWrap').classList.add('hidden');
+    $('spendImageMeta').textContent = '自動壓縮辨識各卡未出帳/已刷總額';
+  }
+
+  /* ==================== 單卡快速修改已刷 Modal ==================== */
+
+  function openQuickEditModal(cardName) {
+    const card = (appData.cards || []).find(function (c) { return c.name === cardName; });
+    if (!card) return;
+    quickEditCardName = card.name;
+    quickEditMode = 'set';
+    $('quickEditTitle').textContent = '更新「' + card.name + '」已刷';
+    $('quickEditMeta').textContent = '目前試算表已刷：NT$ ' + fmtNum(card.spent) + ' ／ 上限 NT$ ' + fmtNum(card.cap) + '（剩餘 $' + fmtNum(card.remaining) + '）';
+    $('qeModeSet').classList.add('active');
+    $('qeModeAdd').classList.remove('active');
+    $('qeAmountLabel').textContent = '覆寫為目前本月大概已刷總額 (NT$)';
+    $('qeAmountInput').value = Math.round(Number(card.spent) || 0);
+    $('quickEditModal').classList.remove('hidden');
+    setTimeout(function () { $('qeAmountInput').focus(); $('qeAmountInput').select(); }, 50);
+  }
+
+  function closeQuickEditModal() {
+    $('quickEditModal').classList.add('hidden');
+  }
+
+  async function submitQuickEdit(forceReset) {
+    const amt = forceReset ? 0 : (parseFloat($('qeAmountInput').value) || 0);
+    const mode = forceReset ? 'reset' : quickEditMode;
+    const btn = $('qeSaveBtn');
+    btn.disabled = true;
+    btn.textContent = '寫入中...';
+
+    try {
+      const res = await apiPost('update_spent', {
+        updates: [{ cardName: quickEditCardName, mode: mode, amount: amt }]
+      });
+      btn.disabled = false;
+      btn.textContent = '✓ 寫入試算表';
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        closeQuickEditModal();
+        showToast(forceReset ? ('✓ 已將 ' + quickEditCardName + ' 歸零') : ('✓ 已更新 ' + quickEditCardName + ' 已刷金額'));
+      } else {
+        showToast((res && res.error) || '更新失敗');
+      }
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = '✓ 寫入試算表';
+      showToast('更新失敗：' + String(err.message || err));
+    }
+  }
+
+  /* ==================== 外部連結與複製問 Gemini ==================== */
+
+  function buildGoogleSearchUrl(q) {
+    return HTTPS + 'www.google.com/search?q=' + encodeURIComponent(q);
+  }
+
+  function openWebSearchCard(bank, name) {
+    const yr = new Date().getFullYear();
+    const q = (bank ? bank + ' ' : '') + name + ' ' + yr + ' ' + (yr + 1) + ' 權益 回饋 上限';
+    window.open(buildGoogleSearchUrl(q), '_blank', 'noopener');
+  }
+
+  function openWebSearchGeneral() {
+    const term = ($('searchInput').value || '').trim();
+    const yr = new Date().getFullYear();
+    const q = term
+      ? (term + ' 刷哪張卡 ' + yr + ' 永豐 玉山 中信 星展 回饋')
+      : ('台灣信用卡 回饋 推薦 ' + yr + ' 永豐 玉山 中信 星展');
+    window.open(buildGoogleSearchUrl(q), '_blank', 'noopener');
+  }
+
+  function askGeminiDirect() {
+    const term = ($('searchInput').value || '').trim();
+    const amt = parseFloat($('amountInput').value) || 0;
+    const activeNames = (appData.cards || [])
+      .filter(function (c) { return isActiveCard(c.cardState); })
+      .map(function (c) { return c.name; })
+      .join('、');
+
+    const prompt = term
+      ? ('我現在要在「' + term + '」消費' + (amt > 0 ? ('約 NT$ ' + fmtNum(amt)) : '') + '，請幫我上網查最新實測，從我目前持有的信用卡（' + activeNames + '）中推薦最划算的一張，並提醒有沒有排除回饋或需登錄。')
+      : ('請幫我上網查最新台灣信用卡權益，檢視我目前持有的卡片（' + activeNames + '）近期有沒有回饋改動或需要注意的新活動。');
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(prompt).then(function () {
+        showToast('已複製提問，開啟 Gemini 後貼上即可！');
+      }).catch(function () {
+        showToast('正在開啟 Gemini...');
+      });
+    } else {
+      showToast('正在開啟 Gemini...');
+    }
+    window.open(HTTPS + 'gemini.google.com/app', '_blank', 'noopener');
+  }
+
+  /* ==================== 導覽與整體渲染 ==================== */
+
+  function switchTab(tab) {
+    currentTab = tab;
+    ['picker', 'japan', 'bills', 'all'].forEach(function (t) {
+      $('panel-' + t).classList.toggle('hidden', t !== tab);
+      $('tabBtn-' + t).classList.toggle('active', t === tab);
+    });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function updateSyncMeta() {
+    const el = $('syncMeta');
+    const activeCnt = (appData.cards || []).filter(function (c) { return isActiveCard(c.cardState); }).length;
+    if (appData.syncedAt) {
+      el.textContent = activeCnt + ' 張卡 · 同步 ' + appData.syncedAt;
+    } else {
+      el.textContent = activeCnt + ' 張卡 · 離線基準 ' + (appData.sheetUpdatedAt || '最新');
+    }
+  }
+
+  function renderAllViews() {
+    updateSyncMeta();
+    renderRecentChips();
+    renderQuickChips();
+    renderPicker();
+    renderJapanSceneChips();
+    renderJapan();
+    renderBills();
+    renderAllFilters();
+    renderAllCards();
+  }
+
+  /* ==================== 事件綁定 ==================== */
+
+  function bindEvents() {
+    // Lock screen
+    async function tryUnlock() {
+      const k = ($('lockKeyInput').value || '').trim();
+      if (!k) return;
+      const btn = $('lockSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = '驗證連線中...';
+      $('lockErrMsg').textContent = '';
+      setAuthKey(k);
+      const ok = await syncFromSheet({ overrideKey: k, force: true });
+      btn.disabled = false;
+      btn.textContent = '進入 App';
+      if (ok || getAuthKey()) {
+        // 若網路離線但未明確驗證失敗，允許進入查看離線資料
+        hideLockScreen();
+      }
+    }
+    $('lockSubmitBtn').addEventListener('click', tryUnlock);
+    $('lockKeyInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') tryUnlock(); });
+
+    // Header
+    $('syncBtn').addEventListener('click', function () { syncFromSheet({ force: true }); });
+    $('openLazyBtn').addEventListener('click', function () { openSpendModal('ai'); });
+
+    // Bottom nav
+    document.querySelectorAll('.nav-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
+    });
+
+    // Picker search & chips
+    $('searchInput').addEventListener('input', function () {
+      activeQuick = '';
+      renderQuickChips();
+      renderPicker();
+      if (recentSaveTimer) clearTimeout(recentSaveTimer);
+      const val = ($('searchInput').value || '').trim();
+      if (val.length >= 2) {
+        recentSaveTimer = setTimeout(function () { pushRecentSearch(val); }, 1400);
+      }
+    });
+    $('searchInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        const val = ($('searchInput').value || '').trim();
+        if (val) pushRecentSearch(val);
+        $('searchInput').blur();
+      }
+    });
+    $('amountInput').addEventListener('input', renderPicker);
+    $('clearSearchBtn').addEventListener('click', function () {
+      activeQuick = '';
+      $('searchInput').value = '';
+      $('amountInput').value = '';
+      $('aiResultCard').classList.add('hidden');
+      renderQuickChips();
+      renderPicker();
+    });
+    $('clearRecentBtn').addEventListener('click', function () {
+      recentSearches = [];
+      try { localStorage.removeItem(STORAGE_KEY_RECENT); } catch (_) {}
+      renderRecentChips();
+    });
+    $('aiOnlineBtn').addEventListener('click', runAiTaiwan);
+    $('askGeminiBtn').addEventListener('click', askGeminiDirect);
+    $('closeAiBtn').addEventListener('click', function () { $('aiResultCard').classList.add('hidden'); });
+    $('webSearchGeneralBtn').addEventListener('click', openWebSearchGeneral);
+    $('fallbackSearchBtn').addEventListener('click', openWebSearchGeneral);
+
+    $('quickChips').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-quick]');
+      if (!btn) return;
+      const q = btn.getAttribute('data-quick');
+      if (activeQuick === q) {
+        activeQuick = '';
+        $('searchInput').value = '';
+      } else {
+        activeQuick = q;
+        $('searchInput').value = q;
+      }
+      renderQuickChips();
+      renderPicker();
+    });
+
+    $('recentChips').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-recent]');
+      if (!btn) return;
+      activeQuick = '';
+      $('searchInput').value = btn.getAttribute('data-recent');
+      renderQuickChips();
+      renderPicker();
+    });
+
+    // Japan controls
+    $('jpyRateInput').addEventListener('input', function () {
+      const v = parseFloat($('jpyRateInput').value);
+      if (v > 0) {
+        appData.jpyRate = v;
+        renderJapan();
+      }
+    });
+    $('jpyAmountInput').addEventListener('input', renderJapan);
+    $('japanSearchInput').addEventListener('input', function () {
+      activeJapanScene = 'all';
+      renderJapanSceneChips();
+      renderJapan();
+    });
+    $('clearJapanSearchBtn').addEventListener('click', function () {
+      $('japanSearchInput').value = '';
+      activeJapanScene = 'all';
+      renderJapanSceneChips();
+      renderJapan();
+    });
+    $('japanSceneChips').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-jp-scene]');
+      if (!btn) return;
+      activeJapanScene = btn.getAttribute('data-jp-scene');
+      $('japanSearchInput').value = '';
+      renderJapanSceneChips();
+      renderJapan();
+    });
+    $('taxFreeSwitch').addEventListener('click', function () {
+      taxFreeOn = !taxFreeOn;
+      this.classList.toggle('on', taxFreeOn);
+      this.setAttribute('aria-checked', String(taxFreeOn));
+      renderJapan();
+    });
+    document.querySelectorAll('[data-jpy-delta]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        saveLocalJpyCash(localJpyCash + Number(btn.getAttribute('data-jpy-delta')));
+        renderJapan();
+      });
+    });
+    $('resetJpyCashBtn').addEventListener('click', function () {
+      saveLocalJpyCash(Number(appData.jpyCash) || 41976);
+      renderJapan();
+      showToast('已重設為試算表日幣餘額');
+    });
+    $('syncJpyCashBtn').addEventListener('click', async function () {
+      const btn = this;
+      btn.disabled = true;
+      btn.textContent = '同步中';
+      try {
+        const res = await apiPost('update_jpy_cash', { jpyCash: localJpyCash });
+        if (res && res.ok) {
+          if (res.data) applyFreshData(res.data);
+          showToast('✓ 已將 ¥' + fmtNum(localJpyCash) + ' 寫回試算表 E1');
+        } else {
+          showToast((res && res.error) || '寫回失敗');
+        }
+      } catch (err) {
+        showToast('寫回失敗：' + String(err.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '寫回E1';
+      }
+    });
+    $('jpPayCashBtn').addEventListener('click', function () {
+      const rawAmt = Math.max(0, parseFloat($('jpyAmountInput').value) || 0);
+      const eff = taxFreeOn ? Math.round(rawAmt / 1.1) : rawAmt;
+      if (!eff) return;
+      saveLocalJpyCash(localJpyCash - eff);
+      renderJapan();
+      showToast('已扣除日幣現金 ¥' + fmtNum(eff) + '（點「寫回E1」可同步回試算表）');
+    });
+    $('jpAiOnlineBtn').addEventListener('click', runAiJapan);
+    $('closeJpAiBtn').addEventListener('click', function () { $('jpAiResultCard').classList.add('hidden'); });
+
+    // Bills tab
+    $('billsOpenAiBtn').addEventListener('click', function () { openSpendModal('ai'); });
+    $('billsOpenManualBtn').addEventListener('click', function () { openSpendModal('manual'); });
+
+    // All Cards tab & settings
+    $('allFilterChips').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-all-filter]');
+      if (!btn) return;
+      activeAllFilter = btn.getAttribute('data-all-filter');
+      renderAllFilters();
+      renderAllCards();
+    });
+    $('testAiBtn').addEventListener('click', runTestAi);
+    $('clearAllFullBtn').addEventListener('click', function () {
+      manualFullSet.clear();
+      saveManualFull();
+      renderAllViews();
+      showToast('已清除所有本月已滿標記');
+    });
+    $('forceSyncBtn').addEventListener('click', function () { syncFromSheet({ force: true }); });
+    $('logoutKeyBtn').addEventListener('click', function () {
+      clearAuthKey();
+      showLockScreen('已登出，請重新輸入存取暗號');
+    });
+
+    // Card list delegated actions (picker, japan, all)
+    document.querySelector('main').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-action');
+      const card = btn.getAttribute('data-card') || '';
+      if (action === 'toggle-full') toggleManualFull(card);
+      else if (action === 'edit-spent') openQuickEditModal(card);
+      else if (action === 'web-card') openWebSearchCard(btn.getAttribute('data-bank') || '', card);
+      else if (action === 'renewal-ai') runAiRenewal(card);
+      else if (action === 'toggle-jp-stores') {
+        if (expandedJapanStores.has(card)) expandedJapanStores.delete(card);
+        else expandedJapanStores.add(card);
+        renderJapan();
+      }
+    });
+
+    // Spend Modal
+    $('closeSpendModalBtn').addEventListener('click', closeSpendModal);
+    $('spendModal').addEventListener('click', function (e) { if (e.target === this) closeSpendModal(); });
+    $('spendTabAi').addEventListener('click', function () { switchSpendModalTab('ai'); });
+    $('spendTabManual').addEventListener('click', function () { switchSpendModalTab('manual'); });
+    $('spendImageInput').addEventListener('change', async function () {
+      const file = this.files && this.files[0];
+      if (!file) return;
+      $('spendImageMeta').textContent = '壓縮處理圖片中...';
+      try {
+        const res = await compressImageFile(file);
+        pendingImageBase64 = res.base64;
+        pendingImageMime = res.mimeType;
+        $('spendImagePreview').src = res.dataUrl;
+        $('spendPreviewWrap').classList.remove('hidden');
+        $('spendImageMeta').textContent = '✓ 已備妥截圖（' + Math.round(res.base64.length * 0.75 / 1024) + ' KB）';
+      } catch (err) {
+        $('spendImageMeta').textContent = '圖片處理失敗，請換一張試試';
+      }
+    });
+    $('clearSpendImgBtn').addEventListener('click', clearSpendImage);
+    $('runParseSpendBtn').addEventListener('click', runParseSpendAi);
+    $('applyParsedSpendBtn').addEventListener('click', applyParsedSpend);
+    $('applyManualBatchBtn').addEventListener('click', applyManualBatch);
+    $('manualBatchList').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-batch-zero]');
+      if (!btn) return;
+      const row = btn.closest('.batch-row');
+      const inp = row && row.querySelector('input');
+      if (inp) inp.value = '0';
+    });
+
+    // Quick Edit Modal
+    $('closeQuickEditBtn').addEventListener('click', closeQuickEditModal);
+    $('quickEditModal').addEventListener('click', function (e) { if (e.target === this) closeQuickEditModal(); });
+    $('qeModeSet').addEventListener('click', function () {
+      quickEditMode = 'set';
+      $('qeModeSet').classList.add('active');
+      $('qeModeAdd').classList.remove('active');
+      $('qeAmountLabel').textContent = '覆寫為目前本月大概已刷總額 (NT$)';
+      const c = (appData.cards || []).find(function (x) { return x.name === quickEditCardName; });
+      $('qeAmountInput').value = c ? Math.round(Number(c.spent) || 0) : '';
+    });
+    $('qeModeAdd').addEventListener('click', function () {
+      quickEditMode = 'add';
+      $('qeModeAdd').classList.add('active');
+      $('qeModeSet').classList.remove('active');
+      $('qeAmountLabel').textContent = '要累加的新消費金額 (NT$，會接在試算表公式後)';
+      $('qeAmountInput').value = '';
+      $('qeAmountInput').focus();
+    });
+    $('qeSaveBtn').addEventListener('click', function () { submitQuickEdit(false); });
+    $('qeResetZeroBtn').addEventListener('click', function () { submitQuickEdit(true); });
+
+    // Renewal Modal
+    $('closeRenewalModalBtn').addEventListener('click', function () { $('renewalModal').classList.add('hidden'); });
+    $('renewalModal').addEventListener('click', function (e) { if (e.target === this) $('renewalModal').classList.add('hidden'); });
+  }
+
+  /* ==================== 啟動 ==================== */
+
+  bindEvents();
+  renderAllViews();
+
+  const resetReq = new URLSearchParams(location.search).get('reset') === '1';
+  if (resetReq) {
+    clearAuthKey();
+    showLockScreen('請輸入新的專屬暗號');
+  } else if (!getAuthKey()) {
+    showLockScreen('');
+  } else {
+    hideLockScreen();
+    syncFromSheet();
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  }
+})();

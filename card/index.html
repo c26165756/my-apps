@@ -1,88 +1,447 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#1a56ff">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#090E14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>刷哪張？3 秒快查</title>
   <link rel="manifest" href="./manifest.json">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100dvh; overflow: hidden; font-family: sans-serif; background: #eef4ff; }
-    #lock-screen {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      height: 100dvh; padding: 24px; background: linear-gradient(135deg, #2979ff, #0039cb);
-    }
-    .card {
-      background: #fff; padding: 28px 24px; border-radius: 20px; width: 100%; max-width: 320px;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.18); text-align: center;
-    }
-    .card h2 { margin-bottom: 16px; color: #333; font-size: 20px; }
-    .card input {
-      width: 100%; padding: 12px; border: 2px solid #eee; border-radius: 10px;
-      font-size: 16px; margin-bottom: 14px; outline: none; text-align: center;
-    }
-    .card input:focus { border-color: #1a56ff; }
-    .card button {
-      width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 16px;
-      font-weight: bold; color: #fff; background: linear-gradient(135deg, #2979ff, #004ecb); cursor: pointer;
-    }
-    #err-msg { color: #e53935; font-size: 14px; margin-top: 10px; min-height: 20px; }
-    #app-frame { display: none; width: 100%; height: 100dvh; border: none; }
-  </style>
+  <link rel="icon" href="./icon.png">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <script>
+    window.CARD_GAS_URL = 'https://script.google.com/macros/s/AKfycbw6DYAh1HISq1WWhMVxX6pYoxYujH7F5vIYd6n4gMSrKMbNJ4vYsFQlYPdAN5kOdISh3w/exec';
+    (function () {
+      try {
+        if (new URLSearchParams(location.search).get('reset') === '1') return;
+        var key = String(window.localStorage.getItem('card_app_secret_key') || '').trim();
+        if (!key) return;
+        var clientVersion = '';
+        try {
+          var cached = JSON.parse(window.localStorage.getItem('card_picker_sheet_cache_v4') || 'null');
+          if (cached && cached.version) clientVersion = String(cached.version);
+        } catch (_) {}
+        var url = window.CARD_GAS_URL
+          + '?action=init'
+          + '&key=' + encodeURIComponent(key)
+          + (clientVersion ? '&clientVersion=' + encodeURIComponent(clientVersion) : '')
+          + '&t=' + Date.now();
+        window.__cardPrefetch = {
+          clientVersion: clientVersion,
+          promise: fetch(url, { method: 'GET', redirect: 'follow' })
+        };
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./app.css">
 </head>
 <body>
-  <div id="lock-screen">
-    <div class="card">
-      <h2>💳 刷哪張？快查解鎖</h2>
-      <input type="password" id="key-input" placeholder="請輸入專屬暗號" autocomplete="off">
-      <button onclick="unlock()">進入 App</button>
-      <div id="err-msg"></div>
+  <!-- LOCK SCREEN -->
+  <div id="lockScreen" class="lock-screen hidden">
+    <div class="lock-card">
+      <div class="lock-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#090E14" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"></rect>
+          <line x1="2.5" y1="10" x2="21.5" y2="10"></line>
+          <line x1="6.5" y1="14.5" x2="10.5" y2="14.5"></line>
+        </svg>
+      </div>
+      <h1 class="lock-title">刷哪張？3 秒快查</h1>
+      <p class="lock-sub">輸入專屬暗號以連線同步你的信用卡試算表</p>
+      <input id="lockKeyInput" type="password" class="lock-input" placeholder="請輸入專屬暗號" autocomplete="current-password">
+      <button id="lockSubmitBtn" type="button" class="lock-btn">進入 App</button>
+      <div id="lockErrMsg" class="lock-err"></div>
     </div>
   </div>
-  <iframe id="app-frame"></iframe>
 
-  <script>
-    const GAS_URL = 'https://script.google.com/macros/s/AKfycbw6DYAh1HISq1WWhMVxX6pYoxYujH7F5vIYd6n4gMSrKMbNJ4vYsFQlYPdAN5kOdISh3w/exec';
-    const STORAGE_KEY = 'card_app_secret_key';
-    const lockScreen = document.getElementById('lock-screen');
-    const appFrame = document.getElementById('app-frame');
-    const errMsg = document.getElementById('err-msg');
-    const keyInput = document.getElementById('key-input');
+  <!-- HEADER -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#090E14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"></rect>
+            <line x1="2.5" y1="10" x2="21.5" y2="10"></line>
+            <line x1="6.5" y1="14.5" x2="10.5" y2="14.5"></line>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">刷哪張？3 秒快查</h1>
+          <p id="syncMeta" class="brand-sub">載入中...</p>
+        </div>
+      </div>
 
-    function loadApp(key) {
-      lockScreen.style.display = 'none';
-      appFrame.style.display = 'block';
-      appFrame.src = GAS_URL + '?key=' + encodeURIComponent(key);
-    }
+      <div class="header-actions">
+        <button id="openLazyBtn" type="button" class="hdr-btn" title="懶人更新已刷">
+          <span>✨ 更新已刷</span>
+        </button>
+        <button id="syncBtn" type="button" class="hdr-btn hdr-btn-gold">
+          <svg id="syncIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+          <span id="syncBtnText">同步</span>
+        </button>
+      </div>
+    </div>
+  </header>
 
-    function unlock() {
-      const key = keyInput.value.trim();
-      if (!key) return;
-      errMsg.textContent = '';
-      localStorage.setItem(STORAGE_KEY, key);
-      loadApp(key);
-    }
+  <main class="main-wrap">
+    <!-- ==================== TAB 1: PICKER ==================== -->
+    <section id="panel-picker" class="stack">
+      <div class="panel">
+        <label for="searchInput" class="field-label">要買什麼或在哪消費？（支援簡稱：小七、711、麥當當、西瓜卡、課金…）</label>
+        <div class="search-row">
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M20 20l-3.5-3.5"></path>
+            </svg>
+            <input id="searchInput" type="text" class="input-text" placeholder="例：7-11、屈臣氏、Google Play、日本VPN課金...">
+          </div>
+          <button id="clearSearchBtn" type="button" class="btn-ghost">清除</button>
+        </div>
 
-    keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+        <div class="amount-row">
+          <label for="amountInput" class="amount-label">預計金額 (NT$)</label>
+          <input id="amountInput" type="number" inputmode="numeric" class="input-num tabular" placeholder="選填，自動算回饋與拆刷">
+        </div>
 
-    window.addEventListener('message', (event) => {
-      if (event.data === 'AUTH_FAILED') {
-        localStorage.removeItem(STORAGE_KEY);
-        appFrame.src = 'about:blank';
-        appFrame.style.display = 'none';
-        lockScreen.style.display = 'flex';
-        keyInput.value = '';
-        errMsg.textContent = '暗號錯誤，請重新輸入！';
-      }
-    });
+        <div class="ai-actions">
+          <button id="aiOnlineBtn" type="button" class="btn-ai-online">
+            <span>✨ AI 連網快查</span>
+          </button>
+          <button id="askGeminiBtn" type="button" class="btn-ask-gemini">
+            <span>複製問 Gemini ↗</span>
+          </button>
+        </div>
 
-    const savedKey = localStorage.getItem(STORAGE_KEY);
-    if (savedKey) loadApp(savedKey);
+        <div id="recentSection" class="hidden">
+          <div class="section-micro">
+            <span>最近查過</span>
+            <button id="clearRecentBtn" type="button" class="link-gold" style="font-size:10.5px;color:#94A3B8;">清除</button>
+          </div>
+          <div id="recentChips" class="chip-wrap"></div>
+        </div>
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js');
-    }
-  </script>
+        <div class="section-micro"><span>常用情境一鍵查</span></div>
+        <div id="quickChips" class="quick-grid"></div>
+      </div>
+
+      <!-- AI Result Card (Taiwan) -->
+      <div id="aiResultCard" class="ai-card hidden">
+        <div class="ai-card-head">
+          <span id="aiResultTitle" class="ai-card-title">✨ AI 連網即時建議</span>
+          <button id="closeAiBtn" type="button" style="background:none;border:none;color:#94A3B8;font-size:12px;cursor:pointer;">關閉 ✕</button>
+        </div>
+        <div id="aiResultBody" class="ai-card-body"></div>
+        <div id="aiResultSources" class="ai-sources"></div>
+        <div id="aiLearnBar" class="ai-learn-bar hidden"></div>
+      </div>
+
+      <!-- Split Payment Advisor -->
+      <div id="splitAdvisor" class="split-card hidden"></div>
+
+      <div class="result-bar">
+        <div id="pickerTitle" class="result-title">全部使用中卡片</div>
+        <button id="webSearchGeneralBtn" type="button" class="link-gold">Google 查攻略 ↗</button>
+      </div>
+
+      <div id="fallbackBanner" class="fallback-box hidden">
+        <div class="fallback-title">未命中指定加碼店家，已改推你的萬用保底卡</div>
+        <p class="fallback-desc">想確認這家店有沒有隱藏加碼或排除回饋，點上方「✨ AI 連網快查」可連網確認並一鍵學進試算表。</p>
+        <button id="fallbackSearchBtn" type="button" class="fallback-btn">
+          <span id="fallbackSearchLabel">Google 查最新刷卡實測 ↗</span>
+        </button>
+      </div>
+
+      <div id="pickerResults" class="stack-sm"></div>
+    </section>
+
+    <!-- ==================== TAB 2: JAPAN TRAVEL ==================== -->
+    <section id="panel-japan" class="stack hidden">
+      <div class="panel">
+        <div class="jp-top">
+          <div>
+            <div style="font-size:13.5px;font-weight:700;color:#FDE68A;">日本旅遊刷卡淨賺試算</div>
+            <div style="font-size:11px;color:#94A3B8;margin-top:2px;">扣 1.5% 海外手續費再加回回饋，直接比對現金與免稅價</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;">
+            <label for="jpyRateInput" style="display:block;font-size:10px;color:#94A3B8;">匯率 (1 TWD = ? JPY)</label>
+            <input id="jpyRateInput" type="number" step="0.0001" class="input-num tabular" style="width:94px;padding:5px 8px;margin-top:3px;font-size:12px;">
+          </div>
+        </div>
+
+        <div class="jp-grid">
+          <div class="sub-box">
+            <label for="jpyAmountInput" style="display:block;font-size:11px;color:#94A3B8;">輸入日本消費金額 (¥)</label>
+            <input id="jpyAmountInput" type="number" inputmode="numeric" value="10000" class="jpy-input-big tabular">
+            <div id="jpyBaseTwd" class="tabular" style="font-size:11px;color:#94A3B8;margin-top:4px;">付日幣現金約 NT$ 2,054</div>
+          </div>
+
+          <div class="sub-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span style="font-size:11px;color:#94A3B8;">目前持有日幣現金</span>
+              <button id="resetJpyCashBtn" type="button" style="background:none;border:none;padding:0;font-size:10px;color:#94A3B8;cursor:pointer;">重設為試算表</button>
+            </div>
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:4px;">
+              <span id="jpyCashDisplay" class="tabular" style="font-size:19px;font-weight:700;color:#34D399;">¥41,976</span>
+              <span id="jpyCashTwdDisplay" class="tabular" style="font-size:11.5px;color:#94A3B8;">≈ NT$ 8,622</span>
+            </div>
+            <div class="cash-btns">
+              <button type="button" data-jpy-delta="-1000" class="cash-btn tabular">-1千</button>
+              <button type="button" data-jpy-delta="-5000" class="cash-btn tabular">-5千</button>
+              <button type="button" data-jpy-delta="1000" class="cash-btn tabular">+1千</button>
+              <button id="syncJpyCashBtn" type="button" class="cash-btn cash-btn-sync">寫回E1</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tax-free-row">
+          <div>
+            <div style="font-weight:600;color:#E2E8F0;">免稅試算 (Tax-Free -10%)</div>
+            <div id="taxFreeHint" style="font-size:10.5px;color:#94A3B8;">開啟後以未稅價 (÷1.1) 試算免稅滿額到手台幣</div>
+          </div>
+          <button id="taxFreeSwitch" type="button" class="switch-pill" role="switch" aria-checked="false">
+            <span class="switch-knob"></span>
+          </button>
+        </div>
+
+        <div style="margin-top:11px;">
+          <label for="japanSearchInput" class="field-label">搜尋日本店家（例：松本清、大國藥妝、UNIQLO、一蘭、Suica）</label>
+          <div class="search-row">
+            <div class="search-box">
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="M20 20l-3.5-3.5"></path>
+              </svg>
+              <input id="japanSearchInput" type="text" class="input-text" placeholder="輸入日本店名或交通/支付...">
+            </div>
+            <button id="clearJapanSearchBtn" type="button" class="btn-ghost">清除</button>
+          </div>
+        </div>
+
+        <div class="ai-actions">
+          <button id="jpAiOnlineBtn" type="button" class="btn-ai-online">
+            <span>✨ 日本 AI 連網快查</span>
+          </button>
+          <button id="jpPayCashBtn" type="button" class="btn-ask-gemini" style="color:#6EE7B7;background:rgba(52,211,153,0.12);border-color:rgba(52,211,153,0.34);">
+            <span>💴 扣除此筆日幣現金</span>
+          </button>
+        </div>
+
+        <div class="section-micro"><span>日本旅遊消費場景</span></div>
+        <div id="japanSceneChips" class="chip-wrap"></div>
+      </div>
+
+      <!-- AI Result Card (Japan) -->
+      <div id="jpAiResultCard" class="ai-card hidden">
+        <div class="ai-card-head">
+          <span id="jpAiResultTitle" class="ai-card-title">✨ 日本旅遊 AI 連網建議</span>
+          <button id="closeJpAiBtn" type="button" style="background:none;border:none;color:#94A3B8;font-size:12px;cursor:pointer;">關閉 ✕</button>
+        </div>
+        <div id="jpAiResultBody" class="ai-card-body"></div>
+        <div id="jpAiResultSources" class="ai-sources"></div>
+      </div>
+
+      <div id="japanResults" class="stack-sm"></div>
+    </section>
+
+    <!-- ==================== TAB 3: BILLS & SUBSCRIPTIONS ==================== -->
+    <section id="panel-bills" class="stack hidden">
+      <div class="hero-lazy">
+        <div class="hero-lazy-title">✨ 懶人更新本月大概已刷</div>
+        <p class="hero-lazy-desc">不用逐筆記帳！偶爾開網銀瞄一眼，直接貼截圖或打一句話（例：sport 3500、傳說 2800），AI 幫你對好卡片一次寫入試算表。</p>
+        <div class="hero-lazy-btns">
+          <button id="billsOpenAiBtn" type="button" class="btn-ai-online">📷 截圖 / 一句話 AI 解析</button>
+          <button id="billsOpenManualBtn" type="button" class="btn-ask-gemini">✏️ 快速清單批次改</button>
+        </div>
+      </div>
+
+      <div class="result-bar">
+        <div class="result-title">🏦 各銀行繳費與扣款時程（依最近扣款日排序）</div>
+        <span id="billsTotalMonthly" class="tabular" style="font-size:11.5px;color:#FDE68A;font-weight:600;"></span>
+      </div>
+      <div id="bankScheduleList" class="stack-sm"></div>
+
+      <div class="result-bar" style="margin-top:4px;">
+        <div id="subsHeaderTitle" class="result-title">🔁 固定扣款、訂閱與分期</div>
+      </div>
+      <div id="subscriptionsList" class="stack-sm"></div>
+    </section>
+
+    <!-- ==================== TAB 4: ALL CARDS OVERVIEW ==================== -->
+    <section id="panel-all" class="stack hidden">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div id="statActiveCount" class="stat-num tabular" style="color:#FFFFFF;">10</div>
+          <div class="stat-lbl">使用中</div>
+        </div>
+        <div class="stat-card">
+          <div id="statFullCount" class="stat-num tabular" style="color:#FB7185;">0</div>
+          <div class="stat-lbl">標記已滿</div>
+        </div>
+        <div class="stat-card">
+          <div id="statExpiryCount" class="stat-num tabular" style="color:#F5B942;">0</div>
+          <div class="stat-lbl">45天到期</div>
+        </div>
+        <div class="stat-card">
+          <div id="statTotalSpent" class="stat-num tabular" style="color:#34D399;font-size:14px;line-height:27px;">$0</div>
+          <div class="stat-lbl">試算表已刷</div>
+        </div>
+      </div>
+
+      <div class="result-bar" style="flex-wrap:wrap;">
+        <div id="allFilterChips" class="chip-wrap"></div>
+      </div>
+
+      <div id="allCardsList" class="stack-sm"></div>
+
+      <!-- System & AI Settings -->
+      <div class="settings-card">
+        <div class="settings-title">⚙️ 工具與連線檢查</div>
+        <div class="settings-row">
+          <button id="testAiBtn" type="button" class="mini-btn mini-btn-indigo">🧪 測試 AI 連網狀態</button>
+          <button id="clearAllFullBtn" type="button" class="mini-btn">清除本月已滿標記</button>
+          <button id="forceSyncBtn" type="button" class="mini-btn mini-btn-gold">強制重新同步試算表</button>
+          <button id="logoutKeyBtn" type="button" class="mini-btn mini-btn-full">重設存取暗號</button>
+        </div>
+        <div id="aiTestResult" style="margin-top:8px;font-size:11.5px;color:#94A3B8;"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="bottom-nav" aria-label="主導覽">
+    <div class="bottom-nav-inner">
+      <button type="button" id="tabBtn-picker" data-tab="picker" class="nav-btn active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="5" width="20" height="14" rx="2.5"></rect>
+          <line x1="2" y1="10" x2="22" y2="10"></line>
+        </svg>
+        <span>刷哪張</span>
+      </button>
+      <button type="button" id="tabBtn-japan" data-tab="japan" class="nav-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"></circle>
+        </svg>
+        <span>日本旅遊</span>
+      </button>
+      <button type="button" id="tabBtn-bills" data-tab="bills" class="nav-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="17" rx="2"></rect>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span>帳務訂閱</span>
+      </button>
+      <button type="button" id="tabBtn-all" data-tab="all" class="nav-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+        <span>全卡總覽</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL 1: LAZY SPEND UPDATE (AI SCREENSHOT / TEXT + BATCH MANUAL) -->
+  <div id="spendModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 class="modal-title">✨ 懶人更新本月已刷（寫回試算表）</h2>
+        <button id="closeSpendModalBtn" type="button" class="modal-close">✕</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button id="spendTabAi" type="button" class="modal-tab active">✨ 截圖 / 一句話 AI 解析</button>
+        <button id="spendTabManual" type="button" class="modal-tab">✏️ 快速清單改數字</button>
+      </div>
+
+      <!-- AI Mode -->
+      <div id="spendPaneAi">
+        <label class="upload-zone" for="spendImageInput">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;color:#FDE68A;">📷 選擇或拍一張網銀 App 截圖（選填）</div>
+            <div id="spendImageMeta" style="font-size:11px;color:#94A3B8;margin-top:2px;">自動壓縮辨識各卡未出帳/已刷總額</div>
+          </div>
+          <span class="mini-btn mini-btn-gold">選圖</span>
+          <input id="spendImageInput" type="file" accept="image/*" class="hidden">
+        </label>
+        <div id="spendPreviewWrap" class="hidden" style="position:relative;display:inline-block;">
+          <img id="spendImagePreview" class="upload-preview" alt="預覽截圖">
+          <button id="clearSpendImgBtn" type="button" class="mini-btn mini-btn-full" style="margin-bottom:8px;">移除圖片</button>
+        </div>
+
+        <label for="spendTextInput" class="field-label">或直接打一句話（例：sport 3500、傳說 2800、unicard +1200、uniopen 歸零）</label>
+        <textarea id="spendTextInput" rows="3" class="textarea-box" placeholder="例：這個月 sport 大概刷 3500，傳說 2800，ubear 1500"></textarea>
+
+        <button id="runParseSpendBtn" type="button" class="btn-ai-online" style="width:100%;margin-top:10px;padding:11px;">
+          ✨ 讓 AI 解析並預覽更新
+        </button>
+
+        <div id="parsedSpendWrap" class="hidden" style="margin-top:12px;">
+          <div id="parsedSpendSummary" style="font-size:12px;color:#A7F3D0;margin-bottom:8px;"></div>
+          <div id="parsedSpendList"></div>
+          <button id="applyParsedSpendBtn" type="button" class="btn-ai-online" style="width:100%;margin-top:8px;padding:11px;">
+            ✓ 確認寫入試算表
+          </button>
+        </div>
+      </div>
+
+      <!-- Manual Batch Mode -->
+      <div id="spendPaneManual" class="hidden">
+        <p style="margin:0 0 8px;font-size:11.5px;color:#94A3B8;">只會寫入你有改動的卡片；點右側「0」可快速歸零該卡本月已刷。</p>
+        <div id="manualBatchList"></div>
+        <button id="applyManualBatchBtn" type="button" class="btn-ai-online" style="width:100%;margin-top:12px;padding:11px;">
+          ✓ 儲存變更至試算表
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: SINGLE CARD QUICK EDIT -->
+  <div id="quickEditModal" class="modal-backdrop hidden">
+    <div class="modal-sheet" style="max-width:420px;">
+      <div class="modal-head">
+        <h2 id="quickEditTitle" class="modal-title">更新已刷金額</h2>
+        <button id="closeQuickEditBtn" type="button" class="modal-close">✕</button>
+      </div>
+      <div id="quickEditMeta" style="font-size:12px;color:#94A3B8;margin-bottom:10px;"></div>
+
+      <div class="modal-tabs" style="margin-bottom:10px;">
+        <button id="qeModeSet" type="button" class="modal-tab active">覆寫為大概總額</button>
+        <button id="qeModeAdd" type="button" class="modal-tab">累加一筆（保留公式）</button>
+      </div>
+
+      <label for="qeAmountInput" class="field-label" id="qeAmountLabel">目前本月大概已刷 (NT$)</label>
+      <input id="qeAmountInput" type="number" inputmode="numeric" class="input-num tabular" style="font-size:18px;padding:11px;" placeholder="輸入金額">
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+        <button id="qeResetZeroBtn" type="button" class="btn-ghost" style="padding:10px;color:#FDA4AF;border-color:rgba(251,113,133,0.35);">歸零為 $0</button>
+        <button id="qeSaveBtn" type="button" class="btn-ai-online" style="padding:10px;">✓ 寫入試算表</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: AI 2027 RENEWAL CHECK -->
+  <div id="renewalModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="renewalModalTitle" class="modal-title">✨ AI 權益健檢</h2>
+        <button id="closeRenewalModalBtn" type="button" class="modal-close">✕</button>
+      </div>
+      <div id="renewalModalBody" class="ai-card-body"></div>
+      <div id="renewalModalSources" class="ai-sources"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./app.js"></script>
 </body>
 </html>
