@@ -39,7 +39,7 @@ const V2_HEADERS = [
 const CACHE_VER = 'recv_v25_ver';
 const CACHE_BOOT_CORE = 'recv_v25_boot_core';
 const CACHE_BOOT_SIGS = 'recv_v25_boot_sigs';
-const CACHE_HIST_MAP = 'recv_v25_hist_map';
+const CACHE_HIST_MAP = 'recv_v26_hist_map';
 const CACHE_DAILY_PREFIX = 'recv_v25_daily_';
 const CACHE_TX_PREFIX = 'recv_v25_tx_';
 const PROP_DATA_VER = 'RECEIVING_V2_DATA_VERSION';
@@ -86,13 +86,35 @@ function patchHistoryCache_(rec) {
   try {
     const map = readCacheJson_(CACHE_HIST_MAP);
     if (!map) return;
-    const prev = map[rec.product] || { b: '', d: '', t: 0, lt: '', p: [1, 1, 0], h: 0 };
+    const prev = map[rec.product] || { b: '', d: '', pb: '', pd: '', t: 0, lt: '', p: [1, 1, 0], h: 0 };
     const hasP = rec.pack ? 1 : 0;
     const hasA = rec.appearance ? 1 : 0;
     const hasF = rec.foreign ? 1 : 0;
+
+    let nextB = prev.b || '';
+    let nextD = prev.d || '';
+    let nextPb = prev.pb || '';
+    let nextPd = prev.pd || '';
+    if (rec.batch && rec.date) {
+      if (!nextD || rec.date === nextD) {
+        nextB = rec.batch;
+        nextD = rec.date;
+      } else if (rec.date > nextD) {
+        nextPb = nextB;
+        nextPd = nextD;
+        nextB = rec.batch;
+        nextD = rec.date;
+      } else if (rec.date < nextD && (!nextPd || rec.date >= nextPd)) {
+        nextPb = rec.batch;
+        nextPd = rec.date;
+      }
+    }
+
     map[rec.product] = {
-      b: rec.batch || prev.b,
-      d: rec.batch ? (rec.date || prev.d) : prev.d,
+      b: nextB,
+      d: nextD,
+      pb: nextPb,
+      pd: nextPd,
       t: rec.temp !== '' && rec.temp !== undefined ? 1 : prev.t,
       lt: rec.temp !== '' && rec.temp !== undefined ? String(rec.temp) : prev.lt,
       p: (hasP || hasA || hasF) ? [hasP, hasA, hasF] : prev.p,
@@ -571,19 +593,37 @@ function buildHistoryMap_(ss, products) {
   function ensureEntry(name) {
     if (!map[name]) {
       map[name] = {
-        b: '',   // latestBatch
-        bd: '',  // latestBatchDate
-        t: 0,    // hasTempHistory (0/1)
-        lt: '',  // latestTemp
-        td: '',  // latestTempDate
-        p: null, // [pack, app, foreign] 0/1
-        pd: ''   // checkPatternDate
+        b: '',    // latestBatch
+        bd: '',   // latestBatchDate
+        pb: '',   // prevBatch (strictly earlier date than bd)
+        pbd: '',  // prevBatchDate
+        t: 0,     // hasTempHistory (0/1)
+        lt: '',   // latestTemp
+        td: '',   // latestTempDate
+        p: null,  // [pack, app, foreign] 0/1
+        pd: ''    // checkPatternDate
       };
     }
     return map[name];
   }
 
-  // 1. V2 驗收紀錄（由新往舊掃描，嚴格使用 > 確保同日最新那筆不被舊紀錄覆蓋）
+  function recordBatch(entry, batch, recDate) {
+    if (!batch || !recDate) return;
+    if (!entry.bd) {
+      entry.b = batch;
+      entry.bd = recDate;
+    } else if (recDate > entry.bd) {
+      entry.pb = entry.b;
+      entry.pbd = entry.bd;
+      entry.b = batch;
+      entry.bd = recDate;
+    } else if (recDate < entry.bd && (!entry.pbd || recDate > entry.pbd)) {
+      entry.pb = batch;
+      entry.pbd = recDate;
+    }
+  }
+
+  // 1. V2 驗收紀錄（由新往舊掃描，嚴格區分不同日期確保抓得到「當天之前」的上一次效期）
   const v2Sheet = ss.getSheetByName(SHEET_V2_RECORDS);
   if (v2Sheet && v2Sheet.getLastRow() >= 2) {
     const vals = v2Sheet.getRange(2, 1, v2Sheet.getLastRow() - 1, V2_HEADERS.length).getValues();
@@ -601,10 +641,7 @@ function buildHistoryMap_(ss, products) {
       const hasA = String(vals[i][14] || '').trim() ? 1 : 0;
       const hasF = String(vals[i][15] || '').trim() ? 1 : 0;
 
-      if (batch && (!entry.bd || recDate > entry.bd)) {
-        entry.b = batch;
-        entry.bd = recDate;
-      }
+      recordBatch(entry, batch, recDate);
       if (temp !== '') {
         entry.t = 1;
         if (!entry.td || recDate > entry.td) {
@@ -638,10 +675,7 @@ function buildHistoryMap_(ss, products) {
       const hasA = String(row[7] || '').trim() ? 1 : 0;
       const hasF = String(row[8] || '').trim() ? 1 : 0;
 
-      if (batch && (!entry.bd || recDate > entry.bd)) {
-        entry.b = batch;
-        entry.bd = recDate;
-      }
+      recordBatch(entry, batch, recDate);
       if (temp !== '') {
         entry.t = 1;
         if (!entry.td || recDate > entry.td) {
@@ -663,6 +697,8 @@ function buildHistoryMap_(ss, products) {
     compact[k] = {
       b: e.b,
       d: e.bd,
+      pb: e.pb,
+      pd: e.pbd,
       t: e.t,
       lt: e.lt,
       p: e.p || [1, 1, 0],
@@ -915,10 +951,20 @@ function getProductHistory(payload) {
       checkPattern: { pack: true, appearance: true, foreign: false, hasHistory: false }
     };
   }
+  const cutDate = formatDateISO_(payload && payload.beforeDate) || getTodayISO_();
+  let latestBatch = '';
+  let latestDate = '';
+  if (e.b && (!e.d || e.d < cutDate)) {
+    latestBatch = e.b;
+    latestDate = e.d || '';
+  } else if (e.pb && (!e.pd || e.pd < cutDate)) {
+    latestBatch = e.pb;
+    latestDate = e.pd || '';
+  }
   return {
     product: product,
-    latestBatch: e.b || '',
-    latestDate: e.d || '',
+    latestBatch: latestBatch,
+    latestDate: latestDate,
     hasTempHistory: Boolean(e.t),
     latestTemp: e.lt || '',
     checkPattern: {
@@ -1073,7 +1119,7 @@ function submitReceiving(payload) {
     if (existingId) {
       targetRow = findV2RowById_(sheet, existingId);
       if (targetRow === -1) throw new Error('找不到該筆紀錄：' + existingId);
-    } else if (!payload.markNoShow) {
+    } else if (!payload.markNoShow && !payload.allowNewDuplicate) {
       // 後端自動防呆：若衛管剛先驗收但備貨畫面尚未同步到，自動接力合併避免重複建列
       targetRow = findOpenRelayRow_(sheet, dateISO, product, '待備貨收貨');
     }
@@ -1235,7 +1281,7 @@ function submitQC(payload) {
     if (existingId) {
       targetRow = findV2RowById_(sheet, existingId);
       if (targetRow === -1) throw new Error('找不到該筆紀錄：' + existingId);
-    } else if (product) {
+    } else if (product && !payload.allowNewDuplicate) {
       // 後端自動防呆：若備貨剛先收貨但衛管畫面尚未同步到，自動合併避免重複建列
       targetRow = findOpenRelayRow_(sheet, dateISO, product, '待衛管驗收');
       if (targetRow !== -1) isAutoMerged = true;

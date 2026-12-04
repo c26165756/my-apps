@@ -475,7 +475,7 @@
     } catch (_) {}
   }
 
-  function getCachedProductHistory(name) {
+  function getCachedProductHistory(name, refDate) {
     const clean = String(name || '').trim();
     if (!clean) return null;
     let e = HISTORY_MAP[clean];
@@ -498,10 +498,21 @@
         checkPattern: { pack: true, appearance: true, foreign: false, hasHistory: false }
       };
     }
+    // 嚴格排除「當天（含）以後」的效期，一律取更早之前的批號做 FIFO 比對（避免衛管看到備貨剛填的當天效期）
+    const cutDate = refDate || currentDate || DOMAIN.getTodayISO();
+    let prevBatch = '';
+    let prevDate = '';
+    if (e.b && (!e.d || e.d < cutDate)) {
+      prevBatch = e.b;
+      prevDate = e.d || '';
+    } else if (e.pb && (!e.pd || e.pd < cutDate)) {
+      prevBatch = e.pb;
+      prevDate = e.pd || '';
+    }
     return {
       product: clean,
-      latestBatch: e.b || '',
-      latestDate: e.d || '',
+      latestBatch: prevBatch,
+      latestDate: prevDate,
       hasTempHistory: Boolean(e.t),
       latestTemp: e.lt || '',
       checkPattern: {
@@ -510,6 +521,41 @@
         foreign: Boolean(e.p && e.p[2]),
         hasHistory: Boolean(e.h)
       }
+    };
+  }
+
+  function updateLocalHistoryEntry(product, recDate, opts) {
+    if (!product) return;
+    const o = opts || {};
+    const prev = HISTORY_MAP[product] || { b: '', d: '', pb: '', pd: '', t: 0, lt: '', p: [1, 1, 0], h: 0 };
+    let nextB = prev.b || '';
+    let nextD = prev.d || '';
+    let nextPb = prev.pb || '';
+    let nextPd = prev.pd || '';
+    if (o.batch && recDate) {
+      if (!nextD || recDate === nextD) {
+        nextB = o.batch;
+        nextD = recDate;
+      } else if (recDate > nextD) {
+        nextPb = nextB;
+        nextPd = nextD;
+        nextB = o.batch;
+        nextD = recDate;
+      } else if (recDate < nextD && (!nextPd || recDate >= nextPd)) {
+        nextPb = o.batch;
+        nextPd = recDate;
+      }
+    }
+    const hasChecks = Boolean(o.pack || o.appearance || o.foreign);
+    HISTORY_MAP[product] = {
+      b: nextB,
+      d: nextD,
+      pb: nextPb,
+      pd: nextPd,
+      t: (o.temp !== undefined && o.temp !== '') ? 1 : prev.t,
+      lt: (o.temp !== undefined && o.temp !== '') ? o.temp : prev.lt,
+      p: hasChecks ? [o.pack ? 1 : 0, o.appearance ? 1 : 0, o.foreign ? 1 : 0] : prev.p,
+      h: hasChecks ? 1 : prev.h
     };
   }
 
@@ -678,6 +724,7 @@
                 </div>
 
                 <div id="p_metaInfo" class="hidden text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-1.5"></div>
+                <div id="p_dupWarnBox" class="hidden rounded-xl px-3 py-2.5 text-xs space-y-1.5"></div>
 
                 <!-- 未建檔提醒＋立即建檔＋歸屬公司 -->
                 <div id="p_unregisteredBox" class="hidden bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2.5">
@@ -877,6 +924,7 @@
                 </div>
 
                 <div id="q_metaInfo" class="hidden text-xs text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-1.5"></div>
+                <div id="q_dupWarnBox" class="hidden rounded-xl px-3 py-2.5 text-xs space-y-1.5"></div>
 
                 <!-- 衛管未建檔提醒＋立即建檔＋歸屬公司＋自調單位 -->
                 <div id="q_unregisteredBox" class="hidden bg-amber-50/90 border border-amber-200 rounded-xl p-3 space-y-2.5">
@@ -2262,6 +2310,115 @@
     document.getElementById('p_qty').focus();
   }
 
+  function getSameDayProductRecords(product, excludeId) {
+    const clean = String(product || '').trim();
+    if (!clean) return [];
+    return (DAILY.records || []).filter(r =>
+      r.product === clean &&
+      r.id !== excludeId &&
+      r.status !== '未到貨'
+    );
+  }
+
+  function renderSameDayDupWarning(side, product) {
+    const box = document.getElementById(side === 'prep' ? 'p_dupWarnBox' : 'q_dupWarnBox');
+    if (!box) return;
+    const clean = String(product || '').trim();
+    const excludeId = side === 'prep' ? prepEditingId : qcTargetId;
+    if (!clean) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+
+    const matches = getSameDayProductRecords(clean, excludeId);
+    if (matches.length === 0) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+
+    if (side === 'prep') {
+      const openQcRelay = matches.find(r => r.status === '待備貨收貨');
+      const prepExisting = matches.filter(r => r.status !== '待備貨收貨');
+      if (prepExisting.length > 0) {
+        const latest = prepExisting[0];
+        const summary = [
+          latest.prepTime || latest.qcTime || '',
+          latest.qty ? `${latest.qty}${latest.unit || ''}` : '',
+          latest.batch ? `效期 ${latest.batch}` : '',
+          latest.prepSigner ? `備貨:${latest.prepSigner}` : '',
+          latest.status || ''
+        ].filter(Boolean).join(' · ');
+        const editBtn = latest.status !== '已結案'
+          ? `<button type="button" onclick="APP.editPrepRecord('${DOMAIN.escapeAttr(latest.id)}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 font-bold transition">✏️ 修改該筆</button>`
+          : '';
+        box.className = 'rounded-xl px-3 py-2.5 text-xs space-y-1.5 bg-amber-50 border-2 border-amber-300 text-amber-950';
+        box.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="font-extrabold">⚠️ 今日已有 ${prepExisting.length} 筆「${DOMAIN.escapeHtml(clean)}」收貨紀錄</div>
+            ${editBtn}
+          </div>
+          <div class="text-[11px] text-amber-900">最近一筆：${DOMAIN.escapeHtml(summary)}</div>
+          <div class="text-[11px] text-amber-800/90">請確認是否為<strong>同日再次來貨</strong>（若是同一批貨請勿重複上傳，直接點「修改」即可）。</div>
+        `;
+        box.classList.remove('hidden');
+        return;
+      }
+      if (openQcRelay) {
+        box.className = 'rounded-xl px-3 py-2.5 text-xs space-y-1.5 bg-sky-50 border border-sky-300 text-sky-950';
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-extrabold">🔵 衛管今日已先抽驗「${DOMAIN.escapeHtml(clean)}」</div>
+            <button type="button" onclick="APP.loadPrepRelay('${DOMAIN.escapeAttr(openQcRelay.id)}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold transition">改為接力補數</button>
+          </div>
+          <div class="text-[11px] text-sky-800">衛管：${DOMAIN.escapeHtml(openQcRelay.qcSigner || '-')} (${DOMAIN.escapeHtml(openQcRelay.qcTime || '-')}) · 若是同一批貨請直接接力補填數量。</div>
+        `;
+        box.classList.remove('hidden');
+        return;
+      }
+    } else {
+      const openPrepRelay = matches.find(r => r.status === '待衛管驗收');
+      const qcExisting = matches.filter(r => r.qcSigner || r.status === '已結案');
+      if (qcExisting.length > 0) {
+        const latest = qcExisting[0];
+        const summary = [
+          latest.qcTime || latest.prepTime || '',
+          latest.qty ? `${latest.qty}${latest.unit || ''}` : '',
+          latest.batch ? `效期 ${latest.batch}` : '',
+          latest.qcSigner ? `衛管:${latest.qcSigner}` : '',
+          latest.status || ''
+        ].filter(Boolean).join(' · ');
+        box.className = 'rounded-xl px-3 py-2.5 text-xs space-y-1.5 bg-amber-50 border-2 border-amber-300 text-amber-950';
+        box.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="font-extrabold">⚠️ 今日已有 ${qcExisting.length} 筆「${DOMAIN.escapeHtml(clean)}」驗收紀錄</div>
+            <button type="button" onclick="APP.loadQcHandoff('${DOMAIN.escapeAttr(latest.id)}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 font-bold transition">✏️ 勘誤該筆</button>
+          </div>
+          <div class="text-[11px] text-amber-900">最近一筆：${DOMAIN.escapeHtml(summary)}</div>
+          <div class="text-[11px] text-amber-800/90">請確認是否為<strong>同日再次來貨</strong>（若是同一批貨請點「勘誤」修改，避免重複上傳）。</div>
+        `;
+        box.classList.remove('hidden');
+        return;
+      }
+      if (openPrepRelay) {
+        box.className = 'rounded-xl px-3 py-2.5 text-xs space-y-1.5 bg-sky-50 border border-sky-300 text-sky-950';
+        box.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-extrabold">🟡 備貨今日已收貨「${DOMAIN.escapeHtml(clean)}」待抽驗</div>
+            <button type="button" onclick="APP.loadQcHandoff('${DOMAIN.escapeAttr(openPrepRelay.id)}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold transition">🔬 接力抽驗此筆</button>
+          </div>
+          <div class="text-[11px] text-sky-800">備貨：${DOMAIN.escapeHtml(openPrepRelay.prepSigner || '-')} · ${DOMAIN.escapeHtml(openPrepRelay.qty || '-')}${DOMAIN.escapeHtml(openPrepRelay.unit || '')} · 若是同一批貨請點接力結案。</div>
+        `;
+        box.classList.remove('hidden');
+        return;
+      }
+    }
+
+    box.classList.add('hidden');
+    box.innerHTML = '';
+  }
+
   function applyPrepProductMeta(name, orderQty) {
     const clean = String(name || '').trim();
     const info = findMasterProduct(clean);
@@ -2284,6 +2441,7 @@
       lastBatchBar.classList.add('hidden');
       document.getElementById('p_fifoBanner').classList.add('hidden');
       document.getElementById('p_qtyDiffHint').classList.add('hidden');
+      renderSameDayDupWarning('prep', '');
       updateWeighRememberBtn('');
       return;
     }
@@ -2315,8 +2473,8 @@
       updateWeighRememberBtn('');
     }
 
-    // 0ms 即時歷史效期與先進先出比對
-    const hist = getCachedProductHistory(clean);
+    // 0ms 即時歷史效期（嚴格取當天之前）與先進先出比對
+    const hist = getCachedProductHistory(clean, currentDate);
     if (hist && hist.latestBatch) {
       const dTag = hist.latestDate ? ` (${hist.latestDate.slice(5)})` : '';
       document.getElementById('p_lastBatchText').innerHTML = `🕒 上次效期${dTag}：<strong class="text-slate-900">${DOMAIN.escapeHtml(hist.latestBatch)}</strong>`;
@@ -2325,6 +2483,7 @@
     } else {
       lastBatchBar.classList.add('hidden');
     }
+    renderSameDayDupWarning('prep', clean);
     checkPrepFifo();
     updatePrepQtyDiffHint();
   }
@@ -2547,9 +2706,26 @@
     }
 
     let targetId = prepEditingId || '';
+    let allowNewDuplicate = false;
     if (!targetId && !markNoShow) {
       const relay = (DAILY.pendingPrepQueue || []).find(r => r.date === actualDate && r.product === product);
-      if (relay) targetId = relay.id;
+      if (relay) {
+        targetId = relay.id;
+      } else if (actualDate === currentDate) {
+        const existingToday = getSameDayProductRecords(product, '').filter(r => r.status !== '待備貨收貨');
+        if (existingToday.length > 0) {
+          const latest = existingToday[0];
+          const desc = [latest.prepTime || '', latest.qty ? `${latest.qty}${latest.unit || ''}` : '', latest.status || ''].filter(Boolean).join(' · ');
+          const ok = confirm(
+            `⚠️ 今日 (${currentDate.slice(5).replace('-', '/')}) 已有 ${existingToday.length} 筆「${product}」收貨紀錄（${desc}）。\n\n` +
+            `請確認這是「同日再次來貨（新增第 ${existingToday.length + 1} 筆）」嗎？\n` +
+            `・按「確定」＝確認再次來貨，建立新紀錄\n` +
+            `・按「取消」＝返回檢查（若為同一批貨請改點「修改」）`
+          );
+          if (!ok) return;
+          allowNewDuplicate = true;
+        }
+      }
     }
 
     const info = findMasterProduct(product);
@@ -2564,6 +2740,7 @@
     const payload = {
       clientTxId: makeClientTxId('prep'),
       viewDate: targetViewDate,
+      allowNewDuplicate,
       id: targetId,
       date: actualDate,
       company: info ? info.company : prepNewCompany,
@@ -2594,8 +2771,8 @@
 
     try {
       const res = await API.post('submitReceiving', payload, 30000);
-      if (payload.batch) {
-        HISTORY_MAP[product] = Object.assign({ b: '', d: '', t: 0, lt: '', p: [1, 1, 0], h: 0 }, HISTORY_MAP[product] || {}, { b: payload.batch, d: actualDate });
+      if (payload.batch && !markNoShow) {
+        updateLocalHistoryEntry(product, actualDate, { batch: payload.batch });
       }
       cancelPrepEdit();
       if (markNoShow) {
@@ -2868,6 +3045,7 @@
       unregBox.classList.add('hidden');
       lastBatchBtn.classList.add('hidden');
       document.getElementById('q_fifoBanner').classList.add('hidden');
+      renderSameDayDupWarning('qc', '');
       updateQcSmartPassUI(null, '');
       return;
     }
@@ -2883,8 +3061,8 @@
       unregBox.classList.remove('hidden');
     }
 
-    // 0ms 即時歷史紀錄（批號、測溫、慣例檢查點）
-    const hist = getCachedProductHistory(clean);
+    // 0ms 即時歷史紀錄（嚴格排除當天批號，取更早之前的效期）
+    const hist = getCachedProductHistory(clean, currentDate);
     updateQcSmartPassUI(hist ? hist.checkPattern : null, clean);
 
     const needTemp = (hist && hist.hasTempHistory) || TEMP_HINT_PRODUCTS.has(clean);
@@ -2898,12 +3076,14 @@
     }
 
     if (hist && hist.latestBatch) {
-      lastBatchBtn.textContent = `帶入上次批號 ${hist.latestBatch}`;
+      const dTag = hist.latestDate ? ` (${hist.latestDate.slice(5)})` : '';
+      lastBatchBtn.textContent = `上次${dTag} ${hist.latestBatch}`;
       lastBatchBtn.dataset.batch = hist.latestBatch;
       lastBatchBtn.classList.remove('hidden');
     } else {
       lastBatchBtn.classList.add('hidden');
     }
+    renderSameDayDupWarning('qc', clean);
     checkQcFifo();
   }
 
@@ -3086,11 +3266,26 @@
 
     let targetId = qcTargetId || '';
     let isAutoRelay = false;
+    let allowNewDuplicate = false;
     if (!targetId) {
       const relay = (DAILY.pendingQcQueue || []).find(r => r.date === currentDate && r.product === prod);
       if (relay) {
         targetId = relay.id;
         isAutoRelay = true;
+      } else {
+        const existingToday = getSameDayProductRecords(prod, '').filter(r => r.qcSigner || r.status === '已結案');
+        if (existingToday.length > 0) {
+          const latest = existingToday[0];
+          const desc = [latest.qcTime || latest.prepTime || '', latest.qty ? `${latest.qty}${latest.unit || ''}` : '', latest.status || ''].filter(Boolean).join(' · ');
+          const ok = confirm(
+            `⚠️ 今日 (${currentDate.slice(5).replace('-', '/')}) 已有 ${existingToday.length} 筆「${prod}」驗收紀錄（${desc}）。\n\n` +
+            `請確認這是「同日再次來貨（新增第 ${existingToday.length + 1} 筆）」嗎？\n` +
+            `・按「確定」＝確認再次來貨，建立新紀錄\n` +
+            `・按「取消」＝返回檢查（若為同一批貨請改點「勘誤」）`
+          );
+          if (!ok) return;
+          allowNewDuplicate = true;
+        }
       }
     }
 
@@ -3109,6 +3304,7 @@
     const payload = {
       clientTxId: makeClientTxId('qc'),
       viewDate: currentDate,
+      allowNewDuplicate,
       id: targetId,
       isAutoRelay,
       date: currentDate,
@@ -3136,18 +3332,14 @@
 
     try {
       const res = await API.post('submitQC', payload, 30000);
-      // 即時更新本機歷史索引
-      const prevH = HISTORY_MAP[prod] || { b: '', d: '', t: 0, lt: '', p: [1, 1, 0], h: 0 };
-      HISTORY_MAP[prod] = {
-        b: payload.batch || prevH.b,
-        d: payload.batch ? currentDate : prevH.d,
-        t: payload.temp !== '' ? 1 : prevH.t,
-        lt: payload.temp !== '' ? payload.temp : prevH.lt,
-        p: (payload.pack || payload.appearance || payload.foreign)
-          ? [payload.pack ? 1 : 0, payload.appearance ? 1 : 0, payload.foreign ? 1 : 0]
-          : prevH.p,
-        h: (payload.pack || payload.appearance || payload.foreign) ? 1 : prevH.h
-      };
+      // 即時更新本機歷史索引（保留當天之前的 pb/pd，避免覆蓋上一次效期）
+      updateLocalHistoryEntry(prod, currentDate, {
+        batch: payload.batch,
+        temp: payload.temp,
+        pack: payload.pack,
+        appearance: payload.appearance,
+        foreign: payload.foreign
+      });
       resetQcForm();
       if (res.record && res.record.status === '已結案') {
         showToast(`🔒 「${prod}」雙簽結案完成（${qcSigner}）`);
@@ -3180,6 +3372,7 @@
     document.getElementById('q_temp').value = '';
     document.getElementById('q_note').value = '';
     document.getElementById('q_metaInfo').classList.add('hidden');
+    renderSameDayDupWarning('qc', '');
     document.getElementById('q_unregisteredBox').classList.add('hidden');
     document.getElementById('q_lastBatchBtn').classList.add('hidden');
     document.getElementById('q_fifoBanner').classList.add('hidden');
