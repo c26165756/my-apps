@@ -36,7 +36,7 @@ import {
   fetchDriveMediaBlob
 } from './drive.js?v=3';
 
-import { analyzeImageWithGemini } from './ai.js?v=3';
+import { analyzeImageWithGemini } from './ai.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 
@@ -49,9 +49,9 @@ const GROUPS = {
 };
 
 const ALIASES = {
-  內恰: ['內恰', '内恰', '優秀素質', 'nice nature'],
-  杏目: ['杏目', '愛醬', 'almond eye'],
-  潘朵拉: ['潘朵拉', 'pandora'],
+  內恰: ['內恰', '内恰', '優秀素質', 'nice nature', 'ナイスネイチャ'],
+  杏目: ['杏目', '愛醬', 'almond eye', 'アーモンドアイ'],
+  潘朵拉: ['潘朵拉', '伏賽奇潘朵拉', 'fusaichi pandora', 'pandora', 'フサイチパンドラ'],
   泳裝: ['泳裝', '泳衣', '比基尼', 'bikini', 'swimsuit'],
   坐著: ['坐著', '坐在', 'sitting'],
   躺著: ['躺著', '躺在', '躺床', 'lying'],
