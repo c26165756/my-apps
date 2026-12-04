@@ -41,12 +41,15 @@ const CACHE_BOOT_CORE = 'recv_v25_boot_core';
 const CACHE_BOOT_SIGS = 'recv_v25_boot_sigs';
 const CACHE_HIST_MAP = 'recv_v25_hist_map';
 const CACHE_DAILY_PREFIX = 'recv_v25_daily_';
+const CACHE_TX_PREFIX = 'recv_v25_tx_';
 const PROP_DATA_VER = 'RECEIVING_V2_DATA_VERSION';
 
-const TTL_BOOT_CORE = 180;
-const TTL_BOOT_SIGS = 300;
-const TTL_HIST_MAP = 180;
-const TTL_DAILY = 45;
+// 寫入時都會即時失效或增量更新快取，因此可安心拉長 TTL，讓大部分讀取 0 次存取試算表
+const TTL_BOOT_CORE = 600;
+const TTL_BOOT_SIGS = 1800;
+const TTL_HIST_MAP = 1800;
+const TTL_DAILY = 300;
+const TTL_TX = 180;
 
 // ==================== 試算表與快取工具 ====================
 
@@ -78,6 +81,27 @@ function writeCacheJson_(key, obj, ttlSec) {
   } catch (_) {}
 }
 
+function patchHistoryCache_(rec) {
+  if (!rec || !rec.product || rec.status === '未到貨') return;
+  try {
+    const map = readCacheJson_(CACHE_HIST_MAP);
+    if (!map) return;
+    const prev = map[rec.product] || { b: '', d: '', t: 0, lt: '', p: [1, 1, 0], h: 0 };
+    const hasP = rec.pack ? 1 : 0;
+    const hasA = rec.appearance ? 1 : 0;
+    const hasF = rec.foreign ? 1 : 0;
+    map[rec.product] = {
+      b: rec.batch || prev.b,
+      d: rec.batch ? (rec.date || prev.d) : prev.d,
+      t: rec.temp !== '' && rec.temp !== undefined ? 1 : prev.t,
+      lt: rec.temp !== '' && rec.temp !== undefined ? String(rec.temp) : prev.lt,
+      p: (hasP || hasA || hasF) ? [hasP, hasA, hasF] : prev.p,
+      h: (hasP || hasA || hasF) ? 1 : prev.h
+    };
+    writeCacheJson_(CACHE_HIST_MAP, map, TTL_HIST_MAP);
+  } catch (_) {}
+}
+
 function getDataVersion_() {
   try {
     const cached = CacheService.getScriptCache().get(CACHE_VER);
@@ -90,7 +114,7 @@ function getDataVersion_() {
     props.setProperty(PROP_DATA_VER, ver);
   }
   try {
-    CacheService.getScriptCache().put(CACHE_VER, ver, 300);
+    CacheService.getScriptCache().put(CACHE_VER, ver, 600);
   } catch (_) {}
   return ver;
 }
@@ -123,7 +147,7 @@ function invalidateCaches_(opts) {
       keys.push(CACHE_DAILY_PREFIX + d);
     });
     cache.removeAll(keys);
-    cache.put(CACHE_VER, newVer, 300);
+    cache.put(CACHE_VER, newVer, 600);
   } catch (_) {}
   return newVer;
 }
@@ -651,7 +675,7 @@ function buildHistoryMap_(ss, products) {
 function getHistoryMap_(ssOpt, productsOpt) {
   const cached = readCacheJson_(CACHE_HIST_MAP);
   if (cached) return cached;
-  const ss = ssOpt || getSpreadsheet_();
+  const ss = typeof ssOpt === 'function' ? ssOpt() : (ssOpt || getSpreadsheet_());
   const products = productsOpt || readProducts_(ss);
   const built = buildHistoryMap_(ss, products);
   writeCacheJson_(CACHE_HIST_MAP, built, TTL_HIST_MAP);
@@ -663,22 +687,21 @@ function getBootstrapData(ssOpt) {
   const cachedSigs = readCacheJson_(CACHE_BOOT_SIGS);
 
   if (cachedCore && cachedSigs) {
-    const hydratedStaff = {
-      prep: (cachedCore.staff.prep || []).map(function (u) {
-        return Object.assign({}, u, { sigDataUrl: cachedSigs[u.name] || '' });
-      }),
-      qc: (cachedCore.staff.qc || []).map(function (u) {
-        return Object.assign({}, u, { sigDataUrl: cachedSigs[u.name] || '' });
-      })
-    };
-    return Object.assign({}, cachedCore, {
+    return {
       todayStr: getTodayISO_(),
-      staff: hydratedStaff,
-      staffSignatures: cachedSigs
-    });
+      products: cachedCore.products,
+      companies: cachedCore.companies,
+      staff: cachedCore.staff,
+      staffSignatures: cachedSigs,
+      maintenance: cachedCore.maintenance,
+      quickPicks: cachedCore.quickPicks,
+      quickPicksSmart: cachedCore.quickPicksSmart,
+      frequentProducts: cachedCore.frequentProducts,
+      lineWorksStatus: cachedCore.lineWorksStatus
+    };
   }
 
-  const ss = ssOpt || getSpreadsheet_();
+  const ss = typeof ssOpt === 'function' ? ssOpt() : (ssOpt || getSpreadsheet_());
   const products = readProducts_(ss);
   const settings = readSettings_(ss);
   const frequentProducts = computeFrequentProducts_(ss);
@@ -716,7 +739,7 @@ function getBootstrapData(ssOpt) {
     todayStr: coreObj.todayStr,
     products: products,
     companies: settings.companies,
-    staff: settings.staff,
+    staff: staffMeta,
     staffSignatures: settings.staffSignatures || {},
     maintenance: settings.maintenance,
     quickPicks: settings.quickPicks,
@@ -735,7 +758,7 @@ function getDailyData(payload, ssOpt) {
     if (cached) return cached;
   }
 
-  const ss = ssOpt || getSpreadsheet_();
+  const ss = typeof ssOpt === 'function' ? ssOpt() : (ssOpt || getSpreadsheet_());
   const upcomingLimit = shiftDateISO_(reqDate, 7);
   const overdueStart = shiftDateISO_(reqDate, -7);
   const moveLookbackStart = shiftDateISO_(reqDate, -14);
@@ -831,6 +854,7 @@ function getDailyData(payload, ssOpt) {
 
 /**
  * 單次請求取得初始化完整資料包（Bootstrap + 當日排程與佇列 + 全品項歷史索引）
+ * 全部命中 CacheService 時完全不開啟 SpreadsheetApp，速度 < 0.5 秒！
  */
 function getInitBundle(payload) {
   const version = getDataVersion_();
@@ -846,10 +870,15 @@ function getInitBundle(payload) {
     };
   }
 
-  const ss = getSpreadsheet_();
-  const bootstrap = getBootstrapData(ss);
-  const daily = getDailyData({ date: reqDate }, ss);
-  const historyMap = getHistoryMap_(ss, bootstrap.products);
+  let cachedSs = null;
+  function lazySs() {
+    if (!cachedSs) cachedSs = getSpreadsheet_();
+    return cachedSs;
+  }
+
+  const bootstrap = getBootstrapData(lazySs);
+  const daily = getDailyData({ date: reqDate }, lazySs);
+  const historyMap = getHistoryMap_(lazySs, bootstrap.products);
 
   return {
     notModified: false,
@@ -951,10 +980,8 @@ function findOpenRelayRow_(sheet, dateISO, product, targetStatus) {
 }
 
 function writeV2RowSafe_(sheet, rowNum, rowVals) {
-  // 確保 批號(10)、備貨時間(12)、衛管時間(19) 皆為純文字格式，避免開頭 0 消失或自動轉為日期／小數
-  sheet.getRange(rowNum, 10).setNumberFormat('@');
-  sheet.getRange(rowNum, 12).setNumberFormat('@');
-  sheet.getRange(rowNum, 19).setNumberFormat('@');
+  // 單次 RangeList 批次設定 批號(J)、備貨時間(L)、衛管時間(S) 為純文字格式，省下 2 次 RPC
+  sheet.getRangeList(['J' + rowNum, 'L' + rowNum, 'S' + rowNum]).setNumberFormat('@');
   sheet.getRange(rowNum, 1, 1, V2_HEADERS.length).setValues([rowVals]);
 }
 
@@ -1000,6 +1027,12 @@ function submitReceiving(payload) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
+    const txId = String((payload && payload.clientTxId) || '').trim();
+    if (txId) {
+      const prevRes = readCacheJson_(CACHE_TX_PREFIX + txId);
+      if (prevRes) return prevRes;
+    }
+
     const ss = getSpreadsheet_();
     const sheet = ensureV2Sheet_(ss);
 
@@ -1009,6 +1042,7 @@ function submitReceiving(payload) {
     const isEarlyArrival = Boolean(payload && payload.isEarlyArrival && !payload.markNoShow);
     const isLateArrival = Boolean(payload && payload.isLateArrival && !payload.markNoShow && !isEarlyArrival);
     const dateISO = formatDateISO_(payload.date) || getTodayISO_();
+    const viewDate = formatDateISO_(payload.viewDate) || dateISO;
     let cancelledScheduleDate = '';
     let noteText = payload.note !== undefined ? String(payload.note).trim() : '';
 
@@ -1097,11 +1131,14 @@ function submitReceiving(payload) {
       rowVals[21] = nextStatus;
 
       writeV2RowSafe_(sheet, targetRow, rowVals);
-      SpreadsheetApp.flush();
-      invalidateCaches_({ histMap: true, dates: [rowVals[1], cancelledScheduleDate] });
+      invalidateCaches_({ dates: [rowVals[1], cancelledScheduleDate, viewDate] });
       const updated = parseV2Row_(rowVals, targetRow);
-      notifyEvent(nextStatus === '已結案' ? 'qc_completed' : 'receiving_updated', updated);
-      return { record: updated, cancelledScheduleDate: cancelledScheduleDate };
+      patchHistoryCache_(updated);
+      notifyEvent(nextStatus === '已結案' ? 'qc_completed' : 'receiving_updated', updated, ss);
+      const daily = getDailyData({ date: viewDate, nocache: true }, ss);
+      const out = { record: updated, cancelledScheduleDate: cancelledScheduleDate, daily: daily };
+      if (txId) writeCacheJson_(CACHE_TX_PREFIX + txId, out, TTL_TX);
+      return out;
     }
 
     const status = payload.markNoShow ? '未到貨' : '待衛管驗收';
@@ -1129,11 +1166,14 @@ function submitReceiving(payload) {
 
     const nextRow = sheet.getLastRow() + 1;
     writeV2RowSafe_(sheet, nextRow, newRow);
-    SpreadsheetApp.flush();
-    invalidateCaches_({ histMap: true, dates: [dateISO, cancelledScheduleDate] });
+    invalidateCaches_({ dates: [dateISO, cancelledScheduleDate, viewDate] });
     const created = parseV2Row_(newRow, nextRow);
-    notifyEvent('receiving_submitted', created);
-    return { record: created, cancelledScheduleDate: cancelledScheduleDate };
+    patchHistoryCache_(created);
+    notifyEvent('receiving_submitted', created, ss);
+    const daily = getDailyData({ date: viewDate, nocache: true }, ss);
+    const out = { record: created, cancelledScheduleDate: cancelledScheduleDate, daily: daily };
+    if (txId) writeCacheJson_(CACHE_TX_PREFIX + txId, out, TTL_TX);
+    return out;
   } finally {
     try { lock.releaseLock(); } catch (_) {}
   }
@@ -1151,14 +1191,15 @@ function deleteReceiving(payload) {
     const rowNum = findV2RowById_(sheet, recordId);
     if (rowNum === -1) throw new Error('找不到該筆紀錄');
     const recDate = formatDateISO_(sheet.getRange(rowNum, 2).getValue());
+    const viewDate = formatDateISO_(payload && payload.viewDate) || recDate || getTodayISO_();
     const currentStatus = String(sheet.getRange(rowNum, 22).getValue() || '').trim();
     if (currentStatus === '已結案') {
       throw new Error('此紀錄已結案鎖定，不可刪除');
     }
     sheet.deleteRow(rowNum);
-    SpreadsheetApp.flush();
-    invalidateCaches_({ histMap: true, dates: [recDate] });
-    return { deletedId: recordId };
+    invalidateCaches_({ histMap: true, dates: [recDate, viewDate] });
+    const daily = getDailyData({ date: viewDate, nocache: true }, ss);
+    return { deletedId: recordId, daily: daily };
   } finally {
     try { lock.releaseLock(); } catch (_) {}
   }
@@ -1168,11 +1209,18 @@ function submitQC(payload) {
   const lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
+    const txId = String((payload && payload.clientTxId) || '').trim();
+    if (txId) {
+      const prevRes = readCacheJson_(CACHE_TX_PREFIX + txId);
+      if (prevRes) return prevRes;
+    }
+
     const ss = getSpreadsheet_();
     const sheet = ensureV2Sheet_(ss);
 
     const product = String((payload && payload.product) || '').trim();
     const dateISO = formatDateISO_(payload && payload.date) || getTodayISO_();
+    const viewDate = formatDateISO_(payload && payload.viewDate) || dateISO;
     const nowTime = getNowHHMM_();
     const tempNormalized = normalizeTemp_(payload.temp);
 
@@ -1195,7 +1243,7 @@ function submitQC(payload) {
 
     if (targetRow !== -1) {
       const rowVals = sheet.getRange(targetRow, 1, 1, V2_HEADERS.length).getValues()[0];
-      const hasPrep = Boolean(String(rowVals[10] || '').trim());
+      const hasPrep = Boolean(String(rowVals[10] || '').trim() || String(rowVals[11] || '').trim());
       const incomingBatch = payload.batch !== undefined ? String(payload.batch).trim() : '';
       const incomingNote = payload.note !== undefined ? String(payload.note).trim() : '';
       const existingNote = String(rowVals[16] || '').trim();
@@ -1238,12 +1286,15 @@ function submitQC(payload) {
       rowVals[21] = hasPrep ? '已結案' : '待備貨收貨';
 
       writeV2RowSafe_(sheet, targetRow, rowVals);
-      SpreadsheetApp.flush();
       const recDate = formatDateISO_(rowVals[1]) || dateISO;
-      invalidateCaches_({ histMap: true, dates: [recDate] });
+      invalidateCaches_({ dates: [recDate, viewDate] });
       const updated = parseV2Row_(rowVals, targetRow);
-      notifyEvent(updated.status === '已結案' ? 'qc_completed' : 'qc_waiting_prep', updated);
-      return { record: updated };
+      patchHistoryCache_(updated);
+      notifyEvent(updated.status === '已結案' ? 'qc_completed' : 'qc_waiting_prep', updated, ss);
+      const daily = getDailyData({ date: viewDate, nocache: true }, ss);
+      const out = { record: updated, daily: daily };
+      if (txId) writeCacheJson_(CACHE_TX_PREFIX + txId, out, TTL_TX);
+      return out;
     }
 
     if (!product) throw new Error('缺少品名');
@@ -1273,11 +1324,14 @@ function submitQC(payload) {
     ];
     const nextRow = sheet.getLastRow() + 1;
     writeV2RowSafe_(sheet, nextRow, newRow);
-    SpreadsheetApp.flush();
-    invalidateCaches_({ histMap: true, dates: [dateISO] });
+    invalidateCaches_({ dates: [dateISO, viewDate] });
     const created = parseV2Row_(newRow, nextRow);
-    notifyEvent('qc_waiting_prep', created);
-    return { record: created };
+    patchHistoryCache_(created);
+    notifyEvent('qc_waiting_prep', created, ss);
+    const daily = getDailyData({ date: viewDate, nocache: true }, ss);
+    const out = { record: created, daily: daily };
+    if (txId) writeCacheJson_(CACHE_TX_PREFIX + txId, out, TTL_TX);
+    return out;
   } finally {
     try { lock.releaseLock(); } catch (_) {}
   }
@@ -1332,11 +1386,12 @@ function batchSign(payload) {
         updatedCount++;
       }
     }
+    const viewDate = formatDateISO_(payload && payload.viewDate) || getTodayISO_();
     if (updatedCount > 0) {
-      SpreadsheetApp.flush();
-      invalidateCaches_({ dates: touchedDates });
+      invalidateCaches_({ dates: touchedDates.concat([viewDate]) });
     }
-    return { updatedCount: updatedCount };
+    const daily = getDailyData({ date: viewDate, nocache: true }, ss);
+    return { updatedCount: updatedCount, daily: daily };
   } finally {
     try { lock.releaseLock(); } catch (_) {}
   }
@@ -1793,12 +1848,12 @@ function sendLineWorksWebhook_(webhookUrl, text, extraPayload) {
   return { statusCode: resp.getResponseCode(), body: resp.getContentText() };
 }
 
-function notifyEvent(type, payload) {
+function notifyEvent(type, payload, ssOpt) {
   try {
     const cachedCore = readCacheJson_(CACHE_BOOT_CORE);
     const lw = (cachedCore && cachedCore.lineWorks)
       ? cachedCore.lineWorks
-      : readSettings_(getSpreadsheet_()).lineWorks;
+      : readSettings_(ssOpt || getSpreadsheet_()).lineWorks;
     if (!lw || !lw.enabled || !lw.webhookUrl) return;
 
     const effectiveEvent = (type === 'qc_completed') ? 'qc_abnormal' : type;

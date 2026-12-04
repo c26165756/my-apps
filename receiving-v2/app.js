@@ -267,9 +267,14 @@
       || /逾時|timeout|Failed to fetch|NetworkError|Load failed|HTTP 5\d\d|HTTP 429/i.test(msg);
   }
 
-  async function fetchWithTimeout(url, options, timeoutMs) {
+  async function fetchWithTimeout(url, options, timeoutMs, externalSignal) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const onExtAbort = () => ctrl.abort();
+    if (externalSignal) {
+      if (externalSignal.aborted) ctrl.abort();
+      else externalSignal.addEventListener('abort', onExtAbort, { once: true });
+    }
     try {
       const res = await fetch(url, Object.assign({}, options, { signal: ctrl.signal }));
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -302,6 +307,7 @@
       throw err;
     } finally {
       clearTimeout(timer);
+      if (externalSignal) externalSignal.removeEventListener('abort', onExtAbort);
     }
   }
 
@@ -318,47 +324,130 @@
     if (inp) { inp.value = ''; setTimeout(() => inp.focus(), 60); }
   }
 
+  function makeClientTxId(prefix) {
+    return (prefix || 'tx') + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  }
+
   const API = {
     async get(action, params = {}, timeoutMs = 18000, maxRetries = 2) {
-      let lastErr = null;
-      // Google Apps Script 的 googleusercontent.com 偶發轉址停滯，快速切斷並自動重試可於 1~2 秒內恢復
-      const timeouts = [
-        Math.min(timeoutMs, 10000),
-        Math.min(timeoutMs, 13000),
-        timeoutMs
-      ];
-      for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        const qs = new URLSearchParams(Object.assign({ action, key: accessKey, t: String(Date.now()) + '_' + attempt }, params));
-        const curTimeout = timeouts[Math.min(attempt, timeouts.length - 1)];
-        try {
-          return await fetchWithTimeout(GAS_URL + '?' + qs.toString(), { method: 'GET', redirect: 'follow' }, curTimeout);
-        } catch (err) {
+      // 針對 GAS googleusercontent.com 偶發轉址停滯採用「延遲併發備援 (Hedged Request)」：
+      // 正常 0.5~2.5 秒內完成只會送 1 次請求；若超過 hedgeMs 沒回應立刻併發第 2 條連線搶答，先回來的勝出並取消慢的那條！
+      const hedgeMs = action === 'getInitBundle' ? 6000 : 4500;
+      const fire = (tag, ms) => {
+        const ctrl = new AbortController();
+        const qs = new URLSearchParams(Object.assign({ action, key: accessKey, t: String(Date.now()) + '_' + tag }, params));
+        const p = fetchWithTimeout(GAS_URL + '?' + qs.toString(), { method: 'GET', redirect: 'follow' }, ms, ctrl.signal);
+        return { ctrl, p };
+      };
+
+      const racePair = () => new Promise((resolve, reject) => {
+        let settled = false;
+        let pending = 1;
+        let lastErr = null;
+        let secondFired = false;
+        const first = fire('1', Math.min(timeoutMs, 11000));
+        let second = null;
+        let hedgeTimer = null;
+
+        const finishOk = (val, winner) => {
+          if (settled) return;
+          settled = true;
+          if (hedgeTimer) clearTimeout(hedgeTimer);
+          if (winner !== first) first.ctrl.abort();
+          if (second && winner !== second) second.ctrl.abort();
+          resolve(val);
+        };
+
+        const launchSecond = () => {
+          if (settled || secondFired) return;
+          secondFired = true;
+          pending += 1;
+          second = fire('2', Math.min(timeoutMs, 12000));
+          second.p.then(
+            val => finishOk(val, second),
+            err => handleFail(err)
+          );
+        };
+
+        const handleFail = (err) => {
+          if (settled) return;
           lastErr = err;
+          if (err && (err.code === 'AUTH_FAILED' || err.nonRetryable)) {
+            settled = true;
+            if (hedgeTimer) clearTimeout(hedgeTimer);
+            first.ctrl.abort();
+            if (second) second.ctrl.abort();
+            reject(err);
+            return;
+          }
+          pending -= 1;
+          if (!secondFired && maxRetries >= 1) {
+            if (hedgeTimer) clearTimeout(hedgeTimer);
+            launchSecond();
+            return;
+          }
+          if (pending <= 0) {
+            settled = true;
+            if (hedgeTimer) clearTimeout(hedgeTimer);
+            reject(lastErr);
+          }
+        };
+
+        if (maxRetries >= 1) {
+          hedgeTimer = setTimeout(launchSecond, hedgeMs);
+        }
+        first.p.then(
+          val => finishOk(val, first),
+          err => handleFail(err)
+        );
+      });
+
+      try {
+        return await racePair();
+      } catch (err) {
+        if (err && err.code === 'AUTH_FAILED') {
+          handleAuthFailure(err.message);
+          throw err;
+        }
+        if (maxRetries >= 2 && isRetryableNetworkError(err)) {
+          await new Promise(r => setTimeout(r, 300));
+          try {
+            const finalTry = fire('3', timeoutMs);
+            return await finalTry.p;
+          } catch (err2) {
+            if (err2 && err2.code === 'AUTH_FAILED') handleAuthFailure(err2.message);
+            throw err2;
+          }
+        }
+        throw err;
+      }
+    },
+    async post(action, payload = {}, timeoutMs = 28000) {
+      const bodyObj = Object.assign({ action, key: accessKey }, payload);
+      const bodyStr = JSON.stringify(bodyObj);
+      const canRetry = Boolean(payload && payload.clientTxId);
+      const hasPhoto = Boolean(payload && payload.photoBase64);
+      const firstTimeout = canRetry ? (hasPhoto ? timeoutMs : Math.min(timeoutMs, 13000)) : timeoutMs;
+
+      for (let attempt = 0; attempt <= (canRetry ? 1 : 0); attempt++) {
+        try {
+          return await fetchWithTimeout(GAS_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: bodyStr
+          }, attempt === 0 ? firstTimeout : timeoutMs);
+        } catch (err) {
           if (err && err.code === 'AUTH_FAILED') {
             handleAuthFailure(err.message);
             throw err;
           }
-          if (attempt < maxRetries && isRetryableNetworkError(err)) {
-            await new Promise(r => setTimeout(r, 350));
+          if (attempt === 0 && canRetry && isRetryableNetworkError(err)) {
+            await new Promise(r => setTimeout(r, 400));
             continue;
           }
           throw err;
         }
-      }
-      throw lastErr;
-    },
-    async post(action, payload = {}, timeoutMs = 28000) {
-      const body = Object.assign({ action, key: accessKey }, payload);
-      try {
-        return await fetchWithTimeout(GAS_URL, {
-          method: 'POST',
-          redirect: 'follow',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(body)
-        }, timeoutMs);
-      } catch (err) {
-        if (err && err.code === 'AUTH_FAILED') handleAuthFailure(err.message);
-        throw err;
       }
     }
   };
@@ -1296,6 +1385,7 @@
     if (cached && cached.bootstrap) {
       dataVersion = cached.version || '';
       BOOT = Object.assign({}, BOOT, cached.bootstrap);
+      hydrateBootStaffSignatures();
       HISTORY_MAP = cached.historyMap || {};
       if (cached.daily && cached.daily.date === DOMAIN.getTodayISO()) {
         DAILY = cached.daily;
@@ -1323,7 +1413,7 @@
         try {
           const resp = await Promise.race([
             pre.promise,
-            new Promise((_, reject) => setTimeout(() => reject(new Error('prefetch_timeout')), 10000))
+            new Promise((_, reject) => setTimeout(() => reject(new Error('prefetch_timeout')), 5500))
           ]);
           if (resp && resp.ok) {
             const parsed = await resp.json();
@@ -1358,6 +1448,36 @@
     }
   }
 
+  function hydrateBootStaffSignatures() {
+    const sigs = BOOT.staffSignatures || {};
+    ['prep', 'qc'].forEach(role => {
+      if (BOOT.staff && Array.isArray(BOOT.staff[role])) {
+        BOOT.staff[role] = BOOT.staff[role].map(u => Object.assign({}, u, {
+          sigDataUrl: u.sigDataUrl || sigs[u.name] || ''
+        }));
+      }
+    });
+  }
+
+  function applyDailyPayload(res) {
+    if (!res) return;
+    DAILY = {
+      date: res.date || currentDate,
+      schedule: res.schedule || [],
+      upcomingSchedule: res.upcomingSchedule || [],
+      overdueSchedule: res.overdueSchedule || [],
+      records: res.records || [],
+      pendingQcQueue: res.pendingQcQueue || [],
+      pendingPrepQueue: res.pendingPrepQueue || []
+    };
+    if (res.version) dataVersion = res.version;
+    silentFailCount = 0;
+    lastSyncAt = Date.now();
+    saveLocalCache();
+    refreshAllViews();
+    setSyncIndicator('ok');
+  }
+
   function applyInitBundle(bundle) {
     if (bundle.version) dataVersion = bundle.version;
     if (bundle.bootstrap) {
@@ -1367,6 +1487,7 @@
         frequentProducts: [],
         lineWorksStatus: { enabled: false, configured: false, events: [] }
       }, bundle.bootstrap);
+      hydrateBootStaffSignatures();
     }
     if (bundle.historyMap) HISTORY_MAP = bundle.historyMap;
     if (bundle.daily) {
@@ -1441,21 +1562,7 @@
         date: currentDate,
         nocache: nocache ? '1' : ''
       }, 18000, showNotice || force ? 2 : 1);
-      DAILY = {
-        date: res.date || currentDate,
-        schedule: res.schedule || [],
-        upcomingSchedule: res.upcomingSchedule || [],
-        overdueSchedule: res.overdueSchedule || [],
-        records: res.records || [],
-        pendingQcQueue: res.pendingQcQueue || [],
-        pendingPrepQueue: res.pendingPrepQueue || []
-      };
-      if (res.version) dataVersion = res.version;
-      silentFailCount = 0;
-      lastSyncAt = Date.now();
-      saveLocalCache();
-      refreshAllViews();
-      setSyncIndicator('ok');
+      applyDailyPayload(res);
       if (showNotice) showToast('✅ 已同步最新試算表資料');
     } catch (err) {
       if (err && err.code === 'AUTH_FAILED') return;
@@ -2067,7 +2174,9 @@
     const schedMatch = (DAILY.overdueSchedule || []).find(s => s.date === origDate && s.product === name);
     const signer = getRememberedStaff('prep').name || '';
     try {
-      await API.post('submitReceiving', {
+      const res = await API.post('submitReceiving', {
+        clientTxId: makeClientTxId('noshow'),
+        viewDate: currentDate,
         id: '',
         date: origDate,
         company: info ? info.company : (schedMatch ? schedMatch.company : prepNewCompany),
@@ -2084,7 +2193,8 @@
         markNoShow: true
       });
       showToast(`🚫 已標記 ${origDate.slice(5).replace('-', '/')}「${name}」為未到貨`);
-      await loadDaily({ force: true, nocache: true });
+      if (res && res.daily) applyDailyPayload(res.daily);
+      else await loadDaily({ force: true, nocache: true });
     } catch (err) {
       showToast('標記失敗：' + err.message);
     }
@@ -2450,7 +2560,10 @@
       return;
     }
 
+    const targetViewDate = (isEarly || isLate) ? actualDate : currentDate;
     const payload = {
+      clientTxId: makeClientTxId('prep'),
+      viewDate: targetViewDate,
       id: targetId,
       date: actualDate,
       company: info ? info.company : prepNewCompany,
@@ -2500,7 +2613,8 @@
       } else {
         showToast(`✅ 「${product}」收貨完成，已推至衛管抽驗`);
       }
-      await loadDaily({ force: true, nocache: true });
+      if (res && res.daily) applyDailyPayload(res.daily);
+      else await loadDaily({ force: true, nocache: true });
     } catch (err) {
       showToast('上傳失敗：' + err.message);
       submitBtn.textContent = origText;
@@ -2569,9 +2683,10 @@
   async function deletePrepRecord(id) {
     if (!confirm('確定要刪除這筆尚未結案的收貨紀錄嗎？')) return;
     try {
-      await API.post('deleteReceiving', { id });
+      const res = await API.post('deleteReceiving', { id, viewDate: currentDate });
       showToast('🗑️ 已刪除該筆紀錄');
-      await loadDaily({ force: true, nocache: true });
+      if (res && res.daily) applyDailyPayload(res.daily);
+      else await loadDaily({ force: true, nocache: true });
     } catch (err) {
       showToast('刪除失敗：' + err.message);
     }
@@ -2992,6 +3107,8 @@
     const unitVal = master ? master.unit : ((customUnitEl && customUnitEl.value.trim()) || (schedMatch ? schedMatch.unit : '件'));
 
     const payload = {
+      clientTxId: makeClientTxId('qc'),
+      viewDate: currentDate,
       id: targetId,
       isAutoRelay,
       date: currentDate,
@@ -3037,7 +3154,8 @@
       } else {
         showToast(`✅ 「${prod}」抽驗完成，已推送給備貨補數量`);
       }
-      await loadDaily({ force: true, nocache: true });
+      if (res && res.daily) applyDailyPayload(res.daily);
+      else await loadDaily({ force: true, nocache: true });
     } catch (err) {
       showToast('驗收上傳失敗：' + err.message);
       btn.textContent = origText;
