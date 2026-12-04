@@ -191,10 +191,11 @@
         <p id="fileCount" class="status"></p>
 
         <label class="field" for="uploadSource">圖片來源</label>
-        <select id="uploadSource">
-          <option value="GPT">GPT</option>
-          <option value="Gemini">Gemini</option>
-          <option value="其他">其他</option>
+        <select id="uploadSource" class="wide">
+          <option value="auto" selected>自動依檔名偵測（file 開頭 → GPT；純數字／Gemini → Gemini）</option>
+          <option value="GPT">全部設為 GPT</option>
+          <option value="Gemini">全部設為 Gemini</option>
+          <option value="其他">全部設為 其他</option>
         </select>
 
         <label class="field" for="uploadDescription">生圖描述（選填）</label>
@@ -464,6 +465,14 @@
         <span class="status">只修改圖片標籤，預設標籤按鈕維持不變。</span>
         <button class="primary" id="renameTag">重新命名／合併</button>
       </div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+      <h3 style="margin-bottom:6px">依檔名自動歸類圖片來源</h3>
+      <p class="muted" style="margin-bottom:10px">自動檢查圖庫中所有現有圖片的檔名：<code>file</code> 開頭（或含 ChatGPT）歸為 <b>GPT</b>；純數字時間戳記（如 <code>1795736404497.jpg</code>）或含 Gemini 歸為 <b>Gemini</b>。</p>
+      <div class="row" style="justify-content:space-between">
+        <span id="autoSourceStatus" class="status">可一鍵整理已經上傳的圖片。</span>
+        <button id="autoClassifySourceBtn" type="button">依檔名一鍵歸類來源</button>
+      </div>
     </div>
   </dialog>
 
@@ -488,6 +497,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </body>
 </html>
