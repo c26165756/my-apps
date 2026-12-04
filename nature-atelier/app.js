@@ -141,6 +141,22 @@ function folderTags(path) {
   return tagsOf(String(path || '').replace(/\\/g, '/').split('/').slice(0, -1));
 }
 
+function detectSourceFromFilename(filename, fallback = '其他') {
+  const base = String(filename || '')
+    .trim()
+    .split(/[\\/]/)
+    .pop()
+    .toLowerCase();
+  if (!base) return fallback;
+  if (/^file/i.test(base) || /(chatgpt|openai|dall[-_ ]?e)/i.test(base)) {
+    return 'GPT';
+  }
+  if (/gemini/i.test(base) || /^\d{10,14}(\.[^.]+)?$/i.test(base) || /^unnamed/i.test(base)) {
+    return 'Gemini';
+  }
+  return fallback;
+}
+
 function changeTags(oldTags, chosen, mode) {
   if (mode === 'replace') return tagsOf(chosen);
   if (mode === 'remove') {
@@ -702,8 +718,19 @@ function render() {
 function setPendingFiles(files) {
   const all = [...files];
   pendingFiles = all.filter((f) => SUPPORTED_MIMES.has(f.type));
+  let gptN = 0;
+  let gemN = 0;
+  let othN = 0;
+  for (const f of pendingFiles) {
+    const s = detectSourceFromFilename(f.name);
+    if (s === 'GPT') gptN++;
+    else if (s === 'Gemini') gemN++;
+    else othN++;
+  }
+  const autoNote = pendingFiles.length ? ` · 檔名偵測：GPT ${gptN}、Gemini ${gemN}${othN ? `、其他 ${othN}` : ''}` : '';
   $('fileCount').textContent =
     `${pendingFiles.length} 張 · ${sizeText(pendingFiles.reduce((n, f) => n + f.size, 0))}` +
+    autoNote +
     (all.length > pendingFiles.length ? ` · 已排除 ${all.length - pendingFiles.length} 個非支援格式` : '');
 }
 
@@ -771,11 +798,12 @@ $('startUpload').onclick = async () => {
         known.add(id);
 
         const t = await createThumbnails(f);
+        const resolvedSource = importSource === 'auto' ? detectSourceFromFilename(f.name) : importSource;
         let p = {
           id,
           title: f.name,
           tags: tagsOf([...importTags, ...(useFolders ? folderTags(f.webkitRelativePath) : [])]),
-          source: importSource,
+          source: resolvedSource,
           description: importDescription,
           favorite: false,
           createdAt: Date.now() + idx,
@@ -912,7 +940,10 @@ $('startDriveMigrateBtn').onclick = async () => {
             md5: item.md5 || '',
             title: String(item.title || '未命名圖片').slice(0, 120),
             tags: tagsOf(item.tags),
-            source: ['GPT', 'Gemini', '其他'].includes(item.source) ? item.source : '其他',
+            source:
+              item.source === 'GPT' || item.source === 'Gemini'
+                ? item.source
+                : detectSourceFromFilename(item.title, '其他'),
             description: String(item.description || '').slice(0, 2000),
             favorite: item.favorite === true,
             createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
@@ -1648,6 +1679,53 @@ $('renameTag').onclick = async () => {
   } finally {
     busy = false;
     $('renameTag').disabled = false;
+  }
+};
+
+$('autoClassifySourceBtn').onclick = async () => {
+  if (busy) return;
+  const dirty = [];
+  let gptCount = 0;
+  let gemCount = 0;
+  for (const p of photos) {
+    const detected = detectSourceFromFilename(p.title, p.source || '其他');
+    if (detected !== p.source) {
+      dirty.push({ ...p, source: detected });
+      if (detected === 'GPT') gptCount++;
+      else if (detected === 'Gemini') gemCount++;
+    }
+  }
+  if (!dirty.length) {
+    $('autoSourceStatus').textContent = '全部圖片的來源已經都符合檔名規則了！';
+    return toast('所有圖片來源都已經正確，無需更新');
+  }
+  if (!confirm(`偵測到 ${dirty.length} 張可自動歸類（GPT ${gptCount} 張、Gemini ${gemCount} 張），確定一次更新？`)) {
+    return;
+  }
+  busy = true;
+  $('autoClassifySourceBtn').disabled = true;
+  $('autoSourceStatus').textContent = `正在更新 ${dirty.length} 張圖片來源…`;
+  try {
+    if (cloudMode) {
+      await batchUpdateFirebasePhotos(dirty);
+      const map = new Map(dirty.map((x) => [x.id, x]));
+      photos = photos.map((p) => map.get(p.id) || p);
+    } else {
+      for (const next of dirty) {
+        await saveLocalRecord(db, next);
+      }
+      await reload();
+    }
+    render();
+    const msg = `已完成歸類：更新 ${dirty.length} 張（GPT ${gptCount} 張、Gemini ${gemCount} 張）！`;
+    $('autoSourceStatus').textContent = msg;
+    toast(msg, 6000);
+  } catch (e) {
+    $('autoSourceStatus').textContent = '更新失敗：' + errorText(e);
+    toast(errorText(e));
+  } finally {
+    busy = false;
+    $('autoClassifySourceBtn').disabled = false;
   }
 };
 
