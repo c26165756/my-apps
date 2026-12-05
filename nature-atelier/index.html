@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#3b5f4f">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=8">
+  <link rel="stylesheet" href="./styles.css?v=10">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 </head>
@@ -136,7 +136,8 @@
             <option value="name">名稱排序</option>
             <option value="random">🎲 隨機探索</option>
           </select>
-          <button id="shuffleBtn" type="button" title="隨機洗牌目前圖庫">🎲 隨機抽圖</button>
+          <button id="shuffleBtn" type="button" title="隨機洗牌目前圖庫">🔀 洗牌</button>
+          <button id="randomPickBtn" type="button" title="從目前結果隨機抽一張欣賞">🎲 隨機看</button>
           <button id="similarOpenBtn" type="button">🔍 相似圖</button>
           <button id="aiBatchOpenBtn" class="ai-btn" type="button">✨ AI 極速分類</button>
           <button id="undoBatch" hidden type="button">復原最近批次</button>
@@ -154,6 +155,7 @@
         <span id="selectedCount">已選 0 張</span>
         <div class="row">
           <button id="selectVisible">全選目前結果</button>
+          <button id="invertSelect">反選</button>
           <button id="batchDownloadBtn">⬇ 下載選取</button>
           <button id="batchAiBtn" class="ai-btn">✨ AI 自動打標籤</button>
           <button id="batchTagBtn">手動編輯標籤</button>
@@ -275,8 +277,9 @@
             <button id="nextPhoto" class="compact-btn" type="button">下一張 →</button>
           </div>
           <div class="row" style="gap:6px">
-            <button id="pureViewBtn" class="compact-btn" type="button" title="全螢幕純賞圖（快捷鍵 F）">⛶ 純賞圖</button>
-            <button id="aiSingleBtn" class="ai-btn compact-btn" type="button">✨ AI</button>
+            <button id="detailFavBtn" type="button" class="compact-btn" title="收藏／取消收藏（快捷鍵 F）">♡ 收藏</button>
+            <button id="pureViewBtn" class="compact-btn" type="button" title="全螢幕純賞圖（快捷鍵 V）">⛶ 純賞圖</button>
+            <button id="aiSingleBtn" class="ai-btn compact-btn" type="button" title="AI 看圖打標籤（快捷鍵 A）">✨ AI</button>
             <button class="close" data-close aria-label="關閉">×</button>
           </div>
         </div>
@@ -371,6 +374,9 @@
       </div>
       <p class="muted">使用 Gemini Vision 自動辨識「角色、服裝、姿勢、場景、構圖」並補上簡短畫面描述。每完成一張立即存檔雲端，隨時可停止不遺失任何進度。</p>
 
+      <label class="field" for="aiBatchModel">使用的 Gemini 模型</label>
+      <select id="aiBatchModel" class="wide"></select>
+
       <label class="field" for="aiBatchTarget">處理對象</label>
       <select id="aiBatchTarget" class="wide">
         <option value="untagged">所有「待分類（無標籤）」圖片</option>
@@ -403,8 +409,11 @@
       <div id="aiBatchLog" class="progress"></div>
 
       <div class="dialog-foot">
-        <button id="stopAiBatchBtn" class="danger" hidden>停止（已完成的都會保留）</button>
-        <button id="startAiBatchBtn" class="primary">開始 AI 自動分類</button>
+        <div class="row">
+          <button id="stopAiBatchBtn" class="danger" hidden type="button">停止（已完成的都會保留）</button>
+          <button id="retryFailedAiBtn" hidden type="button">重試失敗項目</button>
+        </div>
+        <button id="startAiBatchBtn" class="primary" type="button">開始 AI 自動分類</button>
       </div>
     </div>
   </dialog>
@@ -427,23 +436,27 @@
       </div>
 
       <label class="field" for="setGeminiKey">Gemini API Key（AI 自動看圖打標籤用）</label>
-      <input id="setGeminiKey" type="password" class="wide" placeholder="AIza...">
+      <div class="row">
+        <input id="setGeminiKey" type="password" style="flex:1;min-width:0" placeholder="AIza...">
+        <button id="toggleGeminiKeyBtn" type="button" title="顯示／隱藏金鑰">👁 顯示</button>
+      </div>
 
-      <div class="row" style="margin-top:8px">
-        <div style="flex:1;min-width:200px">
-          <label class="field" for="setGeminiModel" style="margin-top:4px">Gemini 模型（可選或自訂）</label>
-          <input id="setGeminiModel" type="text" list="geminiModels" class="wide" value="gemini-3.5-flash-lite" placeholder="gemini-3.5-flash-lite">
-          <datalist id="geminiModels">
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推薦：極速省額度）</option>
-            <option value="gemini-3.5-flash">gemini-3.5-flash（精準辨識細節）</option>
-            <option value="gemini-3.8-flash">gemini-3.8-flash（最新旗艦 Flash）</option>
-            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（備用）</option>
-          </datalist>
+      <div class="row" style="margin-top:8px;align-items:flex-end">
+        <div style="flex:1.4;min-width:210px">
+          <label class="field" for="setGeminiModel" style="margin-top:4px">Gemini 模型</label>
+          <select id="setGeminiModel" class="wide"></select>
+          <input id="setGeminiModelCustom" type="text" class="wide" placeholder="輸入自訂模型 ID，例如：gemini-3.5-flash-lite" style="margin-top:6px" hidden>
         </div>
-        <div style="flex:1;min-width:160px">
+        <div style="flex:0.8;min-width:140px">
           <label class="field" for="setAiDelay" style="margin-top:4px">非極速模式間隔（毫秒）</label>
           <input id="setAiDelay" type="number" class="wide" min="200" max="30000" step="200" value="4500">
         </div>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <button id="loadModelsBtn" type="button" class="ai-btn">🔄 載入可用模型</button>
+        <button id="testAiBtn" type="button">⚡ 測試 AI 連線</button>
+        <span id="aiTestStatus" class="status"></span>
       </div>
 
       <label class="field">
@@ -641,7 +654,7 @@
         <b>永久保持登入 ＋ 純私人防護：</b>使用 Firebase Google 帳號登入，手機加到主畫面即可當專屬 App 使用；資料庫與雲端儲存皆限定只有你本人的 Google 帳號能讀寫。
       </div>
       <ol class="step-list">
-        <li><b>全螢幕純賞圖 ＋ 隨機探索</b>：點「🎲 隨機抽圖」把舊收藏重新洗牌；點開圖片按「⛶ 純賞圖」（快捷鍵 <code>F</code>）全螢幕看大圖，輕點畫面可隱藏按鈕。</li>
+        <li><b>全螢幕純賞圖 ＋ 隨機探索</b>：點「🔀 洗牌」或「🎲 隨機看」探索舊收藏；點開圖片按「⛶ 純賞圖」（快捷鍵 <code>V</code>，收藏 <code>F</code>、AI <code>A</code>、存檔並下一張 <code>Ctrl+Enter</code>），輕點畫面可隱藏按鈕。</li>
         <li><b>極速單張整理</b>：在單張檢視底部開啟「⚡ 自動存檔」，點完標籤自動背景存檔，左右滑動直接整理下一張。</li>
         <li><b>排除標籤與比例篩選</b>：點「🚫 排除模式」（電腦可直接右鍵點擊標籤）排除特定標籤（例如 <code>內恰</code> ＋ 排除 <code>多人</code>）；上方可篩選直圖／橫圖挑桌布。</li>
         <li><b>自訂標準分類</b>：點「管理標籤 → ⚙ 自訂標準分類按鈕」，隨時新增馬娘角色或服裝／表情分類，AI 也會同步學會辨識。</li>
@@ -653,6 +666,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=8"></script>
+  <script type="module" src="./app.js?v=10"></script>
 </body>
 </html>
