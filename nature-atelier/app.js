@@ -36,7 +36,7 @@ import {
   fetchDriveMediaBlob
 } from './drive.js?v=3';
 
-import { analyzeImageWithGemini } from './ai.js?v=5';
+import { analyzeImageWithGemini } from './ai.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 
@@ -479,26 +479,56 @@ function updateStorageLine() {
 
 // ---------- Tag Panels & Filtering ----------
 
-function allGroups() {
-  const known = new Set(Object.values(GROUPS).flat());
-  const custom = [...new Set(photos.flatMap((p) => p.tags || []))].filter((t) => !known.has(t));
-  return custom.length ? { ...GROUPS, 自訂: custom } : GROUPS;
+const STANDARD_TAG_SET = new Set(Object.values(GROUPS).flat());
+const customDrawerState = new Map(); // target -> { open, query, showAll }
+
+function getTagCounts() {
+  const counts = new Map();
+  for (const p of photos) {
+    for (const tag of p.tags || []) {
+      counts.set(tag, (counts.get(tag) || 0) + 1);
+    }
+  }
+  return counts;
 }
 
 function customTagList() {
-  const known = new Set(Object.values(GROUPS).flat());
-  return [...new Set(photos.flatMap((p) => p.tags || []))].filter((t) => !known.has(t));
+  const counts = getTagCounts();
+  return [...counts.entries()]
+    .filter(([t]) => !STANDARD_TAG_SET.has(t))
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'))
+    .map(([t]) => t);
+}
+
+function createChipButton(tag, set, count, target, isFilter) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  const isOn = set.has(tag);
+  b.className = 'chip' + (isOn ? ' on' : '') + (isFilter && count === 0 && !isOn ? ' zero' : '');
+  b.setAttribute('aria-pressed', String(isOn));
+  if (isFilter && count > 0) {
+    b.innerHTML = `${esc(tag)}<span class="chip-count">${count}</span>`;
+  } else {
+    b.textContent = tag;
+  }
+  b.onclick = () => {
+    set.has(tag) ? set.delete(tag) : set.add(tag);
+    tagPanel(target, set, isFilter);
+    if (isFilter) {
+      pageLimit = 60;
+      render();
+    }
+  };
+  return b;
 }
 
 function tagPanel(target, set, isFilter = false) {
   const wrap = $(target);
   wrap.innerHTML = '';
-  const groups = { ...allGroups() };
-  const known = new Set(Object.values(groups).flat());
-  const extra = [...set].filter((x) => !known.has(x));
-  if (extra.length) groups['自訂'] = [...(groups['自訂'] || []), ...extra];
+  const counts = getTagCounts();
 
-  for (const [name, tags] of Object.entries(groups)) {
+  // 1. Clean 5 standard groups always visible on top
+  for (const [name, tags] of Object.entries(GROUPS)) {
     const row = document.createElement('div');
     row.className = 'filter-group';
     const label = document.createElement('span');
@@ -507,28 +537,146 @@ function tagPanel(target, set, isFilter = false) {
     const chips = document.createElement('div');
     chips.className = 'chips';
     for (const tag of tags) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip' + (set.has(tag) ? ' on' : '');
-      b.textContent = tag;
-      b.setAttribute('aria-pressed', String(set.has(tag)));
-      b.onclick = () => {
-        set.has(tag) ? set.delete(tag) : set.add(tag);
-        tagPanel(target, set, isFilter);
-        if (isFilter) {
-          pageLimit = 60;
-          render();
-        }
-      };
-      chips.append(b);
+      chips.append(createChipButton(tag, set, counts.get(tag) || 0, target, isFilter));
     }
     row.append(chips);
     wrap.append(row);
   }
+
+  // 2. Collect all custom tags (from gallery + currently selected), sorted by frequency
+  const customSet = new Set(customTagList());
+  for (const t of set) {
+    if (!STANDARD_TAG_SET.has(t)) customSet.add(t);
+  }
+  const allCustom = [...customSet].sort(
+    (a, b) => (counts.get(b) || 0) - (counts.get(a) || 0) || a.localeCompare(b, 'zh-Hant')
+  );
+  if (!allCustom.length) return;
+
+  // 3. Always show currently-selected custom tags cleanly in their own compact row
+  const selectedCustom = allCustom.filter((t) => set.has(t));
+  if (selectedCustom.length) {
+    const selRow = document.createElement('div');
+    selRow.className = 'filter-group';
+    const label = document.createElement('span');
+    label.textContent = '已選自訂';
+    selRow.append(label);
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    for (const tag of selectedCustom) {
+      chips.append(createChipButton(tag, set, counts.get(tag) || 0, target, isFilter));
+    }
+    selRow.append(chips);
+    wrap.append(selRow);
+  }
+
+  // 4. Tuck remaining custom tags into a clean collapsible & searchable drawer (default collapsed!)
+  const state = customDrawerState.get(target) || { open: false, query: '', showAll: false };
+  customDrawerState.set(target, state);
+
+  const drawer = document.createElement('details');
+  drawer.className = 'custom-tags-drawer';
+  if (state.open) drawer.open = true;
+  drawer.addEventListener('toggle', () => {
+    state.open = drawer.open;
+  });
+
+  const summary = document.createElement('summary');
+  summary.textContent = `▸ 其他自訂標籤（共 ${allCustom.length} 個，依常用排序 · 點此展開搜尋）`;
+  drawer.append(summary);
+
+  const body = document.createElement('div');
+  body.className = 'custom-tags-body';
+
+  const controls = document.createElement('div');
+  controls.className = 'custom-tag-controls';
+  const searchInput = document.createElement('input');
+  searchInput.type = 'search';
+  searchInput.className = 'custom-tag-search';
+  searchInput.placeholder = '快速搜尋自訂標籤…';
+  searchInput.value = state.query;
+
+  const infoSpan = document.createElement('span');
+  infoSpan.className = 'status';
+  controls.append(searchInput, infoSpan);
+  body.append(controls);
+
+  const chipsWrap = document.createElement('div');
+  chipsWrap.className = 'chips custom-chips-scroll';
+  body.append(chipsWrap);
+
+  const moreBtn = document.createElement('button');
+  moreBtn.type = 'button';
+  moreBtn.className = 'chip';
+  moreBtn.style.marginTop = '8px';
+  body.append(moreBtn);
+
+  const renderCustomChips = () => {
+    const q = state.query.trim().toLowerCase();
+    const filtered = q ? allCustom.filter((t) => t.toLowerCase().includes(q)) : allCustom;
+    const limit = q || state.showAll ? filtered.length : 24;
+    chipsWrap.innerHTML = '';
+
+    if (!filtered.length) {
+      infoSpan.textContent = '找不到符合的自訂標籤';
+      moreBtn.hidden = true;
+      return;
+    }
+
+    for (const tag of filtered.slice(0, limit)) {
+      chipsWrap.append(createChipButton(tag, set, counts.get(tag) || 0, target, isFilter));
+    }
+
+    if (q) {
+      infoSpan.textContent = `找到 ${filtered.length} 個`;
+      moreBtn.hidden = true;
+    } else if (filtered.length > limit) {
+      infoSpan.textContent = `顯示最常用前 ${limit} / ${filtered.length} 個`;
+      moreBtn.hidden = false;
+      moreBtn.textContent = `顯示全部 ${filtered.length} 個自訂標籤`;
+    } else {
+      infoSpan.textContent = `共 ${filtered.length} 個自訂標籤`;
+      moreBtn.hidden = true;
+    }
+  };
+
+  searchInput.addEventListener('input', () => {
+    state.query = searchInput.value;
+    renderCustomChips();
+  });
+
+  moreBtn.onclick = () => {
+    state.showAll = true;
+    renderCustomChips();
+  };
+
+  renderCustomChips();
+  drawer.append(body);
+  wrap.append(drawer);
 }
 
 function renderFilters() {
   tagPanel('filters', active, true);
+}
+
+function renderActiveFilterPills() {
+  const wrap = $('activeFilters');
+  wrap.innerHTML = '';
+  if (!active.size) return;
+  for (const tag of active) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip removable';
+    b.textContent = `${tag} ×`;
+    b.title = `移除「${tag}」篩選`;
+    b.onclick = () => {
+      active.delete(tag);
+      pageLimit = 60;
+      renderFilters();
+      render();
+    };
+    wrap.append(b);
+  }
 }
 
 function matching() {
@@ -610,7 +758,7 @@ function render() {
 
   const headingMap = { all: '所有圖片', favorites: '我的收藏', untagged: '待分類圖片' };
   $('galleryHeading').innerHTML = `${headingMap[view]} <small>${list.length} 張</small>`;
-  $('activeFilters').textContent = [...active].join(' ＋ ');
+  renderActiveFilterPills();
   $('filterSummary').textContent = active.size ? `已選 ${active.size} 個` : '點選標籤，自由組合';
   $('batch').hidden = !selecting;
   $('selectedCount').textContent = `已選 ${selected.size} 張`;
@@ -1136,7 +1284,8 @@ $('aiSingleBtn').onclick = async () => {
       apiKey: settings.geminiApiKey,
       model: settings.geminiModel,
       groups: GROUPS,
-      customTags: customTagList()
+      customTags: customTagList(),
+      allowNewTags: false
     });
     res.tags.forEach((t) => editTags.add(t));
     tagPanel('editTags', editTags);
@@ -1212,6 +1361,7 @@ $('startAiBatchBtn').onclick = async () => {
   const limit = Number($('aiBatchLimit').value) || 50;
   const keepExisting = $('aiBatchKeepExisting').checked;
   const turboMode = $('aiTurboMode').checked;
+  const allowNewTags = $('aiAllowNewTags').checked;
 
   let queue =
     targetMode === 'selected'
@@ -1263,7 +1413,8 @@ $('startAiBatchBtn').onclick = async () => {
           apiKey: settings.geminiApiKey,
           model: settings.geminiModel,
           groups: GROUPS,
-          customTags: customTagsSnapshot
+          customTags: customTagsSnapshot,
+          allowNewTags
         });
 
         const mergedTags = keepExisting ? tagsOf([...(p.tags || []), ...res.tags]) : tagsOf(res.tags);
@@ -1629,23 +1780,123 @@ $('clearCacheBtn').onclick = async () => {
   }
 };
 
-$('manageTagsBtn').onclick = () => {
-  const counts = new Map();
-  for (const p of photos) {
-    for (const tag of p.tags || []) counts.set(tag, (counts.get(tag) || 0) + 1);
+function updateCleanupPreview() {
+  const threshold = Number($('cleanupThreshold').value) || 2;
+  const counts = getTagCounts();
+  const toRemove = new Set();
+  for (const [tag, n] of counts.entries()) {
+    if (!STANDARD_TAG_SET.has(tag) && n <= threshold) {
+      toRemove.add(tag);
+    }
   }
+  const affectedPhotos = photos.filter((p) => (p.tags || []).some((t) => toRemove.has(t))).length;
+  if (!toRemove.size) {
+    $('cleanupPreview').textContent = '目前沒有符合條件的雜亂自訂標籤，介面已經很乾淨了！';
+    $('cleanupCustomTagsBtn').disabled = true;
+  } else {
+    $('cleanupPreview').textContent = `將移除 ${toRemove.size} 個自訂標籤（影響 ${affectedPhotos} 張圖片；標準 5 大分類與圖片描述完全保留）。`;
+    $('cleanupCustomTagsBtn').disabled = false;
+  }
+  return { toRemove, affectedPhotos };
+}
+
+function refreshManageTagsDialog() {
+  const counts = getTagCounts();
   const input = $('tagRenameFrom');
   input.innerHTML = '';
-  for (const [tag, n] of [...counts].sort((a, b) => a[0].localeCompare(b[0], 'zh-Hant'))) {
+  const sorted = [...counts.entries()].sort((a, b) => {
+    const aCustom = STANDARD_TAG_SET.has(a[0]) ? 1 : 0;
+    const bCustom = STANDARD_TAG_SET.has(b[0]) ? 1 : 0;
+    if (aCustom !== bCustom) return aCustom - bCustom; // Custom tags first for easy cleanup
+    return b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant');
+  });
+  for (const [tag, n] of sorted) {
     const o = document.createElement('option');
     o.value = tag;
-    o.textContent = `${tag}（${n} 張）`;
+    const kind = STANDARD_TAG_SET.has(tag) ? '標準' : '自訂';
+    o.textContent = `[${kind}] ${tag}（${n} 張）`;
     input.append(o);
   }
   $('tagRenameTo').value = '';
-  $('tagRenameCount').textContent = counts.size ? '修改會套用到所有包含此標籤的圖片。' : '目前還沒有圖片標籤。';
+  $('tagRenameCount').textContent = counts.size ? '修改或刪除會套用到所有包含此標籤的圖片（支援復原）。' : '目前還沒有圖片標籤。';
   $('renameTag').disabled = !counts.size;
+  $('deleteTagBtn').disabled = !counts.size;
+  updateCleanupPreview();
+}
+
+$('manageTagsBtn').onclick = () => {
+  refreshManageTagsDialog();
   showDialog('manageTagsDialog');
+};
+
+$('cleanupThreshold').onchange = updateCleanupPreview;
+
+$('deleteTagBtn').onclick = async () => {
+  const target = $('tagRenameFrom').value;
+  if (!target || busy) return;
+  const ids = photos.filter((p) => (p.tags || []).includes(target)).map((p) => p.id);
+  if (!ids.length) return;
+  if (!confirm(`確定要從 ${ids.length} 張圖片中移除「${target}」標籤？（不會刪除圖片）`)) return;
+  busy = true;
+  $('deleteTagBtn').disabled = true;
+  try {
+    const changes = await persistBatchTransform(ids, (p) => ({
+      ...p,
+      tags: (p.tags || []).filter((t) => t !== target)
+    }));
+    rememberBatch(changes);
+    active.delete(target);
+    if (!cloudMode) await reload();
+    else {
+      renderFilters();
+      render();
+    }
+    refreshManageTagsDialog();
+    toast(`已從 ${changes.length} 張圖片移除「${target}」，可復原最近批次`);
+  } catch (e) {
+    toast(errorText(e));
+  } finally {
+    busy = false;
+    $('deleteTagBtn').disabled = false;
+  }
+};
+
+$('cleanupCustomTagsBtn').onclick = async () => {
+  if (busy) return;
+  const { toRemove, affectedPhotos } = updateCleanupPreview();
+  if (!toRemove.size) return toast('沒有需要清理的自訂標籤');
+  if (
+    !confirm(
+      `確定要一次清理這 ${toRemove.size} 個自訂標籤（影響 ${affectedPhotos} 張圖片）？\n\n不會刪除任何圖片、5 大標準分類標籤或畫面描述，清完後也可點「復原最近批次」。`
+    )
+  ) {
+    return;
+  }
+  busy = true;
+  $('cleanupCustomTagsBtn').disabled = true;
+  $('cleanupPreview').textContent = `正在清理 ${affectedPhotos} 張圖片的雜亂自訂標籤…`;
+  try {
+    const ids = photos.filter((p) => (p.tags || []).some((t) => toRemove.has(t))).map((p) => p.id);
+    const changes = await persistBatchTransform(ids, (p) => ({
+      ...p,
+      tags: (p.tags || []).filter((t) => !toRemove.has(t))
+    }));
+    rememberBatch(changes);
+    for (const t of toRemove) active.delete(t);
+    if (!cloudMode) await reload();
+    else {
+      renderFilters();
+      render();
+    }
+    refreshManageTagsDialog();
+    toast(`🧹 清理完成！已移除 ${toRemove.size} 個雜亂自訂標籤（更新 ${changes.length} 張，可復原）`, 6000);
+  } catch (e) {
+    $('cleanupPreview').textContent = '清理失敗：' + errorText(e);
+    toast(errorText(e));
+  } finally {
+    busy = false;
+    updateCleanupPreview();
+  }
 };
 
 $('renameTag').onclick = async () => {

@@ -19,13 +19,18 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function buildPrompt(groups, customTags = []) {
+function buildPrompt(groups, customTags = [], allowNewTags = false) {
   const groupLines = Object.entries(groups)
     .map(([k, list]) => `- ${k}：${list.join('、')}`)
     .join('\n');
-  const customLine = customTags.length
-    ? `- 使用者常用自訂標籤：${customTags.slice(0, 40).join('、')}`
-    : '';
+  const customLine =
+    allowNewTags && customTags.length
+      ? `- 使用者常用自訂標籤：${customTags.slice(0, 30).join('、')}`
+      : '';
+
+  const tagRule = allowNewTags
+    ? '2. 優先從上述候選標籤中挑選精確字詞；若畫面有非常明顯的特色不在清單中，最多補充 1 個簡短繁體中文標籤（6 字以內）。'
+    : '2. **嚴格限定只能從上述候選標籤中選擇精確字詞，絕對不要自創清單以外的新標籤！** 額外的服裝顏色、表情、配件等細節請寫在 description 裡即可（方便文字搜尋）。';
 
   return `你是一個專門整理《賽馬娘 Pretty Derby》二創與 AI 生成圖片的分類助手。這座圖庫主要收藏以下三位賽馬娘，請務必依照外型特徵仔細區分，切勿把其他角色一律誤判成內恰：
 
@@ -49,8 +54,8 @@ ${customLine}
 
 規則：
 1. 角色請根據上述髮色、挑染、瞳色與耳飾特徵準確標記「內恰」、「杏目」或「潘朵拉」（若同框出現多位角色，請同時標出所有出現的角色名稱，並加上「多人」；若確定是其他馬娘或非這三位，不要硬標這三個標籤）。
-2. 只能回傳上述候選標籤中的精確字詞；若畫面有非常明顯的特色不在清單中，最多補充 1~2 個簡短繁體中文標籤（6 字以內）。
-3. 同時用一句簡短的繁體中文（30 字以內）描述畫面（包含正確的角色名、服裝、動作、場景），放入 description。
+${tagRule}
+3. 同時用一句簡短的繁體中文（30 字以內）描述畫面（包含正確的角色名、顏色、表情、服裝、動作、場景），放入 description。
 4. 請嚴格回傳 JSON，不要包含 Markdown 標記以外的多餘文字，格式如下：
 {"tags": ["杏目", "禮服", "坐著"], "description": "杏目穿著白色禮服坐在沙發上微笑"}`;
 }
@@ -60,7 +65,8 @@ export async function analyzeImageWithGemini({
   apiKey,
   model = 'gemini-3.5-flash-lite',
   groups,
-  customTags = []
+  customTags = [],
+  allowNewTags = false
 }) {
   if (!apiKey || !apiKey.trim()) {
     throw new Error('請先在「雲端與 AI 設定」填入 Gemini API Key。');
@@ -68,7 +74,8 @@ export async function analyzeImageWithGemini({
 
   const base64Data = await blobToBase64(blob);
   const mimeType = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/webp';
-  const prompt = buildPrompt(groups, customTags);
+  const prompt = buildPrompt(groups, customTags, allowNewTags);
+  const allowedStandardSet = new Set(Object.values(groups).flat());
 
   const url = `${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
   const body = {
@@ -127,9 +134,12 @@ export async function analyzeImageWithGemini({
       throw new Error('AI 回傳格式無法解析：' + rawText.slice(0, 120));
     }
 
-    const tags = Array.isArray(parsed.tags)
+    let tags = Array.isArray(parsed.tags)
       ? [...new Set(parsed.tags.filter((t) => typeof t === 'string').map((t) => t.trim().slice(0, 30)).filter(Boolean))]
       : [];
+    if (!allowNewTags) {
+      tags = tags.filter((t) => allowedStandardSet.has(t));
+    }
     const description = typeof parsed.description === 'string' ? parsed.description.trim().slice(0, 300) : '';
 
     return { tags, description };

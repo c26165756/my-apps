@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#3b5f4f">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=3">
+  <link rel="stylesheet" href="./styles.css?v=6">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 </head>
@@ -114,7 +114,7 @@
         <div id="filters" style="margin-top:8px"></div>
         <div class="row" style="margin-top:12px">
           <button id="clearFilters" class="chip">清除篩選</button>
-          <span id="activeFilters" class="status"></span>
+          <div id="activeFilters" class="chips"></div>
         </div>
       </details>
 
@@ -350,6 +350,10 @@
         <input type="checkbox" id="aiBatchKeepExisting" checked> 保留圖片原有的標籤（僅新增 AI 辨識結果）
       </label>
 
+      <label class="field">
+        <input type="checkbox" id="aiAllowNewTags"> 允許 AI 自創標準分類以外的自訂標籤（建議取消勾選以保持介面乾淨，細節會寫進描述供搜尋）
+      </label>
+
       <div class="progress-bar" id="aiBarWrap" hidden><div id="aiBar"></div></div>
       <div id="aiBatchStatus" class="status" style="margin-top:8px">尚未開始</div>
       <div id="aiBatchLog" class="progress"></div>
@@ -462,8 +466,23 @@
       <input id="tagRenameTo" type="text" class="wide" maxlength="30" placeholder="例如：泳衣 → 泳裝">
       <p class="status" id="tagRenameCount"></p>
       <div class="dialog-foot">
-        <span class="status">只修改圖片標籤，預設標籤按鈕維持不變。</span>
+        <button class="danger" id="deleteTagBtn" type="button">從所有圖片刪除此標籤</button>
         <button class="primary" id="renameTag">重新命名／合併</button>
+      </div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+      <h3 style="margin-bottom:6px">🧹 一鍵清理雜亂的自訂標籤</h3>
+      <p class="muted" style="margin-bottom:8px">移除不在「角色、服裝、姿勢、場景、構圖」標準清單內的零散自訂標籤，讓篩選區瞬間變乾淨。<b>不會刪除任何圖片、標準標籤或畫面描述</b>，完成後也支援復原。</p>
+      <div class="cleanup-box">
+        <label class="field" for="cleanupThreshold" style="margin-top:0">清理條件</label>
+        <select id="cleanupThreshold" class="wide">
+          <option value="1">只清理僅出現 1 次的冷門自訂標籤</option>
+          <option value="2" selected>清理出現 ≤ 2 次的冷門自訂標籤（推薦）</option>
+          <option value="5">清理出現 ≤ 5 次的自訂標籤</option>
+          <option value="999999">清理全部非標準自訂標籤（只保留 5 大標準分類）</option>
+        </select>
+        <p id="cleanupPreview" class="status" style="margin:10px 0"></p>
+        <button id="cleanupCustomTagsBtn" class="danger" type="button">執行清理自訂標籤</button>
       </div>
 
       <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
@@ -497,6 +516,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=5"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
