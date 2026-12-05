@@ -2,6 +2,15 @@
 
 const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
+export const PRESET_GEMINI_MODELS = [
+  { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite（推薦：極速省額度）' },
+  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash（精準辨識細節）' },
+  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash（進階 Flash）' },
+  { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite（備用輕量）' }
+];
+
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -56,6 +65,82 @@ function makeApiError(message, { status = 0, fatal = false } = {}) {
 
 function isQuotaExhausted429(errText) {
   return /limit:\s*0|perday|daily|spend\s*cap|billing|quota\s*exceeded/i.test(String(errText || ''));
+}
+
+export async function fetchAvailableGeminiModels(apiKey) {
+  const key = String(apiKey || '').trim();
+  if (!key) throw makeApiError('請先填入 Gemini API Key，才能載入可用模型。', { status: 401, fatal: true });
+
+  const res = await fetch(`${GEMINI_ENDPOINT}?pageSize=100`, {
+    method: 'GET',
+    headers: { 'x-goog-api-key': key }
+  });
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const errJson = await res.json();
+      if (errJson?.error?.message) detail = String(errJson.error.message);
+    } catch {}
+    throw makeApiError(`無法取得模型清單 (${res.status})${detail ? '：' + detail : ''}`, { status: res.status, fatal: true });
+  }
+  const data = await res.json();
+  const models = Array.isArray(data?.models) ? data.models : [];
+
+  const filtered = models
+    .filter((m) => {
+      const name = String(m.name || '').replace(/^models\//, '');
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      return name.startsWith('gemini-') && methods.includes('generateContent') && !/embedding|aqa|tts|imagen|veo/i.test(name);
+    })
+    .map((m) => {
+      const id = String(m.name || '').replace(/^models\//, '');
+      const label = m.displayName ? `${id}（${m.displayName}）` : id;
+      return { id, label };
+    });
+
+  const score = (id) => {
+    if (id.includes('flash-lite')) return 1;
+    if (id.includes('flash')) return 2;
+    if (id.includes('pro')) return 3;
+    return 4;
+  };
+  filtered.sort((a, b) => score(a.id) - score(b.id) || b.id.localeCompare(a.id));
+  return filtered;
+}
+
+export async function testGeminiConnection({ apiKey, model = DEFAULT_GEMINI_MODEL }) {
+  const key = String(apiKey || '').trim();
+  if (!key) throw makeApiError('請先填入 Gemini API Key。', { status: 401, fatal: true });
+
+  const start = Date.now();
+  const url = `${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`;
+  const generationConfig = { maxOutputTokens: 8, temperature: 0 };
+  const thinkingConfig = buildThinkingConfig(model);
+  if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': key
+    },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: '請只回覆 OK' }] }],
+      generationConfig
+    })
+  });
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const errJson = await res.json();
+      if (errJson?.error?.message) detail = String(errJson.error.message);
+    } catch {}
+    if (res.status === 404) {
+      throw makeApiError(`找不到模型「${model}」(404)，請按「載入可用模型」或切換其他模型。`, { status: 404, fatal: true });
+    }
+    throw makeApiError(`連線失敗 (${res.status})${detail ? '：' + detail : ''}`, { status: res.status, fatal: true });
+  }
+  return { ok: true, latencyMs: Date.now() - start, model };
 }
 
 function buildPrompt(groups, customTags = [], allowNewTags = false) {

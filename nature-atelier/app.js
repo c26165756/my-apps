@@ -37,7 +37,13 @@ import {
   fetchDriveMediaBlob
 } from './drive.js?v=3';
 
-import { analyzeImageWithGemini } from './ai.js?v=7';
+import {
+  DEFAULT_GEMINI_MODEL,
+  PRESET_GEMINI_MODELS,
+  fetchAvailableGeminiModels,
+  testGeminiConnection,
+  analyzeImageWithGemini
+} from './ai.js?v=8';
 
 const $ = (id) => document.getElementById(id);
 
@@ -112,6 +118,10 @@ let aiBatchAbortController = null;
 let migrateStopRequested = false;
 let toastTimer = null;
 let localThumbObserver = null;
+let availableGeminiModels = [...PRESET_GEMINI_MODELS];
+let lastAiFailedIds = [];
+let randomSeed = Date.now();
+let searchTimer = null;
 
 function toast(msg, ms = 4800) {
   $('toast').textContent = msg;
@@ -685,28 +695,38 @@ function matching() {
   const matchMode = $('match').value;
   const sortMode = $('sort').value;
 
-  return photos
-    .filter((p) => {
-      if (view === 'favorites' && !p.favorite) return false;
-      if (view === 'untagged' && p.tags && p.tags.length) return false;
-      if (srcFilter && p.source !== srcFilter) return false;
-      if (words.length) {
-        const text = [p.title, p.description, ...(p.tags || []), p.source].join(' ').toLowerCase();
-        if (!words.every((w) => text.includes(w))) return false;
-      }
-      if (!active.size) return true;
-      const pTags = p.tags || [];
-      return matchMode === 'all'
-        ? [...active].every((t) => pTags.includes(t))
-        : [...active].some((t) => pTags.includes(t));
-    })
-    .sort((a, b) =>
-      sortMode === 'name'
-        ? String(a.title || '').localeCompare(String(b.title || ''), 'zh-Hant')
-        : sortMode === 'old'
-        ? (a.createdAt || 0) - (b.createdAt || 0)
-        : (b.createdAt || 0) - (a.createdAt || 0)
-    );
+  const filtered = photos.filter((p) => {
+    if (view === 'favorites' && !p.favorite) return false;
+    if (view === 'untagged' && p.tags && p.tags.length) return false;
+    if (srcFilter && p.source !== srcFilter) return false;
+    if (words.length) {
+      const text = [p.title, p.description, ...(p.tags || []), p.source].join(' ').toLowerCase();
+      if (!words.every((w) => text.includes(w))) return false;
+    }
+    if (!active.size) return true;
+    const pTags = p.tags || [];
+    return matchMode === 'all'
+      ? [...active].every((t) => pTags.includes(t))
+      : [...active].some((t) => pTags.includes(t));
+  });
+
+  if (sortMode === 'random') {
+    const hash = (id) => {
+      let h = randomSeed | 0;
+      const s = String(id || '');
+      for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 2654435761);
+      return ((h ^ (h >>> 16)) >>> 0);
+    };
+    return filtered.sort((a, b) => hash(a.id) - hash(b.id));
+  }
+
+  return filtered.sort((a, b) =>
+    sortMode === 'name'
+      ? String(a.title || '').localeCompare(String(b.title || ''), 'zh-Hant')
+      : sortMode === 'old'
+      ? (a.createdAt || 0) - (b.createdAt || 0)
+      : (b.createdAt || 0) - (a.createdAt || 0)
+  );
 }
 
 // ---------- Gallery Rendering (Instant CDN in Cloud Mode / Observer in Local Mode) ----------
@@ -1185,6 +1205,7 @@ async function openDetail(id, keepOrder = false) {
   $('detailMeta').textContent = `${current.source || '其他'} · ${current.width ? `${current.width} × ${current.height} · ` : ''}${sizeText(current.size)}`;
   editTags = new Set(current.tags || []);
   tagPanel('editTags', editTags);
+  refreshDetailFavButton();
   refreshDetailNavigation();
   if (!$('detailDialog').open) showDialog('detailDialog');
 
@@ -1326,8 +1347,36 @@ $('detailImageWrap').addEventListener(
   { passive: true }
 );
 
+function refreshDetailFavButton() {
+  const btn = $('detailFavBtn');
+  if (!btn || !current) return;
+  const fav = current.favorite === true;
+  btn.textContent = fav ? '♥ 已收藏' : '♡ 收藏';
+  btn.classList.toggle('accent', fav);
+}
+
+$('detailFavBtn').onclick = async () => {
+  if (!current || busy) return;
+  const next = { ...current, favorite: !current.favorite };
+  current = next;
+  refreshDetailFavButton();
+  try {
+    await persistPhotoUpdate(next);
+    if (!cloudMode) await reload();
+    else render();
+    toast(next.favorite ? '♥ 已加入收藏' : '已取消收藏');
+  } catch (e) {
+    toast(errorText(e));
+  }
+};
+
 document.addEventListener('keydown', (e) => {
   if (!$('detailDialog').open) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    e.preventDefault();
+    saveDetail(true);
+    return;
+  }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   if (e.key === 'ArrowLeft') {
     e.preventDefault();
@@ -1335,6 +1384,12 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'ArrowRight') {
     e.preventDefault();
     goDetail(1);
+  } else if (e.key === 'f' || e.key === 'F') {
+    e.preventDefault();
+    $('detailFavBtn').click();
+  } else if (e.key === 'a' || e.key === 'A') {
+    e.preventDefault();
+    $('aiSingleBtn').click();
   }
 });
 
@@ -1346,37 +1401,63 @@ function openAiBatchDialog(defaultTarget = 'untagged') {
     openSettingsDialog();
     return;
   }
+  populateModelSelect('aiBatchModel', settings.geminiModel || DEFAULT_GEMINI_MODEL, false);
   $('aiBatchTarget').value = defaultTarget;
   $('aiBarWrap').hidden = true;
   $('aiBatchLog').textContent = '';
+  $('retryFailedAiBtn').hidden = lastAiFailedIds.length === 0;
   const untaggedCount = photos.filter((p) => !p.tags || !p.tags.length).length;
   $('aiBatchStatus').textContent = `目前待分類 ${untaggedCount} 張 · 已批次選取 ${selected.size} 張`;
   showDialog('aiBatchDialog');
 }
 
-$('startAiBatchBtn').onclick = async () => {
+$('aiBatchModel').onchange = async () => {
+  const picked = $('aiBatchModel').value;
+  if (!picked) return;
+  settings = saveSettings({ ...settings, geminiModel: picked });
+  if (cloudMode && getCurrentUser()) {
+    saveFirebaseConfig({
+      geminiApiKey: settings.geminiApiKey,
+      geminiModel: settings.geminiModel,
+      aiDelayMs: settings.aiDelayMs,
+      aiAutoDescription: settings.aiAutoDescription
+    }).catch(() => {});
+  }
+  toast(`已切換 AI 模型為 ${picked}`);
+};
+
+async function runAiBatchQueue(customIds = null) {
   if (busy) return;
   const targetMode = $('aiBatchTarget').value;
   const limit = Number($('aiBatchLimit').value) || 50;
   const keepExisting = $('aiBatchKeepExisting').checked;
   const turboMode = $('aiTurboMode').checked;
   const allowNewTags = $('aiAllowNewTags').checked;
+  const activeModel = $('aiBatchModel').value || settings.geminiModel || DEFAULT_GEMINI_MODEL;
 
-  let queue =
-    targetMode === 'selected'
-      ? photos.filter((p) => selected.has(p.id))
-      : photos.filter((p) => !p.tags || !p.tags.length);
+  let queue;
+  if (Array.isArray(customIds)) {
+    const idSet = new Set(customIds);
+    queue = photos.filter((p) => idSet.has(p.id));
+  } else {
+    queue =
+      targetMode === 'selected'
+        ? photos.filter((p) => selected.has(p.id))
+        : photos.filter((p) => !p.tags || !p.tags.length);
+    queue = queue.slice(0, limit);
+  }
 
   if (!queue.length) {
     return toast(targetMode === 'selected' ? '目前沒有勾選任何圖片' : '太棒了，目前沒有待分類的圖片！');
   }
 
-  queue = queue.slice(0, limit);
   busy = true;
   aiBatchStopRequested = false;
+  lastAiFailedIds = [];
   aiBatchAbortController = new AbortController();
   const { signal } = aiBatchAbortController;
   $('startAiBatchBtn').disabled = true;
+  $('retryFailedAiBtn').hidden = true;
   $('stopAiBatchBtn').hidden = false;
   $('aiBarWrap').hidden = false;
   $('aiBar').style.width = '0%';
@@ -1408,7 +1489,10 @@ $('startAiBatchBtn').onclick = async () => {
   const updateProgressUI = (currentTitle) => {
     const elapsedSec = Math.max(1, (Date.now() - startTime) / 1000);
     const speed = completed > 0 ? (completed / elapsedSec) * 60 : 0;
-    const speedText = speed > 0 ? ` · 約 ${Math.round(speed)} 張/分` : '';
+    const remain = Math.max(0, queue.length - completed);
+    const etaSec = speed > 0 ? Math.ceil((remain / speed) * 60) : 0;
+    const etaText = etaSec >= 60 ? `約 ${Math.ceil(etaSec / 60)} 分` : etaSec > 0 ? `約 ${etaSec} 秒` : '';
+    const speedText = speed > 0 ? ` · ${Math.round(speed)} 張/分${etaText ? ' · 剩 ' + etaText : ''}` : '';
     $('aiBatchStatus').textContent = `${turboMode ? '⚡ 極速併發' : '一般模式'} ${completed} / ${queue.length}（成功 ${done}、失敗 ${failed}${speedText}）· ${currentTitle}`;
     $('aiBar').style.width = `${Math.round((completed / queue.length) * 100)}%`;
     $('aiBatchLog').textContent = logs.slice(0, 60).join('\n');
@@ -1425,7 +1509,7 @@ $('startAiBatchBtn').onclick = async () => {
         const res = await analyzeImageWithGemini({
           blob: thumb,
           apiKey: settings.geminiApiKey,
-          model: settings.geminiModel,
+          model: activeModel,
           groups: GROUPS,
           customTags: customTagsSnapshot,
           allowNewTags,
@@ -1460,6 +1544,7 @@ $('startAiBatchBtn').onclick = async () => {
         }
         failed++;
         consecutiveFailures++;
+        lastAiFailedIds.push(p.id);
         counted = true;
         const msg = errorText(e);
         logs.unshift(`✗ ${p.title}：${msg}`);
@@ -1509,9 +1594,10 @@ $('startAiBatchBtn').onclick = async () => {
       ? `已自動暫停（已完成 ${done} 張並安全存檔，失敗 ${failed} 張）：${autoAbortReason}`
       : aiBatchStopRequested
         ? `已停止：AI 完成 ${done} 張（全部已存檔），失敗 ${failed} 張。`
-        : `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張！`;
+        : `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張（${activeModel}）！`;
     $('aiBatchStatus').textContent = summary;
     $('aiBatchLog').textContent = logs.slice(0, 60).join('\n');
+    $('retryFailedAiBtn').hidden = lastAiFailedIds.length === 0;
     toast(summary, autoAbortReason ? 8000 : 6000);
   } finally {
     busy = false;
@@ -1519,7 +1605,10 @@ $('startAiBatchBtn').onclick = async () => {
     $('startAiBatchBtn').disabled = false;
     $('stopAiBatchBtn').hidden = true;
   }
-};
+}
+
+$('startAiBatchBtn').onclick = () => runAiBatchQueue(null);
+$('retryFailedAiBtn').onclick = () => runAiBatchQueue([...lastAiFailedIds]);
 
 $('stopAiBatchBtn').onclick = () => {
   aiBatchStopRequested = true;
@@ -1783,13 +1872,121 @@ $('restoreBackup').onclick = async () => {
 
 // ---------- Settings & Manage Tags ----------
 
+function populateModelSelect(selectId, currentVal, allowCustomOption = true) {
+  const select = $(selectId);
+  if (!select) return;
+  const val = String(currentVal || DEFAULT_GEMINI_MODEL).trim();
+  const list = [...availableGeminiModels];
+  const existsInList = list.some((m) => m.id === val);
+
+  select.innerHTML = '';
+  for (const m of list) {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = m.label;
+    select.append(opt);
+  }
+  if (!existsInList && val && !allowCustomOption) {
+    const opt = document.createElement('option');
+    opt.value = val;
+    opt.textContent = `${val}（自訂）`;
+    select.prepend(opt);
+  }
+  if (allowCustomOption) {
+    const customOpt = document.createElement('option');
+    customOpt.value = '__custom__';
+    customOpt.textContent = '✎ 自訂模型名稱…';
+    select.append(customOpt);
+  }
+
+  if (existsInList) {
+    select.value = val;
+    if (selectId === 'setGeminiModel') {
+      $('setGeminiModelCustom').hidden = true;
+      $('setGeminiModelCustom').value = '';
+    }
+  } else if (allowCustomOption && selectId === 'setGeminiModel') {
+    select.value = '__custom__';
+    $('setGeminiModelCustom').hidden = false;
+    $('setGeminiModelCustom').value = val;
+  } else {
+    select.value = val || DEFAULT_GEMINI_MODEL;
+  }
+}
+
+function getSelectedSettingsModel() {
+  const sel = $('setGeminiModel').value;
+  if (sel === '__custom__') {
+    return $('setGeminiModelCustom').value.trim() || DEFAULT_GEMINI_MODEL;
+  }
+  return sel || DEFAULT_GEMINI_MODEL;
+}
+
+$('setGeminiModel').onchange = () => {
+  const isCustom = $('setGeminiModel').value === '__custom__';
+  $('setGeminiModelCustom').hidden = !isCustom;
+  if (isCustom) $('setGeminiModelCustom').focus();
+};
+
+$('toggleGeminiKeyBtn').onclick = () => {
+  const input = $('setGeminiKey');
+  const isPwd = input.type === 'password';
+  input.type = isPwd ? 'text' : 'password';
+  $('toggleGeminiKeyBtn').textContent = isPwd ? '🙈 隱藏' : '👁 顯示';
+};
+
+$('loadModelsBtn').onclick = async () => {
+  const key = $('setGeminiKey').value.trim();
+  if (!key) return toast('請先在上方填入 Gemini API Key');
+  const btn = $('loadModelsBtn');
+  btn.disabled = true;
+  $('aiTestStatus').textContent = '正在向 Google 查詢可用模型…';
+  try {
+    const models = await fetchAvailableGeminiModels(key);
+    if (!models.length) throw new Error('未取得任何支援 generateContent 的模型');
+    availableGeminiModels = models;
+    const prev = getSelectedSettingsModel();
+    const keep = models.some((m) => m.id === prev) ? prev : models[0].id;
+    populateModelSelect('setGeminiModel', keep, true);
+    $('aiTestStatus').textContent = `✓ 已載入 ${models.length} 個可用模型`;
+    toast(`已載入 ${models.length} 個可用模型到下拉選單`);
+  } catch (e) {
+    $('aiTestStatus').textContent = '✗ ' + errorText(e);
+    toast(errorText(e), 6000);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$('testAiBtn').onclick = async () => {
+  const key = $('setGeminiKey').value.trim();
+  const model = getSelectedSettingsModel();
+  if (!key) return toast('請先填入 Gemini API Key');
+  const btn = $('testAiBtn');
+  btn.disabled = true;
+  $('aiTestStatus').textContent = `測試 ${model} 連線中…`;
+  try {
+    const res = await testGeminiConnection({ apiKey: key, model });
+    $('aiTestStatus').textContent = `✓ 連線成功（${res.latencyMs}ms · ${model}）`;
+    toast(`AI 連線測試成功：${model}（${res.latencyMs}ms）`);
+  } catch (e) {
+    $('aiTestStatus').textContent = '✗ ' + errorText(e);
+    toast(errorText(e), 6000);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
 function openSettingsDialog() {
   $('setGoogleClientId').value = settings.googleClientId || '';
   $('setDriveFolder').value = settings.driveFolderInput || '內恰的收藏室';
   $('setGeminiKey').value = settings.geminiApiKey || '';
-  $('setGeminiModel').value = settings.geminiModel || 'gemini-3.5-flash-lite';
+  $('setGeminiKey').type = 'password';
+  $('toggleGeminiKeyBtn').textContent = '👁 顯示';
+  populateModelSelect('setGeminiModel', settings.geminiModel || DEFAULT_GEMINI_MODEL, true);
   $('setAiDelay').value = settings.aiDelayMs || 4500;
   $('setAiAutoDesc').checked = settings.aiAutoDescription !== false;
+  $('aiTestStatus').textContent = '';
   updateCloudUI();
   showDialog('settingsDialog');
 }
@@ -1800,7 +1997,7 @@ $('saveSettingsBtn').onclick = async () => {
     googleClientId: $('setGoogleClientId').value.trim(),
     driveFolderInput: $('setDriveFolder').value.trim() || '內恰的收藏室',
     geminiApiKey: $('setGeminiKey').value.trim(),
-    geminiModel: $('setGeminiModel').value.trim() || 'gemini-3.5-flash-lite',
+    geminiModel: getSelectedSettingsModel(),
     aiDelayMs: Math.max(200, Number($('setAiDelay').value) || 4500),
     aiAutoDescription: $('setAiAutoDesc').checked
   });
@@ -2042,6 +2239,9 @@ document.querySelectorAll('dialog').forEach((d) => {
   d.addEventListener('cancel', (e) => {
     if (busy) e.preventDefault();
   });
+  d.addEventListener('click', (e) => {
+    if (e.target === d && !busy) d.close();
+  });
 });
 
 document.querySelectorAll('#uploadDialog .tabs button').forEach((b) => {
@@ -2058,12 +2258,30 @@ document.querySelectorAll('[data-view]').forEach((b) => {
   };
 });
 
-for (const id of ['search', 'sourceFilter', 'match', 'sort']) {
-  $(id).addEventListener(id === 'search' ? 'input' : 'change', () => {
+$('search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    pageLimit = 60;
+    render();
+  }, 150);
+});
+
+for (const id of ['sourceFilter', 'match', 'sort']) {
+  $(id).addEventListener('change', () => {
+    if (id === 'sort' && $('sort').value === 'random') {
+      randomSeed = Date.now();
+    }
     pageLimit = 60;
     render();
   });
 }
+
+$('randomPickBtn').onclick = () => {
+  const list = matching();
+  if (!list.length) return toast('目前篩選結果沒有圖片可抽');
+  const pick = list[Math.floor(Math.random() * list.length)];
+  openDetail(pick.id);
+};
 
 $('clearFilters').onclick = () => {
   active.clear();
@@ -2092,6 +2310,14 @@ $('cancelSelect').onclick = () => {
 
 $('selectVisible').onclick = () => {
   matching().forEach((p) => selected.add(p.id));
+  render();
+};
+
+$('invertSelect').onclick = () => {
+  for (const p of matching()) {
+    if (selected.has(p.id)) selected.delete(p.id);
+    else selected.add(p.id);
+  }
   render();
 };
 
@@ -2148,6 +2374,19 @@ function addCustom(inputId, targetId, set) {
 $('addUploadTag').onclick = () => addCustom('customUploadTag', 'uploadTags', uploadTags);
 $('addEditTag').onclick = () => addCustom('customEditTag', 'editTags', editTags);
 $('addBatchTag').onclick = () => addCustom('customBatchTag', 'batchTags', batchTags);
+
+for (const [inputId, targetId, getSet] of [
+  ['customUploadTag', 'uploadTags', () => uploadTags],
+  ['customEditTag', 'editTags', () => editTags],
+  ['customBatchTag', 'batchTags', () => batchTags]
+]) {
+  $(inputId).addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addCustom(inputId, targetId, getSet());
+    }
+  });
+}
 
 $('suggestUpload').onclick = () => {
   suggestions($('uploadDescription').value).forEach((t) => uploadTags.add(t));
