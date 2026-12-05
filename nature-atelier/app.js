@@ -1183,7 +1183,7 @@ async function openDetail(id, keepOrder = false) {
   $('editTitle').value = current.title || '';
   $('editSource').value = current.source || '其他';
   $('editDescription').value = current.description || '';
-  $('detailMeta').textContent = `${current.width ? `${current.width} × ${current.height} · ` : ''}${sizeText(current.size)}`;
+  $('detailMeta').textContent = `${current.source || '其他'} · ${current.width ? `${current.width} × ${current.height} · ` : ''}${sizeText(current.size)}`;
   editTags = new Set(current.tags || []);
   tagPanel('editTags', editTags);
   refreshDetailNavigation();

@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#3b5f4f">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=6">
+  <link rel="stylesheet" href="./styles.css?v=7">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 </head>
@@ -240,52 +240,63 @@
         <span class="swipe-hint">左右滑動或按 ← / → 切換</span>
       </div>
       <div class="detail-editor">
-        <div class="dialog-head">
-          <h2>這一張的故事</h2>
-          <button class="close" data-close aria-label="關閉">×</button>
-        </div>
-
-        <div class="row" style="margin-bottom:10px;justify-content:space-between">
-          <div class="row">
-            <button id="previousPhoto">← 上一張</button>
-            <span id="detailPosition" class="status"></span>
-            <button id="nextPhoto">下一張 →</button>
+        <div class="detail-header">
+          <div class="row" style="gap:6px">
+            <button id="previousPhoto" class="compact-btn">← 上一張</button>
+            <span id="detailPosition" class="status" style="min-width:44px;text-align:center"></span>
+            <button id="nextPhoto" class="compact-btn">下一張 →</button>
           </div>
-          <button id="aiSingleBtn" class="ai-btn">✨ AI 看圖打標籤</button>
+          <div class="row" style="gap:6px">
+            <button id="aiSingleBtn" class="ai-btn compact-btn">✨ AI 看圖</button>
+            <button class="close" data-close aria-label="關閉">×</button>
+          </div>
         </div>
 
-        <label class="field" for="editTitle">名稱</label>
-        <input id="editTitle" type="text" class="wide" maxlength="120">
-        <div id="detailMeta" class="status" style="margin-top:4px"></div>
+        <div class="detail-scroll">
+          <div class="row" style="justify-content:space-between;margin-bottom:6px">
+            <span class="detail-section-label">標籤 · 可複選</span>
+            <div class="row" style="gap:6px">
+              <button id="applyLastTags" class="chip" style="padding:3px 9px;font-size:11.5px">套用上次標籤</button>
+              <button id="suggestEdit" class="chip" style="padding:3px 9px;font-size:11.5px">從描述提取</button>
+            </div>
+          </div>
 
-        <div class="row" style="margin-top:10px">
-          <button id="applyLastTags" class="chip">套用上次儲存的標籤</button>
-          <button id="suggestEdit" class="chip">從描述提取標籤</button>
+          <div id="editTags"></div>
+
+          <div class="row" style="margin-top:8px">
+            <input id="customEditTag" type="text" placeholder="新增自訂標籤…" maxlength="30" style="flex:1;padding:6px 10px;font-size:13px">
+            <button id="addEditTag" type="button" class="compact-btn">加入</button>
+          </div>
+
+          <label class="field" for="editDescription" style="margin-top:12px">生圖描述／筆記</label>
+          <textarea id="editDescription" maxlength="2000" style="min-height:58px;padding:8px 10px;font-size:13px"></textarea>
+
+          <details class="detail-meta-box">
+            <summary>
+              <span>▸ 名稱與來源</span>
+              <span id="detailMeta" class="status"></span>
+            </summary>
+            <div class="detail-meta-body">
+              <label class="field" for="editTitle" style="margin-top:6px">名稱</label>
+              <input id="editTitle" type="text" class="wide" maxlength="120" style="padding:7px 10px;font-size:13px">
+              <label class="field" for="editSource" style="margin-top:10px">來源</label>
+              <select id="editSource" class="wide" style="padding:7px 10px;font-size:13px">
+                <option value="GPT">GPT</option>
+                <option value="Gemini">Gemini</option>
+                <option value="其他">其他</option>
+              </select>
+            </div>
+          </details>
         </div>
 
-        <label class="field" for="editSource">來源</label>
-        <select id="editSource">
-          <option value="GPT">GPT</option>
-          <option value="Gemini">Gemini</option>
-          <option value="其他">其他</option>
-        </select>
-
-        <label class="field" for="editDescription">生圖描述／筆記</label>
-        <textarea id="editDescription" maxlength="2000"></textarea>
-
-        <label class="field">標籤 · 可複選</label>
-        <div id="editTags"></div>
-        <div class="row" style="margin-top:8px">
-          <input id="customEditTag" type="text" placeholder="自訂標籤" maxlength="30">
-          <button id="addEditTag" type="button">加入</button>
-        </div>
-
-        <div class="dialog-foot">
-          <button class="danger" id="deletePhoto">刪除此圖</button>
-          <div class="row">
-            <button id="downloadOriginal">下載原圖</button>
-            <button id="saveNext">儲存並下一張</button>
-            <button class="primary" id="savePhoto">儲存修改</button>
+        <div class="detail-footer">
+          <div class="row" style="gap:6px">
+            <button class="danger compact-btn" id="deletePhoto">刪除</button>
+            <button class="compact-btn" id="downloadOriginal">下載原圖</button>
+          </div>
+          <div class="row" style="gap:6px">
+            <button class="compact-btn" id="saveNext">儲存並下一張</button>
+            <button class="primary compact-btn" id="savePhoto">儲存修改</button>
           </div>
         </div>
       </div>
@@ -516,6 +527,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=6"></script>
+  <script type="module" src="./app.js?v=7"></script>
 </body>
 </html>

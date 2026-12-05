@@ -942,9 +942,101 @@ dialog::backdrop {
 }
 
 .detail-editor {
-  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  height: 92dvh;
   max-height: 92dvh;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  flex-shrink: 0;
+}
+
+.detail-scroll {
+  flex: 1 1 auto;
   overflow-y: auto;
+  padding: 12px 16px 16px;
+}
+
+.detail-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: 0 -4px 14px rgba(34, 52, 43, 0.05);
+  flex-shrink: 0;
+}
+
+.compact-btn {
+  padding: 7px 11px;
+  font-size: 13px;
+}
+
+.detail-section-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.detail-editor .filter-group {
+  margin: 6px 0;
+  gap: 8px;
+}
+
+.detail-editor .filter-group > span {
+  min-width: 36px;
+  font-size: 11.5px;
+}
+
+.detail-editor .chips {
+  gap: 5px;
+}
+
+.detail-editor .chip {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.detail-meta-box {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.detail-meta-box > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+
+.detail-meta-box > summary::-webkit-details-marker {
+  display: none;
+}
+
+.detail-meta-body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
 }
 
 .wide {
@@ -1104,9 +1196,19 @@ code {
     max-height: 46dvh;
   }
   .detail-editor {
+    height: auto;
     max-height: none;
     overflow: visible;
-    padding: 18px 16px 32px;
+  }
+  .detail-scroll {
+    overflow: visible;
+    padding: 12px 14px 16px;
+  }
+  .detail-footer {
+    position: sticky;
+    bottom: 0;
+    padding: 10px 14px calc(10px + var(--safe-bottom));
+    z-index: 10;
   }
   .dialog-inner {
     padding: 18px 16px;
