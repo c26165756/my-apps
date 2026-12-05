@@ -515,6 +515,97 @@ label.field {
   pointer-events: none;
 }
 
+.chip.zero {
+  opacity: 0.5;
+}
+
+.chip-count {
+  font-size: 11px;
+  opacity: 0.72;
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip.on .chip-count {
+  opacity: 0.9;
+}
+
+.chip.removable {
+  background: var(--green);
+  color: #fff;
+  border-color: var(--green);
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.chip.removable:hover {
+  background: var(--rose);
+  border-color: var(--rose);
+}
+
+.custom-tags-drawer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.custom-tags-drawer > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  padding: 3px 0;
+}
+
+.custom-tags-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.custom-tags-drawer > summary:hover {
+  color: var(--green);
+}
+
+.custom-tags-body {
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+
+.custom-tag-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.custom-tag-search {
+  padding: 6px 11px !important;
+  font-size: 12.5px !important;
+  border-radius: 99px !important;
+  width: min(240px, 100%);
+}
+
+.custom-chips-scroll {
+  max-height: 200px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.cleanup-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 10px;
+}
+
 /* Toolbar & Gallery Grid */
 .toolbar {
   display: flex;
