@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#3b5f4f">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=7">
+  <link rel="stylesheet" href="./styles.css?v=8">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 </head>
@@ -43,6 +43,8 @@
       <nav class="nav" aria-label="快捷工具">
         <button id="sideUploadBtn"><span>＋ 上傳／搬家匯入</span></button>
         <button id="sideAiBatchBtn"><span>✨ AI 極速分類</span></button>
+        <button id="sideSimilarBtn"><span>🔍 相似圖清理</span></button>
+        <button id="sideBackupBtn"><span>⬇ 下載圖片備份</span></button>
         <button id="sideSettingsBtn"><span>⚙ AI 與雲端設定</span></button>
       </nav>
 
@@ -64,13 +66,13 @@
       <header class="topbar">
         <div>
           <div class="eyebrow">YOUR PRIVATE ARCHIVE</div>
-          <small id="topSubtitle">讓喜歡的每一張內恰，在手機與電腦都能秒開收藏。</small>
+          <small id="topSubtitle">讓喜歡的每一張收藏，在手機、平板與電腦都能秒開欣賞。</small>
         </div>
         <div class="actions">
           <button id="settingsBtn">⚙ 設定</button>
-          <button id="helpBtn">使用說明</button>
+          <button id="helpBtn">說明</button>
           <button id="manageTagsBtn">管理標籤</button>
-          <button id="backupBtn">備份與還原</button>
+          <button id="backupBtn">⬇ 下載／備份</button>
           <button class="primary" id="uploadBtn">＋ 上傳圖片</button>
         </div>
       </header>
@@ -79,7 +81,7 @@
         <div>
           <div class="eyebrow" style="margin-bottom:6px">PERMANENT LOGIN · CDN GALLERY · TURBO AI</div>
           <h1>把每一種內恰，好好收藏。</h1>
-          <p>Firebase 私人永久登入、Google Cloud CDN 秒開滑圖，支援 5 併發 Gemini AI 極速自動分類。</p>
+          <p>Firebase 私人永久登入、CDN 秒開純賞圖，支援內恰・杏目・潘朵拉 5 併發 Gemini AI 分類與相似圖清理。</p>
         </div>
         <div class="hero-symbol" aria-hidden="true">❦</div>
       </section>
@@ -94,6 +96,12 @@
 
       <div class="search-row">
         <input id="search" type="search" aria-label="搜尋圖片" placeholder="搜尋名稱、標籤或生圖描述…">
+        <select id="aspectFilter" aria-label="圖片比例">
+          <option value="">所有比例</option>
+          <option value="portrait">📱 直圖（手機桌布）</option>
+          <option value="landscape">🖥️ 橫圖（電腦／平板）</option>
+          <option value="square">⬜ 方形圖</option>
+        </select>
         <select id="sourceFilter" aria-label="來源">
           <option value="">所有來源</option>
           <option value="GPT">GPT</option>
@@ -108,12 +116,13 @@
 
       <details id="filterPanel" class="filter-panel" open>
         <summary>
-          <span>標籤篩選 <small id="filterSummary" class="muted" style="font-weight:400;margin-left:8px">點選標籤，自由組合</small></span>
+          <span>標籤篩選 <small id="filterSummary" class="muted" style="font-weight:400;margin-left:8px">點選標籤，自由組合（右鍵可排除）</small></span>
           <span class="muted" style="font-size:12px">展開／收合</span>
         </summary>
         <div id="filters" style="margin-top:8px"></div>
         <div class="row" style="margin-top:12px">
-          <button id="clearFilters" class="chip">清除篩選</button>
+          <button id="clearFilters" class="chip" type="button">清除篩選</button>
+          <button id="excludeModeBtn" class="chip exclude-toggle" type="button" aria-pressed="false" title="開啟後點選標籤會變成「排除」條件">🚫 排除模式：關</button>
           <div id="activeFilters" class="chips"></div>
         </div>
       </details>
@@ -125,12 +134,13 @@
             <option value="new">最新匯入</option>
             <option value="old">最早匯入</option>
             <option value="name">名稱排序</option>
-            <option value="random">隨機漫遊</option>
+            <option value="random">🎲 隨機探索</option>
           </select>
-          <button id="randomPickBtn" title="從目前結果隨機抽一張欣賞">🎲 隨機看</button>
-          <button id="aiBatchOpenBtn" class="ai-btn">✨ AI 極速分類</button>
-          <button id="undoBatch" hidden>復原最近批次</button>
-          <button id="selectMode">批次選取</button>
+          <button id="shuffleBtn" type="button" title="隨機洗牌目前圖庫">🎲 隨機抽圖</button>
+          <button id="similarOpenBtn" type="button">🔍 相似圖</button>
+          <button id="aiBatchOpenBtn" class="ai-btn" type="button">✨ AI 極速分類</button>
+          <button id="undoBatch" hidden type="button">復原最近批次</button>
+          <button id="selectMode" type="button">批次選取</button>
         </div>
       </div>
 
@@ -144,7 +154,7 @@
         <span id="selectedCount">已選 0 張</span>
         <div class="row">
           <button id="selectVisible">全選目前結果</button>
-          <button id="invertSelect">反選</button>
+          <button id="batchDownloadBtn">⬇ 下載選取</button>
           <button id="batchAiBtn" class="ai-btn">✨ AI 自動打標籤</button>
           <button id="batchTagBtn">手動編輯標籤</button>
           <button id="batchDeleteBtn">刪除選取</button>
@@ -239,19 +249,34 @@
   <dialog id="detailDialog" class="detail">
     <div class="detail-layout">
       <div class="detail-image" id="detailImageWrap">
+        <div class="pure-hud pure-hud-top">
+          <span id="pureCaption" class="pure-caption"></span>
+          <div class="row" style="gap:6px">
+            <button id="exitPureBtn" type="button">✎ 編輯標籤</button>
+            <button id="pureCloseBtn" type="button" aria-label="關閉">×</button>
+          </div>
+        </div>
+        <button id="purePrevBtn" class="pure-nav-arrow pure-nav-prev" type="button" aria-label="上一張">‹</button>
         <img id="detailImage" alt="選取的圖片">
-        <span class="swipe-hint">左右滑動或按 ← / → 切換</span>
+        <button id="pureNextBtn" class="pure-nav-arrow pure-nav-next" type="button" aria-label="下一張">›</button>
+        <div class="pure-hud pure-hud-bottom">
+          <span id="purePosition" style="font-size:12.5px;color:rgba(255,255,255,0.85);padding:0 6px"></span>
+          <button id="pureFavBtn" type="button">♡ 收藏</button>
+          <button id="pureRandomBtn" type="button">🎲 隨機一張</button>
+          <button id="pureDownloadBtn" type="button">⬇ 下載原圖</button>
+        </div>
+        <span class="swipe-hint">左右滑動切換 · 點「⛶ 純賞圖」全螢幕</span>
       </div>
       <div class="detail-editor">
         <div class="detail-header">
           <div class="row" style="gap:6px">
-            <button id="previousPhoto" class="compact-btn">← 上一張</button>
+            <button id="previousPhoto" class="compact-btn" type="button">← 上一張</button>
             <span id="detailPosition" class="status" style="min-width:44px;text-align:center"></span>
-            <button id="nextPhoto" class="compact-btn">下一張 →</button>
+            <button id="nextPhoto" class="compact-btn" type="button">下一張 →</button>
           </div>
           <div class="row" style="gap:6px">
-            <button id="detailFavBtn" type="button" class="compact-btn" title="收藏／取消收藏（快捷鍵 F）">♡ 收藏</button>
-            <button id="aiSingleBtn" class="ai-btn compact-btn" title="AI 看圖打標籤（快捷鍵 A）">✨ AI 看圖</button>
+            <button id="pureViewBtn" class="compact-btn" type="button" title="全螢幕純賞圖（快捷鍵 F）">⛶ 純賞圖</button>
+            <button id="aiSingleBtn" class="ai-btn compact-btn" type="button">✨ AI</button>
             <button class="close" data-close aria-label="關閉">×</button>
           </div>
         </div>
@@ -260,8 +285,8 @@
           <div class="row" style="justify-content:space-between;margin-bottom:6px">
             <span class="detail-section-label">標籤 · 可複選</span>
             <div class="row" style="gap:6px">
-              <button id="applyLastTags" class="chip" style="padding:3px 9px;font-size:11.5px">套用上次標籤</button>
-              <button id="suggestEdit" class="chip" style="padding:3px 9px;font-size:11.5px">從描述提取</button>
+              <button id="applyLastTags" class="chip" type="button" style="padding:3px 9px;font-size:11.5px">套用上次標籤</button>
+              <button id="suggestEdit" class="chip" type="button" style="padding:3px 9px;font-size:11.5px">從描述提取</button>
             </div>
           </div>
 
@@ -295,12 +320,16 @@
 
         <div class="detail-footer">
           <div class="row" style="gap:6px">
-            <button class="danger compact-btn" id="deletePhoto">刪除</button>
-            <button class="compact-btn" id="downloadOriginal">下載原圖</button>
+            <button class="danger compact-btn" id="deletePhoto" type="button">刪除</button>
+            <button class="compact-btn" id="downloadOriginal" type="button">⬇ 下載</button>
+            <label class="autosave-toggle" id="autoSaveToggleWrap" title="開啟後點完標籤會自動存檔，滑動換圖不用按儲存">
+              <input type="checkbox" id="autoSaveToggle"> ⚡ 自動存檔
+            </label>
+            <span id="autoSaveStatus" class="autosave-status"></span>
           </div>
           <div class="row" style="gap:6px">
-            <button class="compact-btn" id="saveNext">儲存並下一張</button>
-            <button class="primary compact-btn" id="savePhoto">儲存修改</button>
+            <button class="compact-btn" id="saveNext" type="button">儲存並下一張</button>
+            <button class="primary compact-btn" id="savePhoto" type="button">儲存修改</button>
           </div>
         </div>
       </div>
@@ -342,9 +371,6 @@
       </div>
       <p class="muted">使用 Gemini Vision 自動辨識「角色、服裝、姿勢、場景、構圖」並補上簡短畫面描述。每完成一張立即存檔雲端，隨時可停止不遺失任何進度。</p>
 
-      <label class="field" for="aiBatchModel">使用的 Gemini 模型</label>
-      <select id="aiBatchModel" class="wide"></select>
-
       <label class="field" for="aiBatchTarget">處理對象</label>
       <select id="aiBatchTarget" class="wide">
         <option value="untagged">所有「待分類（無標籤）」圖片</option>
@@ -377,10 +403,7 @@
       <div id="aiBatchLog" class="progress"></div>
 
       <div class="dialog-foot">
-        <div class="row">
-          <button id="stopAiBatchBtn" class="danger" hidden>停止（已完成的都會保留）</button>
-          <button id="retryFailedAiBtn" hidden>重試失敗項目</button>
-        </div>
+        <button id="stopAiBatchBtn" class="danger" hidden>停止（已完成的都會保留）</button>
         <button id="startAiBatchBtn" class="primary">開始 AI 自動分類</button>
       </div>
     </div>
@@ -404,27 +427,23 @@
       </div>
 
       <label class="field" for="setGeminiKey">Gemini API Key（AI 自動看圖打標籤用）</label>
-      <div class="row">
-        <input id="setGeminiKey" type="password" style="flex:1;min-width:0" placeholder="AIza...">
-        <button id="toggleGeminiKeyBtn" type="button" title="顯示／隱藏金鑰">👁 顯示</button>
-      </div>
+      <input id="setGeminiKey" type="password" class="wide" placeholder="AIza...">
 
-      <div class="row" style="margin-top:8px;align-items:flex-end">
-        <div style="flex:1.4;min-width:210px">
-          <label class="field" for="setGeminiModel" style="margin-top:4px">Gemini 模型</label>
-          <select id="setGeminiModel" class="wide"></select>
-          <input id="setGeminiModelCustom" type="text" class="wide" placeholder="輸入自訂模型 ID，例如：gemini-3.5-flash-lite" style="margin-top:6px" hidden>
+      <div class="row" style="margin-top:8px">
+        <div style="flex:1;min-width:200px">
+          <label class="field" for="setGeminiModel" style="margin-top:4px">Gemini 模型（可選或自訂）</label>
+          <input id="setGeminiModel" type="text" list="geminiModels" class="wide" value="gemini-3.5-flash-lite" placeholder="gemini-3.5-flash-lite">
+          <datalist id="geminiModels">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推薦：極速省額度）</option>
+            <option value="gemini-3.5-flash">gemini-3.5-flash（精準辨識細節）</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash（最新旗艦 Flash）</option>
+            <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite（備用）</option>
+          </datalist>
         </div>
-        <div style="flex:0.8;min-width:140px">
+        <div style="flex:1;min-width:160px">
           <label class="field" for="setAiDelay" style="margin-top:4px">非極速模式間隔（毫秒）</label>
           <input id="setAiDelay" type="number" class="wide" min="200" max="30000" step="200" value="4500">
         </div>
-      </div>
-
-      <div class="row" style="margin-top:10px">
-        <button id="loadModelsBtn" type="button" class="ai-btn">🔄 載入可用模型</button>
-        <button id="testAiBtn" type="button">⚡ 測試 AI 連線</button>
-        <span id="aiTestStatus" class="status"></span>
       </div>
 
       <label class="field">
@@ -453,69 +472,160 @@
     </div>
   </dialog>
 
-  <!-- Backup & Restore Dialog -->
+  <!-- Backup, Download & Restore Dialog -->
   <dialog id="backupDialog">
     <div class="dialog-inner">
       <div class="dialog-head">
-        <h2>備份與還原（相容舊版 ZIP）</h2>
+        <h2>⬇ 下載圖片備份與還原</h2>
         <button class="close" data-close aria-label="關閉">×</button>
       </div>
-      <p class="muted">完全相容你之前舊版 <code>nature-atelier.html</code> 匯出的分卷 ZIP 備份。在登入狀態下匯入備份，會直接上傳並同步到 Firebase 雲端！</p>
-      <div class="row">
-        <button class="primary" id="exportIndexJson">下載標籤索引 JSON（秒完成）</button>
-        <button id="exportBackup">匯出完整備份 ZIP</button>
+      <p class="muted">可以把已上傳到雲端的圖片打包成 ZIP 下載回電腦／手機保存（每卷自動切約 150 MB 避免閃退），也完全相容舊版 <code>nature-atelier.html</code> 備份還原。</p>
+
+      <label class="field" for="backupScope">下載範圍</label>
+      <select id="backupScope" class="wide">
+        <option value="all">全部圖庫圖片</option>
+        <option value="filtered">目前篩選結果</option>
+        <option value="selected">已批次選取的圖片</option>
+      </select>
+
+      <label class="field" for="backupFormat">打包格式</label>
+      <select id="backupFormat" class="wide">
+        <option value="folders">📁 真實檔名原圖 ZIP（依角色自動分資料夾，電腦／手機直接看圖）</option>
+        <option value="restore">📦 完整系統還原 ZIP（含原圖 ＋ 標籤／描述／收藏，可匯入還原）</option>
+        <option value="thumbs">⚡ 輕量縮圖備份 ZIP（免 CORS 權限、超小體積立即下載）</option>
+      </select>
+      <p id="backupScopeInfo" class="status" style="margin:8px 0"></p>
+
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="exportBackup" type="button">⬇ 開始打包下載 ZIP</button>
+        <button class="danger" id="stopBackupBtn" type="button" hidden>停止打包</button>
       </div>
+      <div class="row" style="margin-top:8px">
+        <button id="exportIndexJson" type="button" class="compact-btn">下載標籤索引 JSON（秒完成）</button>
+        <button id="exportOfflineHtml" type="button" class="compact-btn">匯出離線原圖下載頁 HTML（免 CORS）</button>
+      </div>
+
+      <div class="progress-bar" id="backupBarWrap" hidden><div id="backupBar"></div></div>
+      <div id="backupStatus" class="progress" role="status"></div>
       <div id="backupDownloads" class="row" style="margin-top:10px"></div>
 
+      <details id="corsHelpDetails" class="cors-box">
+        <summary style="cursor:pointer;font-weight:600">💡 原圖 ZIP 若出現「跨域限制（CORS）」？10 秒一次性開啟教學</summary>
+        <p style="margin:8px 0 4px">Firebase Storage 預設不允許瀏覽器直接把原圖打包成 ZIP。只要在 <a href="https://shell.cloud.google.com/?show=terminal" target="_blank" rel="noopener">Google Cloud Shell</a> 貼上執行這一行指令（完全免費），之後就能無限次一鍵打包原圖 ZIP：</p>
+        <code id="corsCmdText" class="code-block">echo '[{"origin":["https://c26165756.github.io","http://localhost:*"],"method":["GET"],"maxAgeSeconds":3600}]' &gt; cors.json &amp;&amp; gcloud storage buckets update gs://nature-atelier.firebasestorage.app --cors-file=cors.json</code>
+        <button id="copyCorsCmdBtn" type="button" class="compact-btn">📋 複製指令</button>
+      </details>
+
       <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-      <label class="field" for="restoreFile">還原先前的備份 ZIP（可選多卷）</label>
+      <label class="field" for="restoreFile">還原先前的備份 ZIP（相容舊版，可選多卷）</label>
       <input type="file" id="restoreFile" accept=".zip" multiple>
       <div style="margin-top:10px">
-        <button id="restoreBackup">匯入備份</button>
+        <button id="restoreBackup" type="button">匯入備份 ZIP</button>
       </div>
-      <div id="backupStatus" class="progress" role="status"></div>
     </div>
   </dialog>
 
-  <!-- Manage Tags Dialog -->
+  <!-- Manage Tags & Standard Groups Dialog (3 Tabs) -->
   <dialog id="manageTagsDialog">
     <div class="dialog-inner">
       <div class="dialog-head">
-        <h2>整理標籤名稱</h2>
+        <h2>管理標籤與標準分類</h2>
         <button class="close" data-close aria-label="關閉">×</button>
       </div>
-      <p class="muted">統一圖片上的標籤名稱。若新名稱已存在，會自動合併成一個標籤。</p>
-      <label class="field" for="tagRenameFrom">原本的標籤</label>
-      <select id="tagRenameFrom" class="wide"></select>
-      <label class="field" for="tagRenameTo">改成</label>
-      <input id="tagRenameTo" type="text" class="wide" maxlength="30" placeholder="例如：泳衣 → 泳裝">
-      <p class="status" id="tagRenameCount"></p>
-      <div class="dialog-foot">
-        <button class="danger" id="deleteTagBtn" type="button">從所有圖片刪除此標籤</button>
-        <button class="primary" id="renameTag">重新命名／合併</button>
+
+      <div class="tabs" role="tablist">
+        <button class="active" data-mtab="tagRename" type="button">重命名／清理標籤</button>
+        <button data-mtab="tagGroups" type="button">⚙ 自訂標準分類按鈕</button>
+        <button data-mtab="tagSource" type="button">檔名歸類來源</button>
       </div>
 
-      <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-      <h3 style="margin-bottom:6px">🧹 一鍵清理雜亂的自訂標籤</h3>
-      <p class="muted" style="margin-bottom:8px">移除不在「角色、服裝、姿勢、場景、構圖」標準清單內的零散自訂標籤，讓篩選區瞬間變乾淨。<b>不會刪除任何圖片、標準標籤或畫面描述</b>，完成後也支援復原。</p>
-      <div class="cleanup-box">
-        <label class="field" for="cleanupThreshold" style="margin-top:0">清理條件</label>
-        <select id="cleanupThreshold" class="wide">
-          <option value="1">只清理僅出現 1 次的冷門自訂標籤</option>
-          <option value="2" selected>清理出現 ≤ 2 次的冷門自訂標籤（推薦）</option>
-          <option value="5">清理出現 ≤ 5 次的自訂標籤</option>
-          <option value="999999">清理全部非標準自訂標籤（只保留 5 大標準分類）</option>
+      <!-- Tab 1: Rename, delete, cleanup -->
+      <div id="mtab-tagRename" class="tab-panel">
+        <p class="muted">統一圖片上的標籤名稱。若新名稱已存在，會自動合併成一個標籤。</p>
+        <label class="field" for="tagRenameFrom">原本的標籤</label>
+        <select id="tagRenameFrom" class="wide"></select>
+        <label class="field" for="tagRenameTo">改成</label>
+        <input id="tagRenameTo" type="text" class="wide" maxlength="30" placeholder="例如：泳衣 → 泳裝">
+        <p class="status" id="tagRenameCount"></p>
+        <div class="dialog-foot">
+          <button class="danger" id="deleteTagBtn" type="button">從所有圖片刪除此標籤</button>
+          <button class="primary" id="renameTag" type="button">重新命名／合併</button>
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+        <h3 style="margin-bottom:6px">🧹 一鍵清理雜亂的自訂標籤</h3>
+        <p class="muted" style="margin-bottom:8px">移除不在標準分類清單內的零散自訂標籤，讓篩選區瞬間變乾淨。<b>不會刪除任何圖片、標準標籤或畫面描述</b>，完成後也支援復原。</p>
+        <div class="cleanup-box">
+          <label class="field" for="cleanupThreshold" style="margin-top:0">清理條件</label>
+          <select id="cleanupThreshold" class="wide">
+            <option value="1">只清理僅出現 1 次的冷門自訂標籤</option>
+            <option value="2" selected>清理出現 ≤ 2 次的冷門自訂標籤（推薦）</option>
+            <option value="5">清理出現 ≤ 5 次的自訂標籤</option>
+            <option value="999999">清理全部非標準自訂標籤（只保留標準分類）</option>
+          </select>
+          <p id="cleanupPreview" class="status" style="margin:10px 0"></p>
+          <button id="cleanupCustomTagsBtn" class="danger" type="button">執行清理自訂標籤</button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Customize standard tag groups (syncs to Firebase + AI prompt!) -->
+      <div id="mtab-tagGroups" class="tab-panel" hidden>
+        <p class="muted">在這裡自由新增／刪除固定顯示的分類與標籤（例如加新馬娘角色、加「表情」分類，或加「和服、兔女郎」）。儲存後會<b>同步到雲端</b>，並<b>立刻讓 Gemini AI 一起辨識這些新標籤</b>！</p>
+        <div id="groupEditorList" class="group-editor-list"></div>
+        <div class="row" style="margin-bottom:10px">
+          <input id="newGroupName" type="text" placeholder="新增分類名稱（例如：表情、配件）" maxlength="20" style="flex:1">
+          <button id="addGroupBtn" type="button">＋ 新增分類</button>
+        </div>
+        <div class="dialog-foot">
+          <button id="resetGroupsBtn" type="button" class="ghost">恢復預設分類</button>
+          <button id="saveGroupsBtn" type="button" class="primary">儲存並同步至雲端與 AI</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: Auto-classify GPT/Gemini from filename -->
+      <div id="mtab-tagSource" class="tab-panel" hidden>
+        <h3 style="margin-bottom:6px">依檔名自動歸類圖片來源</h3>
+        <p class="muted" style="margin-bottom:12px">自動檢查圖庫中所有現有圖片的檔名：<code>file</code> 開頭（或含 ChatGPT / OpenAI / DALL-E）歸為 <b>GPT</b>；10～14 位純數字時間戳記（如 <code>1795736404497.jpg</code>）或含 Gemini 歸為 <b>Gemini</b>。</p>
+        <div class="row" style="justify-content:space-between">
+          <span id="autoSourceStatus" class="status">可一鍵整理已經上傳的圖片。</span>
+          <button id="autoClassifySourceBtn" type="button" class="primary">依檔名一鍵歸類來源</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Visual Similar Images Cleaner Dialog -->
+  <dialog id="similarDialog" class="similar-dialog">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2>🔍 視覺相似圖清理</h2>
+        <button class="close" data-close aria-label="關閉">×</button>
+      </div>
+      <p class="muted">自動比對所有圖片的構圖指紋（dHash），把同組 Prompt 生成的相似圖並排抓出來。第一次掃描會幫圖片建立並快取指紋，之後重新掃描 2,500 張不到 1 秒！</p>
+
+      <div class="row" style="margin:10px 0">
+        <select id="similarThreshold" aria-label="相似度門檻" style="flex:1;min-width:220px">
+          <option value="6">嚴格（幾乎完全一樣，差異 ≤ 6）</option>
+          <option value="10" selected>標準（同構圖微調，差異 ≤ 10 · 推薦）</option>
+          <option value="14">寬鬆（姿勢或場景接近，差異 ≤ 14）</option>
         </select>
-        <p id="cleanupPreview" class="status" style="margin:10px 0"></p>
-        <button id="cleanupCustomTagsBtn" class="danger" type="button">執行清理自訂標籤</button>
+        <button id="startSimilarScanBtn" class="primary" type="button">🔍 開始掃描</button>
+        <button id="stopSimilarScanBtn" class="danger" type="button" hidden>停止</button>
       </div>
 
-      <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-      <h3 style="margin-bottom:6px">依檔名自動歸類圖片來源</h3>
-      <p class="muted" style="margin-bottom:10px">自動檢查圖庫中所有現有圖片的檔名：<code>file</code> 開頭（或含 ChatGPT）歸為 <b>GPT</b>；純數字時間戳記（如 <code>1795736404497.jpg</code>）或含 Gemini 歸為 <b>Gemini</b>。</p>
-      <div class="row" style="justify-content:space-between">
-        <span id="autoSourceStatus" class="status">可一鍵整理已經上傳的圖片。</span>
-        <button id="autoClassifySourceBtn" type="button">依檔名一鍵歸類來源</button>
+      <div class="progress-bar" id="similarBarWrap" hidden><div id="similarBar"></div></div>
+      <p id="similarStatus" class="status">點「開始掃描」找出相似的重複圖片。</p>
+
+      <div id="similarActionsRow" class="row" style="margin-top:8px" hidden>
+        <button id="similarAutoSelectBtn" type="button" class="compact-btn">✨ 自動勾選較低畫質重複圖（保留最佳）</button>
+        <button id="similarClearSelectBtn" type="button" class="compact-btn">取消全選</button>
+      </div>
+
+      <div id="similarList" class="similar-list"></div>
+
+      <div class="dialog-foot">
+        <span id="similarSelectedInfo" class="status">已勾選 0 張待刪除</span>
+        <button id="deleteSimilarSelectedBtn" class="danger" type="button" disabled>🗑️ 刪除已勾選的重複圖</button>
       </div>
     </div>
   </dialog>
@@ -531,16 +641,18 @@
         <b>永久保持登入 ＋ 純私人防護：</b>使用 Firebase Google 帳號登入，手機加到主畫面即可當專屬 App 使用；資料庫與雲端儲存皆限定只有你本人的 Google 帳號能讀寫。
       </div>
       <ol class="step-list">
-        <li><b>登入一次即可</b>：點「Google 登入（永久保持）」，之後電腦與手機都不用每次重連，也不必重貼 Gemini API Key。</li>
-        <li><b>大批上傳 2,500 張圖</b>：電腦版可按「＋ 上傳圖片 → 選擇整個資料夾」以 3 併發極速上傳；或用「從 Google Drive 一鍵搬家」把 Drive 裡的照片直接轉進 Firebase。</li>
-        <li><b>AI 極速自動分類</b>：按「✨ AI 極速分類」，勾選「⚡ 極速併發模式（同時 5 張並行）」，2,500 張圖大約 10 分鐘內就能全部分類完成，且每張即時存檔。</li>
-        <li><b>手機滑圖體驗</b>：點開圖片可左右滑動切換上一張／下一張；在手機瀏覽器選單點「加入主畫面」就能獲得全螢幕 App 體驗。</li>
+        <li><b>全螢幕純賞圖 ＋ 隨機探索</b>：點「🎲 隨機抽圖」把舊收藏重新洗牌；點開圖片按「⛶ 純賞圖」（快捷鍵 <code>F</code>）全螢幕看大圖，輕點畫面可隱藏按鈕。</li>
+        <li><b>極速單張整理</b>：在單張檢視底部開啟「⚡ 自動存檔」，點完標籤自動背景存檔，左右滑動直接整理下一張。</li>
+        <li><b>排除標籤與比例篩選</b>：點「🚫 排除模式」（電腦可直接右鍵點擊標籤）排除特定標籤（例如 <code>內恰</code> ＋ 排除 <code>多人</code>）；上方可篩選直圖／橫圖挑桌布。</li>
+        <li><b>自訂標準分類</b>：點「管理標籤 → ⚙ 自訂標準分類按鈕」，隨時新增馬娘角色或服裝／表情分類，AI 也會同步學會辨識。</li>
+        <li><b>視覺相似圖清理</b>：點「🔍 相似圖」找出構圖幾乎一樣的 AI 重複圖，並排保留畫質最好的那一張。</li>
+        <li><b>下載圖片備份</b>：點「⬇ 下載／備份」或批次選取後點「⬇ 下載選取」，可依角色分資料夾打包成 ZIP 下載保存。</li>
       </ol>
     </div>
   </dialog>
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=9"></script>
+  <script type="module" src="./app.js?v=8"></script>
 </body>
 </html>
