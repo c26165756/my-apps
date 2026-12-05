@@ -17,6 +17,17 @@ const DEFAULT_SETTINGS = {
   aiAutoDescription: true
 };
 
+export function normalizeGeminiModel(model) {
+  const m = String(model || '').trim();
+  if (!m || m === 'gemini-2.5-flash' || m === 'gemini-2.0-flash') {
+    return 'gemini-3.5-flash-lite';
+  }
+  if (m === 'gemini-3.5-flash') {
+    return 'gemini-3.6-flash';
+  }
+  return m;
+}
+
 export function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -25,9 +36,7 @@ export function loadSettings() {
     if (!merged.googleClientId) {
       merged.googleClientId = DEFAULT_CLIENT_ID;
     }
-    if (merged.geminiModel === 'gemini-2.5-flash' || merged.geminiModel === 'gemini-2.0-flash') {
-      merged.geminiModel = 'gemini-3.5-flash-lite';
-    }
+    merged.geminiModel = normalizeGeminiModel(merged.geminiModel);
     return merged;
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -36,6 +45,7 @@ export function loadSettings() {
 
 export function saveSettings(next) {
   const merged = { ...DEFAULT_SETTINGS, ...next };
+  merged.geminiModel = normalizeGeminiModel(merged.geminiModel);
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
   return merged;
 }

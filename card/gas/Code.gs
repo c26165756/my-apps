@@ -76,10 +76,18 @@ function getGeminiApiKey_() {
   }
 }
 
+function normalizeGeminiModel_(model) {
+  const m = String(model || '').trim();
+  if (!m) return '';
+  if (m === 'gemini-2.5-flash' || m === 'gemini-2.0-flash') return 'gemini-3.5-flash-lite';
+  if (m === 'gemini-3.5-flash') return 'gemini-3.6-flash';
+  return m;
+}
+
 function getGeminiModelCandidates_() {
   const list = [];
   try {
-    const custom = String(PropertiesService.getScriptProperties().getProperty('GEMINI_MODEL') || '').trim();
+    const custom = normalizeGeminiModel_(PropertiesService.getScriptProperties().getProperty('GEMINI_MODEL') || '');
     if (custom) list.push(custom);
   } catch (_) {}
   for (let i = 0; i < DEFAULT_GEMINI_MODELS.length; i++) {
@@ -650,6 +658,17 @@ function handleUpdateJpyCash_(payload) {
 
 /* ==================== Gemini AI 連網快查 / 權益健檢 / 懶人解析 ==================== */
 
+function buildThinkingConfig_(model) {
+  const m = String(model || '').toLowerCase();
+  if (/^gemini-(3\.5-flash-lite|3\.1-flash-lite|3\.6-flash|3\.5-flash|3-flash)/.test(m)) {
+    return { thinkingLevel: 'minimal' };
+  }
+  if (/^gemini-(3\.8-flash|4-)/.test(m)) {
+    return { thinkingLevel: 'low' };
+  }
+  return null;
+}
+
 function callGemini_(parts, options) {
   const apiKey = getGeminiApiKey_();
   if (!apiKey) {
@@ -671,14 +690,23 @@ function callGemini_(parts, options) {
     const model = models[m];
     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
 
+    const genCfg = {};
+    if (responseMimeType) {
+      genCfg.responseMimeType = responseMimeType;
+    }
+    const thinkingCfg = buildThinkingConfig_(model);
+    if (thinkingCfg) {
+      genCfg.thinkingConfig = thinkingCfg;
+    }
+
     const reqPayload = {
       contents: [{ parts: parts }]
     };
     if (useSearch) {
       reqPayload.tools = [{ google_search: {} }];
     }
-    if (responseMimeType) {
-      reqPayload.generationConfig = { responseMimeType: responseMimeType };
+    if (Object.keys(genCfg).length > 0) {
+      reqPayload.generationConfig = genCfg;
     }
 
     const attempt = fetchGeminiOnce_(url, apiKey, reqPayload);
@@ -688,11 +716,17 @@ function callGemini_(parts, options) {
       return attempt;
     }
 
+    // 401 金鑰無效 / 402 預付餘額為 0：立刻中止，避免重試其他更貴的備援模型
+    if (attempt.code === 401 || attempt.code === 402) {
+      lastErr = attempt.error;
+      break;
+    }
+
     // 若啟用 Google Search 被限流/拒絕，同一模型先降級純模型重試一次
     if (useSearch && (attempt.code === 400 || attempt.code === 403 || attempt.code === 429)) {
       const noSearchPayload = { contents: [{ parts: parts }] };
-      if (responseMimeType) {
-        noSearchPayload.generationConfig = { responseMimeType: responseMimeType };
+      if (Object.keys(genCfg).length > 0) {
+        noSearchPayload.generationConfig = genCfg;
       }
       const retry = fetchGeminiOnce_(url, apiKey, noSearchPayload);
       if (retry.ok) {
@@ -701,12 +735,15 @@ function callGemini_(parts, options) {
         return retry;
       }
       lastErr = retry.error || attempt.error;
+      if (retry.code === 401 || retry.code === 402 || retry.code === 403) {
+        break;
+      }
     } else {
       lastErr = attempt.error;
+      if (attempt.code === 403) {
+        break;
+      }
     }
-
-    // 401/403 金鑰權限問題不需要重試其他模型
-    if (attempt.code === 401) break;
   }
 
   return { ok: false, error: lastErr };
@@ -728,6 +765,13 @@ function fetchGeminiOnce_(url, apiKey, payloadObj) {
 
     if (code !== 200) {
       const msg = (json.error && json.error.message) ? json.error.message : ('HTTP ' + code);
+      if (code === 402) {
+        return {
+          ok: false,
+          code: code,
+          error: 'Gemini API 預付餘額不足 (402)：Prepay 帳戶餘額為 $0 時會暫停套用抵免額，請至 Google AI Studio Billing 確認。（' + msg + '）'
+        };
+      }
       return { ok: false, code: code, error: 'Gemini API 錯誤 (' + code + ')：' + msg };
     }
 

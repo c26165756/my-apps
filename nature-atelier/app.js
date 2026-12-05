@@ -3,6 +3,7 @@
 import {
   loadSettings,
   saveSettings,
+  normalizeGeminiModel,
   openDB,
   getAllLocalPhotos,
   getLocalBlob,
@@ -11,7 +12,7 @@ import {
   getCachedThumb,
   putCachedThumb,
   clearThumbCache
-} from './db.js?v=3';
+} from './db.js?v=4';
 
 import {
   getCurrentUser,
@@ -36,7 +37,7 @@ import {
   fetchDriveMediaBlob
 } from './drive.js?v=3';
 
-import { analyzeImageWithGemini } from './ai.js?v=6';
+import { analyzeImageWithGemini } from './ai.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 
@@ -107,6 +108,7 @@ let lastBatchUndo = null;
 let backupUrls = [];
 let busy = false;
 let aiBatchStopRequested = false;
+let aiBatchAbortController = null;
 let migrateStopRequested = false;
 let toastTimer = null;
 let localThumbObserver = null;
@@ -379,10 +381,7 @@ async function syncFirebaseConfigAfterLogin() {
       settings = saveSettings({
         ...settings,
         geminiApiKey: cloudCfg.geminiApiKey,
-        geminiModel:
-          cloudCfg.geminiModel && cloudCfg.geminiModel !== 'gemini-2.5-flash' && cloudCfg.geminiModel !== 'gemini-2.0-flash'
-            ? cloudCfg.geminiModel
-            : settings.geminiModel,
+        geminiModel: normalizeGeminiModel(cloudCfg.geminiModel || settings.geminiModel),
         aiDelayMs: Number(cloudCfg.aiDelayMs) || settings.aiDelayMs,
         aiAutoDescription: cloudCfg.aiAutoDescription !== undefined ? cloudCfg.aiAutoDescription : settings.aiAutoDescription
       });
@@ -1375,6 +1374,8 @@ $('startAiBatchBtn').onclick = async () => {
   queue = queue.slice(0, limit);
   busy = true;
   aiBatchStopRequested = false;
+  aiBatchAbortController = new AbortController();
+  const { signal } = aiBatchAbortController;
   $('startAiBatchBtn').disabled = true;
   $('stopAiBatchBtn').hidden = false;
   $('aiBarWrap').hidden = false;
@@ -1384,13 +1385,25 @@ $('startAiBatchBtn').onclick = async () => {
   const concurrency = turboMode ? 5 : 1;
   const delayMs = turboMode ? 250 : Math.max(500, Number(settings.aiDelayMs) || 4500);
   const customTagsSnapshot = customTagList();
+  const MAX_CONSECUTIVE_FAILURES = 5;
 
   let done = 0;
   let failed = 0;
   let completed = 0;
   let cursor = 0;
+  let consecutiveFailures = 0;
+  let autoAbortReason = '';
   const logs = [];
   const startTime = Date.now();
+
+  const triggerAutoStop = (reason) => {
+    if (!autoAbortReason) {
+      autoAbortReason = reason;
+      logs.unshift(`🛑 自動煞車：${reason}`);
+    }
+    aiBatchStopRequested = true;
+    aiBatchAbortController?.abort();
+  };
 
   const updateProgressUI = (currentTitle) => {
     const elapsedSec = Math.max(1, (Date.now() - startTime) / 1000);
@@ -1404,6 +1417,7 @@ $('startAiBatchBtn').onclick = async () => {
   async function worker() {
     while (cursor < queue.length && !aiBatchStopRequested) {
       const p = queue[cursor++];
+      let counted = false;
       try {
         const thumb = await getAiImageBlobForPhoto(p);
         if (!thumb) throw new Error('無法讀取縮圖');
@@ -1414,7 +1428,8 @@ $('startAiBatchBtn').onclick = async () => {
           model: settings.geminiModel,
           groups: GROUPS,
           customTags: customTagsSnapshot,
-          allowNewTags
+          allowNewTags,
+          signal
         });
 
         const mergedTags = keepExisting ? tagsOf([...(p.tags || []), ...res.tags]) : tagsOf(res.tags);
@@ -1436,17 +1451,47 @@ $('startAiBatchBtn').onclick = async () => {
         }
 
         done++;
+        consecutiveFailures = 0;
+        counted = true;
         logs.unshift(`✓ ${p.title} → ${res.tags.join('、') || '（無新增標籤）'}`);
       } catch (e) {
+        if (e?.name === 'AbortError' || e?.aborted || signal.aborted) {
+          break;
+        }
         failed++;
-        logs.unshift(`✗ ${p.title}：${errorText(e)}`);
+        consecutiveFailures++;
+        counted = true;
+        const msg = errorText(e);
+        logs.unshift(`✗ ${p.title}：${msg}`);
+
+        if (e?.fatal || [401, 402, 403, 404].includes(e?.status)) {
+          triggerAutoStop(msg);
+          break;
+        }
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+          triggerAutoStop(`連續失敗 ${MAX_CONSECUTIVE_FAILURES} 張，已自動暫停以避免重複消耗額度（最後錯誤：${msg}）`);
+          break;
+        }
       } finally {
-        completed++;
-        updateProgressUI(p.title);
+        if (counted) {
+          completed++;
+          updateProgressUI(p.title);
+        }
       }
 
       if (cursor < queue.length && !aiBatchStopRequested) {
-        await new Promise((r) => setTimeout(r, delayMs));
+        await new Promise((r) => {
+          if (signal.aborted) return r();
+          const t = setTimeout(r, delayMs);
+          signal.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(t);
+              r();
+            },
+            { once: true }
+          );
+        });
       }
     }
   }
@@ -1460,13 +1505,17 @@ $('startAiBatchBtn').onclick = async () => {
       render();
     }
 
-    const summary = aiBatchStopRequested
-      ? `已停止：AI 完成 ${done} 張（全部已存檔），失敗 ${failed} 張。`
-      : `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張！`;
+    const summary = autoAbortReason
+      ? `已自動暫停（已完成 ${done} 張並安全存檔，失敗 ${failed} 張）：${autoAbortReason}`
+      : aiBatchStopRequested
+        ? `已停止：AI 完成 ${done} 張（全部已存檔），失敗 ${failed} 張。`
+        : `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張！`;
     $('aiBatchStatus').textContent = summary;
-    toast(summary, 6000);
+    $('aiBatchLog').textContent = logs.slice(0, 60).join('\n');
+    toast(summary, autoAbortReason ? 8000 : 6000);
   } finally {
     busy = false;
+    aiBatchAbortController = null;
     $('startAiBatchBtn').disabled = false;
     $('stopAiBatchBtn').hidden = true;
   }
@@ -1474,7 +1523,8 @@ $('startAiBatchBtn').onclick = async () => {
 
 $('stopAiBatchBtn').onclick = () => {
   aiBatchStopRequested = true;
-  $('aiBatchStatus').textContent = '正在等待進行中的圖片完成並停止…';
+  aiBatchAbortController?.abort();
+  $('aiBatchStatus').textContent = '正在停止進行中的請求（已完成的皆已存檔）…';
 };
 
 // ---------- Batch Manual Edit, Undo, Delete ----------
