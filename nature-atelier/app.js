@@ -1,9 +1,10 @@
 'use strict';
 
 import {
+  cloneDefaultGroups,
+  normalizeGroups,
   loadSettings,
   saveSettings,
-  normalizeGeminiModel,
   openDB,
   getAllLocalPhotos,
   getLocalBlob,
@@ -12,7 +13,7 @@ import {
   getCachedThumb,
   putCachedThumb,
   clearThumbCache
-} from './db.js?v=4';
+} from './db.js?v=8';
 
 import {
   getCurrentUser,
@@ -27,7 +28,7 @@ import {
   getFirebaseAiThumbBlob,
   loadFirebaseConfig,
   saveFirebaseConfig
-} from './firebase-cloud.js?v=3';
+} from './firebase-cloud.js?v=8';
 
 import {
   signIn as driveSignIn,
@@ -35,25 +36,12 @@ import {
   loadCloudIndex as driveLoadIndex,
   scanWorkspaceForNewImages as driveScanImages,
   fetchDriveMediaBlob
-} from './drive.js?v=3';
+} from './drive.js?v=8';
 
-import {
-  DEFAULT_GEMINI_MODEL,
-  PRESET_GEMINI_MODELS,
-  fetchAvailableGeminiModels,
-  testGeminiConnection,
-  analyzeImageWithGemini
-} from './ai.js?v=8';
+import { analyzeImageWithGemini } from './ai.js?v=8';
+import { computeDHashFromImage, computeDHashFromBlob, groupSimilarPhotos } from './similar.js?v=8';
 
 const $ = (id) => document.getElementById(id);
-
-const GROUPS = {
-  角色: ['內恰', '杏目', '潘朵拉', '多人'],
-  服裝: ['禮服', '婚紗', '泳裝', '旗袍', '便服', '居家服', '運動服', '制服', '決勝服', '女僕裝', '巫女服'],
-  姿勢: ['站著', '坐著', '躺著', '蹲著', '跪坐', '擁抱', '牽手', '自拍'],
-  場景: ['沙發', '床上', '室內', '街道', '海邊', '城市', '公園', '宴會廳', '宇宙'],
-  構圖: ['全身', '上半身', '臉部特寫', '低角度', '俯瞰', '巨大化', '桌布']
-};
 
 const ALIASES = {
   內恰: ['內恰', '内恰', '優秀素質', 'nice nature', 'ナイスネイチャ'],
@@ -68,18 +56,15 @@ const ALIASES = {
   婚紗: ['婚紗', 'wedding dress'],
   低角度: ['低角度', '仰視'],
   俯瞰: ['俯瞰', '俯視', '高角度'],
-  運動服: ['運動服', '運動內衣', '運動短褲']
+  運動服: ['運動服', '運動內衣', '運動短褲'],
+  賽場: ['賽場', '跑道', '草地', '馬場', 'racecourse'],
+  戶外: ['戶外', '室外', '藍天', 'outdoor']
 };
 
 const SUPPORTED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 
 const tagsOf = (a) =>
   [...new Set((Array.isArray(a) ? a : []).filter((x) => typeof x === 'string').map((x) => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 40);
-
-const suggestions = (t) =>
-  Object.values(GROUPS)
-    .flat()
-    .filter((tag) => (ALIASES[tag] || [tag]).some((x) => t.toLowerCase().includes(x)));
 
 const esc = (t) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -89,16 +74,38 @@ const sizeText = (n) => {
   return n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 };
 
-// App State
-let db = null;
+// ---------- Dynamic Customizable Standard Tag Groups ----------
+
 let settings = loadSettings();
+
+function getGroups() {
+  return settings.customGroups ? normalizeGroups(settings.customGroups) : cloneDefaultGroups();
+}
+
+function getStandardTagSet() {
+  return new Set(Object.values(getGroups()).flat());
+}
+
+function suggestions(t) {
+  const lower = String(t || '').toLowerCase();
+  return Object.values(getGroups())
+    .flat()
+    .filter((tag) => (ALIASES[tag] || [tag]).some((x) => lower.includes(x.toLowerCase())));
+}
+
+// ---------- App State ----------
+
+let db = null;
 let cloudMode = false;
 let photos = [];
 let view = 'all';
 let active = new Set();
+let excluded = new Set();
+let excludeMode = false;
 let selected = new Set();
 let selecting = false;
 let pageLimit = 60;
+let randomWeights = new Map();
 let cardUrls = [];
 let detailUrl = null;
 let current = null;
@@ -114,14 +121,19 @@ let lastBatchUndo = null;
 let backupUrls = [];
 let busy = false;
 let aiBatchStopRequested = false;
-let aiBatchAbortController = null;
 let migrateStopRequested = false;
+let backupStopRequested = false;
+let similarStopRequested = false;
+let similarGroupsCache = [];
+let similarSelected = new Set();
+let similarThumbUrls = [];
+let draftGroups = null;
+let autoSaveTimer = null;
+let autoSaveInFlight = Promise.resolve();
+let wasDetailSwipe = false;
 let toastTimer = null;
 let localThumbObserver = null;
-let availableGeminiModels = [...PRESET_GEMINI_MODELS];
-let lastAiFailedIds = [];
-let randomSeed = Date.now();
-let searchTimer = null;
+const customDrawerState = new Map(); // target -> { open, query, showAll }
 
 function toast(msg, ms = 4800) {
   $('toast').textContent = msg;
@@ -186,6 +198,42 @@ function equalTags(a, b) {
   return a.length === b.length && a.every((t, i) => t === b[i]);
 }
 
+function reshuffleOrder() {
+  randomWeights = new Map();
+  for (const p of photos) {
+    randomWeights.set(p.id, Math.random());
+  }
+}
+
+function sanitizeFilename(name, fallbackExt = 'png') {
+  const cleaned = String(name || 'image')
+    .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_')
+    .trim()
+    .slice(0, 120);
+  if (!cleaned) return `image.${fallbackExt}`;
+  return cleaned;
+}
+
+function extFromMime(mime) {
+  if (mime === 'image/png') return 'png';
+  if (mime === 'image/webp') return 'webp';
+  if (mime === 'image/gif') return 'gif';
+  return 'jpg';
+}
+
+function pickFolderForPhoto(photo) {
+  const roleList = (getGroups()['角色'] || []).filter((t) => t !== '多人');
+  const pTags = photo.tags || [];
+  const matchedRoles = roleList.filter((r) => pTags.includes(r));
+  if (matchedRoles.length > 1 || pTags.includes('多人')) {
+    return '多人合照';
+  }
+  if (matchedRoles.length === 1) {
+    return sanitizeFilename(matchedRoles[0]);
+  }
+  return '未分類角色';
+}
+
 async function digest(blob) {
   const bytes = await blob.arrayBuffer();
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))]
@@ -222,7 +270,10 @@ async function createThumbnails(blob) {
       aiThumbDataUrl = ac.toDataURL('image/jpeg', 0.68);
     }
 
-    return { thumb, aiThumbDataUrl, width: w, height: h };
+    // 64-bit perceptual dHash for instant visual similarity detection
+    const dhash = await computeDHashFromImage(image).catch(() => '');
+
+    return { thumb, aiThumbDataUrl, dhash, width: w, height: h };
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -247,6 +298,8 @@ async function persistPhotoUpdate(updatedPhoto) {
     await updateFirebasePhoto(updatedPhoto);
   } else {
     await saveLocalRecord(db, updatedPhoto);
+    const idx = photos.findIndex((p) => p.id === updatedPhoto.id);
+    if (idx >= 0) photos[idx] = updatedPhoto;
   }
 }
 
@@ -303,6 +356,7 @@ async function deletePhotoRecord(photo) {
     photos = photos.filter((p) => p.id !== photo.id);
   } else {
     await removeLocalRecord(db, photo.id);
+    photos = photos.filter((p) => p.id !== photo.id);
   }
 }
 
@@ -311,18 +365,15 @@ async function getAiImageBlobForPhoto(photo) {
     const b = await getLocalBlob(db, photo.id);
     return b ? b.thumb || b.original : null;
   }
-  // 1. Check local IndexedDB cache first (instant)
   const cached = await getCachedThumb(db, photo.id);
   if (cached) return cached;
 
-  // 2. Fetch compact CORS-free AI thumbnail from Firestore
   const fsThumb = await getFirebaseAiThumbBlob(photo.id).catch(() => null);
   if (fsThumb) {
     putCachedThumb(db, photo.id, fsThumb).catch(() => {});
     return fsThumb;
   }
 
-  // 3. Fallback: try direct URL fetch (works if CORS is configured on bucket)
   if (photo.thumbUrl || photo.origUrl) {
     const res = await fetch(photo.thumbUrl || photo.origUrl);
     if (res.ok) {
@@ -332,6 +383,19 @@ async function getAiImageBlobForPhoto(photo) {
     }
   }
   return null;
+}
+
+async function syncSettingsToCloud() {
+  if (!cloudMode || !getCurrentUser()) return false;
+  await saveFirebaseConfig({
+    geminiApiKey: settings.geminiApiKey,
+    geminiModel: settings.geminiModel,
+    aiDelayMs: settings.aiDelayMs,
+    aiAutoDescription: settings.aiAutoDescription,
+    autoSaveDetail: Boolean(settings.autoSaveDetail),
+    customGroups: settings.customGroups || null
+  });
+  return true;
 }
 
 // ---------- Cloud Connection & Auth State UI ----------
@@ -387,25 +451,39 @@ function updateCloudUI(syncingText = '') {
 async function syncFirebaseConfigAfterLogin() {
   try {
     const cloudCfg = await loadFirebaseConfig();
-    if (cloudCfg && cloudCfg.geminiApiKey && !settings.geminiApiKey) {
-      settings = saveSettings({
-        ...settings,
-        geminiApiKey: cloudCfg.geminiApiKey,
-        geminiModel: normalizeGeminiModel(cloudCfg.geminiModel || settings.geminiModel),
-        aiDelayMs: Number(cloudCfg.aiDelayMs) || settings.aiDelayMs,
-        aiAutoDescription: cloudCfg.aiAutoDescription !== undefined ? cloudCfg.aiAutoDescription : settings.aiAutoDescription
-      });
-      return 'pulled';
+    let pulled = false;
+    let needsPush = false;
+    const next = { ...settings };
+
+    if (cloudCfg) {
+      if (cloudCfg.geminiApiKey && !next.geminiApiKey) {
+        next.geminiApiKey = cloudCfg.geminiApiKey;
+        pulled = true;
+      }
+      if (cloudCfg.geminiModel && cloudCfg.geminiModel !== 'gemini-2.5-flash' && cloudCfg.geminiModel !== 'gemini-2.0-flash' && pulled) {
+        next.geminiModel = cloudCfg.geminiModel;
+      }
+      if (cloudCfg.aiDelayMs && pulled) next.aiDelayMs = Number(cloudCfg.aiDelayMs) || next.aiDelayMs;
+      if (cloudCfg.aiAutoDescription !== undefined && pulled) next.aiAutoDescription = cloudCfg.aiAutoDescription;
+      if (cloudCfg.autoSaveDetail !== undefined) next.autoSaveDetail = Boolean(cloudCfg.autoSaveDetail);
+      if (cloudCfg.customGroups && typeof cloudCfg.customGroups === 'object') {
+        next.customGroups = normalizeGroups(cloudCfg.customGroups);
+      } else if (next.customGroups) {
+        needsPush = true;
+      }
+      if (next.geminiApiKey && !cloudCfg.geminiApiKey) needsPush = true;
+    } else if (next.geminiApiKey || next.customGroups) {
+      needsPush = true;
     }
-    if (settings.geminiApiKey && (!cloudCfg || !cloudCfg.geminiApiKey)) {
-      await saveFirebaseConfig({
-        geminiApiKey: settings.geminiApiKey,
-        geminiModel: settings.geminiModel,
-        aiDelayMs: settings.aiDelayMs,
-        aiAutoDescription: settings.aiAutoDescription
-      });
+
+    settings = saveSettings(next);
+    syncAutoSaveUI();
+
+    if (needsPush) {
+      await syncSettingsToCloud();
       return 'pushed';
     }
+    return pulled ? 'pulled' : 'none';
   } catch {}
   return 'none';
 }
@@ -422,12 +500,13 @@ async function loadCloudGallery(showToast = false) {
     cloudMode = true;
     selected.clear();
     pageLimit = 60;
+    if ($('sort').value === 'random') reshuffleOrder();
     updateCloudUI();
     renderFilters();
     render();
     updateStorageLine();
     if (cfgState === 'pulled') {
-      toast(`歡迎回來！已同步 ${photos.length} 張收藏與你的 Gemini API Key！`);
+      toast(`歡迎回來！已同步 ${photos.length} 張收藏、標準分類與 Gemini API Key！`);
     } else if (showToast) {
       toast(`已同步雲端圖庫，共 ${photos.length} 張收藏。`);
     }
@@ -486,10 +565,7 @@ function updateStorageLine() {
   $('storage').textContent = `${modeLabel} ${photos.length} 張 · 原圖總計 ${sizeText(totalBytes)}`;
 }
 
-// ---------- Tag Panels & Filtering ----------
-
-const STANDARD_TAG_SET = new Set(Object.values(GROUPS).flat());
-const customDrawerState = new Map(); // target -> { open, query, showAll }
+// ---------- Tag Panels, Exclude Mode & Filtering ----------
 
 function getTagCounts() {
   const counts = new Map();
@@ -502,42 +578,97 @@ function getTagCounts() {
 }
 
 function customTagList() {
+  const stdSet = getStandardTagSet();
   const counts = getTagCounts();
   return [...counts.entries()]
-    .filter(([t]) => !STANDARD_TAG_SET.has(t))
+    .filter(([t]) => !stdSet.has(t))
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'))
     .map(([t]) => t);
+}
+
+function syncExcludeModeUI() {
+  const btn = $('excludeModeBtn');
+  btn.classList.toggle('active', excludeMode);
+  btn.setAttribute('aria-pressed', String(excludeMode));
+  btn.textContent = excludeMode ? '🚫 排除模式：開（點標籤排除）' : '🚫 排除模式：關';
+  $('filterPanel').classList.toggle('exclude-mode', excludeMode);
+}
+
+function toggleExcludeTag(tag) {
+  if (excluded.has(tag)) {
+    excluded.delete(tag);
+  } else {
+    active.delete(tag);
+    excluded.add(tag);
+  }
+  pageLimit = 60;
+  renderFilters();
+  render();
 }
 
 function createChipButton(tag, set, count, target, isFilter) {
   const b = document.createElement('button');
   b.type = 'button';
-  const isOn = set.has(tag);
-  b.className = 'chip' + (isOn ? ' on' : '') + (isFilter && count === 0 && !isOn ? ' zero' : '');
-  b.setAttribute('aria-pressed', String(isOn));
-  if (isFilter && count > 0) {
-    b.innerHTML = `${esc(tag)}<span class="chip-count">${count}</span>`;
-  } else {
-    b.textContent = tag;
+  const isEx = isFilter && excluded.has(tag);
+  const isOn = !isEx && set.has(tag);
+  b.className =
+    'chip' +
+    (isOn ? ' on' : '') +
+    (isEx ? ' excluded' : '') +
+    (isFilter && count === 0 && !isOn && !isEx ? ' zero' : '');
+  b.setAttribute('aria-pressed', String(isOn || isEx));
+  if (isFilter) {
+    b.title = isEx ? `點此取消排除「${tag}」` : `左鍵篩選／右鍵排除「${tag}」`;
   }
+  const labelText = isEx ? `−${tag}` : tag;
+  if (isFilter && count > 0) {
+    b.innerHTML = `${esc(labelText)}<span class="chip-count">${count}</span>`;
+  } else {
+    b.textContent = labelText;
+  }
+
   b.onclick = () => {
-    set.has(tag) ? set.delete(tag) : set.add(tag);
-    tagPanel(target, set, isFilter);
     if (isFilter) {
+      if (excludeMode) {
+        toggleExcludeTag(tag);
+        return;
+      }
+      if (excluded.has(tag)) {
+        excluded.delete(tag);
+      } else {
+        set.has(tag) ? set.delete(tag) : set.add(tag);
+      }
+      tagPanel(target, set, isFilter);
       pageLimit = 60;
       render();
+      return;
+    }
+
+    set.has(tag) ? set.delete(tag) : set.add(tag);
+    tagPanel(target, set, isFilter);
+    if (target === 'editTags') {
+      scheduleAutoSave(true);
     }
   };
+
+  if (isFilter) {
+    b.oncontextmenu = (e) => {
+      e.preventDefault();
+      toggleExcludeTag(tag);
+    };
+  }
   return b;
 }
 
 function tagPanel(target, set, isFilter = false) {
   const wrap = $(target);
   wrap.innerHTML = '';
+  const groups = getGroups();
+  const stdSet = getStandardTagSet();
   const counts = getTagCounts();
 
-  // 1. Clean 5 standard groups always visible on top
-  for (const [name, tags] of Object.entries(GROUPS)) {
+  // 1. Standard customizable tag groups always visible on top
+  for (const [name, tags] of Object.entries(groups)) {
     const row = document.createElement('div');
     row.className = 'filter-group';
     const label = document.createElement('span');
@@ -552,19 +683,24 @@ function tagPanel(target, set, isFilter = false) {
     wrap.append(row);
   }
 
-  // 2. Collect all custom tags (from gallery + currently selected), sorted by frequency
+  // 2. Collect all custom tags (from gallery + currently selected/excluded), sorted by frequency
   const customSet = new Set(customTagList());
   for (const t of set) {
-    if (!STANDARD_TAG_SET.has(t)) customSet.add(t);
+    if (!stdSet.has(t)) customSet.add(t);
+  }
+  if (isFilter) {
+    for (const t of excluded) {
+      if (!stdSet.has(t)) customSet.add(t);
+    }
   }
   const allCustom = [...customSet].sort(
     (a, b) => (counts.get(b) || 0) - (counts.get(a) || 0) || a.localeCompare(b, 'zh-Hant')
   );
   if (!allCustom.length) return;
 
-  // 3. Always show currently-selected custom tags cleanly in their own compact row
-  const selectedCustom = allCustom.filter((t) => set.has(t));
-  if (selectedCustom.length) {
+  // 3. Always show currently-selected/excluded custom tags cleanly in their own compact row
+  const activeCustom = allCustom.filter((t) => set.has(t) || (isFilter && excluded.has(t)));
+  if (activeCustom.length) {
     const selRow = document.createElement('div');
     selRow.className = 'filter-group';
     const label = document.createElement('span');
@@ -572,14 +708,14 @@ function tagPanel(target, set, isFilter = false) {
     selRow.append(label);
     const chips = document.createElement('div');
     chips.className = 'chips';
-    for (const tag of selectedCustom) {
+    for (const tag of activeCustom) {
       chips.append(createChipButton(tag, set, counts.get(tag) || 0, target, isFilter));
     }
     selRow.append(chips);
     wrap.append(selRow);
   }
 
-  // 4. Tuck remaining custom tags into a clean collapsible & searchable drawer (default collapsed!)
+  // 4. Collapsible & searchable drawer for all other custom tags
   const state = customDrawerState.get(target) || { open: false, query: '', showAll: false };
   customDrawerState.set(target, state);
 
@@ -671,7 +807,6 @@ function renderFilters() {
 function renderActiveFilterPills() {
   const wrap = $('activeFilters');
   wrap.innerHTML = '';
-  if (!active.size) return;
   for (const tag of active) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -686,50 +821,75 @@ function renderActiveFilterPills() {
     };
     wrap.append(b);
   }
+  for (const tag of excluded) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip removable exclude-pill';
+    b.textContent = `排除：${tag} ×`;
+    b.title = `取消排除「${tag}」`;
+    b.onclick = () => {
+      excluded.delete(tag);
+      pageLimit = 60;
+      renderFilters();
+      render();
+    };
+    wrap.append(b);
+  }
+}
+
+function matchesAspect(p, aspect) {
+  if (!aspect) return true;
+  const w = Number(p.width) || 0;
+  const h = Number(p.height) || 0;
+  if (!w || !h) return false;
+  if (aspect === 'portrait') return h > w * 1.08;
+  if (aspect === 'landscape') return w > h * 1.08;
+  if (aspect === 'square') return Math.abs(w - h) <= Math.max(w, h) * 0.08;
+  return true;
 }
 
 function matching() {
   const q = $('search').value.trim().toLowerCase();
   const words = q.split(/\s+/).filter(Boolean);
   const srcFilter = $('sourceFilter').value;
+  const aspectFilter = $('aspectFilter').value;
   const matchMode = $('match').value;
   const sortMode = $('sort').value;
 
-  const filtered = photos.filter((p) => {
-    if (view === 'favorites' && !p.favorite) return false;
-    if (view === 'untagged' && p.tags && p.tags.length) return false;
-    if (srcFilter && p.source !== srcFilter) return false;
-    if (words.length) {
-      const text = [p.title, p.description, ...(p.tags || []), p.source].join(' ').toLowerCase();
-      if (!words.every((w) => text.includes(w))) return false;
+  if (sortMode === 'random' && randomWeights.size < photos.length) {
+    for (const p of photos) {
+      if (!randomWeights.has(p.id)) randomWeights.set(p.id, Math.random());
     }
-    if (!active.size) return true;
-    const pTags = p.tags || [];
-    return matchMode === 'all'
-      ? [...active].every((t) => pTags.includes(t))
-      : [...active].some((t) => pTags.includes(t));
-  });
-
-  if (sortMode === 'random') {
-    const hash = (id) => {
-      let h = randomSeed | 0;
-      const s = String(id || '');
-      for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 2654435761);
-      return ((h ^ (h >>> 16)) >>> 0);
-    };
-    return filtered.sort((a, b) => hash(a.id) - hash(b.id));
   }
 
-  return filtered.sort((a, b) =>
-    sortMode === 'name'
-      ? String(a.title || '').localeCompare(String(b.title || ''), 'zh-Hant')
-      : sortMode === 'old'
-      ? (a.createdAt || 0) - (b.createdAt || 0)
-      : (b.createdAt || 0) - (a.createdAt || 0)
-  );
+  return photos
+    .filter((p) => {
+      if (view === 'favorites' && !p.favorite) return false;
+      if (view === 'untagged' && p.tags && p.tags.length) return false;
+      if (srcFilter && p.source !== srcFilter) return false;
+      if (!matchesAspect(p, aspectFilter)) return false;
+      const pTags = p.tags || [];
+      if (excluded.size && [...excluded].some((t) => pTags.includes(t))) return false;
+      if (words.length) {
+        const text = [p.title, p.description, ...pTags, p.source].join(' ').toLowerCase();
+        if (!words.every((w) => text.includes(w))) return false;
+      }
+      if (!active.size) return true;
+      return matchMode === 'all'
+        ? [...active].every((t) => pTags.includes(t))
+        : [...active].some((t) => pTags.includes(t));
+    })
+    .sort((a, b) => {
+      if (sortMode === 'random') {
+        return (randomWeights.get(a.id) ?? 0) - (randomWeights.get(b.id) ?? 0);
+      }
+      if (sortMode === 'name') return String(a.title || '').localeCompare(String(b.title || ''), 'zh-Hant');
+      if (sortMode === 'old') return (a.createdAt || 0) - (b.createdAt || 0);
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
 }
 
-// ---------- Gallery Rendering (Instant CDN in Cloud Mode / Observer in Local Mode) ----------
+// ---------- Gallery Rendering ----------
 
 function resetLocalThumbObserver() {
   if (localThumbObserver) localThumbObserver.disconnect();
@@ -778,7 +938,17 @@ function render() {
   const headingMap = { all: '所有圖片', favorites: '我的收藏', untagged: '待分類圖片' };
   $('galleryHeading').innerHTML = `${headingMap[view]} <small>${list.length} 張</small>`;
   renderActiveFilterPills();
-  $('filterSummary').textContent = active.size ? `已選 ${active.size} 個` : '點選標籤，自由組合';
+
+  if (active.size && excluded.size) {
+    $('filterSummary').textContent = `包含 ${active.size} · 排除 ${excluded.size}`;
+  } else if (active.size) {
+    $('filterSummary').textContent = `已選 ${active.size} 個`;
+  } else if (excluded.size) {
+    $('filterSummary').textContent = `排除 ${excluded.size} 個`;
+  } else {
+    $('filterSummary').textContent = '點選標籤，自由組合（右鍵可排除）';
+  }
+
   $('batch').hidden = !selecting;
   $('selectedCount').textContent = `已選 ${selected.size} 張`;
   $('selectMode').textContent = selecting ? '結束選取' : '批次選取';
@@ -792,14 +962,14 @@ function render() {
 
   if (!list.length) {
     grid.innerHTML = photos.length
-      ? '<div class="empty"><div class="empty-icon">⌕</div><h2>還沒找到符合的圖片</h2><p class="muted">試著減少標籤，或清除搜尋條件。</p></div>'
+      ? '<div class="empty"><div class="empty-icon">⌕</div><h2>還沒找到符合的圖片</h2><p class="muted">試著減少標籤、取消排除條件，或調整圖片比例篩選。</p></div>'
       : `<div class="empty">
           <div class="empty-icon">❧</div>
           <h2>第一張收藏，從這裡開始</h2>
           <p class="muted">${
             cloudMode
-              ? '點「上傳圖片」直接批次上傳，或用「從 Google Drive 搬家」把之前的內恰一次匯入！'
-              : '先登入 Google 帳號啟用 Firebase 永久雲端同步，就能在手機與電腦一起收藏內恰。'
+              ? '點「上傳圖片」直接批次上傳，或用「從 Google Drive 搬家」把之前的照片一次匯入！'
+              : '先登入 Google 帳號啟用 Firebase 永久雲端同步，就能在手機與電腦一起收藏。'
           }</p>
           <div class="row" style="justify-content:center;margin-top:14px">
             <button class="primary" id="emptyUpload">＋ 上傳圖片</button>
@@ -811,7 +981,7 @@ function render() {
           </div>
           <div class="examples">
             <div class="example"><small>分類示例</small>內恰 ＋ 禮服 ＋ 坐著 ＋ 沙發</div>
-            <div class="example"><small>分類示例</small>內恰 ＋ 泳裝 ＋ 躺著 ＋ 海邊</div>
+            <div class="example"><small>分類示例</small>杏目 ＋ 泳裝 ＋ 排除：多人</div>
           </div>
         </div>`;
     if ($('emptyUpload')) $('emptyUpload').onclick = () => openUpload('uploadDirect');
@@ -868,8 +1038,7 @@ function render() {
     card.querySelector('.card-fav').onclick = async () => {
       try {
         await persistPhotoUpdate({ ...p, favorite: !p.favorite });
-        if (!cloudMode) await reload();
-        else render();
+        render();
       } catch (e) {
         toast('收藏失敗：' + errorText(e));
       }
@@ -958,8 +1127,6 @@ $('startUpload').onclick = async () => {
         const id = await digest(f);
         if (known.has(id)) {
           skip++;
-          processed++;
-          updateProgress();
           continue;
         }
         known.add(id);
@@ -976,6 +1143,7 @@ $('startUpload').onclick = async () => {
           createdAt: Date.now() + idx,
           width: t.width,
           height: t.height,
+          dhash: t.dhash || '',
           size: f.size,
           type: f.type
         };
@@ -1054,7 +1222,6 @@ $('startDriveMigrateBtn').onclick = async () => {
       driveScanImages([], (m) => ($('migrateStatus').textContent = m))
     ]);
 
-    // Merge Drive index metadata (preserves tags/favorites/descriptions) with scanned files
     const byDriveId = new Map();
     for (const p of driveIndexed) {
       if (p.driveFileId) byDriveId.set(p.driveFileId, p);
@@ -1116,6 +1283,7 @@ $('startDriveMigrateBtn').onclick = async () => {
             createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
             width: t.width,
             height: t.height,
+            dhash: t.dhash || '',
             size: blob.size,
             type: blob.type || item.type || 'image/jpeg'
           },
@@ -1158,7 +1326,44 @@ $('stopMigrateBtn').onclick = () => {
   $('migrateStatus').textContent = '正在停止搬家…';
 };
 
-// ---------- Detail View & Swipe Navigation ----------
+// ---------- Detail View, Pure Fullscreen Viewer & Instant Auto-Save ----------
+
+function syncAutoSaveUI() {
+  const on = Boolean(settings.autoSaveDetail);
+  $('autoSaveToggle').checked = on;
+  $('autoSaveToggleWrap').classList.toggle('on', on);
+  if (!on) $('autoSaveStatus').textContent = '';
+}
+
+function setPureView(enabled) {
+  const dlg = $('detailDialog');
+  dlg.classList.toggle('pure-view', Boolean(enabled));
+  dlg.classList.remove('hud-hidden');
+  updatePureHud();
+}
+
+function isPureView() {
+  return $('detailDialog').classList.contains('pure-view');
+}
+
+function updatePureHud() {
+  if (!current) return;
+  const i = detailOrder.indexOf(current.id);
+  const posText = `${i + 1} / ${detailOrder.length}`;
+  $('purePosition').textContent = posText;
+  $('purePrevBtn').disabled = i <= 0;
+  $('pureNextBtn').disabled = i < 0 || i >= detailOrder.length - 1;
+  $('pureRandomBtn').disabled = detailOrder.length < 2;
+
+  const captionParts = [];
+  if (current.tags?.length) captionParts.push(current.tags.slice(0, 4).join(' · '));
+  if (current.description) captionParts.push(current.description);
+  $('pureCaption').textContent = captionParts.join(' — ') || current.title || '';
+
+  const favBtn = $('pureFavBtn');
+  favBtn.textContent = current.favorite ? '♥ 已收藏' : '♡ 收藏';
+  favBtn.classList.toggle('fav-on', Boolean(current.favorite));
+}
 
 function refreshDetailNavigation() {
   const i = detailOrder.indexOf(current?.id);
@@ -1167,6 +1372,7 @@ function refreshDetailNavigation() {
   $('nextPhoto').disabled = i < 0 || i >= detailOrder.length - 1;
   $('saveNext').disabled = i < 0 || i >= detailOrder.length - 1;
   $('applyLastTags').disabled = !lastSavedTags.length;
+  updatePureHud();
 }
 
 function editedPhoto() {
@@ -1190,13 +1396,65 @@ function detailChanged() {
   );
 }
 
+function performAutoSaveSnapshot(snapshot) {
+  $('autoSaveStatus').textContent = '儲存中…';
+  autoSaveInFlight = autoSaveInFlight
+    .then(async () => {
+      await persistPhotoUpdate(snapshot);
+      if (current && current.id === snapshot.id) {
+        current = snapshot;
+        $('detailMeta').textContent = `${current.source || '其他'} · ${current.width ? `${current.width} × ${current.height} · ` : ''}${sizeText(current.size)}`;
+        updatePureHud();
+      }
+      lastSavedTags = [...snapshot.tags];
+      $('applyLastTags').disabled = !lastSavedTags.length;
+      renderFilters();
+      render();
+      if ($('detailDialog').open && settings.autoSaveDetail) {
+        $('autoSaveStatus').textContent = '✓ 已自動存檔';
+      }
+    })
+    .catch((e) => {
+      $('autoSaveStatus').textContent = '✗ 存檔失敗';
+      toast('自動存檔失敗：' + errorText(e));
+    });
+  return autoSaveInFlight;
+}
+
+function scheduleAutoSave(immediate = false) {
+  if (!settings.autoSaveDetail || !current || !$('detailDialog').open) return;
+  clearTimeout(autoSaveTimer);
+  const run = () => {
+    if (!current || !detailChanged()) return;
+    const snap = editedPhoto();
+    performAutoSaveSnapshot(snap);
+  };
+  if (immediate) {
+    run();
+  } else {
+    $('autoSaveStatus').textContent = '等待存檔…';
+    autoSaveTimer = setTimeout(run, 550);
+  }
+}
+
+async function flushPendingAutoSave() {
+  clearTimeout(autoSaveTimer);
+  if (settings.autoSaveDetail && current && detailChanged()) {
+    await performAutoSaveSnapshot(editedPhoto());
+  } else {
+    await autoSaveInFlight;
+  }
+}
+
 async function openDetail(id, keepOrder = false) {
   const candidate = photos.find((p) => p.id === id);
   if (!candidate) return;
   if (!keepOrder) detailOrder = matching().map((p) => p.id);
+  if (!detailOrder.includes(id)) detailOrder = [id, ...detailOrder];
   const version = ++detailLoadVersion;
   $('savePhoto').disabled = true;
   $('saveNext').disabled = true;
+  $('autoSaveStatus').textContent = '';
 
   current = candidate;
   $('editTitle').value = current.title || '';
@@ -1205,7 +1463,6 @@ async function openDetail(id, keepOrder = false) {
   $('detailMeta').textContent = `${current.source || '其他'} · ${current.width ? `${current.width} × ${current.height} · ` : ''}${sizeText(current.size)}`;
   editTags = new Set(current.tags || []);
   tagPanel('editTags', editTags);
-  refreshDetailFavButton();
   refreshDetailNavigation();
   if (!$('detailDialog').open) showDialog('detailDialog');
 
@@ -1215,7 +1472,6 @@ async function openDetail(id, keepOrder = false) {
         URL.revokeObjectURL(detailUrl);
         detailUrl = null;
       }
-      // Show cached CDN thumbnail immediately, then smoothly upgrade to full-resolution original
       $('detailImage').src = candidate.thumbUrl || candidate.origUrl;
       if (candidate.origUrl && candidate.origUrl !== candidate.thumbUrl) {
         const hi = new Image();
@@ -1249,12 +1505,32 @@ async function goDetail(direction) {
   const i = detailOrder.indexOf(current.id);
   const id = detailOrder[i + direction];
   if (!id) return;
-  if (detailChanged() && !confirm('這張有尚未儲存的修改，要放棄並切換圖片嗎？')) return;
+  if (settings.autoSaveDetail) {
+    await flushPendingAutoSave();
+  } else if (detailChanged() && !confirm('這張有尚未儲存的修改，要放棄並切換圖片嗎？')) {
+    return;
+  }
   await openDetail(id, true);
+}
+
+async function goRandomDetail() {
+  if (busy || !current || detailOrder.length < 2) return;
+  if (settings.autoSaveDetail) {
+    await flushPendingAutoSave();
+  } else if (detailChanged() && !confirm('這張有尚未儲存的修改，要放棄並切換圖片嗎？')) {
+    return;
+  }
+  const curIdx = detailOrder.indexOf(current.id);
+  let nextIdx = curIdx;
+  while (nextIdx === curIdx) {
+    nextIdx = Math.floor(Math.random() * detailOrder.length);
+  }
+  await openDetail(detailOrder[nextIdx], true);
 }
 
 async function saveDetail(next) {
   if (!current || busy) return;
+  clearTimeout(autoSaveTimer);
   const p = editedPhoto();
   const nextId = detailOrder[detailOrder.indexOf(current.id) + 1];
   busy = true;
@@ -1262,18 +1538,17 @@ async function saveDetail(next) {
   $('saveNext').disabled = true;
   try {
     await persistPhotoUpdate(p);
+    current = p;
     lastSavedTags = [...p.tags];
-    if (!cloudMode) await reload();
-    else {
-      renderFilters();
-      render();
-    }
+    renderFilters();
+    render();
     if (next && nextId && photos.some((x) => x.id === nextId)) {
       await openDetail(nextId, true);
-      toast('已儲存，繼續整理下一張');
+      toast('已儲存，繼續整理下一張', 2400);
     } else {
+      setPureView(false);
       $('detailDialog').close();
-      toast('標籤已儲存');
+      toast('標籤已儲存', 2400);
     }
   } catch (e) {
     toast(errorText(e));
@@ -1282,6 +1557,24 @@ async function saveDetail(next) {
     $('savePhoto').disabled = false;
     if (current) refreshDetailNavigation();
   }
+}
+
+async function downloadSinglePhoto(photo) {
+  if (!photo) return;
+  if (cloudMode && photo.origUrl) {
+    try {
+      const res = await fetch(photo.origUrl);
+      if (res.ok) {
+        downloadBlob(await res.blob(), photo.title || 'nature-image.png');
+        return;
+      }
+    } catch {}
+    window.open(photo.origUrl, '_blank', 'noopener');
+    return;
+  }
+  const b = await getLocalBlob(db, photo.id);
+  if (!b?.original) throw new Error('找不到原圖');
+  downloadBlob(b.original, photo.title || 'nature-image.png');
 }
 
 // Single-image AI Auto-Tag
@@ -1295,7 +1588,7 @@ $('aiSingleBtn').onclick = async () => {
   busy = true;
   $('aiSingleBtn').disabled = true;
   const prevText = $('aiSingleBtn').textContent;
-  $('aiSingleBtn').textContent = '✨ AI 分析中…';
+  $('aiSingleBtn').textContent = '✨ 分析中…';
   try {
     const thumb = await getAiImageBlobForPhoto(current);
     if (!thumb) throw new Error('無法取得圖片內容');
@@ -1303,7 +1596,7 @@ $('aiSingleBtn').onclick = async () => {
       blob: thumb,
       apiKey: settings.geminiApiKey,
       model: settings.geminiModel,
-      groups: GROUPS,
+      groups: getGroups(),
       customTags: customTagList(),
       allowNewTags: false
     });
@@ -1312,7 +1605,12 @@ $('aiSingleBtn').onclick = async () => {
     if (settings.aiAutoDescription && res.description && !$('editDescription').value.trim()) {
       $('editDescription').value = res.description;
     }
-    toast(`✨ AI 辨識完成：加入 ${res.tags.length} 個標籤，請確認後儲存！`);
+    if (settings.autoSaveDetail) {
+      scheduleAutoSave(true);
+      toast(`✨ AI 辨識完成：加入 ${res.tags.length} 個標籤並已自動存檔！`);
+    } else {
+      toast(`✨ AI 辨識完成：加入 ${res.tags.length} 個標籤，請確認後儲存！`);
+    }
   } catch (e) {
     toast(errorText(e), 6000);
   } finally {
@@ -1321,6 +1619,84 @@ $('aiSingleBtn').onclick = async () => {
     $('aiSingleBtn').textContent = prevText;
   }
 };
+
+// Pure viewer controls
+$('pureViewBtn').onclick = () => setPureView(true);
+$('exitPureBtn').onclick = () => setPureView(false);
+$('pureCloseBtn').onclick = async () => {
+  if (busy) return;
+  await flushPendingAutoSave();
+  setPureView(false);
+  $('detailDialog').close();
+};
+$('purePrevBtn').onclick = () => goDetail(-1);
+$('pureNextBtn').onclick = () => goDetail(1);
+$('pureRandomBtn').onclick = goRandomDetail;
+$('pureDownloadBtn').onclick = async () => {
+  try {
+    await downloadSinglePhoto(current);
+  } catch (e) {
+    toast(errorText(e));
+  }
+};
+$('pureFavBtn').onclick = async () => {
+  if (!current) return;
+  try {
+    const next = { ...current, favorite: !current.favorite };
+    await persistPhotoUpdate(next);
+    current = next;
+    updatePureHud();
+    render();
+  } catch (e) {
+    toast('收藏失敗：' + errorText(e));
+  }
+};
+
+$('detailImageWrap').addEventListener('click', (e) => {
+  if (!isPureView()) return;
+  if (wasDetailSwipe) {
+    wasDetailSwipe = false;
+    return;
+  }
+  if (e.target.closest('button')) return;
+  $('detailDialog').classList.toggle('hud-hidden');
+});
+
+$('detailDialog').addEventListener('close', () => {
+  clearTimeout(autoSaveTimer);
+  setPureView(false);
+});
+
+$('detailDialog').addEventListener('cancel', (e) => {
+  if (busy) {
+    e.preventDefault();
+    return;
+  }
+  if (isPureView()) {
+    e.preventDefault();
+    setPureView(false);
+    return;
+  }
+  if (settings.autoSaveDetail) {
+    flushPendingAutoSave().catch(() => {});
+  }
+});
+
+// Auto-save field listeners
+$('autoSaveToggle').onchange = async () => {
+  settings = saveSettings({ ...settings, autoSaveDetail: $('autoSaveToggle').checked });
+  syncAutoSaveUI();
+  if (settings.autoSaveDetail) {
+    toast('⚡ 已開啟即時自動存檔：點選標籤立刻背景存檔，滑動換圖免按儲存！', 3200);
+    scheduleAutoSave(true);
+  } else {
+    toast('已關閉自動存檔，改回手動按「儲存修改」。', 2400);
+  }
+  syncSettingsToCloud().catch(() => {});
+};
+$('editTitle').addEventListener('input', () => scheduleAutoSave(false));
+$('editDescription').addEventListener('input', () => scheduleAutoSave(false));
+$('editSource').addEventListener('change', () => scheduleAutoSave(true));
 
 // Mobile touch swipe in Detail viewer
 let touchStartX = 0;
@@ -1331,6 +1707,7 @@ $('detailImageWrap').addEventListener(
     if (e.touches.length !== 1) return;
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
+    wasDetailSwipe = false;
   },
   { passive: true }
 );
@@ -1341,42 +1718,15 @@ $('detailImageWrap').addEventListener(
     const dx = e.changedTouches[0].clientX - touchStartX;
     const dy = e.changedTouches[0].clientY - touchStartY;
     if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      wasDetailSwipe = true;
       goDetail(dx < 0 ? 1 : -1);
     }
   },
   { passive: true }
 );
 
-function refreshDetailFavButton() {
-  const btn = $('detailFavBtn');
-  if (!btn || !current) return;
-  const fav = current.favorite === true;
-  btn.textContent = fav ? '♥ 已收藏' : '♡ 收藏';
-  btn.classList.toggle('accent', fav);
-}
-
-$('detailFavBtn').onclick = async () => {
-  if (!current || busy) return;
-  const next = { ...current, favorite: !current.favorite };
-  current = next;
-  refreshDetailFavButton();
-  try {
-    await persistPhotoUpdate(next);
-    if (!cloudMode) await reload();
-    else render();
-    toast(next.favorite ? '♥ 已加入收藏' : '已取消收藏');
-  } catch (e) {
-    toast(errorText(e));
-  }
-};
-
 document.addEventListener('keydown', (e) => {
   if (!$('detailDialog').open) return;
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-    e.preventDefault();
-    saveDetail(true);
-    return;
-  }
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
   if (e.key === 'ArrowLeft') {
     e.preventDefault();
@@ -1386,10 +1736,10 @@ document.addEventListener('keydown', (e) => {
     goDetail(1);
   } else if (e.key === 'f' || e.key === 'F') {
     e.preventDefault();
-    $('detailFavBtn').click();
-  } else if (e.key === 'a' || e.key === 'A') {
+    setPureView(!isPureView());
+  } else if ((e.key === 'r' || e.key === 'R') && isPureView()) {
     e.preventDefault();
-    $('aiSingleBtn').click();
+    goRandomDetail();
   }
 });
 
@@ -1401,63 +1751,35 @@ function openAiBatchDialog(defaultTarget = 'untagged') {
     openSettingsDialog();
     return;
   }
-  populateModelSelect('aiBatchModel', settings.geminiModel || DEFAULT_GEMINI_MODEL, false);
   $('aiBatchTarget').value = defaultTarget;
   $('aiBarWrap').hidden = true;
   $('aiBatchLog').textContent = '';
-  $('retryFailedAiBtn').hidden = lastAiFailedIds.length === 0;
   const untaggedCount = photos.filter((p) => !p.tags || !p.tags.length).length;
   $('aiBatchStatus').textContent = `目前待分類 ${untaggedCount} 張 · 已批次選取 ${selected.size} 張`;
   showDialog('aiBatchDialog');
 }
 
-$('aiBatchModel').onchange = async () => {
-  const picked = $('aiBatchModel').value;
-  if (!picked) return;
-  settings = saveSettings({ ...settings, geminiModel: picked });
-  if (cloudMode && getCurrentUser()) {
-    saveFirebaseConfig({
-      geminiApiKey: settings.geminiApiKey,
-      geminiModel: settings.geminiModel,
-      aiDelayMs: settings.aiDelayMs,
-      aiAutoDescription: settings.aiAutoDescription
-    }).catch(() => {});
-  }
-  toast(`已切換 AI 模型為 ${picked}`);
-};
-
-async function runAiBatchQueue(customIds = null) {
+$('startAiBatchBtn').onclick = async () => {
   if (busy) return;
   const targetMode = $('aiBatchTarget').value;
   const limit = Number($('aiBatchLimit').value) || 50;
   const keepExisting = $('aiBatchKeepExisting').checked;
   const turboMode = $('aiTurboMode').checked;
   const allowNewTags = $('aiAllowNewTags').checked;
-  const activeModel = $('aiBatchModel').value || settings.geminiModel || DEFAULT_GEMINI_MODEL;
 
-  let queue;
-  if (Array.isArray(customIds)) {
-    const idSet = new Set(customIds);
-    queue = photos.filter((p) => idSet.has(p.id));
-  } else {
-    queue =
-      targetMode === 'selected'
-        ? photos.filter((p) => selected.has(p.id))
-        : photos.filter((p) => !p.tags || !p.tags.length);
-    queue = queue.slice(0, limit);
-  }
+  let queue =
+    targetMode === 'selected'
+      ? photos.filter((p) => selected.has(p.id))
+      : photos.filter((p) => !p.tags || !p.tags.length);
 
   if (!queue.length) {
     return toast(targetMode === 'selected' ? '目前沒有勾選任何圖片' : '太棒了，目前沒有待分類的圖片！');
   }
 
+  queue = queue.slice(0, limit);
   busy = true;
   aiBatchStopRequested = false;
-  lastAiFailedIds = [];
-  aiBatchAbortController = new AbortController();
-  const { signal } = aiBatchAbortController;
   $('startAiBatchBtn').disabled = true;
-  $('retryFailedAiBtn').hidden = true;
   $('stopAiBatchBtn').hidden = false;
   $('aiBarWrap').hidden = false;
   $('aiBar').style.width = '0%';
@@ -1466,33 +1788,19 @@ async function runAiBatchQueue(customIds = null) {
   const concurrency = turboMode ? 5 : 1;
   const delayMs = turboMode ? 250 : Math.max(500, Number(settings.aiDelayMs) || 4500);
   const customTagsSnapshot = customTagList();
-  const MAX_CONSECUTIVE_FAILURES = 5;
+  const groupsSnapshot = getGroups();
 
   let done = 0;
   let failed = 0;
   let completed = 0;
   let cursor = 0;
-  let consecutiveFailures = 0;
-  let autoAbortReason = '';
   const logs = [];
   const startTime = Date.now();
-
-  const triggerAutoStop = (reason) => {
-    if (!autoAbortReason) {
-      autoAbortReason = reason;
-      logs.unshift(`🛑 自動煞車：${reason}`);
-    }
-    aiBatchStopRequested = true;
-    aiBatchAbortController?.abort();
-  };
 
   const updateProgressUI = (currentTitle) => {
     const elapsedSec = Math.max(1, (Date.now() - startTime) / 1000);
     const speed = completed > 0 ? (completed / elapsedSec) * 60 : 0;
-    const remain = Math.max(0, queue.length - completed);
-    const etaSec = speed > 0 ? Math.ceil((remain / speed) * 60) : 0;
-    const etaText = etaSec >= 60 ? `約 ${Math.ceil(etaSec / 60)} 分` : etaSec > 0 ? `約 ${etaSec} 秒` : '';
-    const speedText = speed > 0 ? ` · ${Math.round(speed)} 張/分${etaText ? ' · 剩 ' + etaText : ''}` : '';
+    const speedText = speed > 0 ? ` · 約 ${Math.round(speed)} 張/分` : '';
     $('aiBatchStatus').textContent = `${turboMode ? '⚡ 極速併發' : '一般模式'} ${completed} / ${queue.length}（成功 ${done}、失敗 ${failed}${speedText}）· ${currentTitle}`;
     $('aiBar').style.width = `${Math.round((completed / queue.length) * 100)}%`;
     $('aiBatchLog').textContent = logs.slice(0, 60).join('\n');
@@ -1501,7 +1809,6 @@ async function runAiBatchQueue(customIds = null) {
   async function worker() {
     while (cursor < queue.length && !aiBatchStopRequested) {
       const p = queue[cursor++];
-      let counted = false;
       try {
         const thumb = await getAiImageBlobForPhoto(p);
         if (!thumb) throw new Error('無法讀取縮圖');
@@ -1509,11 +1816,10 @@ async function runAiBatchQueue(customIds = null) {
         const res = await analyzeImageWithGemini({
           blob: thumb,
           apiKey: settings.geminiApiKey,
-          model: activeModel,
-          groups: GROUPS,
+          model: settings.geminiModel,
+          groups: groupsSnapshot,
           customTags: customTagsSnapshot,
-          allowNewTags,
-          signal
+          allowNewTags
         });
 
         const mergedTags = keepExisting ? tagsOf([...(p.tags || []), ...res.tags]) : tagsOf(res.tags);
@@ -1535,48 +1841,17 @@ async function runAiBatchQueue(customIds = null) {
         }
 
         done++;
-        consecutiveFailures = 0;
-        counted = true;
         logs.unshift(`✓ ${p.title} → ${res.tags.join('、') || '（無新增標籤）'}`);
       } catch (e) {
-        if (e?.name === 'AbortError' || e?.aborted || signal.aborted) {
-          break;
-        }
         failed++;
-        consecutiveFailures++;
-        lastAiFailedIds.push(p.id);
-        counted = true;
-        const msg = errorText(e);
-        logs.unshift(`✗ ${p.title}：${msg}`);
-
-        if (e?.fatal || [401, 402, 403, 404].includes(e?.status)) {
-          triggerAutoStop(msg);
-          break;
-        }
-        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-          triggerAutoStop(`連續失敗 ${MAX_CONSECUTIVE_FAILURES} 張，已自動暫停以避免重複消耗額度（最後錯誤：${msg}）`);
-          break;
-        }
+        logs.unshift(`✗ ${p.title}：${errorText(e)}`);
       } finally {
-        if (counted) {
-          completed++;
-          updateProgressUI(p.title);
-        }
+        completed++;
+        updateProgressUI(p.title);
       }
 
       if (cursor < queue.length && !aiBatchStopRequested) {
-        await new Promise((r) => {
-          if (signal.aborted) return r();
-          const t = setTimeout(r, delayMs);
-          signal.addEventListener(
-            'abort',
-            () => {
-              clearTimeout(t);
-              r();
-            },
-            { once: true }
-          );
-        });
+        await new Promise((r) => setTimeout(r, delayMs));
       }
     }
   }
@@ -1590,33 +1865,275 @@ async function runAiBatchQueue(customIds = null) {
       render();
     }
 
-    const summary = autoAbortReason
-      ? `已自動暫停（已完成 ${done} 張並安全存檔，失敗 ${failed} 張）：${autoAbortReason}`
-      : aiBatchStopRequested
-        ? `已停止：AI 完成 ${done} 張（全部已存檔），失敗 ${failed} 張。`
-        : `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張（${activeModel}）！`;
+    const summary = aiBatchStopRequested
+      ? `已停止：AI 完成 ${done} 張（全部已存檔），失敗 ${failed} 張。`
+      : `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張！`;
     $('aiBatchStatus').textContent = summary;
-    $('aiBatchLog').textContent = logs.slice(0, 60).join('\n');
-    $('retryFailedAiBtn').hidden = lastAiFailedIds.length === 0;
-    toast(summary, autoAbortReason ? 8000 : 6000);
+    toast(summary, 6000);
   } finally {
     busy = false;
-    aiBatchAbortController = null;
     $('startAiBatchBtn').disabled = false;
     $('stopAiBatchBtn').hidden = true;
   }
-}
-
-$('startAiBatchBtn').onclick = () => runAiBatchQueue(null);
-$('retryFailedAiBtn').onclick = () => runAiBatchQueue([...lastAiFailedIds]);
+};
 
 $('stopAiBatchBtn').onclick = () => {
   aiBatchStopRequested = true;
-  aiBatchAbortController?.abort();
-  $('aiBatchStatus').textContent = '正在停止進行中的請求（已完成的皆已存檔）…';
+  $('aiBatchStatus').textContent = '正在等待進行中的圖片完成並停止…';
 };
 
-// ---------- Batch Manual Edit, Undo, Delete ----------
+// ---------- Visual Similar Images Cleaner (dHash) ----------
+
+function clearSimilarThumbUrls() {
+  similarThumbUrls.forEach(URL.revokeObjectURL);
+  similarThumbUrls = [];
+}
+
+function updateSimilarSelectionUI() {
+  const n = similarSelected.size;
+  $('similarSelectedInfo').textContent = `已勾選 ${n} 張待刪除`;
+  $('deleteSimilarSelectedBtn').disabled = n === 0 || busy;
+}
+
+function renderSimilarGroups() {
+  clearSimilarThumbUrls();
+  const wrap = $('similarList');
+  wrap.innerHTML = '';
+
+  const threshold = Number($('similarThreshold').value) || 10;
+  similarGroupsCache = groupSimilarPhotos(photos, threshold);
+
+  // Drop deleted IDs from similarSelected
+  const alive = new Set(similarGroupsCache.flatMap((g) => g.photos.map((p) => p.id)));
+  for (const id of [...similarSelected]) {
+    if (!alive.has(id)) similarSelected.delete(id);
+  }
+
+  if (!similarGroupsCache.length) {
+    const hashedCount = photos.filter((p) => typeof p.dhash === 'string' && p.dhash.length === 16).length;
+    $('similarActionsRow').hidden = true;
+    wrap.innerHTML =
+      hashedCount >= 2
+        ? '<div class="hint">太棒了！在目前相似度門檻下沒有找到重複／相似圖片。你可以調寬門檻（例如「寬鬆」）再看看。</div>'
+        : '';
+    updateSimilarSelectionUI();
+    return;
+  }
+
+  const totalDupes = similarGroupsCache.reduce((sum, g) => sum + (g.photos.length - 1), 0);
+  $('similarStatus').textContent = `找到 ${similarGroupsCache.length} 組相似圖（共約 ${totalDupes} 張可考慮清理的重複圖）。點圖片可放大確認！`;
+  $('similarActionsRow').hidden = false;
+
+  const frag = document.createDocumentFragment();
+  similarGroupsCache.forEach((group, gIdx) => {
+    const box = document.createElement('div');
+    box.className = 'similar-group';
+    box.innerHTML = `<div class="similar-group-head"><span>第 ${gIdx + 1} 組 · ${group.photos.length} 張</span><span class="status">最高相似度約 ${group.similarityPct}%</span></div>`;
+
+    const grid = document.createElement('div');
+    grid.className = 'similar-grid';
+
+    group.photos.forEach((p, idx) => {
+      const card = document.createElement('div');
+      card.className = 'similar-card' + (similarSelected.has(p.id) ? ' marked-delete' : '');
+      const isBest = idx === 0;
+      card.innerHTML =
+        `<button class="similar-thumb" type="button" title="點擊放大檢視"><img alt="${esc(p.title)}" loading="lazy"></button>` +
+        `<input type="checkbox" class="similar-check" aria-label="勾選刪除 ${esc(p.title)}" ${similarSelected.has(p.id) ? 'checked' : ''}>` +
+        (isBest ? '<span class="keep-badge">建議保留</span>' : '') +
+        `<div class="similar-meta">
+          <b>${p.favorite ? '♥ ' : ''}${esc(p.title)}</b>
+          <span class="muted">${p.width ? `${p.width}×${p.height}` : '—'} · ${sizeText(p.size)}</span><br>
+          <span class="muted">${esc(p.source || '其他')} · ${(p.tags || []).length} 標籤</span>
+        </div>`;
+
+      const img = card.querySelector('img');
+      if (cloudMode && (p.thumbUrl || p.origUrl)) {
+        img.src = p.thumbUrl || p.origUrl;
+      } else {
+        getLocalBlob(db, p.id)
+          .then((b) => {
+            if (!b) return;
+            const u = URL.createObjectURL(b.thumb || b.original);
+            similarThumbUrls.push(u);
+            img.src = u;
+          })
+          .catch(() => {});
+      }
+
+      card.querySelector('.similar-thumb').onclick = () => openDetail(p.id);
+      const cb = card.querySelector('.similar-check');
+      cb.onchange = () => {
+        if (cb.checked) similarSelected.add(p.id);
+        else similarSelected.delete(p.id);
+        card.classList.toggle('marked-delete', cb.checked);
+        updateSimilarSelectionUI();
+      };
+
+      grid.append(card);
+    });
+
+    box.append(grid);
+    frag.append(box);
+  });
+
+  wrap.append(frag);
+  updateSimilarSelectionUI();
+}
+
+function openSimilarDialog() {
+  similarSelected.clear();
+  $('similarBarWrap').hidden = true;
+  const hashed = photos.filter((p) => typeof p.dhash === 'string' && p.dhash.length === 16).length;
+  const missing = photos.length - hashed;
+  $('similarStatus').textContent =
+    photos.length < 2
+      ? '圖庫目前少於 2 張圖片，尚無需比對。'
+      : missing === 0
+      ? `全部 ${photos.length} 張皆已有構圖指紋，已即時完成比對！`
+      : `已有 ${hashed} / ${photos.length} 張指紋（剩 ${missing} 張待建立）。點「開始掃描」建立指紋並抓出相似圖。`;
+  if (hashed >= 2) renderSimilarGroups();
+  else {
+    $('similarList').innerHTML = '';
+    $('similarActionsRow').hidden = true;
+    updateSimilarSelectionUI();
+  }
+  showDialog('similarDialog');
+}
+
+$('startSimilarScanBtn').onclick = async () => {
+  if (busy) return;
+  if (photos.length < 2) return toast('圖庫至少需要 2 張圖片');
+
+  const missing = photos.filter((p) => typeof p.dhash !== 'string' || p.dhash.length !== 16);
+  if (!missing.length) {
+    renderSimilarGroups();
+    toast('比對完成！', 2200);
+    return;
+  }
+
+  busy = true;
+  similarStopRequested = false;
+  $('startSimilarScanBtn').disabled = true;
+  $('stopSimilarScanBtn').hidden = false;
+  $('similarBarWrap').hidden = false;
+  $('similarBar').style.width = '0%';
+
+  let processed = 0;
+  let computed = 0;
+  let cursor = 0;
+  const pendingSave = [];
+
+  const flushHashes = async () => {
+    if (!pendingSave.length) return;
+    const chunk = pendingSave.splice(0, pendingSave.length);
+    if (cloudMode) {
+      await batchUpdateFirebasePhotos(chunk).catch(() => {});
+    } else {
+      for (const item of chunk) {
+        await saveLocalRecord(db, item).catch(() => {});
+      }
+    }
+  };
+
+  async function worker() {
+    while (cursor < missing.length && !similarStopRequested) {
+      const p = missing[cursor++];
+      try {
+        const blob = await getAiImageBlobForPhoto(p);
+        if (blob) {
+          const hash = await computeDHashFromBlob(blob);
+          if (hash && hash.length === 16) {
+            const updated = { ...p, dhash: hash };
+            const idx = photos.findIndex((x) => x.id === p.id);
+            if (idx >= 0) photos[idx] = updated;
+            pendingSave.push(updated);
+            computed++;
+            if (pendingSave.length >= 40) {
+              await flushHashes();
+            }
+          }
+        }
+      } catch {}
+      processed++;
+      $('similarStatus').textContent = `正在建立構圖指紋 ${processed} / ${missing.length}（已快取 ${computed} 張）…`;
+      $('similarBar').style.width = `${Math.round((processed / missing.length) * 100)}%`;
+    }
+  }
+
+  try {
+    await Promise.all(Array.from({ length: Math.min(6, missing.length) }, () => worker()));
+    await flushHashes();
+    renderSimilarGroups();
+    if (similarStopRequested) {
+      toast(`已停止掃描，已完成 ${computed} 張指紋快取（下次不需重算）`);
+    }
+  } finally {
+    busy = false;
+    $('startSimilarScanBtn').disabled = false;
+    $('stopSimilarScanBtn').hidden = true;
+    updateSimilarSelectionUI();
+  }
+};
+
+$('stopSimilarScanBtn').onclick = () => {
+  similarStopRequested = true;
+  $('similarStatus').textContent = '正在停止並儲存已算好的指紋…';
+};
+
+$('similarThreshold').onchange = () => {
+  if (photos.filter((p) => p.dhash?.length === 16).length >= 2) {
+    renderSimilarGroups();
+  }
+};
+
+$('similarAutoSelectBtn').onclick = () => {
+  similarSelected.clear();
+  for (const group of similarGroupsCache) {
+    for (let i = 1; i < group.photos.length; i++) {
+      similarSelected.add(group.photos[i].id);
+    }
+  }
+  renderSimilarGroups();
+  toast(`已自動勾選 ${similarSelected.size} 張較低畫質重複圖（每組保留第 1 張最佳圖）`, 3500);
+};
+
+$('similarClearSelectBtn').onclick = () => {
+  similarSelected.clear();
+  renderSimilarGroups();
+};
+
+$('deleteSimilarSelectedBtn').onclick = async () => {
+  if (!similarSelected.size || busy) return;
+  const targets = photos.filter((p) => similarSelected.has(p.id));
+  if (!targets.length) return;
+  if (!confirm(`確定永久刪除這 ${targets.length} 張重複圖片？此動作無法復原。`)) return;
+
+  busy = true;
+  $('deleteSimilarSelectedBtn').disabled = true;
+  $('similarStatus').textContent = `正在刪除 ${targets.length} 張重複圖片…`;
+  try {
+    for (const p of targets) {
+      await deletePhotoRecord(p);
+      selected.delete(p.id);
+    }
+    similarSelected.clear();
+    renderFilters();
+    render();
+    updateStorageLine();
+    renderSimilarGroups();
+    toast(`🗑️ 已清理 ${targets.length} 張重複圖片！`);
+  } catch (e) {
+    toast(errorText(e));
+  } finally {
+    busy = false;
+    updateSimilarSelectionUI();
+  }
+};
+
+$('similarDialog').addEventListener('close', clearSimilarThumbUrls);
+
+// ---------- Batch Manual Edit, Undo, Delete, Download ----------
 
 function rememberBatch(changes) {
   if (changes.length) {
@@ -1701,12 +2218,9 @@ $('batchDeleteBtn').onclick = async () => {
       await deletePhotoRecord(p);
     }
     selected.clear();
-    if (!cloudMode) await reload();
-    else {
-      renderFilters();
-      render();
-      updateStorageLine();
-    }
+    renderFilters();
+    render();
+    updateStorageLine();
     toast(`已刪除 ${targets.length} 張圖片`);
   } catch (e) {
     toast(errorText(e));
@@ -1715,88 +2229,299 @@ $('batchDeleteBtn').onclick = async () => {
   }
 };
 
-// ---------- Backup & Restore (Compatible with v1 nature-atelier ZIP) ----------
+$('batchDownloadBtn').onclick = async () => {
+  if (!selected.size) return toast('請先勾選要下載的圖片');
+  if (selected.size === 1) {
+    const one = photos.find((p) => selected.has(p.id));
+    if (one) {
+      try {
+        await downloadSinglePhoto(one);
+        return;
+      } catch (e) {
+        toast(errorText(e));
+      }
+    }
+  }
+  openBackupDialog('selected');
+};
+
+// ---------- Enhanced Backup, Download & Restore ----------
+
+function getBackupTargetPhotos() {
+  const scope = $('backupScope').value;
+  if (scope === 'selected') return photos.filter((p) => selected.has(p.id));
+  if (scope === 'filtered') return matching();
+  return photos;
+}
+
+function updateBackupScopeInfo() {
+  const targets = getBackupTargetPhotos();
+  const format = $('backupFormat').value;
+  const totalBytes = targets.reduce((sum, p) => sum + (Number(p.size) || 0), 0);
+  if (!targets.length) {
+    $('backupScopeInfo').textContent = '目前所選範圍沒有任何圖片。';
+    $('exportBackup').disabled = true;
+    return;
+  }
+  $('exportBackup').disabled = false;
+  if (format === 'thumbs') {
+    const est = targets.length * 18 * 1024;
+    $('backupScopeInfo').textContent = `將打包 ${targets.length} 張輕量縮圖（預估約 ${sizeText(est)} · 免 CORS 立即下載）。`;
+  } else {
+    const estChunks = Math.max(1, Math.ceil(totalBytes / (150 * 1024 * 1024)));
+    $('backupScopeInfo').textContent = `將打包 ${targets.length} 張原圖（總計約 ${sizeText(totalBytes)} · 預計分 ${estChunks} 卷 ZIP）。`;
+  }
+}
+
+function openBackupDialog(defaultScope = 'all') {
+  $('backupScope').value = defaultScope === 'selected' && selected.size ? 'selected' : defaultScope;
+  $('backupBarWrap').hidden = true;
+  $('backupStatus').textContent = '';
+  updateBackupScopeInfo();
+  showDialog('backupDialog');
+}
+
+$('backupScope').onchange = updateBackupScopeInfo;
+$('backupFormat').onchange = updateBackupScopeInfo;
+
+$('copyCorsCmdBtn').onclick = async () => {
+  const cmd = $('corsCmdText').textContent.trim();
+  try {
+    await navigator.clipboard.writeText(cmd);
+    toast('📋 已複製 Cloud Shell 指令！貼上執行即可開啟原圖 ZIP 下載。', 4000);
+  } catch {
+    toast('請手動選取上方指令複製');
+  }
+};
 
 $('exportIndexJson').onclick = () => {
-  if (!photos.length) return toast('圖庫目前沒有圖片');
+  const targets = getBackupTargetPhotos();
+  if (!targets.length) return toast('目前範圍沒有圖片');
   const blob = new Blob(
-    [JSON.stringify({ format: 'nature-atelier-firebase', version: 3, updatedAt: Date.now(), photos }, null, 2)],
+    [
+      JSON.stringify(
+        {
+          format: 'nature-atelier-firebase',
+          version: 3,
+          updatedAt: Date.now(),
+          groups: getGroups(),
+          photos: targets
+        },
+        null,
+        2
+      )
+    ],
     { type: 'application/json' }
   );
   downloadBlob(blob, `nature-index-${new Date().toISOString().slice(0, 10)}.json`);
-  toast('已下載標籤索引 JSON');
+  toast(`已下載 ${targets.length} 張圖片的標籤索引 JSON`);
+};
+
+$('exportOfflineHtml').onclick = () => {
+  const targets = getBackupTargetPhotos();
+  if (!targets.length) return toast('目前範圍沒有圖片');
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = targets
+    .map((p) => {
+      const url = p.origUrl || '';
+      const thumb = p.thumbUrl || p.origUrl || '';
+      const tagsStr = (p.tags || []).join('、');
+      return `<div class="item">
+        ${thumb ? `<img src="${esc(thumb)}" loading="lazy" alt="${esc(p.title)}">` : ''}
+        <div class="meta">
+          <b>${esc(p.title)}</b>
+          <small>${esc(p.source || '其他')} · ${p.width ? `${p.width}×${p.height}` : ''} · ${sizeText(p.size)}</small>
+          <p>${esc(tagsStr || '待分類')}</p>
+          ${p.description ? `<small>${esc(p.description)}</small>` : ''}
+          ${url ? `<div style="margin-top:6px"><a href="${esc(url)}" target="_blank" rel="noopener" download="${esc(p.title)}">⬇ 開啟／下載原圖</a></div>` : ''}
+        </div>
+      </div>`;
+    })
+    .join('\n');
+
+  const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>內恰的收藏室 · 備份清單 (${today})</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;background:#f6f4ee;color:#2b3831;margin:0;padding:24px}h1{margin:0 0 8px}p.sub{color:#6f7972;margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.item{background:#fffefa;border:1px solid #dfe3d9;border-radius:12px;overflow:hidden}.item img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:#ecece5}.meta{padding:10px}.meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.meta p{margin:4px 0;font-size:12px;color:#3b5f4f}a{display:inline-block;padding:4px 10px;background:#3b5f4f;color:#fff;border-radius:8px;text-decoration:none;font-size:12px}</style>
+</head><body><h1>內恰的收藏室 · 原圖備份清單（${today}）</h1><p class="sub">共 ${targets.length} 張 · 點擊每張卡片下方按鈕即可開啟或另存原圖（免 CORS 限制）。</p><div class="grid">${rows}</div></body></html>`;
+
+  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `nature-backup-links-${today}.html`);
+  toast(`已匯出 ${targets.length} 張圖片的離線原圖下載頁 HTML！`);
 };
 
 $('exportBackup').onclick = async () => {
-  if (!photos.length) return toast('圖庫目前沒有圖片');
+  const targets = getBackupTargetPhotos();
+  const format = $('backupFormat').value;
+  if (!targets.length) return toast('目前範圍沒有圖片');
   if (typeof window.JSZip === 'undefined') return toast('JSZip 尚未載入完成，請稍候再試');
   if (busy) return;
+
   busy = true;
+  backupStopRequested = false;
   $('exportBackup').disabled = true;
+  $('stopBackupBtn').hidden = false;
+  $('backupBarWrap').hidden = false;
+  $('backupBar').style.width = '0%';
   backupUrls.forEach(URL.revokeObjectURL);
   backupUrls = [];
   $('backupDownloads').innerHTML = '';
+
+  const today = new Date().toISOString().slice(0, 10);
+  const maxChunkBytes = format === 'thumbs' ? 80 * 1024 * 1024 : 150 * 1024 * 1024;
 
   try {
     const chunks = [];
     let chunk = [];
     let bytes = 0;
-    for (const p of photos) {
-      if (bytes + (p.size || 0) > 150 * 1024 * 1024 && chunk.length) {
+    for (const p of targets) {
+      const estSize = format === 'thumbs' ? 20 * 1024 : Number(p.size) || 1024 * 1024;
+      if (bytes + estSize > maxChunkBytes && chunk.length) {
         chunks.push(chunk);
         chunk = [];
         bytes = 0;
       }
       chunk.push(p);
-      bytes += p.size || 0;
+      bytes += estSize;
     }
     if (chunk.length) chunks.push(chunk);
 
+    let globalIdx = 0;
+    let failedCount = 0;
+
     for (let i = 0; i < chunks.length; i++) {
+      if (backupStopRequested) break;
       const zip = new window.JSZip();
+      const usedPaths = new Set();
+      const includedMetas = [];
+
       for (let j = 0; j < chunks[i].length; j++) {
+        if (backupStopRequested) break;
         const p = chunks[i][j];
-        $('backupStatus').textContent = `讀取第 ${i + 1} / ${chunks.length} 卷原圖（${j + 1}/${chunks[i].length}）…`;
-        let orig = null;
-        if (cloudMode && p.origUrl) {
-          const r = await fetch(p.origUrl);
-          if (!r.ok) throw new Error('無法讀取雲端原圖（請先設定儲存桶 CORS 或改用索引備份）');
-          orig = await r.blob();
+        globalIdx++;
+        $('backupStatus').textContent = `讀取第 ${i + 1} / ${chunks.length} 卷（總進度 ${globalIdx} / ${targets.length}）：${p.title}`;
+        $('backupBar').style.width = `${Math.round((globalIdx / targets.length) * 100)}%`;
+
+        let blob = null;
+        if (format === 'thumbs') {
+          blob = await getAiImageBlobForPhoto(p).catch(() => null);
+        } else if (cloudMode && p.origUrl) {
+          try {
+            const r = await fetch(p.origUrl);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            blob = await r.blob();
+          } catch (fetchErr) {
+            if (j === 0 && i === 0) {
+              $('corsHelpDetails').open = true;
+              throw new Error(
+                '瀏覽器因 Firebase Storage 跨域限制（CORS）無法直接打包原圖 ZIP。\n👉 解法 1：打開下方黃色框框，複製 1 行指令到 Cloud Shell 執行即可永久解鎖原圖 ZIP！\n👉 解法 2：立刻把打包格式換成「⚡ 輕量縮圖備份 ZIP」或點「匯出離線原圖下載頁 HTML」。'
+              );
+            }
+            failedCount++;
+            continue;
+          }
         } else {
           const b = await getLocalBlob(db, p.id);
-          orig = b ? b.original : null;
+          blob = b ? b.original : null;
         }
-        if (!orig) throw new Error('找不到原圖：' + p.title);
-        zip.file('images/' + p.id, orig);
+
+        if (!blob) {
+          failedCount++;
+          continue;
+        }
+
+        includedMetas.push(p);
+        if (format === 'restore') {
+          zip.file('images/' + p.id, blob);
+        } else {
+          const folder = pickFolderForPhoto(p);
+          const ext = format === 'thumbs' ? 'webp' : extFromMime(p.type || blob.type);
+          let base = sanitizeFilename(p.title, ext);
+          if (format === 'thumbs') {
+            base = base.replace(/\.[^.]+$/, '') + '.webp';
+          } else if (!/\.[^.]{2,5}$/.test(base)) {
+            base = `${base}.${ext}`;
+          }
+          let zipPath = `${folder}/${base}`;
+          let dup = 2;
+          while (usedPaths.has(zipPath.toLowerCase())) {
+            zipPath = `${folder}/${base.replace(/(\.[^.]+)$/, ` (${dup++})$1`)}`;
+          }
+          usedPaths.add(zipPath.toLowerCase());
+          zip.file(zipPath, blob);
+        }
       }
-      zip.file(
-        'manifest.json',
-        JSON.stringify({
-          format: 'nature-atelier',
-          version: 1,
-          part: i + 1,
-          totalParts: chunks.length,
-          photos: chunks[i]
-        })
-      );
-      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, (m) => {
-        $('backupStatus').textContent = `打包第 ${i + 1} / ${chunks.length} 卷：${Math.round(m.percent)}%`;
+
+      if (!includedMetas.length) continue;
+
+      if (format === 'restore') {
+        zip.file(
+          'manifest.json',
+          JSON.stringify({
+            format: 'nature-atelier',
+            version: 1,
+            part: i + 1,
+            totalParts: chunks.length,
+            photos: includedMetas
+          })
+        );
+      } else {
+        zip.file(
+          'index.json',
+          JSON.stringify(
+            {
+              format: 'nature-atelier-export',
+              kind: format,
+              part: i + 1,
+              totalParts: chunks.length,
+              exportedAt: Date.now(),
+              photos: includedMetas
+            },
+            null,
+            2
+          )
+        );
+      }
+
+      const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, (m) => {
+        $('backupStatus').textContent = `打包第 ${i + 1} / ${chunks.length} 卷 ZIP：${Math.round(m.percent)}%`;
       });
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(zipBlob);
       backupUrls.push(url);
+      const prefix = format === 'thumbs' ? 'nature-thumbs' : format === 'folders' ? 'nature-photos' : 'nature-backup';
+      const filename =
+        chunks.length === 1 ? `${prefix}-${today}.zip` : `${prefix}-${today}-part${i + 1}.zip`;
+
       const a = document.createElement('a');
       a.href = url;
-      a.download = `nature-backup-${new Date().toISOString().slice(0, 10)}-part${i + 1}.zip`;
-      a.textContent = `下載第 ${i + 1} 卷（${sizeText(blob.size)}）`;
+      a.download = filename;
+      a.className = 'backup-link';
+      a.textContent = `⬇ 下載第 ${i + 1} 卷（${includedMetas.length} 張 · ${sizeText(zipBlob.size)}）`;
       $('backupDownloads').append(a);
+
+      // Auto-trigger download when there's only 1 volume for convenience
+      if (chunks.length === 1 && !backupStopRequested) {
+        a.click();
+      }
     }
-    $('backupStatus').textContent = '備份已備妥，請點選上方每一卷的連結下載。';
+
+    if (backupStopRequested) {
+      $('backupStatus').textContent = '已停止打包（上方已生成的分卷仍可點擊下載）。';
+    } else {
+      $('backupStatus').textContent =
+        `✅ 打包完成！${chunks.length > 1 ? '請依序點選下方每一卷的綠色按鈕下載。' : '已自動開始下載（若未彈出請點下方綠色按鈕）。'}` +
+        (failedCount ? `（有 ${failedCount} 張略過）` : '');
+      toast('✅ 圖片備份 ZIP 已準備完成！');
+    }
   } catch (e) {
-    $('backupStatus').textContent = '備份未完成：' + errorText(e);
+    $('backupStatus').textContent = '備份未完成：\n' + errorText(e);
   } finally {
     busy = false;
-    $('exportBackup').disabled = false;
+    $('stopBackupBtn').hidden = true;
+    updateBackupScopeInfo();
   }
+};
+
+$('stopBackupBtn').onclick = () => {
+  backupStopRequested = true;
+  $('backupStatus').textContent = '正在停止打包…';
 };
 
 $('restoreBackup').onclick = async () => {
@@ -1815,7 +2540,7 @@ $('restoreBackup').onclick = async () => {
       if (file.size > 260 * 1024 * 1024) throw new Error('單卷備份過大');
       const zip = await window.JSZip.loadAsync(file);
       const mf = zip.file('manifest.json');
-      if (!mf) throw new Error('不是圖庫備份檔');
+      if (!mf) throw new Error('不是系統還原格式的備份 ZIP（缺少 manifest.json）');
       const m = JSON.parse(await mf.async('string'));
       if (m.format !== 'nature-atelier' || !Array.isArray(m.photos)) {
         throw new Error('備份格式不相容');
@@ -1834,14 +2559,15 @@ $('restoreBackup').onclick = async () => {
           id: p.id,
           title: String(p.title || '未命名圖片').slice(0, 120),
           description: String(p.description || '').slice(0, 2000),
-          source: ['GPT', 'Gemini', '其他'].includes(p.source) ? p.source : '其他',
+          source: ['GPT', 'Gemini', '其他'].includes(p.source) ? p.source : detectSourceFromFilename(p.title, '其他'),
           tags: tagsOf(p.tags),
           favorite: p.favorite === true,
           createdAt: Number.isFinite(p.createdAt) ? p.createdAt : Date.now(),
           size: original.size,
           type: original.type,
           width: t.width,
-          height: t.height
+          height: t.height,
+          dhash: t.dhash || ''
         };
         if (cloudMode) {
           safe = await uploadFirebasePhoto(safe, original, t.thumb, t.aiThumbDataUrl);
@@ -1870,123 +2596,15 @@ $('restoreBackup').onclick = async () => {
   }
 };
 
-// ---------- Settings & Manage Tags ----------
-
-function populateModelSelect(selectId, currentVal, allowCustomOption = true) {
-  const select = $(selectId);
-  if (!select) return;
-  const val = String(currentVal || DEFAULT_GEMINI_MODEL).trim();
-  const list = [...availableGeminiModels];
-  const existsInList = list.some((m) => m.id === val);
-
-  select.innerHTML = '';
-  for (const m of list) {
-    const opt = document.createElement('option');
-    opt.value = m.id;
-    opt.textContent = m.label;
-    select.append(opt);
-  }
-  if (!existsInList && val && !allowCustomOption) {
-    const opt = document.createElement('option');
-    opt.value = val;
-    opt.textContent = `${val}（自訂）`;
-    select.prepend(opt);
-  }
-  if (allowCustomOption) {
-    const customOpt = document.createElement('option');
-    customOpt.value = '__custom__';
-    customOpt.textContent = '✎ 自訂模型名稱…';
-    select.append(customOpt);
-  }
-
-  if (existsInList) {
-    select.value = val;
-    if (selectId === 'setGeminiModel') {
-      $('setGeminiModelCustom').hidden = true;
-      $('setGeminiModelCustom').value = '';
-    }
-  } else if (allowCustomOption && selectId === 'setGeminiModel') {
-    select.value = '__custom__';
-    $('setGeminiModelCustom').hidden = false;
-    $('setGeminiModelCustom').value = val;
-  } else {
-    select.value = val || DEFAULT_GEMINI_MODEL;
-  }
-}
-
-function getSelectedSettingsModel() {
-  const sel = $('setGeminiModel').value;
-  if (sel === '__custom__') {
-    return $('setGeminiModelCustom').value.trim() || DEFAULT_GEMINI_MODEL;
-  }
-  return sel || DEFAULT_GEMINI_MODEL;
-}
-
-$('setGeminiModel').onchange = () => {
-  const isCustom = $('setGeminiModel').value === '__custom__';
-  $('setGeminiModelCustom').hidden = !isCustom;
-  if (isCustom) $('setGeminiModelCustom').focus();
-};
-
-$('toggleGeminiKeyBtn').onclick = () => {
-  const input = $('setGeminiKey');
-  const isPwd = input.type === 'password';
-  input.type = isPwd ? 'text' : 'password';
-  $('toggleGeminiKeyBtn').textContent = isPwd ? '🙈 隱藏' : '👁 顯示';
-};
-
-$('loadModelsBtn').onclick = async () => {
-  const key = $('setGeminiKey').value.trim();
-  if (!key) return toast('請先在上方填入 Gemini API Key');
-  const btn = $('loadModelsBtn');
-  btn.disabled = true;
-  $('aiTestStatus').textContent = '正在向 Google 查詢可用模型…';
-  try {
-    const models = await fetchAvailableGeminiModels(key);
-    if (!models.length) throw new Error('未取得任何支援 generateContent 的模型');
-    availableGeminiModels = models;
-    const prev = getSelectedSettingsModel();
-    const keep = models.some((m) => m.id === prev) ? prev : models[0].id;
-    populateModelSelect('setGeminiModel', keep, true);
-    $('aiTestStatus').textContent = `✓ 已載入 ${models.length} 個可用模型`;
-    toast(`已載入 ${models.length} 個可用模型到下拉選單`);
-  } catch (e) {
-    $('aiTestStatus').textContent = '✗ ' + errorText(e);
-    toast(errorText(e), 6000);
-  } finally {
-    btn.disabled = false;
-  }
-};
-
-$('testAiBtn').onclick = async () => {
-  const key = $('setGeminiKey').value.trim();
-  const model = getSelectedSettingsModel();
-  if (!key) return toast('請先填入 Gemini API Key');
-  const btn = $('testAiBtn');
-  btn.disabled = true;
-  $('aiTestStatus').textContent = `測試 ${model} 連線中…`;
-  try {
-    const res = await testGeminiConnection({ apiKey: key, model });
-    $('aiTestStatus').textContent = `✓ 連線成功（${res.latencyMs}ms · ${model}）`;
-    toast(`AI 連線測試成功：${model}（${res.latencyMs}ms）`);
-  } catch (e) {
-    $('aiTestStatus').textContent = '✗ ' + errorText(e);
-    toast(errorText(e), 6000);
-  } finally {
-    btn.disabled = false;
-  }
-};
+// ---------- Settings & Manage Tags (3 Tabs + Custom Standard Group Editor) ----------
 
 function openSettingsDialog() {
   $('setGoogleClientId').value = settings.googleClientId || '';
   $('setDriveFolder').value = settings.driveFolderInput || '內恰的收藏室';
   $('setGeminiKey').value = settings.geminiApiKey || '';
-  $('setGeminiKey').type = 'password';
-  $('toggleGeminiKeyBtn').textContent = '👁 顯示';
-  populateModelSelect('setGeminiModel', settings.geminiModel || DEFAULT_GEMINI_MODEL, true);
+  $('setGeminiModel').value = settings.geminiModel || 'gemini-3.5-flash-lite';
   $('setAiDelay').value = settings.aiDelayMs || 4500;
   $('setAiAutoDesc').checked = settings.aiAutoDescription !== false;
-  $('aiTestStatus').textContent = '';
   updateCloudUI();
   showDialog('settingsDialog');
 }
@@ -1997,24 +2615,18 @@ $('saveSettingsBtn').onclick = async () => {
     googleClientId: $('setGoogleClientId').value.trim(),
     driveFolderInput: $('setDriveFolder').value.trim() || '內恰的收藏室',
     geminiApiKey: $('setGeminiKey').value.trim(),
-    geminiModel: getSelectedSettingsModel(),
+    geminiModel: $('setGeminiModel').value.trim() || 'gemini-3.5-flash-lite',
     aiDelayMs: Math.max(200, Number($('setAiDelay').value) || 4500),
     aiAutoDescription: $('setAiAutoDesc').checked
   });
   updateCloudUI();
   $('settingsDialog').close();
-  if (cloudMode && getCurrentUser()) {
-    try {
-      await saveFirebaseConfig({
-        geminiApiKey: settings.geminiApiKey,
-        geminiModel: settings.geminiModel,
-        aiDelayMs: settings.aiDelayMs,
-        aiAutoDescription: settings.aiAutoDescription
-      });
+  try {
+    if (await syncSettingsToCloud()) {
       toast('設定已儲存並同步至你的私人雲端（換手機自動套用）！');
       return;
-    } catch {}
-  }
+    }
+  } catch {}
   toast('設定已儲存！');
 };
 
@@ -2027,12 +2639,22 @@ $('clearCacheBtn').onclick = async () => {
   }
 };
 
+function switchManageTab(tabName) {
+  document.querySelectorAll('#manageTagsDialog .tabs button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mtab === tabName);
+  });
+  document.querySelectorAll('#manageTagsDialog .tab-panel').forEach((panel) => {
+    panel.hidden = panel.id !== `mtab-${tabName}`;
+  });
+}
+
 function updateCleanupPreview() {
   const threshold = Number($('cleanupThreshold').value) || 2;
+  const stdSet = getStandardTagSet();
   const counts = getTagCounts();
   const toRemove = new Set();
   for (const [tag, n] of counts.entries()) {
-    if (!STANDARD_TAG_SET.has(tag) && n <= threshold) {
+    if (!stdSet.has(tag) && n <= threshold) {
       toRemove.add(tag);
     }
   }
@@ -2041,26 +2663,107 @@ function updateCleanupPreview() {
     $('cleanupPreview').textContent = '目前沒有符合條件的雜亂自訂標籤，介面已經很乾淨了！';
     $('cleanupCustomTagsBtn').disabled = true;
   } else {
-    $('cleanupPreview').textContent = `將移除 ${toRemove.size} 個自訂標籤（影響 ${affectedPhotos} 張圖片；標準 5 大分類與圖片描述完全保留）。`;
+    $('cleanupPreview').textContent = `將移除 ${toRemove.size} 個自訂標籤（影響 ${affectedPhotos} 張圖片；標準分類與圖片描述完全保留）。`;
     $('cleanupCustomTagsBtn').disabled = false;
   }
   return { toRemove, affectedPhotos };
 }
 
+function renderGroupEditor() {
+  const wrap = $('groupEditorList');
+  wrap.innerHTML = '';
+  const entries = Object.entries(draftGroups);
+  for (const [groupName, tags] of entries) {
+    const card = document.createElement('div');
+    card.className = 'group-editor-card';
+
+    const head = document.createElement('div');
+    head.className = 'group-editor-head';
+    head.innerHTML = `<b>${esc(groupName)} <small class="muted">(${tags.length})</small></b>`;
+    if (entries.length > 1) {
+      const delGroupBtn = document.createElement('button');
+      delGroupBtn.type = 'button';
+      delGroupBtn.className = 'ghost';
+      delGroupBtn.style.cssText = 'padding:2px 8px;font-size:12px;color:var(--rose)';
+      delGroupBtn.textContent = '刪除分類';
+      delGroupBtn.onclick = () => {
+        if (!confirm(`確定刪除「${groupName}」分類按鈕？（不會刪除圖片既有的標籤）`)) return;
+        delete draftGroups[groupName];
+        renderGroupEditor();
+      };
+      head.append(delGroupBtn);
+    }
+    card.append(head);
+
+    const pills = document.createElement('div');
+    pills.className = 'chips';
+    for (const tag of tags) {
+      const pill = document.createElement('span');
+      pill.className = 'group-tag-pill';
+      pill.innerHTML = `<span>${esc(tag)}</span>`;
+      const xBtn = document.createElement('button');
+      xBtn.type = 'button';
+      xBtn.textContent = '×';
+      xBtn.setAttribute('aria-label', `移除 ${tag}`);
+      xBtn.onclick = () => {
+        draftGroups[groupName] = draftGroups[groupName].filter((t) => t !== tag);
+        renderGroupEditor();
+      };
+      pill.append(xBtn);
+      pills.append(pill);
+    }
+    card.append(pills);
+
+    const addRow = document.createElement('div');
+    addRow.className = 'row';
+    addRow.style.marginTop = '8px';
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.placeholder = `新增到「${groupName}」（可一次貼多個，用頓號或逗號隔開）`;
+    inp.style.cssText = 'flex:1;padding:6px 10px;font-size:12.5px';
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'compact-btn';
+    addBtn.textContent = '＋ 加入';
+
+    const doAdd = () => {
+      const parts = inp.value
+        .split(/[、,，\s]+/)
+        .map((s) => s.trim().slice(0, 30))
+        .filter(Boolean);
+      if (!parts.length) return;
+      draftGroups[groupName] = [...new Set([...draftGroups[groupName], ...parts])].slice(0, 60);
+      renderGroupEditor();
+    };
+    addBtn.onclick = doAdd;
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        doAdd();
+      }
+    });
+
+    addRow.append(inp, addBtn);
+    card.append(addRow);
+    wrap.append(card);
+  }
+}
+
 function refreshManageTagsDialog() {
+  const stdSet = getStandardTagSet();
   const counts = getTagCounts();
   const input = $('tagRenameFrom');
   input.innerHTML = '';
   const sorted = [...counts.entries()].sort((a, b) => {
-    const aCustom = STANDARD_TAG_SET.has(a[0]) ? 1 : 0;
-    const bCustom = STANDARD_TAG_SET.has(b[0]) ? 1 : 0;
-    if (aCustom !== bCustom) return aCustom - bCustom; // Custom tags first for easy cleanup
+    const aCustom = stdSet.has(a[0]) ? 1 : 0;
+    const bCustom = stdSet.has(b[0]) ? 1 : 0;
+    if (aCustom !== bCustom) return aCustom - bCustom;
     return b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant');
   });
   for (const [tag, n] of sorted) {
     const o = document.createElement('option');
     o.value = tag;
-    const kind = STANDARD_TAG_SET.has(tag) ? '標準' : '自訂';
+    const kind = stdSet.has(tag) ? '標準' : '自訂';
     o.textContent = `[${kind}] ${tag}（${n} 張）`;
     input.append(o);
   }
@@ -2072,8 +2775,50 @@ function refreshManageTagsDialog() {
 }
 
 $('manageTagsBtn').onclick = () => {
+  draftGroups = getGroups();
   refreshManageTagsDialog();
+  renderGroupEditor();
+  switchManageTab('tagRename');
   showDialog('manageTagsDialog');
+};
+
+$('addGroupBtn').onclick = () => {
+  const name = $('newGroupName').value.trim().slice(0, 20);
+  if (!name) return toast('請輸入分類名稱（例如：表情）');
+  if (draftGroups[name]) return toast(`「${name}」分類已存在`);
+  draftGroups[name] = [];
+  $('newGroupName').value = '';
+  renderGroupEditor();
+};
+
+$('newGroupName').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    $('addGroupBtn').click();
+  }
+});
+
+$('resetGroupsBtn').onclick = () => {
+  if (!confirm('確定恢復為預設的 5 大標準分類按鈕？（不會刪除圖片上已存在的標籤）')) return;
+  draftGroups = cloneDefaultGroups();
+  renderGroupEditor();
+  toast('已載入預設分類，點「儲存並同步」即可生效');
+};
+
+$('saveGroupsBtn').onclick = async () => {
+  const normalized = normalizeGroups(draftGroups);
+  settings = saveSettings({ ...settings, customGroups: normalized });
+  draftGroups = getGroups();
+  renderFilters();
+  refreshManageTagsDialog();
+  renderGroupEditor();
+  try {
+    if (await syncSettingsToCloud()) {
+      toast('✅ 標準分類已儲存並同步至雲端，AI 也會立刻辨識新標籤！', 4500);
+      return;
+    }
+  } catch {}
+  toast('✅ 標準分類已儲存，AI 也會立刻辨識新標籤！', 4000);
 };
 
 $('cleanupThreshold').onchange = updateCleanupPreview;
@@ -2093,6 +2838,7 @@ $('deleteTagBtn').onclick = async () => {
     }));
     rememberBatch(changes);
     active.delete(target);
+    excluded.delete(target);
     if (!cloudMode) await reload();
     else {
       renderFilters();
@@ -2114,7 +2860,7 @@ $('cleanupCustomTagsBtn').onclick = async () => {
   if (!toRemove.size) return toast('沒有需要清理的自訂標籤');
   if (
     !confirm(
-      `確定要一次清理這 ${toRemove.size} 個自訂標籤（影響 ${affectedPhotos} 張圖片）？\n\n不會刪除任何圖片、5 大標準分類標籤或畫面描述，清完後也可點「復原最近批次」。`
+      `確定要一次清理這 ${toRemove.size} 個自訂標籤（影響 ${affectedPhotos} 張圖片）？\n\n不會刪除任何圖片、標準分類標籤或畫面描述，清完後也可點「復原最近批次」。`
     )
   ) {
     return;
@@ -2129,7 +2875,10 @@ $('cleanupCustomTagsBtn').onclick = async () => {
       tags: (p.tags || []).filter((t) => !toRemove.has(t))
     }));
     rememberBatch(changes);
-    for (const t of toRemove) active.delete(t);
+    for (const t of toRemove) {
+      active.delete(t);
+      excluded.delete(t);
+    }
     if (!cloudMode) await reload();
     else {
       renderFilters();
@@ -2165,12 +2914,16 @@ $('renameTag').onclick = async () => {
       active.delete(from);
       active.add(to);
     }
-    $('manageTagsDialog').close();
+    if (excluded.has(from)) {
+      excluded.delete(from);
+      excluded.add(to);
+    }
     if (!cloudMode) await reload();
     else {
       renderFilters();
       render();
     }
+    refreshManageTagsDialog();
     toast(`已修改 ${changes.length} 張，可復原最近批次`);
   } catch (e) {
     toast(errorText(e));
@@ -2230,22 +2983,29 @@ $('autoClassifySourceBtn').onclick = async () => {
 // ---------- Event Bindings ----------
 
 document.querySelectorAll('[data-close]').forEach((b) => {
-  b.onclick = () => {
-    if (!busy) b.closest('dialog').close();
+  b.onclick = async () => {
+    if (busy) return;
+    const dlg = b.closest('dialog');
+    if (dlg.id === 'detailDialog' && settings.autoSaveDetail) {
+      await flushPendingAutoSave();
+    }
+    dlg.close();
   };
 });
 
 document.querySelectorAll('dialog').forEach((d) => {
+  if (d.id === 'detailDialog') return; // handled specifically above
   d.addEventListener('cancel', (e) => {
     if (busy) e.preventDefault();
-  });
-  d.addEventListener('click', (e) => {
-    if (e.target === d && !busy) d.close();
   });
 });
 
 document.querySelectorAll('#uploadDialog .tabs button').forEach((b) => {
   b.onclick = () => switchUploadTab(b.dataset.tab);
+});
+
+document.querySelectorAll('#manageTagsDialog .tabs button').forEach((b) => {
+  b.onclick = () => switchManageTab(b.dataset.mtab);
 });
 
 document.querySelectorAll('[data-view]').forEach((b) => {
@@ -2258,34 +3018,40 @@ document.querySelectorAll('[data-view]').forEach((b) => {
   };
 });
 
-$('search').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    pageLimit = 60;
-    render();
-  }, 150);
-});
-
-for (const id of ['sourceFilter', 'match', 'sort']) {
-  $(id).addEventListener('change', () => {
+for (const id of ['search', 'aspectFilter', 'sourceFilter', 'match', 'sort']) {
+  $(id).addEventListener(id === 'search' ? 'input' : 'change', () => {
     if (id === 'sort' && $('sort').value === 'random') {
-      randomSeed = Date.now();
+      reshuffleOrder();
     }
     pageLimit = 60;
     render();
   });
 }
 
-$('randomPickBtn').onclick = () => {
-  const list = matching();
-  if (!list.length) return toast('目前篩選結果沒有圖片可抽');
-  const pick = list[Math.floor(Math.random() * list.length)];
-  openDetail(pick.id);
+$('shuffleBtn').onclick = () => {
+  if (!photos.length) return toast('圖庫目前沒有圖片');
+  $('sort').value = 'random';
+  reshuffleOrder();
+  pageLimit = 60;
+  render();
+  toast('🎲 已隨機洗牌！', 1800);
+};
+
+$('excludeModeBtn').onclick = () => {
+  excludeMode = !excludeMode;
+  syncExcludeModeUI();
+  if (excludeMode) {
+    toast('🚫 排除模式已開啟：現在點任何標籤都會將它排除', 2600);
+  }
 };
 
 $('clearFilters').onclick = () => {
   active.clear();
+  excluded.clear();
+  excludeMode = false;
+  syncExcludeModeUI();
   $('search').value = '';
+  $('aspectFilter').value = '';
   $('sourceFilter').value = '';
   renderFilters();
   render();
@@ -2313,19 +3079,14 @@ $('selectVisible').onclick = () => {
   render();
 };
 
-$('invertSelect').onclick = () => {
-  for (const p of matching()) {
-    if (selected.has(p.id)) selected.delete(p.id);
-    else selected.add(p.id);
-  }
-  render();
-};
-
 $('uploadBtn').onclick = () => openUpload('uploadDirect');
 $('sideUploadBtn').onclick = () => openUpload('uploadDirect');
 $('bannerMigrateBtn').onclick = () => openUpload('uploadDriveMigrate');
 $('helpBtn').onclick = () => showDialog('helpDialog');
-$('backupBtn').onclick = () => showDialog('backupDialog');
+$('backupBtn').onclick = () => openBackupDialog('all');
+$('sideBackupBtn').onclick = () => openBackupDialog('all');
+$('similarOpenBtn').onclick = openSimilarDialog;
+$('sideSimilarBtn').onclick = openSimilarDialog;
 $('settingsBtn').onclick = openSettingsDialog;
 $('sideSettingsBtn').onclick = openSettingsDialog;
 $('mobileCloudBtn').onclick = openSettingsDialog;
@@ -2368,6 +3129,7 @@ function addCustom(inputId, targetId, set) {
     set.add(t.slice(0, 30));
     $(inputId).value = '';
     tagPanel(targetId, set);
+    if (targetId === 'editTags') scheduleAutoSave(true);
   }
 }
 
@@ -2375,18 +3137,12 @@ $('addUploadTag').onclick = () => addCustom('customUploadTag', 'uploadTags', upl
 $('addEditTag').onclick = () => addCustom('customEditTag', 'editTags', editTags);
 $('addBatchTag').onclick = () => addCustom('customBatchTag', 'batchTags', batchTags);
 
-for (const [inputId, targetId, getSet] of [
-  ['customUploadTag', 'uploadTags', () => uploadTags],
-  ['customEditTag', 'editTags', () => editTags],
-  ['customBatchTag', 'batchTags', () => batchTags]
-]) {
-  $(inputId).addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      addCustom(inputId, targetId, getSet());
-    }
-  });
-}
+$('customEditTag').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addCustom('customEditTag', 'editTags', editTags);
+  }
+});
 
 $('suggestUpload').onclick = () => {
   suggestions($('uploadDescription').value).forEach((t) => uploadTags.add(t));
@@ -2397,6 +3153,7 @@ $('suggestUpload').onclick = () => {
 $('suggestEdit').onclick = () => {
   suggestions($('editDescription').value).forEach((t) => editTags.add(t));
   tagPanel('editTags', editTags);
+  scheduleAutoSave(true);
 };
 
 $('previousPhoto').onclick = () => goDetail(-1);
@@ -2404,6 +3161,7 @@ $('nextPhoto').onclick = () => goDetail(1);
 $('applyLastTags').onclick = () => {
   lastSavedTags.forEach((t) => editTags.add(t));
   tagPanel('editTags', editTags);
+  scheduleAutoSave(true);
 };
 $('savePhoto').onclick = () => saveDetail(false);
 $('saveNext').onclick = () => saveDetail(true);
@@ -2412,16 +3170,17 @@ $('deletePhoto').onclick = async () => {
   if (!current) return;
   const note = cloudMode ? '（將從 Firebase 雲端永久刪除）' : '（不會刪除你電腦原本的檔案）';
   if (!confirm(`確定刪除「${current.title}」？${note}`)) return;
+  clearTimeout(autoSaveTimer);
   try {
     await deletePhotoRecord(current);
     selected.delete(current.id);
+    similarSelected.delete(current.id);
+    setPureView(false);
     $('detailDialog').close();
-    if (!cloudMode) await reload();
-    else {
-      renderFilters();
-      render();
-      updateStorageLine();
-    }
+    renderFilters();
+    render();
+    updateStorageLine();
+    if ($('similarDialog').open) renderSimilarGroups();
     toast('已刪除圖片');
   } catch (e) {
     toast(errorText(e));
@@ -2429,22 +3188,8 @@ $('deletePhoto').onclick = async () => {
 };
 
 $('downloadOriginal').onclick = async () => {
-  if (!current) return;
   try {
-    if (cloudMode && current.origUrl) {
-      try {
-        const res = await fetch(current.origUrl);
-        if (res.ok) {
-          downloadBlob(await res.blob(), current.title || 'nature-image.png');
-          return;
-        }
-      } catch {}
-      window.open(current.origUrl, '_blank', 'noopener');
-      return;
-    }
-    const b = await getLocalBlob(db, current.id);
-    if (!b?.original) throw new Error('找不到原圖');
-    downloadBlob(b.original, current.title || 'nature-image.png');
+    await downloadSinglePhoto(current);
   } catch (e) {
     toast(errorText(e));
   }
@@ -2462,6 +3207,9 @@ if (window.matchMedia('(max-width: 720px)').matches) {
 }
 
 // ---------- Boot ----------
+
+syncAutoSaveUI();
+syncExcludeModeUI();
 
 (async () => {
   try {

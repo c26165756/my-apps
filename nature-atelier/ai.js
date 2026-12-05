@@ -2,15 +2,6 @@
 
 const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-
-export const PRESET_GEMINI_MODELS = [
-  { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite（推薦：極速省額度）' },
-  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash（精準辨識細節）' },
-  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash（進階 Flash）' },
-  { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite（備用輕量）' }
-];
-
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -24,123 +15,8 @@ function blobToBase64(blob) {
   });
 }
 
-function sleep(ms, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      const err = new Error('已中止');
-      err.aborted = true;
-      return reject(err);
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      const err = new Error('已中止');
-      err.aborted = true;
-      reject(err);
-    };
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-}
-
-function buildThinkingConfig(model) {
-  const m = String(model || '').toLowerCase();
-  if (/^gemini-(3\.5-flash-lite|3\.1-flash-lite|3\.6-flash|3\.5-flash|3-flash)/.test(m)) {
-    return { thinkingLevel: 'minimal' };
-  }
-  if (/^gemini-(3\.8-flash|4-)/.test(m)) {
-    return { thinkingLevel: 'low' };
-  }
-  return null;
-}
-
-function makeApiError(message, { status = 0, fatal = false } = {}) {
-  const err = new Error(message);
-  err.status = status;
-  err.fatal = fatal;
-  return err;
-}
-
-function isQuotaExhausted429(errText) {
-  return /limit:\s*0|perday|daily|spend\s*cap|billing|quota\s*exceeded/i.test(String(errText || ''));
-}
-
-export async function fetchAvailableGeminiModels(apiKey) {
-  const key = String(apiKey || '').trim();
-  if (!key) throw makeApiError('請先填入 Gemini API Key，才能載入可用模型。', { status: 401, fatal: true });
-
-  const res = await fetch(`${GEMINI_ENDPOINT}?pageSize=100`, {
-    method: 'GET',
-    headers: { 'x-goog-api-key': key }
-  });
-  if (!res.ok) {
-    let detail = '';
-    try {
-      const errJson = await res.json();
-      if (errJson?.error?.message) detail = String(errJson.error.message);
-    } catch {}
-    throw makeApiError(`無法取得模型清單 (${res.status})${detail ? '：' + detail : ''}`, { status: res.status, fatal: true });
-  }
-  const data = await res.json();
-  const models = Array.isArray(data?.models) ? data.models : [];
-
-  const filtered = models
-    .filter((m) => {
-      const name = String(m.name || '').replace(/^models\//, '');
-      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
-      return name.startsWith('gemini-') && methods.includes('generateContent') && !/embedding|aqa|tts|imagen|veo/i.test(name);
-    })
-    .map((m) => {
-      const id = String(m.name || '').replace(/^models\//, '');
-      const label = m.displayName ? `${id}（${m.displayName}）` : id;
-      return { id, label };
-    });
-
-  const score = (id) => {
-    if (id.includes('flash-lite')) return 1;
-    if (id.includes('flash')) return 2;
-    if (id.includes('pro')) return 3;
-    return 4;
-  };
-  filtered.sort((a, b) => score(a.id) - score(b.id) || b.id.localeCompare(a.id));
-  return filtered;
-}
-
-export async function testGeminiConnection({ apiKey, model = DEFAULT_GEMINI_MODEL }) {
-  const key = String(apiKey || '').trim();
-  if (!key) throw makeApiError('請先填入 Gemini API Key。', { status: 401, fatal: true });
-
-  const start = Date.now();
-  const url = `${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`;
-  const generationConfig = { maxOutputTokens: 8, temperature: 0 };
-  const thinkingConfig = buildThinkingConfig(model);
-  if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': key
-    },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: '請只回覆 OK' }] }],
-      generationConfig
-    })
-  });
-  if (!res.ok) {
-    let detail = '';
-    try {
-      const errJson = await res.json();
-      if (errJson?.error?.message) detail = String(errJson.error.message);
-    } catch {}
-    if (res.status === 404) {
-      throw makeApiError(`找不到模型「${model}」(404)，請按「載入可用模型」或切換其他模型。`, { status: 404, fatal: true });
-    }
-    throw makeApiError(`連線失敗 (${res.status})${detail ? '：' + detail : ''}`, { status: res.status, fatal: true });
-  }
-  return { ok: true, latencyMs: Date.now() - start, model };
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function buildPrompt(groups, customTags = [], allowNewTags = false) {
@@ -177,10 +53,11 @@ ${groupLines}
 ${customLine}
 
 規則：
-1. 角色請根據上述髮色、挑染、瞳色與耳飾特徵準確標記「內恰」、「杏目」或「潘朵拉」（若同框出現多位角色，請同時標出所有出現的角色名稱，並加上「多人」；若確定是其他馬娘或非這三位，不要硬標這三個標籤）。
+1. 角色請根據上述髮色、挑染、瞳色與耳飾特徵準確標記「內恰」、「杏目」、「潘朵拉」或候選清單中其他確實出現的角色（若同框出現多位角色，請同時標出所有出現的角色名稱，並加上「多人」；若不確定或非清單角色請勿硬猜）。
 ${tagRule}
-3. 同時用一句簡短的繁體中文（30 字以內）描述畫面（包含正確的角色名、顏色、表情、服裝、動作、場景），放入 description。
-4. 請嚴格回傳 JSON，不要包含 Markdown 標記以外的多餘文字，格式如下：
+3. 場景請務必區分室內與戶外（若背景有藍天、草地、跑道、賽場等戶外元素，切勿誤標「室內」）。
+4. 同時用一句簡短的繁體中文（30 字以內）描述畫面（包含正確的角色名、顏色、表情、服裝、動作、場景），放入 description。
+5. 請嚴格回傳 JSON，不要包含 Markdown 標記以外的多餘文字，格式如下：
 {"tags": ["杏目", "禮服", "坐著"], "description": "杏目穿著白色禮服坐在沙發上微笑"}`;
 }
 
@@ -190,11 +67,10 @@ export async function analyzeImageWithGemini({
   model = 'gemini-3.5-flash-lite',
   groups,
   customTags = [],
-  allowNewTags = false,
-  signal
+  allowNewTags = false
 }) {
   if (!apiKey || !apiKey.trim()) {
-    throw makeApiError('請先在「雲端與 AI 設定」填入 Gemini API Key。', { status: 401, fatal: true });
+    throw new Error('請先在「雲端與 AI 設定」填入 Gemini API Key。');
   }
 
   const base64Data = await blobToBase64(blob);
@@ -202,29 +78,20 @@ export async function analyzeImageWithGemini({
   const prompt = buildPrompt(groups, customTags, allowNewTags);
   const allowedStandardSet = new Set(Object.values(groups).flat());
 
-  const url = `${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent`;
-  const generationConfig = {
-    responseMimeType: 'application/json'
-  };
-  const thinkingConfig = buildThinkingConfig(model);
-  if (thinkingConfig) {
-    generationConfig.thinkingConfig = thinkingConfig;
-  }
-
+  const url = `${GEMINI_ENDPOINT}/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
   const body = {
-    systemInstruction: {
-      parts: [{ text: prompt }]
-    },
     contents: [
       {
-        role: 'user',
         parts: [
-          { inlineData: { mimeType, data: base64Data } },
-          { text: '請依系統規則分析這張圖片，並只回傳 JSON。' }
+          { text: prompt },
+          { inlineData: { mimeType, data: base64Data } }
         ]
       }
     ],
-    generationConfig
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json'
+    }
   };
 
   let attempt = 0;
@@ -234,72 +101,27 @@ export async function analyzeImageWithGemini({
     attempt++;
     const res = await fetch(url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey.trim()
-      },
-      body: JSON.stringify(body),
-      signal
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
     });
 
+    if (res.status === 429 && attempt < maxAttempts) {
+      // Rate limited on Free Tier — wait and retry
+      await sleep(8000 * attempt);
+      continue;
+    }
+
     if (!res.ok) {
-      let detail = '';
+      let errMsg = `Gemini API 錯誤 (${res.status})`;
       try {
         const errJson = await res.json();
-        if (errJson?.error?.message) detail = String(errJson.error.message);
+        if (errJson?.error?.message) errMsg += '：' + errJson.error.message;
       } catch {}
-
-      if (res.status === 429) {
-        if (isQuotaExhausted429(detail)) {
-          throw makeApiError(
-            `Gemini API 額度或消費上限已滿 (429)：${detail || '請檢查 Google AI Studio 額度／月消費上限設定。'}`,
-            { status: 429, fatal: true }
-          );
-        }
-        if (attempt < maxAttempts) {
-          await sleep(8000 * attempt, signal);
-          continue;
-        }
-        throw makeApiError('Gemini API 請求過於頻繁 (429)，請稍後再試或關閉極速併發模式。', {
-          status: 429,
-          fatal: false
-        });
-      }
-
-      if (res.status === 402) {
-        throw makeApiError(
-          `Gemini API 預付餘額不足 (402)：Prepay 帳戶餘額為 $0 時會暫停套用抵免額，請至 AI Studio Billing 確認。${detail ? '（' + detail + '）' : ''}`,
-          { status: 402, fatal: true }
-        );
-      }
-
-      if (res.status === 401 || res.status === 403) {
-        throw makeApiError(
-          `Gemini API 金鑰無效或權限遭拒 (${res.status})：請檢查 API Key、專案帳單綁定與網域限制。${detail ? '（' + detail + '）' : ''}`,
-          { status: res.status, fatal: true }
-        );
-      }
-
-      if (res.status === 404) {
-        throw makeApiError(
-          `找不到模型「${model}」(404)：請在設定改用 gemini-3.5-flash-lite 或 gemini-3.6-flash。${detail ? '（' + detail + '）' : ''}`,
-          { status: 404, fatal: true }
-        );
-      }
-
-      throw makeApiError(`Gemini API 錯誤 (${res.status})${detail ? '：' + detail : ''}`, {
-        status: res.status,
-        fatal: false
-      });
+      throw new Error(errMsg);
     }
 
     const data = await res.json();
-    const outParts = data?.candidates?.[0]?.content?.parts || [];
-    const rawText = outParts
-      .filter((p) => !p.thought && typeof p.text === 'string')
-      .map((p) => p.text)
-      .join('\n')
-      .trim();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     if (!rawText) {
       const reason = data?.candidates?.[0]?.finishReason || '無回應';
       throw new Error(`AI 未回傳結果（${reason}）`);
@@ -324,5 +146,5 @@ export async function analyzeImageWithGemini({
     return { tags, description };
   }
 
-  throw makeApiError('Gemini API 請求過於頻繁，請稍後再試或調大間隔秒數。', { status: 429, fatal: false });
+  throw new Error('Gemini API 請求過於頻繁，請稍後再試或調大間隔秒數。');
 }
