@@ -1,8 +1,8 @@
 /**
- * 日旅低價雷達 — Google Apps Script JSON API 後端 (v5)
+ * 日旅低價雷達 — Google Apps Script JSON API + 自動巡檢後端 (v5.1)
  * 前端：https://c26165756.github.io/my-apps/flight/ （GitHub Pages PWA）
  *
- * 對應試算表：「日旅低價雷達」（工作表名稱與欄位結構完全沿用 v4，不影響既有的自動查價排程）
+ * 對應試算表：「日旅低價雷達」（工作表名稱與欄位結構完全沿用 v4）
  *   - 重點追蹤清單 (A:L)：行程名稱 / 追蹤月份 / 跨月彈性 / 行程天數 / 去程航線 / 回程航線 / 目標總價 / 狀態 / 最新最低組合價 / 最低價日期組合 / 航空公司明細 / 更新時間
  *   - 目標價設定 (A:L)：區域 / 機場代碼 / 名稱 / 台灣直飛出發地 / 目標來回 / 目標單程 / 啟用監控 / 備註 / 便宜區間 / 飛行時間 / 主要航空 / 歷史最低來回
  *   - 低價快照紀錄 (A:Q)：出發地 / 目的地代碼 / 名稱 / 類型 / 去程 / 回程 / 天數 / 直飛轉機 / 航空 / 票價 / 目標價 / 是否低於目標 / 查詢時間 / 來源 / 航空類型 / 含行李總價 / 刷卡折6%實付
@@ -10,15 +10,16 @@
  *
  * ───────────── 部署步驟 ─────────────
  * 1. 用這份檔案「整份取代」原本 Apps Script 專案中的 Code.gs（舊的 index.html 可刪除，前端已移到 GitHub Pages）。
- * 2. 專案設定 → 指令碼屬性，新增：
+ * 2. 專案設定 → 指令碼屬性，確認已設定：
  *      ACCESS_KEY            （必填）自訂暗號，前端第一次開啟時輸入
  *      GEMINI_API_KEY        （建議）可沿用「刷哪張」App 的同一把金鑰 → Gemini 連網估價
- *      SERPAPI_KEY           （選填）serpapi.com 免費帳號金鑰 → Google Flights 即時票價（每月免費 250 次）
+ *      SERPAPI_KEY           （建議）serpapi.com 金鑰 → Google Flights 即時查價與自動巡檢（每月免費 250 次）
  *      SERPAPI_MONTHLY_LIMIT （選填）每月 SerpApi 使用上限，預設 240
+ *      SERPAPI_AUTO_RESERVE  （選填）自動巡檢保留給手動即時查的次數，預設 40
  *      GEMINI_DAILY_LIMIT    （選填）每日 Gemini 查價上限，預設 60
  *      GEMINI_MODEL          （選填）指定優先使用的 Gemini 模型
  * 3. 部署 → 管理部署作業 → 編輯（鉛筆）→ 版本選「新版本」→ 部署（網址不變）。
- * 4. 第一次以正確暗號讀取資料時，會自動修復一次試算表公式（也可在編輯器手動執行 runRepairSheets）。
+ * 4. 定期自動巡檢（推薦）：觸發條件新增「runScheduledScan」每週一、週四 09:00–10:00（台北時間）。
  */
 
 const SPREADSHEET_ID = '17OzaS7GXnVQXI7ixB6U66HEoPCRhdvUaEjhjZqVHIKc';
@@ -29,11 +30,14 @@ const SHEET_HOLIDAYS = '2027連假與旺季指南';
 
 const TIMEZONE = 'Asia/Taipei';
 const APP_URL = 'https://c26165756.github.io/my-apps/flight/';
-const API_VERSION = '5.0';
+const API_VERSION = '5.1';
 
 const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'];
 const DEFAULT_SERP_MONTHLY_LIMIT = 240;
+const DEFAULT_AUTO_RESERVE = 40;
 const DEFAULT_GEMINI_DAILY_LIMIT = 60;
+const WATCH_HORIZON_DAYS = 300;
+const JAPAN_KGMID = '/m/03_3d';
 
 const BAG_FEE_ROUND = 2200;
 const BAG_FEE_ONEWAY = 1100;
@@ -45,6 +49,7 @@ const GEMINI_CACHE_TTL_SEC = 1800;
 
 const PROP_REPAIR_DONE = 'FLIGHT_REPAIR_V5_DONE';
 const PROP_SNAP_ROWS = 'FLIGHT_SNAP_ROWS';
+const PROP_LAST_SCAN = 'FLIGHT_LAST_SCAN';
 
 const TW_AIRPORTS = ['TPE', 'TSA', 'RMQ', 'KHH', 'TNN', 'HUN'];
 const LCC_RE = /tigerair|虎航|peach|樂桃|jetstar|捷星|scoot|酷航|airasia|亞航|vietjet|越捷|lion|獅航|zipair|spring|春秋|hk express|香港快運|jeju|濟州|t'way|德威|eastar|易斯達|cebu|宿霧|air busan|釜山航空|batik|峇迪/i;
@@ -179,30 +184,51 @@ function counterGet_(key) {
   return Number(prop_(key)) || 0;
 }
 
+let HOLDING_SCRIPT_LOCK_ = false;
+
 function counterAdd_(key, n) {
-  const lock = LockService.getScriptLock();
+  let lock = null;
   let locked = false;
-  try { locked = lock.tryLock(3000); } catch (_) {}
+  if (!HOLDING_SCRIPT_LOCK_) {
+    lock = LockService.getScriptLock();
+    try { locked = lock.tryLock(3000); } catch (_) {}
+  }
   try {
     const props = PropertiesService.getScriptProperties();
     const v = (Number(props.getProperty(key)) || 0) + (n || 1);
     props.setProperty(key, String(v));
     return v;
   } finally {
-    if (locked) lock.releaseLock();
+    if (locked && lock) lock.releaseLock();
   }
 }
 
+function getAutoSerpReserve_() {
+  const raw = prop_('SERPAPI_AUTO_RESERVE');
+  if (raw !== '') {
+    const n = Number(raw);
+    if (isFinite(n) && n >= 0) return Math.round(n);
+  }
+  return DEFAULT_AUTO_RESERVE;
+}
+
 function getMeta_() {
+  let lastScan = null;
+  const rawScan = prop_(PROP_LAST_SCAN);
+  if (rawScan) {
+    try { lastScan = JSON.parse(rawScan); } catch (_) { lastScan = null; }
+  }
   return {
     apiVersion: API_VERSION,
     hasGemini: Boolean(prop_('GEMINI_API_KEY')),
     hasSerp: Boolean(prop_('SERPAPI_KEY')),
     serpUsed: counterGet_(serpMonthKey_()),
     serpLimit: Number(prop_('SERPAPI_MONTHLY_LIMIT')) || DEFAULT_SERP_MONTHLY_LIMIT,
+    serpAutoReserve: getAutoSerpReserve_(),
     geminiUsedToday: counterGet_(geminiDayKey_()),
     geminiLimit: Number(prop_('GEMINI_DAILY_LIMIT')) || DEFAULT_GEMINI_DAILY_LIMIT,
     repairedAt: prop_(PROP_REPAIR_DONE),
+    lastScan: lastScan,
     serverTime: nowStr_()
   };
 }
@@ -277,6 +303,8 @@ function doPost(e) {
           const report = repairSheets_();
           return { ok: true, report: report, data: buildRadarData_(), meta: getMeta_() };
         }));
+      case 'run_scheduled_scan':
+        return jsonResponse_(handleRunScheduledScan_());
       case 'test_engines':
         return jsonResponse_(handleTestEngines_());
       default:
@@ -307,6 +335,7 @@ function withLock_(fn) {
   if (!lock.tryLock(15000)) {
     return { ok: false, error: '試算表忙碌中，請稍後再試一次。' };
   }
+  HOLDING_SCRIPT_LOCK_ = true;
   try {
     const res = fn();
     clearDataCache_();
@@ -316,6 +345,7 @@ function withLock_(fn) {
     if (res) res.meta = getMeta_();
     return res;
   } finally {
+    HOLDING_SCRIPT_LOCK_ = false;
     lock.releaseLock();
   }
 }
@@ -1160,3 +1190,428 @@ function handleTestEngines_() {
   out.serp = fetchSerpAccount_();
   return out;
 }
+
+/* ==================== 定期自動巡檢 (Explore + Calendar) ==================== */
+
+function addDaysIso_(iso, delta) {
+  const parts = String(iso || '').split('-').map(Number);
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + delta));
+  return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+}
+
+function parseRoute_(routeStr) {
+  const parts = String(routeStr || '').toUpperCase().split(/→|->|-|\s+/).filter(Boolean);
+  return { o: parts[0] || '', d: parts[1] || '' };
+}
+
+function parseStayInfo_(stayPattern) {
+  const s = String(stayPattern || '');
+  const mDays = s.match(/(\d+)\s*天/);
+  const days = mDays ? Math.max(2, Math.min(30, Number(mDays[1]))) : 8;
+  const dowMap = { '日': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
+  const mDow = s.match(/週([日一二三四五六])去/);
+  const dow = mDow ? dowMap[mDow[1]] : 4;
+  return { days: days, dow: dow };
+}
+
+function getWatchPairs_(w) {
+  const ym = String(w.targetMonth || '').slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(ym)) return [];
+  const y = Number(ym.slice(0, 4));
+  const m = Number(ym.slice(5, 7));
+  const info = parseStayInfo_(w.stayPattern);
+  const flex = /跨月/.test(w.flexNote || '');
+
+  const startMonth = new Date(Date.UTC(y, m - 1, 1));
+  const endMonth = new Date(Date.UTC(y, m, 0));
+  const scanStart = flex ? new Date(startMonth.getTime() - 7 * 86400000) : startMonth;
+  const scanEnd = flex ? new Date(endMonth.getTime() + 5 * 86400000) : endMonth;
+  const today = todayStr_();
+
+  const pairs = [];
+  for (let cur = new Date(scanStart.getTime()); cur <= scanEnd; cur = new Date(cur.getTime() + 86400000)) {
+    if (cur.getUTCDay() !== info.dow) continue;
+    const dep = cur.getUTCFullYear() + '-' + ('0' + (cur.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + cur.getUTCDate()).slice(-2);
+    if (dep <= today) continue;
+    pairs.push({ dep: dep, ret: addDaysIso_(dep, info.days - 1) });
+  }
+  return pairs;
+}
+
+function getAutoSerpCeiling_() {
+  const limit = Number(prop_('SERPAPI_MONTHLY_LIMIT')) || DEFAULT_SERP_MONTHLY_LIMIT;
+  return Math.max(0, limit - getAutoSerpReserve_());
+}
+
+function serpAutoCanSpend_(need) {
+  return counterGet_(serpMonthKey_()) + (need || 1) <= getAutoSerpCeiling_();
+}
+
+function fetchSerpRaw_(params) {
+  const key = prop_('SERPAPI_KEY');
+  if (!key) return { ok: false, error: '尚未設定 SERPAPI_KEY' };
+  const qs = Object.keys(params).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
+  try {
+    const resp = UrlFetchApp.fetch('https://serpapi.com/search.json?' + qs + '&api_key=' + encodeURIComponent(key), { muteHttpExceptions: true });
+    counterAdd_(serpMonthKey_(), 1);
+    const code = resp.getResponseCode();
+    const json = JSON.parse(resp.getContentText() || '{}');
+    if (code !== 200 && !json.error) json.error = 'HTTP ' + code;
+    if (json.error && !/hasn't returned any results/i.test(json.error)) {
+      return { ok: false, error: String(json.error) };
+    }
+    return { ok: true, json: json };
+  } catch (err) {
+    return { ok: false, error: '連線失敗：' + String(err) };
+  }
+}
+
+function scanExploreSnapshots_(ss, stats) {
+  const sh = ss.getSheetByName(SHEET_SNAPSHOTS);
+  if (!sh) return;
+
+  const targets = readTargets_(ss);
+  const enabledMap = {};
+  targets.forEach(function (t) {
+    if (t.enabled) enabledMap[t.code] = t;
+  });
+
+  const today = todayStr_();
+  const nowStr = nowStr_();
+  const bestMap = {};
+
+  const exploreQueries = [
+    { o: 'TPE', dur: '2' }, // 1 週左右
+    { o: 'TPE', dur: '1' }, // 週末／短天數
+    { o: 'RMQ', dur: '2' },
+    { o: 'RMQ', dur: '1' }
+  ];
+
+  for (let i = 0; i < exploreQueries.length; i++) {
+    const q = exploreQueries[i];
+    if (!serpAutoCanSpend_(1)) {
+      stats.notes.push('SerpApi 自動巡檢保留額度已滿（保留 ' + getAutoSerpReserve_() + ' 次給手動查價），中止探索掃描');
+      break;
+    }
+    const res = fetchSerpRaw_({
+      engine: 'google_travel_explore',
+      departure_id: q.o,
+      arrival_area_id: JAPAN_KGMID,
+      stops: '1',
+      travel_duration: q.dur,
+      month: '0',
+      currency: 'TWD',
+      gl: 'tw',
+      hl: 'zh-TW',
+      adults: '1'
+    });
+    if (!res.ok) {
+      stats.notes.push('Explore(' + q.o + ') 失敗：' + res.error);
+      continue;
+    }
+    const dests = res.json.destinations || [];
+    dests.forEach(function (d) {
+      const code = String((d.destination_airport && d.destination_airport.code) || '').toUpperCase();
+      const tgt = enabledMap[code];
+      if (!tgt) return;
+      const price = Math.round(Number(d.flight_price) || 0);
+      const stops = d.number_of_stops != null ? Number(d.number_of_stops) : 9;
+      const dep = normDate_('', d.start_date);
+      const ret = normDate_('', d.end_date);
+      if (price <= 0 || stops !== 0 || !isDate_(dep) || !isDate_(ret) || dep < today || ret <= dep) return;
+
+      const bk = q.o + '|' + code;
+      if (!bestMap[bk] || price < bestMap[bk].price) {
+        bestMap[bk] = {
+          origin: q.o,
+          dest: code,
+          destName: tgt.name,
+          dep: dep,
+          ret: ret,
+          airline: String(d.airline || 'Multiple airlines').trim().slice(0, 80),
+          price: price
+        };
+      }
+    });
+  }
+
+  const existingKeys = {};
+  readSnapshots_(ss).forEach(function (s) {
+    if (String(s.checkedAt || '').slice(0, 10) === today) {
+      existingKeys[s.origin + '|' + s.dest + '|' + s.tripType + '|' + s.depDate + '|' + s.retDate + '|' + Math.round(s.price)] = true;
+    }
+  });
+
+  const rowsAJ = [];
+  const rowsMO = [];
+  Object.keys(bestMap).sort().forEach(function (k) {
+    const it = bestMap[k];
+    const sig = it.origin + '|' + it.dest + '|來回|' + it.dep + '|' + it.ret + '|' + it.price;
+    if (existingKeys[sig]) return;
+    const depObj = Utilities.parseDate(it.dep, TIMEZONE, 'yyyy-MM-dd');
+    const retObj = Utilities.parseDate(it.ret, TIMEZONE, 'yyyy-MM-dd');
+    const stay = daysBetween_(it.dep, it.ret);
+    const carrierType = LCC_RE.test(it.airline) ? '廉航' : '傳航';
+    rowsAJ.push([it.origin, it.dest, it.destName, '來回', depObj, retObj, stay, '直飛', it.airline, it.price]);
+    rowsMO.push([nowStr, 'Google Flights (自動巡檢)', carrierType]);
+  });
+
+  if (rowsAJ.length) {
+    const startRow = lastDataRow_(sh, 1) + 1;
+    sh.getRange(startRow, 1, rowsAJ.length, 10).setValues(rowsAJ);
+    sh.getRange(startRow, 13, rowsMO.length, 3).setValues(rowsMO);
+    writeSnapshotFormulas_(sh, startRow, startRow + rowsAJ.length - 1);
+    if (startRow > 2) {
+      sh.getRange(2, 1, 1, 17).copyFormatToRange(sh, 1, 17, startRow, startRow + rowsAJ.length - 1);
+    }
+    PropertiesService.getScriptProperties().setProperty(PROP_SNAP_ROWS, String(startRow + rowsAJ.length - 1));
+    stats.snapAdded += rowsAJ.length;
+  }
+}
+
+function scanWatchlistItems_(ss, stats) {
+  const sh = ss.getSheetByName(SHEET_WATCHLIST);
+  if (!sh) return;
+  const list = readWatchlist_(ss);
+  const today = todayStr_();
+  const nowStr = nowStr_();
+
+  for (let i = 0; i < list.length; i++) {
+    const w = list[i];
+    if (w.status === '暫停') continue;
+    const pairs = getWatchPairs_(w);
+    if (!pairs.length) continue;
+
+    if (daysBetween_(today, pairs[0].dep) > WATCH_HORIZON_DAYS && w.bestPrice <= 0) {
+      stats.notes.push(w.name + '：距出發逾 ' + WATCH_HORIZON_DAYS + ' 天，暫不查詢以省額度');
+      continue;
+    }
+
+    const out = parseRoute_(w.outboundRoute);
+    const ret = parseRoute_(w.returnRoute);
+    if (!isIata_(out.o) || !isIata_(out.d) || !isIata_(ret.o) || !isIata_(ret.d)) continue;
+
+    const isOpenJaw = out.o !== ret.d || out.d !== ret.o;
+    const shortFmt = function (iso) { return iso.slice(5).replace('-', '/'); };
+
+    if (isOpenJaw) {
+      if (!serpAutoCanSpend_(2)) {
+        stats.notes.push(w.name + '：SerpApi 自動保留額度不足 2 次，略過');
+        break;
+      }
+      const outCal = fetchSerpRaw_({
+        engine: 'google_flights_calendar',
+        departure_id: out.o,
+        arrival_id: out.d,
+        type: '2',
+        date_range_start: pairs[0].dep,
+        date_range_end: pairs[pairs.length - 1].dep,
+        stops: '1',
+        currency: 'TWD',
+        gl: 'tw',
+        hl: 'zh-TW',
+        adults: '1'
+      });
+      const retCal = fetchSerpRaw_({
+        engine: 'google_flights_calendar',
+        departure_id: ret.o,
+        arrival_id: ret.d,
+        type: '2',
+        date_range_start: pairs[0].ret,
+        date_range_end: pairs[pairs.length - 1].ret,
+        stops: '1',
+        currency: 'TWD',
+        gl: 'tw',
+        hl: 'zh-TW',
+        adults: '1'
+      });
+      if (!outCal.ok || !retCal.ok) {
+        stats.notes.push(w.name + ' 日曆查詢失敗：' + (outCal.error || retCal.error));
+        continue;
+      }
+
+      const outMap = {};
+      (outCal.json.prices || []).forEach(function (x) {
+        if (x.outbound_date && Number(x.price) > 0) outMap[x.outbound_date] = Math.round(Number(x.price));
+      });
+      const retMap = {};
+      (retCal.json.prices || []).forEach(function (x) {
+        if (x.outbound_date && Number(x.price) > 0) retMap[x.outbound_date] = Math.round(Number(x.price));
+      });
+
+      const scored = [];
+      pairs.forEach(function (p) {
+        const op = outMap[p.dep] || 0;
+        const rp = retMap[p.ret] || 0;
+        if (op > 0 && rp > 0) scored.push({ dep: p.dep, ret: p.ret, outP: op, retP: rp, total: op + rp });
+      });
+      if (!scored.length) {
+        stats.notes.push(w.name + '：尚無直飛組合票價');
+        continue;
+      }
+
+      scored.sort(function (a, b) { return a.total - b.total; });
+      const best = scored[0];
+      const ties = scored.filter(function (x, idx) { return idx > 0 && x.total === best.total; }).slice(0, 2);
+      const tieStr = ties.length
+        ? (' (另 ' + ties.map(function (t) { return shortFmt(t.dep) + '→' + shortFmt(t.ret); }).join('、') + ' 同價)')
+        : '';
+      let bestDates = best.dep + ' → ' + best.ret + tieStr;
+      let finalPrice = best.total;
+      let detail = '';
+
+      if (best.total === w.bestPrice && w.bestDates.indexOf(best.dep + ' → ' + best.ret) === 0 && w.airlineDetail.indexOf('去:') === 0) {
+        detail = w.airlineDetail;
+      } else if (serpAutoCanSpend_(2)) {
+        const gf = searchSerp_({
+          mode: 'openjaw',
+          o1: out.o, d1: out.d, dep: best.dep,
+          d2: ret.o, o2: ret.d, ret: best.ret,
+          nonstop: true
+        }, false);
+        if (gf.ok && gf.legs && gf.legs.length === 2) {
+          const oFl = (gf.legs[0].flights || []).filter(function (f) { return f.price > 0; })[0];
+          const rFl = (gf.legs[1].flights || []).filter(function (f) { return f.price > 0; })[0];
+          if (oFl && rFl) {
+            finalPrice = oFl.price + rFl.price;
+            detail = '去:' + oFl.airline + fmtMoney_(oFl.price) + ' + 回:' + rFl.airline + fmtMoney_(rFl.price) + ' (直飛單程組合・自動巡檢)';
+            bestDates = best.dep + ' → ' + best.ret + (finalPrice === best.total ? tieStr : '');
+          }
+        }
+      }
+      if (!detail) {
+        detail = '去:' + fmtMoney_(best.outP) + ' + 回:' + fmtMoney_(best.retP) + ' (Google Flights 日曆組合)';
+      }
+
+      sh.getRange(w.rowIndex, 9, 1, 4).setValues([[finalPrice, bestDates, detail, nowStr]]);
+      stats.watchUpdated++;
+    } else {
+      if (!serpAutoCanSpend_(1)) {
+        stats.notes.push(w.name + '：SerpApi 自動保留額度不足 1 次，略過');
+        break;
+      }
+      const info = parseStayInfo_(w.stayPattern);
+      const rtCal = fetchSerpRaw_({
+        engine: 'google_flights_calendar',
+        departure_id: out.o,
+        arrival_id: out.d,
+        type: '1',
+        date_range_start: pairs[0].dep,
+        date_range_end: pairs[pairs.length - 1].dep,
+        round_trip_days: String(info.days - 1),
+        stops: '1',
+        currency: 'TWD',
+        gl: 'tw',
+        hl: 'zh-TW',
+        adults: '1'
+      });
+      if (!rtCal.ok) {
+        stats.notes.push(w.name + ' 來回日曆查詢失敗：' + rtCal.error);
+        continue;
+      }
+
+      const rtMap = {};
+      (rtCal.json.prices || []).forEach(function (x) {
+        if (x.outbound_date && Number(x.price) > 0) rtMap[x.outbound_date] = Math.round(Number(x.price));
+      });
+
+      const scored = [];
+      pairs.forEach(function (p) {
+        const tp = rtMap[p.dep] || 0;
+        if (tp > 0) scored.push({ dep: p.dep, ret: p.ret, total: tp });
+      });
+      if (!scored.length) {
+        stats.notes.push(w.name + '：尚無直飛來回票價');
+        continue;
+      }
+
+      scored.sort(function (a, b) { return a.total - b.total; });
+      const best = scored[0];
+      const ties = scored.filter(function (x, idx) { return idx > 0 && x.total === best.total; }).slice(0, 2);
+      const tieStr = ties.length
+        ? (' (另 ' + ties.map(function (t) { return shortFmt(t.dep) + '→' + shortFmt(t.ret); }).join('、') + ' 同價)')
+        : '';
+      const bestDates = best.dep + ' → ' + best.ret + tieStr;
+      let finalPrice = best.total;
+      let detail = '';
+
+      if (best.total === w.bestPrice && w.bestDates.indexOf(best.dep + ' → ' + best.ret) === 0 && w.airlineDetail) {
+        detail = w.airlineDetail;
+      } else if (serpAutoCanSpend_(1)) {
+        const gf = searchSerp_({
+          mode: 'roundtrip',
+          o1: out.o, d1: out.d, dep: best.dep,
+          d2: out.d, o2: out.o, ret: best.ret,
+          nonstop: true
+        }, false);
+        if (gf.ok && gf.legs && gf.legs[0]) {
+          const fl = (gf.legs[0].flights || []).filter(function (f) { return f.price > 0; })[0];
+          if (fl) {
+            finalPrice = fl.price;
+            detail = fl.airline + ' ' + fmtMoney_(fl.price) + ' (直飛來回・自動巡檢)';
+          }
+        }
+      }
+      if (!detail) {
+        detail = 'Google Flights 直飛日曆組合 ' + fmtMoney_(finalPrice);
+      }
+
+      sh.getRange(w.rowIndex, 9, 1, 4).setValues([[finalPrice, bestDates, detail, nowStr]]);
+      stats.watchUpdated++;
+    }
+  }
+}
+
+function handleRunScheduledScan_() {
+  if (!prop_('SERPAPI_KEY')) {
+    return { ok: false, error: '尚未設定 SERPAPI_KEY，無法執行自動巡檢' };
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) {
+    return { ok: false, error: '試算表忙碌中，請稍後再試' };
+  }
+  HOLDING_SCRIPT_LOCK_ = true;
+  try {
+    if (!prop_(PROP_REPAIR_DONE)) repairSheets_();
+    const ss = getSpreadsheet_();
+    const serpBefore = counterGet_(serpMonthKey_());
+    const stats = { snapAdded: 0, watchUpdated: 0, notes: [] };
+
+    scanExploreSnapshots_(ss, stats);
+    scanWatchlistItems_(ss, stats);
+
+    SpreadsheetApp.flush();
+    clearDataCache_();
+
+    const serpCalls = counterGet_(serpMonthKey_()) - serpBefore;
+    const summary = {
+      at: nowStr_(),
+      ok: true,
+      serpCalls: serpCalls,
+      snapAdded: stats.snapAdded,
+      watchUpdated: stats.watchUpdated,
+      notes: stats.notes
+    };
+    PropertiesService.getScriptProperties().setProperty(PROP_LAST_SCAN, JSON.stringify(summary));
+
+    const msg = '自動巡檢完成：新增快照 ' + stats.snapAdded + ' 筆、更新追蹤 ' + stats.watchUpdated + ' 筆（消耗 SerpApi ' + serpCalls + ' 次）';
+    return { ok: true, summary: summary, message: msg, data: buildRadarData_(), meta: getMeta_() };
+  } catch (err) {
+    return { ok: false, error: '自動巡檢失敗：' + String(err), meta: getMeta_() };
+  } finally {
+    HOLDING_SCRIPT_LOCK_ = false;
+    lock.releaseLock();
+  }
+}
+
+/** 在 Apps Script 編輯器測試 Gemini 與 SerpApi 連線 */
+function testEngines() {
+  Logger.log(JSON.stringify(handleTestEngines_()));
+}
+
+/** 定期自動巡檢進入點：在 Apps Script「觸發條件」設定每週一、週四 09:00–10:00 執行 */
+function runScheduledScan() {
+  const res = handleRunScheduledScan_();
+  Logger.log(JSON.stringify(res.summary || res));
+}
+

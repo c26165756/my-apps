@@ -1862,15 +1862,20 @@
     html += '<div class="modal-section"><h3 class="modal-sec-title">⚡ 即時查價引擎 & 試算表維護</h3>'
       + '<div style="font-size:12px;color:var(--ink-sub);margin-bottom:8px">'
       + (state.legacyBackend
-        ? '目前連線為舊版 v4（僅支援唯讀同步）。請部署 flight/gas/Code.gs v5 並設定 ACCESS_KEY。'
-        : ('後端版本：v' + esc(meta.apiVersion || '5.0')
+        ? '目前連線為舊版 v4（僅支援唯讀同步）。請部署 flight/gas/Code.gs v5.1 並設定 ACCESS_KEY。'
+        : ('後端版本：v' + esc(meta.apiVersion || '5.1')
           + ' ｜ SerpApi：' + (meta.hasSerp ? ('已設定 (' + (meta.serpUsed || 0) + '/' + (meta.serpLimit || 240) + ')') : '未設定')
           + ' ｜ Gemini：' + (meta.hasGemini ? ('已設定 (今日 ' + (meta.geminiUsedToday || 0) + '/' + (meta.geminiLimit || 60) + ')') : '未設定')
-          + (meta.repairedAt ? ('<br>公式修復記錄：' + esc(meta.repairedAt)) : '')))
+          + (meta.repairedAt ? ('<br>公式修復記錄：' + esc(meta.repairedAt)) : '')
+          + (meta.lastScan && meta.lastScan.at
+            ? ('<br>上次自動巡檢：' + esc(meta.lastScan.at)
+              + '（快照 +' + (meta.lastScan.snapAdded || 0) + ' 筆、追蹤更新 ' + (meta.lastScan.watchUpdated || 0) + ' 筆、耗 ' + (meta.lastScan.serpCalls || 0) + ' 次）')
+            : '')))
       + '</div>'
       + '<div class="row-wrap">'
       + '<button type="button" class="btn btn-soft btn-sm" data-act="check-quota">查詢 SerpApi 餘額</button>'
       + '<button type="button" class="btn btn-soft btn-sm" data-act="test-engines">測試引擎連線</button>'
+      + '<button type="button" class="btn btn-soft btn-sm" data-act="run-scheduled-scan"' + (state.legacyBackend ? ' disabled' : '') + '>立即自動巡檢</button>'
       + '<button type="button" class="btn btn-sm" data-act="repair-sheets">修復試算表公式</button>'
       + '<button type="button" class="btn btn-sm" data-act="clear-cache">清除本機快取</button>'
       + '</div>';
@@ -2518,6 +2523,21 @@
             showToast((res && res.error) || '測試失敗');
             btn.disabled = false;
             btn.textContent = '測試引擎連線';
+          }
+          return;
+        }
+        if (act === 'run-scheduled-scan') {
+          if (!window.confirm('立即執行完整自動巡檢（探索全日本直飛＋重點追蹤）約消耗 4～8 次 SerpApi 額度，確定現在執行？')) return;
+          btn.disabled = true;
+          btn.textContent = '巡檢中...';
+          const res = await apiPost('run_scheduled_scan', {});
+          showToast(res.ok ? (res.message || '自動巡檢完成') : (res.error || '自動巡檢失敗'));
+          if (res.ok) {
+            renderSettingsBody();
+            renderCurrentTab();
+          } else {
+            btn.disabled = false;
+            btn.textContent = '立即自動巡檢';
           }
           return;
         }
