@@ -1,22 +1,174 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#00a8ff">
-  <title>機票速查</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="日旅低價雷達：台灣直飛日本 31 機場票價監控、Google Flights / Gemini 即時查價、開口追蹤、含行李與信用卡回饋實付試算、連假避雷攻略。">
+  <meta name="theme-color" content="#0F52BA">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>日旅低價雷達 · 機票速查</title>
   <link rel="manifest" href="./manifest.json">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100dvh; overflow: hidden; }
-    iframe { width: 100%; height: 100dvh; border: none; display: block; }
-  </style>
+  <link rel="icon" href="./icon.png">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    window.FLIGHT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxAxgKGrWw5NEMCgY7pxpmrg_Rtlqa8-zAKoeoyOYdrrgD0ZzQQtlFJRpPiYYpM72Mn/exec';
+    (function () {
+      try {
+        var cfg = JSON.parse(window.localStorage.getItem('flight_settings_v5') || '{}');
+        if (cfg && (cfg.theme === 'dark' || cfg.theme === 'light')) {
+          document.documentElement.setAttribute('data-theme', cfg.theme);
+        }
+      } catch (_) {}
+      try {
+        if (new URLSearchParams(location.search).get('reset') === '1') return;
+        var key = String(window.localStorage.getItem('flight_app_key') || '').trim();
+        var url = window.FLIGHT_GAS_URL
+          + '?action=data'
+          + (key ? '&key=' + encodeURIComponent(key) : '')
+          + '&t=' + Date.now();
+        window.__flightPrefetch = fetch(url, { method: 'GET', redirect: 'follow' });
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./app.css">
 </head>
 <body>
-  <iframe src="https://script.google.com/macros/s/AKfycbxAxgKGrWw5NEMCgY7pxpmrg_Rtlqa8-zAKoeoyOYdrrgD0ZzQQtlFJRpPiYYpM72Mn/exec"></iframe>
+  <!-- Lock Screen -->
+  <div id="lockScreen" class="lock-screen hidden" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-card">
+      <div class="lock-icon" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"></path>
+        </svg>
+      </div>
+      <h2 id="lockTitle" class="lock-title">日旅低價雷達</h2>
+      <p class="lock-sub">輸入專屬暗號以連線同步你的試算表與即時查價引擎</p>
+      <input id="lockKeyInput" type="password" class="lock-input" placeholder="請輸入專屬暗號 (ACCESS_KEY)" autocomplete="current-password">
+      <button id="lockSubmitBtn" type="button" class="lock-btn">進入雷達</button>
+      <div id="lockErrMsg" class="lock-err" role="alert"></div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">日旅低價雷達</h1>
+          <p id="syncStatusText" class="brand-sub">TAIWAN → JAPAN · 同步中...</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="syncBtn" type="button" class="icon-btn" aria-label="重新同步試算表">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+            <path d="M16 16h5v5"></path>
+          </svg>
+          <span>同步</span>
+        </button>
+        <button id="settingsBtn" type="button" class="icon-btn icon-btn-sq" aria-label="設定與引擎狀態">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Legacy Backend Notice -->
+  <div id="legacyBanner" class="legacy-banner hidden">
+    <div class="legacy-banner-inner">
+      <span id="legacyBannerText">偵測到試算表後端仍為舊版 v4（唯讀瀏覽模式），請部署新版 Code.gs v5 以啟用即時查價與寫入功能。</span>
+      <button id="closeLegacyBanner" type="button" class="banner-close" aria-label="關閉提醒">×</button>
+    </div>
+  </div>
+
+  <!-- Main Tabs -->
+  <main class="main-wrap">
+    <section id="tab-radar" class="tab-panel" aria-label="低價雷達"></section>
+    <section id="tab-live" class="tab-panel hidden" aria-label="即時查價"></section>
+    <section id="tab-holidays" class="tab-panel hidden" aria-label="連假與旺季指南"></section>
+    <section id="tab-targets" class="tab-panel hidden" aria-label="目標價設定"></section>
+  </main>
+
+  <!-- Sticky Save Bar (Targets Tab) -->
+  <div id="stickySaveBar" class="sticky-save-bar hidden"></div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="主導覽列">
+    <div class="bottom-nav-inner">
+      <button type="button" class="nav-item active" data-tab="radar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="12" cy="12" r="5"></circle>
+          <path d="M12 12 18 6"></path>
+        </svg>
+        <span>雷達</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="live">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+        <span>即時查</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="holidays">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span>連假</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="targets">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="21" x2="4" y2="14"></line>
+          <line x1="4" y1="10" x2="4" y2="3"></line>
+          <line x1="12" y1="21" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12" y2="3"></line>
+          <line x1="20" y1="21" x2="20" y2="16"></line>
+          <line x1="20" y1="12" x2="20" y2="3"></line>
+          <line x1="1" y1="14" x2="7" y2="14"></line>
+          <line x1="9" y1="8" x2="15" y2="8"></line>
+          <line x1="17" y1="16" x2="23" y2="16"></line>
+        </svg>
+        <span>目標價</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="settingsModalTitle" class="modal-title">設定與查價引擎</h2>
+        <button id="closeSettingsBtn" type="button" class="btn btn-sm" aria-label="關閉設定">關閉</button>
+      </div>
+      <div id="settingsBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js');
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
     }
   </script>
 </body>

@@ -1,12 +1,13 @@
 {
   "id": "/my-apps/flight/",
-  "name": "機票速查",
+  "name": "日旅低價雷達 · 機票速查",
   "short_name": "機票速查",
+  "description": "台灣直飛日本 31 機場票價追蹤、Google Flights／Gemini 即時查價、開口行程管理與含行李回饋實付試算。",
   "start_url": "/my-apps/flight/",
   "scope": "/my-apps/flight/",
   "display": "standalone",
-  "background_color": "#00a8ff",
-  "theme_color": "#00a8ff",
+  "background_color": "#F4F7FB",
+  "theme_color": "#0F52BA",
   "icons": [
     {
       "src": "/my-apps/flight/icon.png",
