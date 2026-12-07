@@ -113,65 +113,65 @@
 
   <!-- ==================== 頂部緊湊導覽列 ==================== -->
   <header id="top-bar" class="sticky top-0 z-30 backdrop-blur-md transition-colors duration-300 border-b border-black/10 bg-white/90">
-    <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div class="max-w-6xl mx-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
       <!-- 品牌標題與國家切換 -->
       <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
-        <span class="text-base sm:text-lg font-black tracking-tight cursor-pointer select-none" id="brand-title">昕 × 小愛・台日制縣地圖</span>
+        <span class="text-sm sm:text-lg font-black tracking-tight cursor-pointer select-none" id="brand-title">昕 × 小愛・台日制縣地圖</span>
 
         <!-- 國家切換膠囊 -->
         <div class="inline-flex p-0.5 rounded-xl bg-slate-900/10 border border-black/10" role="tablist" aria-label="切換國家">
           <button type="button" data-country="japan"
-            class="country-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap">
+            class="country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap">
             🇯🇵 日本 47
           </button>
           <button type="button" data-country="taiwan"
-            class="country-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap">
+            class="country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap">
             🇹🇼 台灣 22
           </button>
         </div>
       </div>
 
       <!-- 工具按鈕群 -->
-      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-full">
+      <div class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-full">
         <button id="btn-brush" type="button"
-          class="tool-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
           🖌️ 快刷
         </button>
 
         <button id="btn-footprints" type="button"
-          class="tool-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
           📖 旅途護照
         </button>
 
         <button id="btn-stats" type="button"
-          class="tool-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
           📊 統計
         </button>
 
         <button id="btn-achievements" type="button"
-          class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap relative">
+          class="tool-btn inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap relative">
           <span>🏆 成就牆</span>
           <span id="ach-nav-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums bg-amber-400/25 text-amber-800">0/18</span>
           <span id="ach-nav-dot" class="hidden w-2 h-2 rounded-full bg-amber-400 animate-ping absolute -top-0.5 -right-0.5"></span>
         </button>
 
         <button id="btn-radar" type="button"
-          class="tool-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
           📡 雷達
         </button>
 
         <button id="btn-export-png" type="button"
-          class="tool-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
           📸 存圖
         </button>
 
         <button id="btn-theme" type="button"
-          class="tool-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
           ☀️ 晴空經典
         </button>
 
         <button id="btn-open-sync" type="button"
-          class="tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="tool-btn inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
           <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
           <span>☁️ 同步</span>
         </button>
@@ -192,19 +192,19 @@
   </header>
 
   <!-- ==================== 旅程倒數膠囊列 (Countdown Pill Bar) ==================== -->
-  <div class="relative z-20 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 flex justify-center">
+  <div class="relative z-20 w-full max-w-6xl mx-auto px-2.5 sm:px-6 pt-1.5 sm:pt-3 flex justify-center">
     <button id="countdown-pill" type="button"
-      class="group inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold shadow-sm border transition-all duration-200 active:scale-[0.98] max-w-full">
+      class="group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1 sm:py-2 rounded-full text-[11px] sm:text-sm font-bold shadow-sm border transition-all duration-200 active:scale-[0.98] max-w-full">
       <span id="countdown-pill-icon" class="text-sm sm:text-base shrink-0">⏳</span>
       <span id="countdown-pill-text" class="truncate">載入旅程倒數中...</span>
-      <span id="countdown-pill-count" class="shrink-0 text-[11px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full opacity-90">▸</span>
+      <span id="countdown-pill-count" class="shrink-0 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full opacity-90">▸</span>
     </button>
   </div>
 
   <!-- ==================== 地圖高亮／分區缺口／路線播放提示條 ==================== -->
-  <div id="map-filter-banner" class="hidden relative z-20 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-2 flex justify-center">
+  <div id="map-filter-banner" class="hidden relative z-20 w-full max-w-6xl mx-auto px-2.5 sm:px-6 pt-1.5 sm:pt-2 flex justify-center">
     <div id="map-filter-pill"
-      class="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-extrabold shadow-md border transition-all">
+      class="inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-2xl text-xs sm:text-sm font-extrabold shadow-md border transition-all">
       <span class="inline-flex items-center gap-1.5">
         <span id="map-filter-prefix">🗺️ 地圖高亮篩選：</span>
         <span id="map-filter-tag-badge" class="px-2 py-0.5 rounded-full text-xs font-black border"></span>
@@ -218,41 +218,35 @@
   </div>
 
   <!-- ==================== 主地圖海洋畫布 ==================== -->
-  <main id="main-canvas" class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-1.5 sm:px-6 pt-2 sm:pt-4 pb-36 sm:pb-16 flex flex-col items-center">
+  <main id="main-canvas" class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-0.5 sm:px-6 pt-1 sm:pt-4 pb-24 sm:pb-16 flex flex-col items-center">
 
     <div id="map-wrapper" class="relative w-full flex flex-col">
 
-      <!-- 經典「制縣等級 XX」標題與副資訊（桌面左上定位，手機置頂精簡排列） -->
-      <div id="score-panel" class="w-full lg:w-auto lg:absolute lg:top-1 lg:left-1 z-20 flex flex-col items-center lg:items-start mb-2 lg:mb-0 pointer-events-none">
+      <!-- 經典「制縣等級 XX」標題與副資訊（桌面左上定位，手機極簡雙行） -->
+      <div id="score-panel" class="w-full lg:w-auto lg:absolute lg:top-1 lg:left-1 z-20 flex flex-col items-center lg:items-start mb-1 lg:mb-0 pointer-events-none">
         <div class="pointer-events-auto text-center lg:text-left">
-          <div class="flex items-baseline justify-center lg:justify-start gap-2">
-            <h1 id="score-heading" class="text-3xl sm:text-5xl font-black tracking-tight leading-none">
+          <div class="flex items-center justify-center lg:justify-start gap-2 flex-wrap">
+            <h1 id="score-heading" class="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-none">
               制縣等級 <span id="score-value" class="tabular-nums">0</span>
             </h1>
+            <button id="btn-toggle-labels" type="button"
+              class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap">
+              🏷️ 地名：開
+            </button>
           </div>
-          <div class="mt-1.5 flex flex-wrap items-center justify-center lg:justify-start gap-1.5">
-            <div id="score-sub" class="inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-2 gap-y-0.5 px-3 py-1 rounded-full text-xs font-bold border shadow-sm">
+          <div class="mt-1 sm:mt-1.5 flex items-center justify-center lg:justify-start">
+            <div id="score-sub" class="inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-1.5 sm:gap-x-2 gap-y-0.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold border shadow-sm">
               <span id="visited-summary">已踏足 0 / 47 (0.0%)</span>
               <span class="opacity-40">|</span>
               <span id="wish-summary">⭐ 0 星標</span>
               <span class="opacity-40">|</span>
               <span id="total-combined-score">台日總分 0</span>
             </div>
-            <!-- 地名顯示開關鈕（全螢幕尺寸可用） -->
-            <button id="btn-toggle-labels" type="button"
-              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap">
-              🏷️ 地名：開
-            </button>
-            <!-- 手機版地圖放大／還原快捷鈕 -->
-            <button id="btn-map-zoom" type="button"
-              class="lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap">
-              🔍 放大
-            </button>
           </div>
         </div>
       </div>
 
-      <!-- 地圖與浮動圖例容器 -->
+      <!-- 地圖與浮動圖例／縮放控制區 -->
       <div id="map-canvas-area" class="relative w-full flex flex-col">
         <!-- 經典六段等級＋夢想星標圖例卡 -->
         <div id="legend-card" class="pointer-events-auto z-20 shadow-md transition-all duration-300">
@@ -262,9 +256,26 @@
           <div id="legend-items"></div>
         </div>
 
-        <!-- 真實地理 SVG 地圖舞台 -->
-        <div id="map-stage" class="w-full flex items-center justify-center lg:pt-2">
-          <svg id="map-svg" class="w-full h-auto max-h-[76vh] drop-shadow-sm select-none" role="img" aria-label="台日制縣等級互動地圖"></svg>
+        <!-- 地圖縮放與自由拖曳控制條 -->
+        <div id="map-zoom-controls"
+          class="pointer-events-auto absolute top-1 left-[86px] sm:left-[92px] lg:left-auto lg:right-1 z-20 inline-flex items-center gap-0.5 p-0.5 rounded-xl border shadow-sm transition-colors">
+          <button id="btn-zoom-out" type="button" aria-label="縮小地圖"
+            class="w-7 h-6 sm:h-7 rounded-lg text-sm font-black flex items-center justify-center transition active:scale-90 disabled:opacity-35 disabled:pointer-events-none">
+            −
+          </button>
+          <button id="btn-zoom-reset" type="button" title="切換放大或還原"
+            class="px-2 h-6 sm:h-7 rounded-lg text-[11px] font-black tabular-nums transition active:scale-95 whitespace-nowrap">
+            1.0×
+          </button>
+          <button id="btn-zoom-in" type="button" aria-label="放大地圖"
+            class="w-7 h-6 sm:h-7 rounded-lg text-sm font-black flex items-center justify-center transition active:scale-90 disabled:opacity-35 disabled:pointer-events-none">
+            ＋
+          </button>
+        </div>
+
+        <!-- 真實地理 SVG 地圖舞台（支援單指自由拖曳與雙指捏合縮放） -->
+        <div id="map-stage" class="w-full overflow-hidden rounded-2xl lg:rounded-none flex items-center justify-center lg:pt-2">
+          <svg id="map-svg" class="w-full h-[58vh] min-h-[400px] sm:h-[64vh] lg:h-[75vh] drop-shadow-sm select-none" role="img" aria-label="台日制縣等級互動地圖"></svg>
         </div>
       </div>
     </div>
@@ -278,11 +289,11 @@
   </div>
 
   <!-- ==================== 右下角像素風小愛（愛彌斯）多表情＋語音元件 ==================== -->
-  <div id="xiaoai-widget" class="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-30 flex items-end gap-2 sm:gap-2.5 pointer-events-none">
+  <div id="xiaoai-widget" class="fixed bottom-2 right-2 sm:bottom-5 sm:right-5 z-30 flex items-end gap-1.5 sm:gap-2.5 pointer-events-none">
     <!-- 對話氣泡 -->
     <div id="xiaoai-bubble"
-      style="max-width: min(260px, calc(100vw - 115px)); word-break: break-word;"
-      class="pointer-events-auto relative rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow-xl border transition-all duration-200 bg-white/95 border-slate-900/15 text-slate-800 mb-3">
+      style="max-width: min(230px, calc(100vw - 92px)); word-break: break-word;"
+      class="pointer-events-auto relative rounded-2xl rounded-br-sm px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-xl border transition-all duration-200 bg-white/95 border-slate-900/15 text-slate-800 mb-2 sm:mb-3">
       <button id="btn-close-bubble" type="button" aria-label="收合小愛對話"
         class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition">
         ×

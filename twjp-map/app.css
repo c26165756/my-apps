@@ -216,6 +216,20 @@ body.theme-starry .pref-shape {
   pointer-events: none;
 }
 
+/* ==================== 地圖自由拖曳與縮放舞台 ==================== */
+#map-stage {
+  touch-action: pan-y;
+}
+
+#map-stage.is-zoomed {
+  touch-action: none;
+  cursor: grab;
+}
+
+#map-stage.is-dragging {
+  cursor: grabbing;
+}
+
 /* ==================== 右下角像素風小愛（多表情） ==================== */
 @keyframes floatXiaoai {
   0%, 100% { transform: translateY(0px); }
@@ -229,8 +243,8 @@ body.theme-starry .pref-shape {
 }
 
 .xiaoai-sprite {
-  width: 88px;
-  height: 88px;
+  width: 66px;
+  height: 66px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   animation: floatXiaoai 3.4s ease-in-out infinite;
@@ -238,6 +252,13 @@ body.theme-starry .pref-shape {
   transition: transform 0.18s ease, filter 0.2s ease;
   user-select: none;
   -webkit-user-drag: none;
+}
+
+@media (min-width: 640px) {
+  .xiaoai-sprite {
+    width: 88px;
+    height: 88px;
+  }
 }
 
 .xiaoai-sprite:hover {

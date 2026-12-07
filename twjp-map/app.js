@@ -108,7 +108,11 @@
     timelineRouteCache: [],
     mapHighlight: null,
     mapZoom: 1,
-    legendCollapsed: false,
+    mapCamX: null,
+    mapCamY: null,
+    suppressClickUntil: 0,
+    zoomHintShown: false,
+    legendCollapsed: typeof window !== 'undefined' && window.innerWidth < 1024,
     achCat: 'all',
     hasNewAch: false,
     radarPool: 'unvisited',
@@ -984,11 +988,11 @@
     document.querySelectorAll('.tool-btn').forEach((btn) => {
       if (btn.id === 'btn-brush' && ui.brushMode) {
         btn.className =
-          'tool-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-amber-400 text-slate-950 border-amber-500 shadow-sm';
+          'tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-amber-400 text-slate-950 border-amber-500 shadow-sm';
       } else {
         btn.className = isStar
-          ? 'tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-white/10 border-white/15 text-slate-100 hover:bg-white/20'
-          : 'tool-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-white border-slate-300 text-slate-800 hover:bg-slate-100';
+          ? 'tool-btn inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-white/10 border-white/15 text-slate-100 hover:bg-white/20'
+          : 'tool-btn inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-white border-slate-300 text-slate-800 hover:bg-slate-100';
       }
     });
 
@@ -996,12 +1000,12 @@
       const active = btn.dataset.country === prefs.country;
       if (active) {
         btn.className = isStar
-          ? 'country-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap bg-cyan-400 text-slate-950 shadow-sm'
-          : 'country-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap bg-slate-900 text-white shadow-sm';
+          ? 'country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap bg-cyan-400 text-slate-950 shadow-sm'
+          : 'country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap bg-slate-900 text-white shadow-sm';
       } else {
         btn.className = isStar
-          ? 'country-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap text-slate-300 hover:text-white'
-          : 'country-btn px-2.5 sm:px-3 py-1 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap text-slate-600 hover:text-slate-900';
+          ? 'country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap text-slate-300 hover:text-white'
+          : 'country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap text-slate-600 hover:text-slate-900';
       }
     });
 
@@ -1011,22 +1015,22 @@
     const achNavCount = document.getElementById('ach-nav-count');
     if (isStar) {
       cdPill.className =
-        'group inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold shadow-lg border transition-all duration-200 active:scale-[0.98] max-w-full bg-slate-900/75 backdrop-blur-md border-cyan-300/35 text-slate-100 hover:border-pink-300/60 hover:bg-slate-900/90';
+        'group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1 sm:py-2 rounded-full text-[11px] sm:text-sm font-bold shadow-lg border transition-all duration-200 active:scale-[0.98] max-w-full bg-slate-900/75 backdrop-blur-md border-cyan-300/35 text-slate-100 hover:border-pink-300/60 hover:bg-slate-900/90';
       cdCountBadge.className =
-        'shrink-0 text-[11px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full bg-cyan-400/20 text-cyan-200';
+        'shrink-0 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full bg-cyan-400/20 text-cyan-200';
       filterPill.className =
-        'inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-extrabold shadow-lg border transition-all bg-slate-900/85 backdrop-blur-md border-amber-300/60 text-slate-100';
+        'inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-2xl text-xs sm:text-sm font-extrabold shadow-lg border transition-all bg-slate-900/85 backdrop-blur-md border-amber-300/60 text-slate-100';
       if (achNavCount) {
         achNavCount.className =
           'px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums bg-amber-400/20 text-amber-200';
       }
     } else {
       cdPill.className =
-        'group inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold shadow-sm border-2 transition-all duration-200 active:scale-[0.98] max-w-full bg-white/95 border-slate-800/85 text-slate-900 hover:bg-white';
+        'group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1 sm:py-2 rounded-full text-[11px] sm:text-sm font-bold shadow-sm border-2 transition-all duration-200 active:scale-[0.98] max-w-full bg-white/95 border-slate-800/85 text-slate-900 hover:bg-white';
       cdCountBadge.className =
-        'shrink-0 text-[11px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800';
+        'shrink-0 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800';
       filterPill.className =
-        'inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-extrabold shadow-md border-2 transition-all bg-white/95 border-amber-500 text-slate-900';
+        'inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-2xl text-xs sm:text-sm font-extrabold shadow-md border-2 transition-all bg-white/95 border-amber-500 text-slate-900';
       if (achNavCount) {
         achNavCount.className =
           'px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums bg-amber-100 text-amber-800';
@@ -1035,24 +1039,24 @@
 
     const heading = document.getElementById('score-heading');
     heading.className = isStar
-      ? 'text-3xl sm:text-5xl font-black tracking-tight leading-none text-white drop-shadow-[0_2px_12px_rgba(125,211,252,0.45)]'
-      : 'text-3xl sm:text-5xl font-black tracking-tight leading-none text-slate-950';
+      ? 'text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-none text-white drop-shadow-[0_2px_12px_rgba(125,211,252,0.45)]'
+      : 'text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-none text-slate-950';
 
     const sub = document.getElementById('score-sub');
     sub.className = isStar
-      ? 'inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-2 gap-y-0.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-900/70 text-cyan-200 border border-cyan-400/30 backdrop-blur-md'
-      : 'inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-2 gap-y-0.5 px-3 py-1 rounded-full text-xs font-bold bg-white/95 text-slate-800 border border-black/15 shadow-sm';
+      ? 'inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-1.5 sm:gap-x-2 gap-y-0.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold bg-slate-900/70 text-cyan-200 border border-cyan-400/30 backdrop-blur-md'
+      : 'inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-1.5 sm:gap-x-2 gap-y-0.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold bg-white/95 text-slate-800 border border-black/15 shadow-sm';
 
     const labelBtn = document.getElementById('btn-toggle-labels');
     if (labelBtn) {
       labelBtn.textContent = prefs.showLabels ? '🏷️ 地名：開' : '🏷️ 地名：關';
       labelBtn.className = isStar
-        ? `inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap ${
+        ? `inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap ${
             prefs.showLabels
               ? 'bg-slate-900/75 text-cyan-200 border-cyan-400/40 backdrop-blur-md'
               : 'bg-slate-800/80 text-slate-400 border-slate-600'
           }`
-        : `inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap ${
+        : `inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap ${
             prefs.showLabels
               ? 'bg-white/95 text-slate-800 border-slate-900/20'
               : 'bg-slate-200 text-slate-600 border-slate-400'
@@ -1068,36 +1072,38 @@
         : '-mt-2 w-7 h-7 rounded-full bg-slate-700/85 hover:bg-slate-700 text-slate-300 text-xs flex items-center justify-center shadow border border-white/20 transition active:scale-90 opacity-80';
     }
 
-    const zoomBtn = document.getElementById('btn-map-zoom');
-    if (zoomBtn) {
-      const isZoomed = ui.mapZoom > 1;
-      zoomBtn.textContent = isZoomed ? '🔍 還原' : '🔍 放大';
-      if (isZoomed) {
-        zoomBtn.className =
-          'lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap bg-amber-400 text-slate-950 border-amber-500';
-      } else if (isStar) {
-        zoomBtn.className =
-          'lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap bg-slate-900/75 text-cyan-200 border-cyan-400/40 backdrop-blur-md';
-      } else {
-        zoomBtn.className =
-          'lg:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap bg-white/95 text-slate-800 border-slate-900/20';
-      }
-    }
-
-    const isJapan = prefs.country === 'japan';
     const legendCard = document.getElementById('legend-card');
     const legendThemeClass = isStar
-      ? 'bg-slate-900/80 backdrop-blur-md border border-cyan-300/35 text-slate-100 shadow-xl'
+      ? 'bg-slate-900/85 backdrop-blur-md border border-cyan-300/35 text-slate-100 shadow-xl'
       : 'bg-white/95 border-2 border-slate-800 text-slate-950 shadow-md';
 
-    if (isJapan) {
-      if (ui.legendCollapsed) {
-        legendCard.className = `pointer-events-auto z-20 transition-all duration-300 absolute top-1 left-1 w-auto px-2.5 py-1.5 rounded-xl lg:top-[98px] lg:left-1 lg:w-[272px] lg:px-3.5 lg:py-3 lg:rounded-2xl ${legendThemeClass}`;
-      } else {
-        legendCard.className = `pointer-events-auto z-20 transition-all duration-300 absolute top-1 left-1 w-[148px] sm:w-[206px] px-2 py-1.5 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl lg:top-[98px] lg:left-1 lg:w-[272px] lg:px-3.5 lg:py-3 lg:rounded-2xl ${legendThemeClass}`;
-      }
+    if (ui.legendCollapsed) {
+      legendCard.className = `pointer-events-auto z-20 transition-all duration-300 absolute top-1 left-1 w-auto px-2.5 py-1.5 rounded-xl lg:top-[98px] lg:left-1 lg:w-[272px] lg:px-3.5 lg:py-3 lg:rounded-2xl ${legendThemeClass}`;
     } else {
-      legendCard.className = `pointer-events-auto z-20 transition-all duration-300 relative mx-auto mb-2.5 w-full max-w-md px-3 py-2.5 rounded-2xl lg:absolute lg:top-[98px] lg:left-1 lg:mx-0 lg:mb-0 lg:w-[272px] lg:px-3.5 lg:py-3 ${legendThemeClass}`;
+      legendCard.className = `pointer-events-auto z-20 transition-all duration-300 absolute top-1 left-1 w-[166px] sm:w-[216px] px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl lg:top-[98px] lg:left-1 lg:w-[272px] lg:px-3.5 lg:py-3 lg:rounded-2xl ${legendThemeClass}`;
+    }
+
+    const zoomControls = document.getElementById('map-zoom-controls');
+    if (zoomControls) {
+      const mobileDisplay = ui.legendCollapsed ? 'inline-flex' : 'hidden lg:inline-flex';
+      const ctrlTheme = isStar
+        ? 'bg-slate-900/85 border-cyan-300/35 text-cyan-100 backdrop-blur-md'
+        : 'bg-white/95 border-slate-800/80 text-slate-800';
+      zoomControls.className = `pointer-events-auto absolute top-1 left-[86px] sm:left-[92px] lg:left-auto lg:right-1 z-20 ${mobileDisplay} items-center gap-0.5 p-0.5 rounded-xl border shadow-sm transition-colors ${ctrlTheme}`;
+
+      const resetBtn = document.getElementById('btn-zoom-reset');
+      if (resetBtn) {
+        const isZoomed = ui.mapZoom > 1.02;
+        resetBtn.className = `px-2 h-6 sm:h-7 rounded-lg text-[11px] font-black tabular-nums transition active:scale-95 whitespace-nowrap ${
+          isZoomed
+            ? isStar
+              ? 'bg-cyan-400 text-slate-950'
+              : 'bg-sky-600 text-white'
+            : isStar
+            ? 'hover:bg-white/10 text-cyan-200'
+            : 'hover:bg-slate-100 text-slate-700'
+        }`;
+      }
     }
 
     const bubble = document.getElementById('xiaoai-bubble');
@@ -1105,14 +1111,14 @@
     const rankBadge = document.getElementById('xiaoai-rank-badge');
     const isHidden = bubble.classList.contains('hidden');
     if (isStar) {
-      bubble.className = `pointer-events-auto relative rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow-xl border transition-all duration-200 bg-slate-900/90 backdrop-blur-md border-cyan-300/40 text-slate-100 mb-3 ${
+      bubble.className = `pointer-events-auto relative rounded-2xl rounded-br-sm px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-xl border transition-all duration-200 bg-slate-900/90 backdrop-blur-md border-cyan-300/40 text-slate-100 mb-2 sm:mb-3 ${
         isHidden ? 'hidden' : ''
       }`;
       bubbleText.className = 'text-xs sm:text-[13px] font-semibold leading-relaxed text-slate-100';
       rankBadge.className =
         'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-cyan-400/20 text-cyan-200 border border-cyan-300/40';
     } else {
-      bubble.className = `pointer-events-auto relative rounded-2xl rounded-br-sm px-3.5 py-2.5 shadow-xl border-2 transition-all duration-200 bg-white/95 border-slate-900/20 text-slate-800 mb-3 ${
+      bubble.className = `pointer-events-auto relative rounded-2xl rounded-br-sm px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-xl border-2 transition-all duration-200 bg-white/95 border-slate-900/20 text-slate-800 mb-2 sm:mb-3 ${
         isHidden ? 'hidden' : ''
       }`;
       bubbleText.className = 'text-xs sm:text-[13px] font-semibold leading-relaxed text-slate-700';
@@ -1245,106 +1251,380 @@
   // 8. 渲染圖例、快刷列、統計資訊與真實海圖 SVG
   // =========================================================================
   function renderLegend() {
-    const isJapan = prefs.country === 'japan';
     const expandBtn = document.getElementById('btn-legend-expand');
     const container = document.getElementById('legend-items');
 
-    if (isJapan) {
-      expandBtn.className = ui.legendCollapsed
-        ? 'inline-flex lg:hidden items-center gap-1 text-[11px] font-extrabold whitespace-nowrap'
-        : 'hidden';
-      container.className = `${
-        ui.legendCollapsed ? 'hidden lg:grid' : 'grid'
-      } grid-cols-1 gap-y-1 sm:gap-y-1.5 text-[10px] leading-tight sm:text-xs lg:text-[13px] font-bold`;
+    expandBtn.className = ui.legendCollapsed
+      ? 'inline-flex lg:hidden items-center gap-1 text-[11px] font-extrabold whitespace-nowrap'
+      : 'hidden';
+    container.className = `${
+      ui.legendCollapsed ? 'hidden lg:grid' : 'grid'
+    } grid-cols-1 gap-y-1 sm:gap-y-1.5 text-[10px] leading-tight sm:text-xs lg:text-[13px] font-bold`;
 
-      const levelRows = LEVELS.map(
-        (l) => `
-        <div class="flex items-center justify-between gap-1 sm:gap-2">
-          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <span class="w-3 h-2.5 sm:w-4 sm:h-3 lg:w-5 lg:h-3.5 rounded-[3px] sm:rounded-[4px] shrink-0 border ${
-              l.lv === 0 ? 'border-slate-800' : 'border-black/25'
-            }" style="background-color:${l.color};"></span>
-            <span class="truncate">${l.name}（${l.shortDesc}）</span>
-          </div>
-          <span class="opacity-75 tabular-nums shrink-0 text-[9px] sm:text-[11px] lg:text-[13px]">
-            <span class="lg:hidden">Lv.${l.lv}</span>
-            <span class="hidden lg:inline">等級：${l.lv}</span>
-          </span>
+    const levelRows = LEVELS.map(
+      (l) => `
+      <div class="flex items-center justify-between gap-1 sm:gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span class="w-3 h-2.5 sm:w-4 sm:h-3 lg:w-5 lg:h-3.5 rounded-[3px] sm:rounded-[4px] shrink-0 border ${
+            l.lv === 0 ? 'border-slate-800' : 'border-black/25'
+          }" style="background-color:${l.color};"></span>
+          <span class="truncate">${l.name}（${l.shortDesc}）</span>
         </div>
-      `
-      ).join('');
+        <span class="opacity-75 tabular-nums shrink-0 text-[9px] sm:text-[11px] lg:text-[13px]">
+          <span class="lg:hidden">Lv.${l.lv}</span>
+          <span class="hidden lg:inline">等級：${l.lv}</span>
+        </span>
+      </div>
+    `
+    ).join('');
 
-      const starRow = `
-        <div class="pt-1 mt-0.5 sm:pt-1.5 border-t border-current/15 flex items-center justify-between gap-1 sm:gap-2">
-          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <span class="w-3 h-3 sm:w-4 sm:h-4 lg:w-5 lg:h-4 flex items-center justify-center shrink-0 text-amber-400 text-xs sm:text-sm lg:text-base leading-none drop-shadow-[0_0_4px_rgba(56,189,248,0.8)]">★</span>
-            <span class="truncate">夢想星標<span class="hidden sm:inline">（計畫想去）</span></span>
-          </div>
-          <button id="btn-legend-collapse" type="button" class="lg:hidden text-[9px] sm:text-[11px] font-extrabold opacity-75 hover:opacity-100 shrink-0 underline">收合 ▴</button>
-          <span class="opacity-75 text-[11px] shrink-0 hidden lg:inline">口袋名單</span>
+    const starRow = `
+      <div class="pt-1 mt-0.5 sm:pt-1.5 border-t border-current/15 flex items-center justify-between gap-1 sm:gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <span class="w-3 h-3 sm:w-4 sm:h-4 lg:w-5 lg:h-4 flex items-center justify-center shrink-0 text-amber-400 text-xs sm:text-sm lg:text-base leading-none drop-shadow-[0_0_4px_rgba(56,189,248,0.8)]">★</span>
+          <span class="truncate">夢想星標<span class="hidden sm:inline">（計畫想去）</span></span>
         </div>
-      `;
-      container.innerHTML = levelRows + starRow;
+        <button id="btn-legend-collapse" type="button" class="lg:hidden text-[10px] sm:text-[11px] font-extrabold opacity-75 hover:opacity-100 shrink-0 underline">收合 ▴</button>
+        <span class="opacity-75 text-[11px] shrink-0 hidden lg:inline">口袋名單</span>
+      </div>
+    `;
+    container.innerHTML = levelRows + starRow;
 
-      const collapseBtn = document.getElementById('btn-legend-collapse');
-      if (collapseBtn) {
-        collapseBtn.addEventListener('click', () => {
-          ui.legendCollapsed = true;
-          applyThemeUI();
-          renderLegend();
-        });
-      }
-    } else {
-      expandBtn.className = 'hidden';
-      container.className =
-        'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-x-2.5 sm:gap-x-3 gap-y-1.5 text-[11px] sm:text-xs lg:text-[13px] font-bold';
-
-      const levelRows = LEVELS.map(
-        (l) => `
-        <div class="flex items-center justify-between gap-1.5">
-          <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <span class="w-4 h-3 sm:w-5 sm:h-3.5 rounded-[4px] shrink-0 border ${
-              l.lv === 0 ? 'border-slate-800' : 'border-black/25'
-            }" style="background-color:${l.color};"></span>
-            <span class="truncate">${l.name}（<span class="lg:hidden">${l.shortDesc}</span><span class="hidden lg:inline">${l.desc}</span>）</span>
-          </div>
-          <span class="opacity-75 tabular-nums shrink-0 hidden lg:inline">等級：${l.lv}</span>
-        </div>
-      `
-      ).join('');
-
-      const starRow = `
-        <div class="col-span-2 sm:col-span-3 lg:col-span-1 pt-1.5 mt-0.5 border-t border-current/15 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-5 h-4 flex items-center justify-center shrink-0 text-amber-400 text-base leading-none drop-shadow-[0_0_4px_rgba(56,189,248,0.8)]">★</span>
-            <span class="truncate">夢想星標（計畫想去）</span>
-          </div>
-          <span class="opacity-75 text-[11px] shrink-0 hidden lg:inline">口袋名單</span>
-        </div>
-      `;
-      container.innerHTML = levelRows + starRow;
+    const collapseBtn = document.getElementById('btn-legend-collapse');
+    if (collapseBtn) {
+      collapseBtn.addEventListener('click', () => {
+        ui.legendCollapsed = true;
+        applyThemeUI();
+        renderLegend();
+      });
     }
   }
 
-  function applyMapZoomUI() {
-    const stage = document.getElementById('map-stage');
-    const svg = document.getElementById('map-svg');
-    const isStar = prefs.theme === 'starry';
-    const isZoomed = ui.mapZoom > 1;
-
-    if (isZoomed) {
-      stage.className = `w-full overflow-auto rounded-2xl border ${
-        isStar ? 'border-cyan-300/25 bg-slate-950/25' : 'border-black/15 bg-white/15'
-      } max-h-[68vh] p-1 lg:overflow-visible lg:border-0 lg:bg-transparent lg:max-h-none lg:p-0 lg:flex lg:items-center lg:justify-center lg:pt-2`;
-      svg.style.width = `${Math.round(ui.mapZoom * 100)}%`;
-      svg.style.maxWidth = 'none';
-      svg.style.maxHeight = 'none';
-    } else {
-      stage.className = 'w-full flex items-center justify-center lg:pt-2';
-      svg.style.width = '';
-      svg.style.maxWidth = '';
-      svg.style.maxHeight = '';
+  function getBaseViewBox(country = prefs.country) {
+    const isMobile = window.innerWidth < 1024;
+    if (country === 'taiwan') {
+      return isMobile ? { x: 14, y: 16, w: 620, h: 752 } : { x: 0, y: 0, w: 660, h: 800 };
     }
+    return isMobile ? { x: 96, y: 8, w: 848, h: 818 } : { x: 0, y: 0, w: 1000, h: 840 };
+  }
+
+  function getCameraMetrics() {
+    const base = getBaseViewBox(prefs.country);
+    const svg = document.getElementById('map-svg');
+    const rect = svg ? svg.getBoundingClientRect() : null;
+    const rw = rect && rect.width > 10 ? rect.width : base.w;
+    const rh = rect && rect.height > 10 ? rect.height : base.h;
+    const baseUnitsPerPx = Math.max(base.w / rw, base.h / rh);
+    const zoom = Math.min(4.0, Math.max(1.0, Number(ui.mapZoom) || 1.0));
+    const unitsPerPx = baseUnitsPerPx / zoom;
+    return {
+      base,
+      svg,
+      rect: {
+        left: rect ? rect.left : 0,
+        top: rect ? rect.top : 0,
+        width: rw,
+        height: rh
+      },
+      zoom,
+      baseUnitsPerPx,
+      unitsPerPx,
+      vbW: rw * unitsPerPx,
+      vbH: rh * unitsPerPx
+    };
+  }
+
+  function clampMapCamera() {
+    const base = getBaseViewBox(prefs.country);
+    let z = Number(ui.mapZoom) || 1;
+    if (z <= 1.02) {
+      ui.mapZoom = 1;
+      ui.mapCamX = base.x + base.w / 2;
+      ui.mapCamY = base.y + base.h / 2;
+      return;
+    }
+    ui.mapZoom = Math.min(4.0, Math.max(1.0, z));
+    if (ui.mapCamX === null || Number.isNaN(ui.mapCamX)) ui.mapCamX = base.x + base.w / 2;
+    if (ui.mapCamY === null || Number.isNaN(ui.mapCamY)) ui.mapCamY = base.y + base.h / 2;
+    ui.mapCamX = Math.min(base.x + base.w, Math.max(base.x, ui.mapCamX));
+    ui.mapCamY = Math.min(base.y + base.h, Math.max(base.y, ui.mapCamY));
+  }
+
+  function applyMapCamera() {
+    clampMapCamera();
+    const metrics = getCameraMetrics();
+    const { svg, vbW, vbH } = metrics;
+    if (svg) {
+      const vx = ui.mapCamX - vbW / 2;
+      const vy = ui.mapCamY - vbH / 2;
+      svg.setAttribute('viewBox', `${vx.toFixed(1)} ${vy.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`);
+    }
+
+    const stage = document.getElementById('map-stage');
+    const isZoomed = ui.mapZoom > 1.02;
+    if (stage) {
+      stage.classList.toggle('is-zoomed', isZoomed);
+      if (!isZoomed) stage.classList.remove('is-dragging');
+    }
+
+    const resetBtn = document.getElementById('btn-zoom-reset');
+    const outBtn = document.getElementById('btn-zoom-out');
+    const inBtn = document.getElementById('btn-zoom-in');
+    if (resetBtn) resetBtn.textContent = `${ui.mapZoom.toFixed(1)}×`;
+    if (outBtn) outBtn.disabled = ui.mapZoom <= 1.02;
+    if (inBtn) inBtn.disabled = ui.mapZoom >= 3.98;
+  }
+
+  function resetMapCamera() {
+    const base = getBaseViewBox(prefs.country);
+    ui.mapZoom = 1;
+    ui.mapCamX = base.x + base.w / 2;
+    ui.mapCamY = base.y + base.h / 2;
+    applyMapCamera();
+    applyThemeUI();
+  }
+
+  function setMapZoomAtPoint(nextZoom, clientX = null, clientY = null) {
+    const prev = getCameraMetrics();
+    const clampedZoom = Math.min(4.0, Math.max(1.0, nextZoom));
+    if (clampedZoom <= 1.02) {
+      resetMapCamera();
+      return;
+    }
+
+    const hadZoomed = ui.mapZoom > 1.02;
+    if (ui.mapCamX === null || ui.mapCamY === null) {
+      ui.mapCamX = prev.base.x + prev.base.w / 2;
+      ui.mapCamY = prev.base.y + prev.base.h / 2;
+    }
+
+    const centerPxX = prev.rect.left + prev.rect.width / 2;
+    const centerPxY = prev.rect.top + prev.rect.height / 2;
+    const fx = clientX !== null ? clientX : centerPxX;
+    const fy = clientY !== null ? clientY : centerPxY;
+
+    const anchorSvgX = ui.mapCamX + (fx - centerPxX) * prev.unitsPerPx;
+    const anchorSvgY = ui.mapCamY + (fy - centerPxY) * prev.unitsPerPx;
+
+    const nextUnitsPerPx = prev.baseUnitsPerPx / clampedZoom;
+    ui.mapZoom = clampedZoom;
+    ui.mapCamX = anchorSvgX - (fx - centerPxX) * nextUnitsPerPx;
+    ui.mapCamY = anchorSvgY - (fy - centerPxY) * nextUnitsPerPx;
+
+    if (window.innerWidth < 1024 && !ui.legendCollapsed) {
+      ui.legendCollapsed = true;
+      renderLegend();
+    }
+
+    applyMapCamera();
+    applyThemeUI();
+
+    if (!hadZoomed && !ui.zoomHintShown) {
+      ui.zoomHintShown = true;
+      showToast('✋ 單指／滑鼠可自由拖曳地圖，雙指捏合可縮放！');
+    }
+  }
+
+  function stepMapZoom(dir) {
+    const stops = [1.0, 1.7, 2.4, 3.2, 4.0];
+    const cur = Number(ui.mapZoom) || 1;
+    let target = cur;
+    if (dir > 0) {
+      target = stops.find((s) => s > cur + 0.08) || 4.0;
+    } else {
+      for (let i = stops.length - 1; i >= 0; i--) {
+        if (stops[i] < cur - 0.08) {
+          target = stops[i];
+          break;
+        }
+      }
+      if (target >= cur) target = 1.0;
+    }
+    setMapZoomAtPoint(target);
+  }
+
+  function bindMapPanZoomEvents() {
+    const stage = document.getElementById('map-stage');
+    if (!stage) return;
+
+    let panState = { active: false, moved: false, startX: 0, startY: 0, startCamX: 0, startCamY: 0 };
+    let pinchState = { active: false, moved: false, startDist: 0, startZoom: 1, anchorX: 0, anchorY: 0 };
+    let mouseDrag = { active: false, moved: false, startX: 0, startY: 0, startCamX: 0, startCamY: 0 };
+
+    stage.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          const t1 = e.touches[0];
+          const t2 = e.touches[1];
+          const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+          const midX = (t1.clientX + t2.clientX) / 2;
+          const midY = (t1.clientY + t2.clientY) / 2;
+          const m = getCameraMetrics();
+          const curX = ui.mapCamX !== null ? ui.mapCamX : m.base.x + m.base.w / 2;
+          const curY = ui.mapCamY !== null ? ui.mapCamY : m.base.y + m.base.h / 2;
+          const cx = m.rect.left + m.rect.width / 2;
+          const cy = m.rect.top + m.rect.height / 2;
+
+          pinchState = {
+            active: true,
+            moved: true,
+            startDist: dist,
+            startZoom: ui.mapZoom || 1,
+            anchorX: curX + (midX - cx) * m.unitsPerPx,
+            anchorY: curY + (midY - cy) * m.unitsPerPx
+          };
+          panState.active = false;
+          if (window.innerWidth < 1024 && !ui.legendCollapsed) {
+            ui.legendCollapsed = true;
+            applyThemeUI();
+            renderLegend();
+          }
+          return;
+        }
+
+        if (e.touches.length === 1 && ui.mapZoom > 1.02) {
+          const t = e.touches[0];
+          const m = getCameraMetrics();
+          panState = {
+            active: true,
+            moved: false,
+            startX: t.clientX,
+            startY: t.clientY,
+            startCamX: ui.mapCamX !== null ? ui.mapCamX : m.base.x + m.base.w / 2,
+            startCamY: ui.mapCamY !== null ? ui.mapCamY : m.base.y + m.base.h / 2
+          };
+        }
+      },
+      { passive: false }
+    );
+
+    stage.addEventListener(
+      'touchmove',
+      (e) => {
+        if (pinchState.active && e.touches.length === 2) {
+          e.preventDefault();
+          const t1 = e.touches[0];
+          const t2 = e.touches[1];
+          const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+          const midX = (t1.clientX + t2.clientX) / 2;
+          const midY = (t1.clientY + t2.clientY) / 2;
+          const m = getCameraMetrics();
+          const nextZoom = Math.min(4.0, Math.max(1.0, pinchState.startZoom * (dist / pinchState.startDist)));
+          const nextUnitsPerPx = m.baseUnitsPerPx / nextZoom;
+          const cx = m.rect.left + m.rect.width / 2;
+          const cy = m.rect.top + m.rect.height / 2;
+
+          ui.mapZoom = nextZoom;
+          ui.mapCamX = pinchState.anchorX - (midX - cx) * nextUnitsPerPx;
+          ui.mapCamY = pinchState.anchorY - (midY - cy) * nextUnitsPerPx;
+          applyMapCamera();
+          applyThemeUI();
+          return;
+        }
+
+        if (panState.active && e.touches.length === 1 && ui.mapZoom > 1.02) {
+          const t = e.touches[0];
+          const dx = t.clientX - panState.startX;
+          const dy = t.clientY - panState.startY;
+          if (!panState.moved && Math.hypot(dx, dy) > 6) {
+            panState.moved = true;
+            stage.classList.add('is-dragging');
+          }
+          if (panState.moved) {
+            e.preventDefault();
+            const m = getCameraMetrics();
+            ui.mapCamX = panState.startCamX - dx * m.unitsPerPx;
+            ui.mapCamY = panState.startCamY - dy * m.unitsPerPx;
+            applyMapCamera();
+          }
+        }
+      },
+      { passive: false }
+    );
+
+    const endTouch = (e) => {
+      if (pinchState.active && e.touches && e.touches.length === 1 && ui.mapZoom > 1.02) {
+        const t = e.touches[0];
+        const m = getCameraMetrics();
+        pinchState.active = false;
+        panState = {
+          active: true,
+          moved: true,
+          startX: t.clientX,
+          startY: t.clientY,
+          startCamX: ui.mapCamX !== null ? ui.mapCamX : m.base.x + m.base.w / 2,
+          startCamY: ui.mapCamY !== null ? ui.mapCamY : m.base.y + m.base.h / 2
+        };
+        return;
+      }
+      if (pinchState.moved || panState.moved) {
+        ui.suppressClickUntil = Date.now() + 240;
+      }
+      pinchState.active = false;
+      pinchState.moved = false;
+      panState.active = false;
+      panState.moved = false;
+      stage.classList.remove('is-dragging');
+    };
+    stage.addEventListener('touchend', endTouch);
+    stage.addEventListener('touchcancel', endTouch);
+
+    stage.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || ui.mapZoom <= 1.02) return;
+      const m = getCameraMetrics();
+      mouseDrag = {
+        active: true,
+        moved: false,
+        startX: e.clientX,
+        startY: e.clientY,
+        startCamX: ui.mapCamX !== null ? ui.mapCamX : m.base.x + m.base.w / 2,
+        startCamY: ui.mapCamY !== null ? ui.mapCamY : m.base.y + m.base.h / 2
+      };
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!mouseDrag.active) return;
+      const dx = e.clientX - mouseDrag.startX;
+      const dy = e.clientY - mouseDrag.startY;
+      if (!mouseDrag.moved && Math.hypot(dx, dy) > 6) {
+        mouseDrag.moved = true;
+        stage.classList.add('is-dragging');
+        hideHoverTooltip();
+      }
+      if (mouseDrag.moved) {
+        const m = getCameraMetrics();
+        ui.mapCamX = mouseDrag.startCamX - dx * m.unitsPerPx;
+        ui.mapCamY = mouseDrag.startCamY - dy * m.unitsPerPx;
+        applyMapCamera();
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (!mouseDrag.active) return;
+      if (mouseDrag.moved) {
+        ui.suppressClickUntil = Date.now() + 240;
+      }
+      mouseDrag.active = false;
+      mouseDrag.moved = false;
+      stage.classList.remove('is-dragging');
+    });
+
+    stage.addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey && ui.mapZoom <= 1.02) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+        setMapZoomAtPoint((ui.mapZoom || 1) * factor, e.clientX, e.clientY);
+      },
+      { passive: false }
+    );
+  }
+
+  function applyMapZoomUI() {
+    applyMapCamera();
   }
 
   function updateBrushUndoButton() {
@@ -1432,24 +1712,24 @@
   function buildOceanAndCompassLayer(w, h, isTaiwan) {
     const g = createSvgElement('g', { id: 'map-ocean-layer', class: 'map-ocean-grid' });
     const step = 80;
-    for (let x = step; x < w; x += step) {
+    for (let x = -560; x <= w + 560; x += step) {
       g.appendChild(
         createSvgElement('line', {
           x1: x,
-          y1: 0,
+          y1: -560,
           x2: x,
-          y2: h,
+          y2: h + 560,
           'stroke-width': '1',
           'stroke-dasharray': '4 6'
         })
       );
     }
-    for (let y = step; y < h; y += step) {
+    for (let y = -560; y <= h + 560; y += step) {
       g.appendChild(
         createSvgElement('line', {
-          x1: 0,
+          x1: -560,
           y1: y,
-          x2: w,
+          x2: w + 560,
           y2: y,
           'stroke-width': '1',
           'stroke-dasharray': '4 6'
@@ -1856,6 +2136,7 @@
       buildMapSVG();
     }
     updateMapSVGStyles();
+    applyMapCamera();
   }
 
   const ttEl = document.getElementById('hover-tooltip');
@@ -2770,6 +3051,7 @@
     const cdTitle = st.title;
     closeConvertCountdownModal();
     closeCountdownModal();
+    resetMapCamera();
     renderAll();
 
     launchDreamFireworks();
@@ -3020,6 +3302,7 @@
             codes
           };
           closeFootprintsModal();
+          resetMapCamera();
           renderAll();
           setXiaoaiMood('happy', 4500);
           playXiaoaiVoice('action');
@@ -3412,6 +3695,7 @@
         }
         ui.mapHighlight = { mode: 'region', country, regionName };
         closeStatsModal();
+        resetMapCamera();
         renderAll();
         const rStat = countRegionByGroup(country, regionName);
         setXiaoaiMood('happy', 4500);
@@ -3844,10 +4128,8 @@
     closeRadarModal();
     closeRadarResultModal();
 
-    if (ui.mapZoom > 1) {
-      ui.mapZoom = 1;
-      applyThemeUI();
-      applyMapZoomUI();
+    if (ui.mapZoom > 1.02) {
+      resetMapCamera();
     }
 
     ui.radarScanning = true;
@@ -4158,8 +4440,11 @@
             <rect x="64" y="188" width="460" height="48" rx="16" fill="${cardBg}" stroke="${cardStroke}" stroke-width="1.8"/>
             <text x="86" y="219" font-size="20" font-weight="900" fill="${cardText}" font-family="${fontStack}">✨ ${rankText} ・ ⭐ ${stats.wishCount} 星標</text>
             <g transform="translate(${mapTx.toFixed(1)}, ${mapTy.toFixed(1)}) scale(${mapScale.toFixed(4)})">
-              <style>${sharedSvgStyle}</style>
-              ${mapInner}
+              <defs><clipPath id="export-map-clip"><rect x="0" y="0" width="${vb.w}" height="${vb.h}"/></clipPath></defs>
+              <g clip-path="url(#export-map-clip)">
+                <style>${sharedSvgStyle}</style>
+                ${mapInner}
+              </g>
             </g>
             ${legendPills}
             ${topRegionsMarkup}
@@ -4221,8 +4506,11 @@
             <rect x="48" y="150" width="326" height="278" rx="18" fill="${cardBg}" stroke="${cardStroke}" stroke-width="2.5"/>
             ${legendRows}
             <g transform="translate(${mapTx.toFixed(1)}, ${mapTy.toFixed(1)}) scale(${mapScale.toFixed(4)})">
-              <style>${sharedSvgStyle}</style>
-              ${mapInner}
+              <defs><clipPath id="export-map-clip"><rect x="0" y="0" width="${vb.w}" height="${vb.h}"/></clipPath></defs>
+              <g clip-path="url(#export-map-clip)">
+                <style>${sharedSvgStyle}</style>
+                ${mapInner}
+              </g>
             </g>
             <g transform="translate(48, ${badgeY})">
               <rect x="0" y="0" width="380" height="66" rx="18" fill="${cardBg}" stroke="${cardStroke}" stroke-width="2"/>
@@ -4863,16 +5151,17 @@
       btn.addEventListener('click', () => {
         if (prefs.country === btn.dataset.country) return;
         prefs.country = btn.dataset.country;
-        ui.mapZoom = 1;
-        ui.legendCollapsed = false;
+        ui.legendCollapsed = window.innerWidth < 1024;
+        resetMapCamera();
         savePrefs();
         renderAll();
       });
     });
 
-    // 地圖 SVG 單次委派事件
+    // 地圖 SVG 單次委派事件（含拖曳／捏合防誤觸保護）
     const mapSvg = document.getElementById('map-svg');
     mapSvg.addEventListener('click', (e) => {
+      if (Date.now() < ui.suppressClickUntil) return;
       const g = e.target.closest('.pref-group');
       if (g && g.dataset.code) handlePrefClick(g.dataset.code);
     });
@@ -4894,7 +5183,7 @@
       hideHoverTooltip();
     });
 
-    // 圖例、地名開關與手機版地圖縮放
+    // 圖例、地名開關與自由縮放拖曳控制
     document.getElementById('btn-legend-expand').addEventListener('click', () => {
       ui.legendCollapsed = false;
       applyThemeUI();
@@ -4909,18 +5198,30 @@
       showToast(prefs.showLabels ? '🏷️ 已顯示地圖縣市地名' : '🏷️ 已隱藏地圖地名（純享輪廓）');
     });
 
-    document.getElementById('btn-map-zoom').addEventListener('click', () => {
-      if (ui.mapZoom > 1) {
-        ui.mapZoom = 1;
-        ui.legendCollapsed = false;
+    document.getElementById('btn-zoom-in').addEventListener('click', () => stepMapZoom(1));
+    document.getElementById('btn-zoom-out').addEventListener('click', () => stepMapZoom(-1));
+    document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+      if (ui.mapZoom > 1.02) {
+        resetMapCamera();
+        showToast('🔍 已還原全區地圖視角');
       } else {
-        ui.mapZoom = 1.7;
-        if (prefs.country === 'japan') ui.legendCollapsed = true;
-        showToast('🔍 已放大地圖！單指滑動就能輕鬆點選每個縣市');
+        setMapZoomAtPoint(2.0);
       }
-      applyThemeUI();
-      renderLegend();
-      applyMapZoomUI();
+    });
+
+    bindMapPanZoomEvents();
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (window.innerWidth >= 1024 && ui.legendCollapsed) {
+          ui.legendCollapsed = false;
+          renderLegend();
+        }
+        applyMapCamera();
+        applyThemeUI();
+      }, 120);
     });
 
     // 主題與快刷模式
@@ -5158,6 +5459,7 @@
         }
 
         closeFootprintsModal();
+        resetMapCamera();
         renderAll();
         setXiaoaiMood('happy', 4000);
         setXiaoaiMessage(`已在地圖上高亮顯示所有「${tagId}」足跡囉！想恢復原狀點上方清除顯示就行✨`);
@@ -5203,6 +5505,7 @@
           : `搜尋：${ui.fpSearch}`;
       ui.mapHighlight = { mode: 'codes', label, codes: matchedCodes };
       closeFootprintsModal();
+      resetMapCamera();
       renderAll();
       setXiaoaiMood('happy', 4000);
       setXiaoaiMessage(`已在地圖高亮符合「${label}」的 ${matchedCodes.length} 個足跡✨`);
