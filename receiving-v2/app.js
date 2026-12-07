@@ -58,8 +58,8 @@
   // ==================== 工具函式 ====================
   const DOMAIN = {
     getTodayISO() {
-      const d = new Date();
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const d = new Date(Date.now() + 8 * 60 * 60 * 1000);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
     },
     shiftISO(dateISO, delta) {
       const p = String(dateISO).split('-');
@@ -1571,21 +1571,23 @@
     // 1. 先從本機快取秒開渲染（0ms 無白屏）
     const cached = loadLocalCache();
     let hasCachedToday = false;
+    const liveToday = DOMAIN.getTodayISO();
     if (cached && cached.bootstrap) {
       dataVersion = cached.version || '';
-      BOOT = Object.assign({}, BOOT, cached.bootstrap);
+      BOOT = Object.assign({}, BOOT, cached.bootstrap, { todayStr: liveToday });
       hydrateBootStaffSignatures();
       HISTORY_MAP = cached.historyMap || {};
-      if (cached.daily && cached.daily.date === DOMAIN.getTodayISO()) {
+      if (cached.daily && cached.daily.date === liveToday) {
         DAILY = cached.daily;
         hasCachedToday = true;
       }
-      currentDate = BOOT.todayStr || DOMAIN.getTodayISO();
+      currentDate = liveToday;
       applyBootstrapToDom();
       applyInitialTabAndRole();
       refreshAllViews();
     } else {
-      currentDate = DOMAIN.getTodayISO();
+      BOOT.todayStr = liveToday;
+      currentDate = liveToday;
       document.getElementById('datePicker').value = currentDate;
       document.getElementById('pdfStartDate').value = currentDate.slice(0, 7) + '-01';
       document.getElementById('pdfEndDate').value = currentDate;
@@ -1916,7 +1918,8 @@
   }
 
   function goToday() {
-    currentDate = BOOT.todayStr || DOMAIN.getTodayISO();
+    currentDate = DOMAIN.getTodayISO();
+    BOOT.todayStr = currentDate;
     document.getElementById('datePicker').value = currentDate;
     onDateChanged();
   }
@@ -3013,7 +3016,7 @@
     if (!product) { showToast('請先輸入或選擇產品名稱'); return; }
     if (!markNoShow && !qty) { showToast('請輸入實際已交數量'); return; }
 
-    const todayStr = BOOT.todayStr || DOMAIN.getTodayISO();
+    const todayStr = DOMAIN.getTodayISO();
     let actualDate = prepRelayOrigDate || currentDate;
     let origSchedDate = prepMoveOrigDate || '';
     if (isEarly) {
