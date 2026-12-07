@@ -1,0 +1,19 @@
+{
+  "id": "/my-apps/twjp-map/",
+  "name": "昕 × 小愛・台日制縣地圖",
+  "short_name": "台日制縣地圖",
+  "description": "昕與小愛的專屬台日制縣等級互動地圖與旅遊足跡護照",
+  "start_url": "/my-apps/twjp-map/",
+  "scope": "/my-apps/twjp-map/",
+  "display": "standalone",
+  "background_color": "#85B8FF",
+  "theme_color": "#85B8FF",
+  "icons": [
+    {
+      "src": "/my-apps/twjp-map/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

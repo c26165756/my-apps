@@ -2600,6 +2600,18 @@
       try { window.localStorage.clear(); } catch (_) {}
       setKey('');
     }
+    const destParam = String(params.get('dest') || '').trim().toUpperCase();
+    const tabParam = String(params.get('tab') || '').trim().toLowerCase();
+    const hasDestParam = /^[A-Z]{3}$/.test(destParam);
+    if (hasDestParam) {
+      const origin = RMQ_DIRECT_CODES.indexOf(destParam) >= 0 ? 'RMQ' : 'TPE';
+      state.liveForm.mode = 'roundtrip';
+      state.liveForm.d1 = destParam;
+      state.liveForm.d2 = destParam;
+      state.liveForm.o1 = origin;
+      state.liveForm.o2 = origin;
+      saveLiveForm();
+    }
 
     const cached = loadJson(KEY_CACHE, null);
     if (cached && cached.watchlist) {
@@ -2608,6 +2620,13 @@
       updateLegacyBanner();
       updateHeaderStatus();
       renderCurrentTab();
+    }
+
+    if (['radar', 'live', 'holidays', 'targets'].indexOf(tabParam) >= 0) {
+      switchTab(tabParam);
+    }
+    if (hasDestParam) {
+      showToast('已從台日制縣地圖帶入目的地：' + destParam);
     }
 
     refreshData(false, true);
