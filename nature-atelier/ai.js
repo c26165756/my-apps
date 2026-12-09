@@ -11,6 +11,81 @@ export const PRESET_GEMINI_MODELS = [
   { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite（備用輕量）' }
 ];
 
+// Official Gemini Developer API paid-tier pricing (USD per 1M tokens)
+export function getModelPricing(model, nowMs = Date.now()) {
+  const m = String(model || DEFAULT_GEMINI_MODEL).toLowerCase();
+  const after2027 = nowMs >= Date.UTC(2027, 0, 1);
+
+  if (m.includes('2.5-flash-lite')) {
+    return { inputPer1M: 0.10, cachedInputPer1M: 0.01, outputPer1M: 0.40 };
+  }
+  if (m.includes('2.0-flash-lite')) {
+    return { inputPer1M: 0.075, cachedInputPer1M: 0.0075, outputPer1M: 0.30 };
+  }
+  if (m.includes('3.1-flash-lite')) {
+    return { inputPer1M: 0.25, cachedInputPer1M: 0.025, outputPer1M: 1.50 };
+  }
+  if (m.includes('3.5-flash-lite') || m.includes('flash-lite')) {
+    return { inputPer1M: 0.30, cachedInputPer1M: 0.03, outputPer1M: 2.50 };
+  }
+  if (/3\.[678]-flash/.test(m)) {
+    return after2027
+      ? { inputPer1M: 1.50, cachedInputPer1M: 0.15, outputPer1M: 7.50 }
+      : { inputPer1M: 0.75, cachedInputPer1M: 0.075, outputPer1M: 3.75 };
+  }
+  if (m.includes('3.5-flash')) {
+    return { inputPer1M: 1.50, cachedInputPer1M: 0.15, outputPer1M: 9.00 };
+  }
+  if (m.includes('3-flash') || m.includes('3.0-flash')) {
+    return { inputPer1M: 0.50, cachedInputPer1M: 0.05, outputPer1M: 3.00 };
+  }
+  if (m.includes('gemini-4')) {
+    return { inputPer1M: 1.50, cachedInputPer1M: 0.15, outputPer1M: 7.50 };
+  }
+  if (m.includes('-pro')) {
+    return { inputPer1M: 2.00, cachedInputPer1M: 0.20, outputPer1M: 12.00 };
+  }
+  return { inputPer1M: 0.30, cachedInputPer1M: 0.03, outputPer1M: 2.50 };
+}
+
+export function estimateUsageCost(model, usageMetadata, nowMs = Date.now()) {
+  const u = usageMetadata && typeof usageMetadata === 'object' ? usageMetadata : {};
+  const promptTokens = Math.max(0, Number(u.promptTokenCount) || 0);
+  const cachedTokens = Math.min(promptTokens, Math.max(0, Number(u.cachedContentTokenCount) || 0));
+  const uncachedInputTokens = Math.max(0, promptTokens - cachedTokens);
+  const candidatesTokens = Math.max(0, Number(u.candidatesTokenCount) || 0);
+  const thoughtsTokens = Math.max(0, Number(u.thoughtsTokenCount) || 0);
+  // Google bills thinking tokens at the output token rate
+  const outputTokens = candidatesTokens + thoughtsTokens;
+  const totalTokens = Math.max(promptTokens + outputTokens, Number(u.totalTokenCount) || 0);
+
+  const rate = getModelPricing(model, nowMs);
+  const costUsd =
+    (uncachedInputTokens * rate.inputPer1M +
+      cachedTokens * rate.cachedInputPer1M +
+      outputTokens * rate.outputPer1M) /
+    1_000_000;
+
+  return {
+    model: String(model || DEFAULT_GEMINI_MODEL),
+    promptTokens,
+    cachedTokens,
+    outputTokens,
+    thoughtsTokens,
+    totalTokens,
+    costUsd
+  };
+}
+
+export function estimatePerImageCostUsd(model, nowMs = Date.now()) {
+  // Baseline for our system prompt + compact thumbnail (~1100 input, ~110 output tokens)
+  return estimateUsageCost(
+    model,
+    { promptTokenCount: 1100, candidatesTokenCount: 90, thoughtsTokenCount: 20 },
+    nowMs
+  ).costUsd;
+}
+
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -140,7 +215,12 @@ export async function testGeminiConnection({ apiKey, model = DEFAULT_GEMINI_MODE
     }
     throw makeApiError(`連線失敗 (${res.status})${detail ? '：' + detail : ''}`, { status: res.status, fatal: true });
   }
-  return { ok: true, latencyMs: Date.now() - start, model };
+  let usage = null;
+  try {
+    const data = await res.json();
+    usage = estimateUsageCost(model, data?.usageMetadata);
+  } catch {}
+  return { ok: true, latencyMs: Date.now() - start, model, usage };
 }
 
 function buildPrompt(groups, customTags = [], allowNewTags = false) {
@@ -321,8 +401,9 @@ export async function analyzeImageWithGemini({
       tags = tags.filter((t) => allowedStandardSet.has(t));
     }
     const description = typeof parsed.description === 'string' ? parsed.description.trim().slice(0, 300) : '';
+    const usage = estimateUsageCost(model, data?.usageMetadata);
 
-    return { tags, description };
+    return { tags, description, usage };
   }
 
   throw makeApiError('Gemini API 請求過於頻繁，請稍後再試或調大間隔秒數。', { status: 429, fatal: false });

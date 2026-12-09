@@ -52,9 +52,131 @@ const DEFAULT_SETTINGS = {
   aiDelayMs: 4500, // safe for Free Tier RPM; reduced automatically in turbo mode
   aiConcurrency: 1, // 1 for free tier, 5 for Tier 1 / billing credits
   aiAutoDescription: true,
+  aiMonthlyBudgetTwd: 330,
+  aiUsdToTwd: 32.5,
+  aiAutoStopAtBudget: true,
   autoSaveDetail: false,
   customGroups: null
 };
+
+const AI_USAGE_KEY = 'nature-atelier-ai-usage-v1';
+
+export function getCurrentMonthKey(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+export function sanitizeModelKey(model) {
+  return String(model || 'unknown').trim().replace(/[^A-Za-z0-9_-]/g, '_') || 'unknown';
+}
+
+export function emptyMonthlyUsage(monthKey = getCurrentMonthKey()) {
+  return {
+    monthKey,
+    requests: 0,
+    promptTokens: 0,
+    cachedTokens: 0,
+    outputTokens: 0,
+    thoughtsTokens: 0,
+    costUsd: 0,
+    adjustmentTwd: 0,
+    models: {},
+    updatedAt: 0
+  };
+}
+
+export function normalizeMonthlyUsage(raw, monthKey = getCurrentMonthKey()) {
+  const base = emptyMonthlyUsage(monthKey);
+  if (!raw || typeof raw !== 'object') return base;
+  const models = {};
+  if (raw.models && typeof raw.models === 'object') {
+    for (const [k, v] of Object.entries(raw.models)) {
+      if (!v || typeof v !== 'object') continue;
+      models[k] = {
+        modelId: String(v.modelId || k.replace(/_/g, '.')),
+        requests: Math.max(0, Number(v.requests) || 0),
+        promptTokens: Math.max(0, Number(v.promptTokens) || 0),
+        cachedTokens: Math.max(0, Number(v.cachedTokens) || 0),
+        outputTokens: Math.max(0, Number(v.outputTokens) || 0),
+        costUsd: Math.max(0, Number(v.costUsd) || 0)
+      };
+    }
+  }
+  return {
+    monthKey: String(raw.monthKey || monthKey),
+    requests: Math.max(0, Number(raw.requests) || 0),
+    promptTokens: Math.max(0, Number(raw.promptTokens) || 0),
+    cachedTokens: Math.max(0, Number(raw.cachedTokens) || 0),
+    outputTokens: Math.max(0, Number(raw.outputTokens) || 0),
+    thoughtsTokens: Math.max(0, Number(raw.thoughtsTokens) || 0),
+    costUsd: Math.max(0, Number(raw.costUsd) || 0),
+    adjustmentTwd: Math.max(0, Number(raw.adjustmentTwd) || 0),
+    models,
+    updatedAt: Number(raw.updatedAt) || 0
+  };
+}
+
+export function applyUsageDelta(usage, delta) {
+  const next = normalizeMonthlyUsage(usage, usage?.monthKey || getCurrentMonthKey());
+  if (!delta) return next;
+  const req = Math.max(0, Number(delta.requests ?? 1) || 0);
+  const promptTokens = Math.max(0, Number(delta.promptTokens) || 0);
+  const cachedTokens = Math.max(0, Number(delta.cachedTokens) || 0);
+  const outputTokens = Math.max(0, Number(delta.outputTokens) || 0);
+  const thoughtsTokens = Math.max(0, Number(delta.thoughtsTokens) || 0);
+  const costUsd = Math.max(0, Number(delta.costUsd) || 0);
+
+  next.requests += req;
+  next.promptTokens += promptTokens;
+  next.cachedTokens += cachedTokens;
+  next.outputTokens += outputTokens;
+  next.thoughtsTokens += thoughtsTokens;
+  next.costUsd += costUsd;
+  next.updatedAt = Date.now();
+
+  if (delta.model) {
+    const mk = sanitizeModelKey(delta.model);
+    const cur = next.models[mk] || {
+      modelId: String(delta.model),
+      requests: 0,
+      promptTokens: 0,
+      cachedTokens: 0,
+      outputTokens: 0,
+      costUsd: 0
+    };
+    cur.modelId = String(delta.model);
+    cur.requests += req;
+    cur.promptTokens += promptTokens;
+    cur.cachedTokens += cachedTokens;
+    cur.outputTokens += outputTokens;
+    cur.costUsd += costUsd;
+    next.models[mk] = cur;
+  }
+  return next;
+}
+
+export function loadLocalAiUsage(monthKey = getCurrentMonthKey()) {
+  try {
+    const raw = localStorage.getItem(AI_USAGE_KEY);
+    if (!raw) return emptyMonthlyUsage(monthKey);
+    const all = JSON.parse(raw);
+    return normalizeMonthlyUsage(all?.[monthKey], monthKey);
+  } catch {
+    return emptyMonthlyUsage(monthKey);
+  }
+}
+
+export function saveLocalAiUsage(monthKey, usage) {
+  const clean = normalizeMonthlyUsage(usage, monthKey);
+  try {
+    const raw = localStorage.getItem(AI_USAGE_KEY);
+    const all = raw ? JSON.parse(raw) : {};
+    all[monthKey] = clean;
+    localStorage.setItem(AI_USAGE_KEY, JSON.stringify(all));
+  } catch {}
+  return clean;
+}
 
 export function normalizeGeminiModel(model) {
   const m = String(model || '').trim();
@@ -76,6 +198,9 @@ export function loadSettings() {
       merged.googleClientId = DEFAULT_CLIENT_ID;
     }
     merged.geminiModel = normalizeGeminiModel(merged.geminiModel);
+    merged.aiMonthlyBudgetTwd = Math.max(0, Number(merged.aiMonthlyBudgetTwd) || 0);
+    merged.aiUsdToTwd = Math.max(1, Number(merged.aiUsdToTwd) || 32.5);
+    merged.aiAutoStopAtBudget = merged.aiAutoStopAtBudget !== false;
     if (merged.customGroups) {
       merged.customGroups = normalizeGroups(merged.customGroups);
     }
@@ -88,6 +213,9 @@ export function loadSettings() {
 export function saveSettings(next) {
   const merged = { ...DEFAULT_SETTINGS, ...next };
   merged.geminiModel = normalizeGeminiModel(merged.geminiModel);
+  merged.aiMonthlyBudgetTwd = Math.max(0, Number(merged.aiMonthlyBudgetTwd) || 0);
+  merged.aiUsdToTwd = Math.max(1, Number(merged.aiUsdToTwd) || 32.5);
+  merged.aiAutoStopAtBudget = merged.aiAutoStopAtBudget !== false;
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
   return merged;
 }
