@@ -1594,14 +1594,120 @@ function handleRunScheduledScan_() {
     };
     PropertiesService.getScriptProperties().setProperty(PROP_LAST_SCAN, JSON.stringify(summary));
 
-    const msg = '自動巡檢完成：新增快照 ' + stats.snapAdded + ' 筆、更新追蹤 ' + stats.watchUpdated + ' 筆（消耗 SerpApi ' + serpCalls + ' 次）';
-    return { ok: true, summary: summary, message: msg, data: buildRadarData_(), meta: getMeta_() };
+    const radarData = buildRadarData_();
+    const discordResult = pushDiscordDeals_(radarData, summary, false);
+    const msg = '自動巡檢完成：新增快照 ' + stats.snapAdded + ' 筆、更新追蹤 ' + stats.watchUpdated + ' 筆（消耗 SerpApi ' + serpCalls + ' 次）' +
+      (discordResult.sent ? '｜已推播 ' + discordResult.dealCount + ' 筆低價到 Discord' : '');
+    return { ok: true, summary: summary, discord: discordResult, message: msg, data: radarData, meta: getMeta_() };
   } catch (err) {
     return { ok: false, error: '自動巡檢失敗：' + String(err), meta: getMeta_() };
   } finally {
     HOLDING_SCRIPT_LOCK_ = false;
     lock.releaseLock();
   }
+}
+
+/**
+ * 若有在指令碼屬性設定 DISCORD_WEBHOOK_URL，掃到低於目標價的機票或追蹤行程時自動推播至 Discord 頻道
+ */
+function pushDiscordDeals_(radarData, summary, forceNotify) {
+  const webhookUrl = String(prop_('DISCORD_WEBHOOK_URL') || '').trim();
+  if (!webhookUrl) return { sent: false, reason: 'DISCORD_WEBHOOK_URL 未設定' };
+
+  const todayStr = Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd');
+  const snapshots = (radarData && radarData.snapshots) || [];
+  const watchlist = (radarData && radarData.watchlist) || [];
+
+  const deals = snapshots
+    .filter(function (s) {
+      return s.belowTarget && (!s.depDate || s.depDate >= todayStr);
+    })
+    .sort(function (a, b) {
+      return (a.netPrice || a.price) - (b.netPrice || b.price);
+    });
+
+  const seen = {};
+  const uniqueDeals = [];
+  for (let i = 0; i < deals.length; i++) {
+    const s = deals[i];
+    const sig = s.origin + '-' + s.dest + '-' + s.depDate + '-' + s.retDate;
+    if (seen[sig]) continue;
+    seen[sig] = true;
+    uniqueDeals.push(s);
+    if (uniqueDeals.length >= 6) break;
+  }
+
+  const watchHits = watchlist.filter(function (w) {
+    return w.status !== '已購買' && w.status !== '暫停' && w.bestPrice > 0 && w.targetTotal > 0 && w.bestPrice <= w.targetTotal;
+  });
+
+  const totalDeals = uniqueDeals.length + watchHits.length;
+  if (totalDeals === 0 && !forceNotify) {
+    return { sent: false, dealCount: 0, reason: '無達標低價，略過推播' };
+  }
+
+  const fields = [];
+  for (let i = 0; i < watchHits.length; i++) {
+    const w = watchHits[i];
+    fields.push({
+      name: '🎯 重點追蹤達標｜' + w.name + '（' + (w.targetMonth || '') + '）',
+      value: '💰 目前最低 **' + fmtMoney_(w.bestPrice) + '**（目標 ' + fmtMoney_(w.targetTotal) + '）\n📅 ' + (w.bestDates || '詳見雷達'),
+      inline: false
+    });
+  }
+  for (let i = 0; i < uniqueDeals.length; i++) {
+    const s = uniqueDeals[i];
+    const dateRange = s.retDate ? (s.depDate + ' → ' + s.retDate) : (s.depDate || '待定');
+    fields.push({
+      name: '🔥 ' + s.origin + ' → ' + (s.destName || s.dest) + ' (' + s.dest + ')｜' + fmtMoney_(s.price),
+      value: '📅 ' + dateRange + '｜' + (s.airline || '多航司') + (s.target > 0 ? '（目標 ' + fmtMoney_(s.target) + '）' : ''),
+      inline: false
+    });
+  }
+
+  if (fields.length === 0) {
+    fields.push({
+      name: '✅ Webhook 連線測試成功',
+      value: '目前還沒有低於目標價的航班，等下次巡檢掃到甜甜價時小愛會立刻通知你喔！',
+      inline: false
+    });
+  }
+
+  const payload = {
+    username: '小愛・日旅低價雷達',
+    avatar_url: 'https://c26165756.github.io/my-apps/xiaoai/xiaoai_cheer.png',
+    embeds: [{
+      color: totalDeals > 0 ? 0x2ecc71 : 0xff7eb6,
+      title: totalDeals > 0
+        ? '✈️ 叮咚！小愛雷達掃到 ' + totalDeals + ' 筆低於目標價機票！'
+        : '✈️ 小愛機票雷達 Discord 推播測試',
+      url: APP_URL,
+      description: summary
+        ? '本次自動巡檢新增快照 ' + (summary.snapAdded || 0) + ' 筆、更新追蹤 ' + (summary.watchUpdated || 0) + ' 筆。\n👉 [打開日旅低價雷達 App](' + APP_URL + ')'
+        : '👉 [打開日旅低價雷達 App](' + APP_URL + ')',
+      fields: fields,
+      footer: { text: '掃描時間：' + nowStr_() }
+    }]
+  };
+
+  try {
+    const resp = UrlFetchApp.fetch(webhookUrl, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    });
+    const code = resp.getResponseCode();
+    return { sent: code >= 200 && code < 300, status: code, dealCount: totalDeals };
+  } catch (err) {
+    return { sent: false, error: String(err), dealCount: totalDeals };
+  }
+}
+
+/** 在 Apps Script 編輯器測試 Discord Webhook 推播 */
+function testDiscordWebhook() {
+  const res = pushDiscordDeals_(buildRadarData_(), null, true);
+  Logger.log(JSON.stringify(res));
 }
 
 /** 在 Apps Script 編輯器測試 Gemini 與 SerpApi 連線 */

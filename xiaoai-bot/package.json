@@ -1,0 +1,15 @@
+{
+  "name": "xiaoai-discord-bot",
+  "version": "1.0.0",
+  "description": "小愛個人管家 Discord Bot (Cloudflare Workers) — 整合刷卡快查、日旅機票雷達與台日制縣地圖",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "register": "node scripts/register.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}

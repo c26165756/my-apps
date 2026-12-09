@@ -1,0 +1,19 @@
+name = "xiaoai-bot"
+main = "src/index.js"
+compatibility_date = "2025-03-01"
+
+# 每日台灣時間 08:30（UTC 00:30）自動發送「小愛早安日報」
+# 若暫時不需要定時日報，沒有設定 DAILY_CHANNEL_ID Secret 時會自動跳過，不會報錯
+[triggers]
+crons = ["30 0 * * *"]
+
+[vars]
+# 你的現有 App 網址與 GAS API 端點（公開連結不含任何暗號；各 App 的暗號請改用 Cloudflare Secrets 設定）
+CARD_APP_URL = "https://c26165756.github.io/my-apps/card/"
+FLIGHT_APP_URL = "https://c26165756.github.io/my-apps/flight/"
+TWJP_APP_URL = "https://c26165756.github.io/my-apps/twjp-map/"
+XIAOAI_AVATAR_URL = "https://c26165756.github.io/my-apps/xiaoai/xiaoai_happy.png"
+
+CARD_GAS_URL = "https://script.google.com/macros/s/AKfycbw6DYAh1HISq1WWhMVxX6pYoxYujH7F5vIYd6n4gMSrKMbNJ4vYsFQlYPdAN5kOdISh3w/exec"
+FLIGHT_GAS_URL = "https://script.google.com/macros/s/AKfycbxAxgKGrWw5NEMCgY7pxpmrg_Rtlqa8-zAKoeoyOYdrrgD0ZzQQtlFJRpPiYYpM72Mn/exec"
+TWJP_GAS_URL = "https://script.google.com/macros/s/AKfycbzf1j56QHIZG1yETSERZl0IN98fRJuwMff8Epzio5X2CUSXhIEQ4pla7P1dDkVVGbQz/exec"
