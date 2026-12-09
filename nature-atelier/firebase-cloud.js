@@ -21,7 +21,8 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
-  writeBatch
+  writeBatch,
+  increment
 } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js';
 import {
   getStorage,
@@ -212,4 +213,52 @@ export async function saveFirebaseConfig(config) {
     },
     { merge: true }
   );
+}
+
+export async function loadFirebaseAiUsage(monthKey) {
+  const uid = requireUid();
+  const snap = await getDoc(doc(firestore, 'users', uid, 'config', `aiUsage-${monthKey}`));
+  return snap.exists() ? snap.data() : null;
+}
+
+export async function incrementFirebaseAiUsage(monthKey, delta) {
+  const uid = requireUid();
+  const payload = {
+    monthKey,
+    requests: increment(Number(delta.requests) || 0),
+    promptTokens: increment(Number(delta.promptTokens) || 0),
+    cachedTokens: increment(Number(delta.cachedTokens) || 0),
+    outputTokens: increment(Number(delta.outputTokens) || 0),
+    thoughtsTokens: increment(Number(delta.thoughtsTokens) || 0),
+    costUsd: increment(Number(delta.costUsd) || 0),
+    updatedAt: Date.now()
+  };
+
+  if (delta.models && typeof delta.models === 'object') {
+    const modelsMap = {};
+    for (const [mk, m] of Object.entries(delta.models)) {
+      modelsMap[mk] = {
+        modelId: m.modelId || mk,
+        requests: increment(Number(m.requests) || 0),
+        promptTokens: increment(Number(m.promptTokens) || 0),
+        cachedTokens: increment(Number(m.cachedTokens) || 0),
+        outputTokens: increment(Number(m.outputTokens) || 0),
+        costUsd: increment(Number(m.costUsd) || 0)
+      };
+    }
+    if (Object.keys(modelsMap).length) {
+      payload.models = modelsMap;
+    }
+  }
+
+  await setDoc(doc(firestore, 'users', uid, 'config', `aiUsage-${monthKey}`), payload, { merge: true });
+}
+
+export async function saveFirebaseAiUsage(monthKey, usage) {
+  const uid = requireUid();
+  await setDoc(doc(firestore, 'users', uid, 'config', `aiUsage-${monthKey}`), {
+    ...usage,
+    monthKey,
+    updatedAt: Date.now()
+  });
 }

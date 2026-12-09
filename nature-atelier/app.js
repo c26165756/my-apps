@@ -6,6 +6,13 @@ import {
   loadSettings,
   saveSettings,
   normalizeGeminiModel,
+  getCurrentMonthKey,
+  sanitizeModelKey,
+  emptyMonthlyUsage,
+  normalizeMonthlyUsage,
+  applyUsageDelta,
+  loadLocalAiUsage,
+  saveLocalAiUsage,
   openDB,
   getAllLocalPhotos,
   getLocalBlob,
@@ -14,7 +21,7 @@ import {
   getCachedThumb,
   putCachedThumb,
   clearThumbCache
-} from './db.js?v=10';
+} from './db.js?v=11';
 
 import {
   getCurrentUser,
@@ -28,8 +35,11 @@ import {
   deleteFirebasePhoto,
   getFirebaseAiThumbBlob,
   loadFirebaseConfig,
-  saveFirebaseConfig
-} from './firebase-cloud.js?v=10';
+  saveFirebaseConfig,
+  loadFirebaseAiUsage,
+  incrementFirebaseAiUsage,
+  saveFirebaseAiUsage
+} from './firebase-cloud.js?v=11';
 
 import {
   signIn as driveSignIn,
@@ -37,16 +47,18 @@ import {
   loadCloudIndex as driveLoadIndex,
   scanWorkspaceForNewImages as driveScanImages,
   fetchDriveMediaBlob
-} from './drive.js?v=10';
+} from './drive.js?v=11';
 
 import {
   DEFAULT_GEMINI_MODEL,
   PRESET_GEMINI_MODELS,
+  getModelPricing,
+  estimatePerImageCostUsd,
   fetchAvailableGeminiModels,
   testGeminiConnection,
   analyzeImageWithGemini
-} from './ai.js?v=10';
-import { computeDHashFromImage, computeDHashFromBlob, groupSimilarPhotos } from './similar.js?v=10';
+} from './ai.js?v=11';
+import { computeDHashFromImage, computeDHashFromBlob, groupSimilarPhotos } from './similar.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 
@@ -144,6 +156,8 @@ let localThumbObserver = null;
 let availableGeminiModels = [...PRESET_GEMINI_MODELS];
 let lastAiFailedIds = [];
 let searchTimer = null;
+let monthlyUsage = loadLocalAiUsage(getCurrentMonthKey());
+let pendingUsageFlush = null;
 const customDrawerState = new Map(); // target -> { open, query, showAll }
 
 function toast(msg, ms = 4800) {
@@ -403,6 +417,9 @@ async function syncSettingsToCloud() {
     geminiModel: settings.geminiModel,
     aiDelayMs: settings.aiDelayMs,
     aiAutoDescription: settings.aiAutoDescription,
+    aiMonthlyBudgetTwd: settings.aiMonthlyBudgetTwd,
+    aiUsdToTwd: settings.aiUsdToTwd,
+    aiAutoStopAtBudget: Boolean(settings.aiAutoStopAtBudget),
     autoSaveDetail: Boolean(settings.autoSaveDetail),
     customGroups: settings.customGroups || null
   });
@@ -478,6 +495,9 @@ async function syncFirebaseConfigAfterLogin() {
       }
       if (cloudCfg.aiDelayMs && pulled) next.aiDelayMs = Number(cloudCfg.aiDelayMs) || next.aiDelayMs;
       if (cloudCfg.aiAutoDescription !== undefined && pulled) next.aiAutoDescription = cloudCfg.aiAutoDescription;
+      if (cloudCfg.aiMonthlyBudgetTwd !== undefined) next.aiMonthlyBudgetTwd = Math.max(0, Number(cloudCfg.aiMonthlyBudgetTwd) || 0);
+      if (cloudCfg.aiUsdToTwd !== undefined) next.aiUsdToTwd = Math.max(1, Number(cloudCfg.aiUsdToTwd) || 32.5);
+      if (cloudCfg.aiAutoStopAtBudget !== undefined) next.aiAutoStopAtBudget = Boolean(cloudCfg.aiAutoStopAtBudget);
       if (cloudCfg.autoSaveDetail !== undefined) next.autoSaveDetail = Boolean(cloudCfg.autoSaveDetail);
       if (cloudCfg.customGroups && typeof cloudCfg.customGroups === 'object') {
         next.customGroups = normalizeGroups(cloudCfg.customGroups);
@@ -491,6 +511,7 @@ async function syncFirebaseConfigAfterLogin() {
 
     settings = saveSettings(next);
     syncAutoSaveUI();
+    renderQuotaUI();
 
     if (needsPush) {
       await syncSettingsToCloud();
@@ -507,7 +528,8 @@ async function loadCloudGallery(showToast = false) {
   try {
     const [loadedPhotos, cfgState] = await Promise.all([
       loadAllFirebasePhotos(),
-      syncFirebaseConfigAfterLogin()
+      syncFirebaseConfigAfterLogin(),
+      syncFirebaseAiUsage()
     ]);
     photos = loadedPhotos;
     cloudMode = true;
@@ -515,6 +537,7 @@ async function loadCloudGallery(showToast = false) {
     pageLimit = 60;
     if ($('sort').value === 'random') reshuffleOrder();
     updateCloudUI();
+    renderQuotaUI();
     renderFilters();
     render();
     updateStorageLine();
@@ -550,9 +573,12 @@ async function handleGoogleLogin() {
 async function handleGoogleLogout() {
   if (busy) return;
   try {
+    await flushPendingUsageToCloud().catch(() => {});
     await signOutFirebase();
     cloudMode = false;
     selected.clear();
+    monthlyUsage = loadLocalAiUsage(getCurrentMonthKey());
+    renderQuotaUI();
     updateCloudUI();
     await reload();
     toast('已登出並切換回本機模式');
@@ -1622,6 +1648,7 @@ $('aiSingleBtn').onclick = async () => {
       customTags: customTagList(),
       allowNewTags: false
     });
+    if (res.usage) recordAiUsage(res.usage, true);
     res.tags.forEach((t) => editTags.add(t));
     tagPanel('editTags', editTags);
     if (settings.aiAutoDescription && res.description && !$('editDescription').value.trim()) {
@@ -1784,6 +1811,394 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// ---------- Monthly AI Quota & Cost Tracker ----------
+
+function formatTwd(val) {
+  const n = Number(val) || 0;
+  if (Math.abs(n) >= 100) return `NT$ ${n.toFixed(1).replace(/\.0$/, '')}`;
+  return `NT$ ${n.toFixed(2)}`;
+}
+
+function formatCompactTokens(n) {
+  const num = Math.max(0, Math.round(Number(n) || 0));
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+  return String(num);
+}
+
+function ensureCurrentMonthUsage() {
+  const curKey = getCurrentMonthKey();
+  if (!monthlyUsage || monthlyUsage.monthKey !== curKey) {
+    monthlyUsage = loadLocalAiUsage(curKey);
+  }
+  return monthlyUsage;
+}
+
+function getQuotaMetrics(modelForEstimate = settings.geminiModel || DEFAULT_GEMINI_MODEL) {
+  const usage = ensureCurrentMonthUsage();
+  const budgetTwd = Math.max(0, Number(settings.aiMonthlyBudgetTwd) || 0);
+  const rate = Math.max(1, Number(settings.aiUsdToTwd) || 32.5);
+  const trackedUsd = Math.max(0, Number(usage.costUsd) || 0);
+  const trackedTwd = trackedUsd * rate;
+  const adjustmentTwd = Math.max(0, Number(usage.adjustmentTwd) || 0);
+  const usedTwd = trackedTwd + adjustmentTwd;
+  const remainTwd = budgetTwd > 0 ? budgetTwd - usedTwd : Infinity;
+  const pct = budgetTwd > 0 ? Math.max(0, (usedTwd / budgetTwd) * 100) : 0;
+  const state = budgetTwd > 0 ? (pct >= 90 ? 'danger' : pct >= 70 ? 'warn' : 'ok') : 'ok';
+
+  const mk = sanitizeModelKey(modelForEstimate);
+  const modelRec = usage.models?.[mk];
+  let perImageUsd = estimatePerImageCostUsd(modelForEstimate);
+  let usingActualAvg = false;
+  if (modelRec && modelRec.requests >= 3 && modelRec.costUsd > 0) {
+    perImageUsd = modelRec.costUsd / modelRec.requests;
+    usingActualAvg = true;
+  }
+  const perImageTwd = perImageUsd * rate;
+  const estRemainingImages =
+    budgetTwd <= 0
+      ? null
+      : remainTwd <= 0
+        ? 0
+        : perImageTwd > 0
+          ? Math.floor(remainTwd / perImageTwd)
+          : 0;
+
+  return {
+    usage,
+    monthKey: usage.monthKey,
+    budgetTwd,
+    rate,
+    trackedUsd,
+    trackedTwd,
+    adjustmentTwd,
+    usedTwd,
+    remainTwd,
+    pct,
+    state,
+    modelForEstimate,
+    perImageUsd,
+    perImageTwd,
+    usingActualAvg,
+    estRemainingImages
+  };
+}
+
+function renderQuotaUI() {
+  const m = getQuotaMetrics(settings.geminiModel || DEFAULT_GEMINI_MODEL);
+  const monthNum = Number(m.monthKey.split('-')[1]) || new Date().getMonth() + 1;
+  const barPct = Math.min(100, Math.round(m.pct));
+  const stateClass = m.state === 'danger' ? 'danger' : m.state === 'warn' ? 'warn' : '';
+
+  // Sidebar card
+  $('sideQuotaTitle').textContent = `📊 ${monthNum}月 AI 額度`;
+  $('sideQuotaPct').textContent = m.budgetTwd > 0 ? `${Math.round(m.pct)}%` : `${m.usage.requests} 次`;
+  $('sideQuotaPct').className = `quota-pct ${stateClass}`.trim();
+  $('sideQuotaBar').style.width = `${m.budgetTwd > 0 ? barPct : 0}%`;
+  $('sideQuotaBar').className = `quota-bar-fill ${stateClass}`.trim();
+
+  if (m.budgetTwd > 0) {
+    const remainText = m.remainTwd >= 0 ? `剩 <b>${formatTwd(m.remainTwd)}</b>` : `<b style="color:var(--rose)">超支 ${formatTwd(-m.remainTwd)}</b>`;
+    const estText = m.estRemainingImages > 0 ? ` · 約 ${m.estRemainingImages.toLocaleString()} 張` : '';
+    $('sideQuotaMeta').innerHTML = `已用 ${formatTwd(m.usedTwd)} / ${formatTwd(m.budgetTwd)}<br>${remainText}${estText}`;
+  } else {
+    $('sideQuotaMeta').innerHTML = `本月已用 <b>${formatTwd(m.usedTwd)}</b>（${m.usage.requests} 次）`;
+  }
+
+  // Topbar pill (visible on both desktop & mobile)
+  const pill = $('quotaBtn');
+  pill.className = `quota-pill ${stateClass}`.trim();
+  if (m.budgetTwd > 0) {
+    pill.textContent = m.remainTwd >= 0 ? `📊 剩 ${formatTwd(m.remainTwd)}` : `📊 超支 ${formatTwd(-m.remainTwd)}`;
+  } else {
+    pill.textContent = `📊 已用 ${formatTwd(m.usedTwd)}`;
+  }
+
+  if ($('aiBatchDialog').open) renderBatchQuotaEstimate();
+  if ($('quotaDialog').open) renderQuotaDialogBody();
+}
+
+function renderBatchQuotaEstimate() {
+  const model = $('aiBatchModel')?.value || settings.geminiModel || DEFAULT_GEMINI_MODEL;
+  const m = getQuotaMetrics(model);
+  const targetMode = $('aiBatchTarget')?.value || 'untagged';
+  const limit = Number($('aiBatchLimit')?.value) || 50;
+  const availCount =
+    targetMode === 'selected'
+      ? photos.filter((p) => selected.has(p.id)).length
+      : photos.filter((p) => !p.tags || !p.tags.length).length;
+  const runCount = Math.min(availCount, limit);
+  const batchEstTwd = runCount * m.perImageTwd;
+
+  const box = $('aiBatchQuotaBox');
+  box.className = `quota-inline-box ${m.state === 'danger' ? 'danger' : m.state === 'warn' ? 'warn' : ''}`.trim();
+
+  if (m.budgetTwd > 0) {
+    const remainLabel = m.remainTwd >= 0 ? `剩餘約 ${formatTwd(m.remainTwd)}` : `已超支 ${formatTwd(-m.remainTwd)}`;
+    $('aiBatchQuotaSummary').textContent = `📊 ${m.monthKey} 已用 ${formatTwd(m.usedTwd)} / ${formatTwd(m.budgetTwd)}（${remainLabel}）`;
+  } else {
+    $('aiBatchQuotaSummary').textContent = `📊 ${m.monthKey} 已用 ${formatTwd(m.usedTwd)}（未設預算上限）`;
+  }
+
+  const rateInfo = getModelPricing(model);
+  const avgHint = m.usingActualAvg ? '實測均價' : '參考均價';
+  if (runCount > 0) {
+    $('aiBatchEstimateLine').textContent =
+      `本次預計處理 ${runCount} 張（${model}，單價 $${rateInfo.inputPer1M}/$${rateInfo.outputPer1M} per 1M）· 預估花費約 ${formatTwd(batchEstTwd)}（${avgHint} 約 ${formatTwd(m.perImageTwd)}/張）`;
+  } else {
+    $('aiBatchEstimateLine').textContent = `目前該分類沒有待處理圖片 · 模型單價 $${rateInfo.inputPer1M}/$${rateInfo.outputPer1M} per 1M tokens`;
+  }
+}
+
+function renderQuotaDialogBody() {
+  const m = getQuotaMetrics(settings.geminiModel || DEFAULT_GEMINI_MODEL);
+  const stateClass = m.state === 'danger' ? 'danger' : m.state === 'warn' ? 'warn' : '';
+
+  $('quotaDialogTitle').textContent = `📊 ${m.monthKey} AI 額度紀錄`;
+  $('quotaUsedTwd').textContent = formatTwd(m.usedTwd);
+  $('quotaUsedSub').textContent = `$${m.trackedUsd.toFixed(4)} USD · ${m.usage.requests.toLocaleString()} 次呼叫`;
+
+  const remainCard = $('quotaRemainCard');
+  remainCard.className = `quota-kpi ${m.state === 'danger' ? 'accent-danger' : m.state === 'warn' ? 'accent-warn' : 'accent-ok'}`;
+  if (m.budgetTwd > 0) {
+    $('quotaRemainTwd').textContent = m.remainTwd >= 0 ? formatTwd(m.remainTwd) : `-${formatTwd(-m.remainTwd)}`;
+    $('quotaRemainSub').textContent = m.remainTwd >= 0 ? `月預算 ${formatTwd(m.budgetTwd)}` : `已超出預算 ${formatTwd(m.budgetTwd)}`;
+  } else {
+    $('quotaRemainTwd').textContent = '未設上限';
+    $('quotaRemainSub').textContent = '僅統計用量';
+  }
+
+  if (m.estRemainingImages === null) {
+    $('quotaEstImages').textContent = '無上限';
+    $('quotaEstSub').textContent = `${m.modelForEstimate} 約 ${formatTwd(m.perImageTwd)}/張`;
+  } else {
+    $('quotaEstImages').textContent = `約 ${m.estRemainingImages.toLocaleString()} 張`;
+    $('quotaEstSub').textContent = `${m.modelForEstimate}（${m.usingActualAvg ? '實測' : '估計'} ${formatTwd(m.perImageTwd)}/張）`;
+  }
+
+  $('quotaMonthBadge').textContent = `統計月份：${m.monthKey}（每月 1 日自動換月）`;
+  $('quotaPctText').textContent = m.budgetTwd > 0 ? `已使用 ${m.pct.toFixed(1)}%` : '未設預算';
+  $('quotaPctText').className = `quota-pct ${stateClass}`.trim();
+  $('quotaDialogBar').style.width = `${m.budgetTwd > 0 ? Math.min(100, m.pct).toFixed(1) : 0}%`;
+  $('quotaDialogBar').className = `quota-bar-fill ${stateClass}`.trim();
+
+  const totalTok = m.usage.promptTokens + m.usage.outputTokens;
+  const cachePart = m.usage.cachedTokens > 0 ? `（含快取 ${formatCompactTokens(m.usage.cachedTokens)}）` : '';
+  const thoughtPart = m.usage.thoughtsTokens > 0 ? `（含思考 ${formatCompactTokens(m.usage.thoughtsTokens)}）` : '';
+  $('quotaTokensSummary').textContent =
+    `累計 Token：輸入 ${formatCompactTokens(m.usage.promptTokens)}${cachePart} ＋ 輸出 ${formatCompactTokens(m.usage.outputTokens)}${thoughtPart} ＝ 共 ${formatCompactTokens(totalTok)}`;
+
+  $('quotaCalibrationNote').textContent =
+    m.adjustmentTwd > 0
+      ? `目前已套用帳單校正偏移：＋${formatTwd(m.adjustmentTwd)}（本網站累計 ${formatTwd(m.trackedTwd)} ＋ 校正 ${formatTwd(m.adjustmentTwd)} ＝ ${formatTwd(m.usedTwd)}）`
+      : '目前無額外校正偏移，完全以本網站 Token 記錄計算。';
+
+  const listEl = $('quotaModelList');
+  const entries = Object.values(m.usage.models || {}).sort((a, b) => (b.costUsd || 0) - (a.costUsd || 0));
+  if (!entries.length) {
+    listEl.innerHTML = '<div class="status" style="padding:6px 2px">本月尚無 AI 呼叫紀錄，開始分類後會自動記錄於此。</div>';
+  } else {
+    listEl.innerHTML = entries
+      .map((item) => {
+        const twd = (item.costUsd || 0) * m.rate;
+        return `<div class="quota-model-row">
+          <div><code>${esc(item.modelId)}</code> · <b>${item.requests.toLocaleString()}</b> 次</div>
+          <div class="status">輸入 ${formatCompactTokens(item.promptTokens)} / 輸出 ${formatCompactTokens(item.outputTokens)} · <b style="color:var(--ink)">${formatTwd(twd)}</b>（$${(item.costUsd || 0).toFixed(4)}）</div>
+        </div>`;
+      })
+      .join('');
+  }
+}
+
+function openQuotaDialog() {
+  ensureCurrentMonthUsage();
+  $('quotaBudgetInput').value = settings.aiMonthlyBudgetTwd ?? 330;
+  $('quotaRateInput').value = settings.aiUsdToTwd ?? 32.5;
+  $('quotaAutoStopCheck').checked = settings.aiAutoStopAtBudget !== false;
+  $('quotaCalibrateInput').value = '';
+  renderQuotaDialogBody();
+  showDialog('quotaDialog');
+}
+
+function recordAiUsage(usage, immediateFlush = true) {
+  if (!usage) return;
+  const curKey = getCurrentMonthKey();
+  if (monthlyUsage.monthKey !== curKey) {
+    monthlyUsage = loadLocalAiUsage(curKey);
+  }
+  const delta = {
+    requests: 1,
+    model: usage.model || settings.geminiModel || DEFAULT_GEMINI_MODEL,
+    promptTokens: usage.promptTokens || 0,
+    cachedTokens: usage.cachedTokens || 0,
+    outputTokens: usage.outputTokens || 0,
+    thoughtsTokens: usage.thoughtsTokens || 0,
+    costUsd: usage.costUsd || 0
+  };
+  monthlyUsage = saveLocalAiUsage(curKey, applyUsageDelta(monthlyUsage, delta));
+
+  if (!pendingUsageFlush || pendingUsageFlush.monthKey !== curKey) {
+    pendingUsageFlush = {
+      monthKey: curKey,
+      requests: 0,
+      promptTokens: 0,
+      cachedTokens: 0,
+      outputTokens: 0,
+      thoughtsTokens: 0,
+      costUsd: 0,
+      models: {}
+    };
+  }
+  pendingUsageFlush.requests += 1;
+  pendingUsageFlush.promptTokens += delta.promptTokens;
+  pendingUsageFlush.cachedTokens += delta.cachedTokens;
+  pendingUsageFlush.outputTokens += delta.outputTokens;
+  pendingUsageFlush.thoughtsTokens += delta.thoughtsTokens;
+  pendingUsageFlush.costUsd += delta.costUsd;
+
+  const mk = sanitizeModelKey(delta.model);
+  const curModel = pendingUsageFlush.models[mk] || {
+    modelId: delta.model,
+    requests: 0,
+    promptTokens: 0,
+    cachedTokens: 0,
+    outputTokens: 0,
+    costUsd: 0
+  };
+  curModel.requests += 1;
+  curModel.promptTokens += delta.promptTokens;
+  curModel.cachedTokens += delta.cachedTokens;
+  curModel.outputTokens += delta.outputTokens;
+  curModel.costUsd += delta.costUsd;
+  pendingUsageFlush.models[mk] = curModel;
+
+  renderQuotaUI();
+
+  if (immediateFlush || pendingUsageFlush.requests >= 5) {
+    flushPendingUsageToCloud().catch(() => {});
+  }
+}
+
+async function flushPendingUsageToCloud() {
+  if (!pendingUsageFlush || !pendingUsageFlush.requests) return;
+  if (!cloudMode || !getCurrentUser()) return;
+  const batchDelta = pendingUsageFlush;
+  pendingUsageFlush = null;
+  try {
+    await incrementFirebaseAiUsage(batchDelta.monthKey, batchDelta);
+  } catch {
+    // Merge failed flush back so it retries next time
+    if (!pendingUsageFlush || pendingUsageFlush.monthKey !== batchDelta.monthKey) {
+      pendingUsageFlush = batchDelta;
+    } else {
+      pendingUsageFlush.requests += batchDelta.requests;
+      pendingUsageFlush.promptTokens += batchDelta.promptTokens;
+      pendingUsageFlush.cachedTokens += batchDelta.cachedTokens;
+      pendingUsageFlush.outputTokens += batchDelta.outputTokens;
+      pendingUsageFlush.thoughtsTokens += batchDelta.thoughtsTokens;
+      pendingUsageFlush.costUsd += batchDelta.costUsd;
+      for (const [mk, m] of Object.entries(batchDelta.models)) {
+        const cur = pendingUsageFlush.models[mk] || {
+          modelId: m.modelId,
+          requests: 0,
+          promptTokens: 0,
+          cachedTokens: 0,
+          outputTokens: 0,
+          costUsd: 0
+        };
+        cur.requests += m.requests;
+        cur.promptTokens += m.promptTokens;
+        cur.cachedTokens += m.cachedTokens;
+        cur.outputTokens += m.outputTokens;
+        cur.costUsd += m.costUsd;
+        pendingUsageFlush.models[mk] = cur;
+      }
+    }
+  }
+}
+
+async function syncFirebaseAiUsage() {
+  const monthKey = getCurrentMonthKey();
+  const local = loadLocalAiUsage(monthKey);
+  try {
+    const cloudRaw = await loadFirebaseAiUsage(monthKey);
+    if (cloudRaw) {
+      const cloudUsage = normalizeMonthlyUsage(cloudRaw, monthKey);
+      monthlyUsage = saveLocalAiUsage(monthKey, cloudUsage);
+    } else if (local.requests > 0 || local.adjustmentTwd > 0) {
+      monthlyUsage = local;
+      await saveFirebaseAiUsage(monthKey, local);
+    } else {
+      monthlyUsage = local;
+    }
+  } catch {
+    monthlyUsage = local;
+  }
+  renderQuotaUI();
+}
+
+$('quotaSaveBtn').onclick = async () => {
+  const budget = Math.max(0, Number($('quotaBudgetInput').value) || 0);
+  const rate = Math.max(1, Number($('quotaRateInput').value) || 32.5);
+  const autoStop = $('quotaAutoStopCheck').checked;
+  settings = saveSettings({
+    ...settings,
+    aiMonthlyBudgetTwd: budget,
+    aiUsdToTwd: rate,
+    aiAutoStopAtBudget: autoStop
+  });
+  $('aiAutoStopBudget').checked = autoStop;
+  renderQuotaUI();
+  try {
+    await syncSettingsToCloud();
+    toast('已儲存並同步每月 AI 預算設定！');
+  } catch {
+    toast('已儲存每月 AI 預算設定！');
+  }
+};
+
+$('quotaCalibrateBtn').onclick = async () => {
+  const rawVal = $('quotaCalibrateInput').value.trim();
+  if (rawVal === '') return toast('請輸入 Google 帳單上本月已用的 NT$ 金額');
+  const actualTwd = Math.max(0, Number(rawVal));
+  if (!Number.isFinite(actualTwd)) return toast('請輸入有效數字');
+  await flushPendingUsageToCloud();
+  const rate = Math.max(1, Number($('quotaRateInput').value) || settings.aiUsdToTwd || 32.5);
+  const trackedTwd = (monthlyUsage.costUsd || 0) * rate;
+  const adj = Math.max(0, Number((actualTwd - trackedTwd).toFixed(2)));
+  monthlyUsage = saveLocalAiUsage(monthlyUsage.monthKey, {
+    ...monthlyUsage,
+    adjustmentTwd: adj,
+    updatedAt: Date.now()
+  });
+  $('quotaCalibrateInput').value = '';
+  renderQuotaUI();
+  try {
+    if (cloudMode && getCurrentUser()) {
+      await saveFirebaseAiUsage(monthlyUsage.monthKey, monthlyUsage);
+    }
+    toast(`已對齊本月已用金額為 ${formatTwd(trackedTwd + adj)}！`);
+  } catch {
+    toast(`已於本機套用帳單校正（${formatTwd(trackedTwd + adj)}）`);
+  }
+};
+
+$('quotaResetBtn').onclick = async () => {
+  const curKey = getCurrentMonthKey();
+  if (!confirm(`確定要歸零 ${curKey} 的本月 AI 額度紀錄嗎？（不會影響 Google 實際帳單）`)) return;
+  pendingUsageFlush = null;
+  monthlyUsage = saveLocalAiUsage(curKey, emptyMonthlyUsage(curKey));
+  renderQuotaUI();
+  try {
+    if (cloudMode && getCurrentUser()) {
+      await saveFirebaseAiUsage(curKey, monthlyUsage);
+    }
+    toast(`已歸零 ${curKey} 的額度紀錄`);
+  } catch {
+    toast(`已歸零本機 ${curKey} 的額度紀錄`);
+  }
+};
+
 // ---------- 5-Way Turbo Concurrent AI Batch Auto-Tagging Queue ----------
 
 function openAiBatchDialog(defaultTarget = 'untagged') {
@@ -1794,12 +2209,14 @@ function openAiBatchDialog(defaultTarget = 'untagged') {
   }
   populateModelSelect('aiBatchModel', settings.geminiModel || DEFAULT_GEMINI_MODEL, false);
   $('aiBatchTarget').value = defaultTarget;
+  $('aiAutoStopBudget').checked = settings.aiAutoStopAtBudget !== false;
   $('aiBarWrap').hidden = true;
   $('aiBatchLog').textContent = '';
   $('retryFailedAiBtn').hidden = lastAiFailedIds.length === 0;
   const untaggedCount = photos.filter((p) => !p.tags || !p.tags.length).length;
   $('aiBatchStatus').textContent = `目前待分類 ${untaggedCount} 張 · 已批次選取 ${selected.size} 張`;
   showDialog('aiBatchDialog');
+  renderBatchQuotaEstimate();
 }
 
 $('aiBatchModel').onchange = async () => {
@@ -1807,6 +2224,7 @@ $('aiBatchModel').onchange = async () => {
   if (!picked) return;
   settings = saveSettings({ ...settings, geminiModel: picked });
   syncSettingsToCloud().catch(() => {});
+  renderQuotaUI();
   toast(`已切換 AI 模型為 ${picked}`);
 };
 
@@ -1817,7 +2235,14 @@ async function runAiBatchQueue(customIds = null) {
   const keepExisting = $('aiBatchKeepExisting').checked;
   const turboMode = $('aiTurboMode').checked;
   const allowNewTags = $('aiAllowNewTags').checked;
+  const autoStopAtBudget = $('aiAutoStopBudget').checked;
   const activeModel = $('aiBatchModel').value || settings.geminiModel || DEFAULT_GEMINI_MODEL;
+
+  const preMetrics = getQuotaMetrics(activeModel);
+  if (autoStopAtBudget && preMetrics.budgetTwd > 0 && preMetrics.remainTwd <= 0) {
+    toast(`本月估算額度已達預算上限 ${formatTwd(preMetrics.budgetTwd)}！可至「📊 額度明細」調整預算或取消勾選自動暫停。`, 6500);
+    return;
+  }
 
   let queue;
   if (Array.isArray(customIds)) {
@@ -1864,6 +2289,7 @@ async function runAiBatchQueue(customIds = null) {
   let completed = 0;
   let cursor = 0;
   let consecutiveFailures = 0;
+  let batchCostUsd = 0;
   let autoAbortReason = '';
   const logs = [];
   const startTime = Date.now();
@@ -1884,7 +2310,9 @@ async function runAiBatchQueue(customIds = null) {
     const etaSec = speed > 0 ? Math.ceil((remain / speed) * 60) : 0;
     const etaText = etaSec >= 60 ? `約 ${Math.ceil(etaSec / 60)} 分` : etaSec > 0 ? `約 ${etaSec} 秒` : '';
     const speedText = speed > 0 ? ` · ${Math.round(speed)} 張/分${etaText ? ' · 剩 ' + etaText : ''}` : '';
-    $('aiBatchStatus').textContent = `${turboMode ? '⚡ 極速併發' : '一般模式'} ${completed} / ${queue.length}（成功 ${done}、失敗 ${failed}${speedText}）· ${currentTitle}`;
+    const costTwd = batchCostUsd * (Math.max(1, Number(settings.aiUsdToTwd) || 32.5));
+    const costText = batchCostUsd > 0 ? ` · 本次約 ${formatTwd(costTwd)}` : '';
+    $('aiBatchStatus').textContent = `${turboMode ? '⚡ 極速併發' : '一般模式'} ${completed} / ${queue.length}（成功 ${done}、失敗 ${failed}${speedText}${costText}）· ${currentTitle}`;
     $('aiBar').style.width = `${Math.round((completed / queue.length) * 100)}%`;
     $('aiBatchLog').textContent = logs.slice(0, 60).join('\n');
   };
@@ -1906,6 +2334,11 @@ async function runAiBatchQueue(customIds = null) {
           allowNewTags,
           signal
         });
+
+        if (res.usage) {
+          batchCostUsd += res.usage.costUsd || 0;
+          recordAiUsage(res.usage, false);
+        }
 
         const mergedTags = keepExisting ? tagsOf([...(p.tags || []), ...res.tags]) : tagsOf(res.tags);
         const nextPhoto = {
@@ -1929,6 +2362,14 @@ async function runAiBatchQueue(customIds = null) {
         consecutiveFailures = 0;
         counted = true;
         logs.unshift(`✓ ${p.title} → ${res.tags.join('、') || '（無新增標籤）'}`);
+
+        if (autoStopAtBudget) {
+          const curMetrics = getQuotaMetrics(activeModel);
+          if (curMetrics.budgetTwd > 0 && curMetrics.remainTwd <= 0) {
+            triggerAutoStop(`本月估算用量已達預算上限 ${formatTwd(curMetrics.budgetTwd)}，已自動暫停以避免超支`);
+            break;
+          }
+        }
       } catch (e) {
         if (e?.name === 'AbortError' || e?.aborted || signal.aborted) {
           break;
@@ -1974,6 +2415,7 @@ async function runAiBatchQueue(customIds = null) {
 
   try {
     await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, () => worker()));
+    await flushPendingUsageToCloud();
 
     if (!cloudMode) await reload();
     else {
@@ -1981,20 +2423,24 @@ async function runAiBatchQueue(customIds = null) {
       render();
     }
 
+    const batchCostTwd = batchCostUsd * (Math.max(1, Number(settings.aiUsdToTwd) || 32.5));
+    const costNote = batchCostUsd > 0 ? `，本次約花費 ${formatTwd(batchCostTwd)}` : '';
     const summary = autoAbortReason
-      ? `已自動暫停（已完成 ${done} 張並安全存檔，失敗 ${failed} 張）：${autoAbortReason}`
+      ? `已自動暫停（已完成 ${done} 張並安全存檔，失敗 ${failed} 張${costNote}）：${autoAbortReason}`
       : aiBatchStopRequested
-        ? `已停止：AI 完成 ${done} 張（全部已存檔），失敗 ${failed} 張。`
-        : `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張（${activeModel}）！`;
+        ? `已停止：AI 完成 ${done} 張（全部已存檔），失敗 ${failed} 張${costNote}。`
+        : `完成：AI 成功分類 ${done} 張，失敗 ${failed} 張（${activeModel}${costNote}）！`;
     $('aiBatchStatus').textContent = summary;
     $('aiBatchLog').textContent = logs.slice(0, 60).join('\n');
     $('retryFailedAiBtn').hidden = lastAiFailedIds.length === 0;
+    renderQuotaUI();
     toast(summary, autoAbortReason ? 8000 : 6000);
   } finally {
     busy = false;
     aiBatchAbortController = null;
     $('startAiBatchBtn').disabled = false;
     $('stopAiBatchBtn').hidden = true;
+    await flushPendingUsageToCloud().catch(() => {});
   }
 }
 
@@ -2818,6 +3264,7 @@ $('testAiBtn').onclick = async () => {
   $('aiTestStatus').textContent = `測試 ${model} 連線中…`;
   try {
     const res = await testGeminiConnection({ apiKey: key, model });
+    if (res.usage) recordAiUsage(res.usage, true);
     $('aiTestStatus').textContent = `✓ 連線成功（${res.latencyMs}ms · ${model}）`;
     toast(`AI 連線測試成功：${model}（${res.latencyMs}ms）`);
   } catch (e) {
@@ -2852,6 +3299,7 @@ $('saveSettingsBtn').onclick = async () => {
     aiDelayMs: Math.max(200, Number($('setAiDelay').value) || 4500),
     aiAutoDescription: $('setAiAutoDesc').checked
   });
+  renderQuotaUI();
   updateCloudUI();
   $('settingsDialog').close();
   try {
@@ -3348,6 +3796,9 @@ $('uploadBtn').onclick = () => openUpload('uploadDirect');
 $('sideUploadBtn').onclick = () => openUpload('uploadDirect');
 $('bannerMigrateBtn').onclick = () => openUpload('uploadDriveMigrate');
 $('helpBtn').onclick = () => showDialog('helpDialog');
+$('quotaBtn').onclick = openQuotaDialog;
+$('sideQuotaCard').onclick = openQuotaDialog;
+$('openQuotaFromBatchBtn').onclick = () => openQuotaDialog();
 $('backupBtn').onclick = () => openBackupDialog('all');
 $('sideBackupBtn').onclick = () => openBackupDialog('all');
 $('similarOpenBtn').onclick = openSimilarDialog;
@@ -3376,6 +3827,13 @@ $('settingsLogoutBtn').onclick = async () => {
 $('aiBatchOpenBtn').onclick = () => openAiBatchDialog('untagged');
 $('sideAiBatchBtn').onclick = () => openAiBatchDialog('untagged');
 $('batchAiBtn').onclick = () => openAiBatchDialog('selected');
+$('aiBatchTarget').addEventListener('change', renderBatchQuotaEstimate);
+$('aiBatchLimit').addEventListener('change', renderBatchQuotaEstimate);
+$('aiAutoStopBudget').addEventListener('change', () => {
+  settings = saveSettings({ ...settings, aiAutoStopAtBudget: $('aiAutoStopBudget').checked });
+  syncSettingsToCloud().catch(() => {});
+  renderQuotaUI();
+});
 
 $('batchTagBtn').onclick = () => {
   batchTags = new Set();
@@ -3481,6 +3939,7 @@ if (window.matchMedia('(max-width: 720px)').matches) {
 
 syncAutoSaveUI();
 syncExcludeModeUI();
+renderQuotaUI();
 
 (async () => {
   try {
@@ -3494,6 +3953,8 @@ syncExcludeModeUI();
         await loadCloudGallery(!firstAuthHandled ? false : true);
       } else {
         cloudMode = false;
+        monthlyUsage = loadLocalAiUsage(getCurrentMonthKey());
+        renderQuotaUI();
         updateCloudUI();
         await reload();
       }

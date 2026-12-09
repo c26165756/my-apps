@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#3b5f4f">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=10">
+  <link rel="stylesheet" href="./styles.css?v=11">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 </head>
@@ -48,6 +48,15 @@
         <button id="sideSettingsBtn"><span>⚙ AI 與雲端設定</span></button>
       </nav>
 
+      <button id="sideQuotaCard" class="quota-card" type="button" title="點此查看與調整本月 AI 額度紀錄">
+        <div class="quota-card-head">
+          <span id="sideQuotaTitle">📊 本月 AI 額度</span>
+          <span id="sideQuotaPct" class="quota-pct">0%</span>
+        </div>
+        <div class="quota-bar"><div id="sideQuotaBar" class="quota-bar-fill"></div></div>
+        <div id="sideQuotaMeta" class="quota-card-meta">剩餘約 <b>NT$ 330</b></div>
+      </button>
+
       <div class="cloud-card">
         <div class="cloud-status-row">
           <span id="cloudDot" class="status-dot"></span>
@@ -69,6 +78,7 @@
           <small id="topSubtitle">讓喜歡的每一張收藏，在手機、平板與電腦都能秒開欣賞。</small>
         </div>
         <div class="actions">
+          <button id="quotaBtn" class="quota-pill" type="button" title="查看本月 AI 已用與剩餘額度">📊 剩 NT$ 330</button>
           <button id="settingsBtn">⚙ 設定</button>
           <button id="helpBtn">說明</button>
           <button id="manageTagsBtn">管理標籤</button>
@@ -404,6 +414,18 @@
         <input type="checkbox" id="aiAllowNewTags"> 允許 AI 自創標準分類以外的自訂標籤（建議取消勾選以保持介面乾淨，細節會寫進描述供搜尋）
       </label>
 
+      <label class="field">
+        <input type="checkbox" id="aiAutoStopBudget" checked> 🛡 達本月預算上限時自動暫停（避免超支扣款）
+      </label>
+
+      <div id="aiBatchQuotaBox" class="quota-inline-box">
+        <div class="row" style="justify-content:space-between;gap:8px">
+          <span id="aiBatchQuotaSummary">本月已用約 NT$ 0 / NT$ 330</span>
+          <button id="openQuotaFromBatchBtn" type="button" class="compact-btn">📊 額度明細</button>
+        </div>
+        <div id="aiBatchEstimateLine" class="status" style="margin-top:4px"></div>
+      </div>
+
       <div class="progress-bar" id="aiBarWrap" hidden><div id="aiBar"></div></div>
       <div id="aiBatchStatus" class="status" style="margin-top:8px">尚未開始</div>
       <div id="aiBatchLog" class="progress"></div>
@@ -414,6 +436,84 @@
           <button id="retryFailedAiBtn" hidden type="button">重試失敗項目</button>
         </div>
         <button id="startAiBatchBtn" class="primary" type="button">開始 AI 自動分類</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Monthly AI Quota & Budget Dialog -->
+  <dialog id="quotaDialog">
+    <div class="dialog-inner">
+      <div class="dialog-head">
+        <h2 id="quotaDialogTitle">📊 本月 AI 額度紀錄</h2>
+        <button class="close" data-close aria-label="關閉">×</button>
+      </div>
+      <p class="muted">每次 AI 看圖分類時，網站會直接讀取 Gemini API 回傳的實際 Token 數量估算費用，並自動同步至你的 Firebase 雲端（跨裝置共用、每月 1 日自動開新月份）。</p>
+
+      <div class="quota-kpi-grid">
+        <div class="quota-kpi">
+          <small>本月已用（估算）</small>
+          <strong id="quotaUsedTwd">NT$ 0.00</strong>
+          <small id="quotaUsedSub">$0.0000 USD · 0 次呼叫</small>
+        </div>
+        <div id="quotaRemainCard" class="quota-kpi accent-ok">
+          <small>本月剩餘額度</small>
+          <strong id="quotaRemainTwd">NT$ 330.00</strong>
+          <small id="quotaRemainSub">預算 NT$ 330</small>
+        </div>
+        <div class="quota-kpi">
+          <small>預估可再分類</small>
+          <strong id="quotaEstImages">約 17,000 張</strong>
+          <small id="quotaEstSub">依目前模型估算</small>
+        </div>
+      </div>
+
+      <div class="row" style="justify-content:space-between;font-size:12.5px">
+        <span id="quotaMonthBadge" class="status">月份：—</span>
+        <span id="quotaPctText" class="quota-pct">0%</span>
+      </div>
+      <div class="quota-bar" style="height:10px"><div id="quotaDialogBar" class="quota-bar-fill"></div></div>
+      <div id="quotaTokensSummary" class="status" style="margin-bottom:10px"></div>
+
+      <details open style="margin-top:10px">
+        <summary class="status" style="cursor:pointer;font-weight:600;color:var(--ink)">依模型使用明細</summary>
+        <div id="quotaModelList" class="quota-model-list"></div>
+      </details>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+
+      <h3 style="font-size:15px;margin-bottom:6px">預算設定與帳單校正</h3>
+      <div class="quota-form-grid">
+        <div>
+          <label class="field" for="quotaBudgetInput" style="margin-top:4px">每月預算上限（NT$）</label>
+          <input id="quotaBudgetInput" type="number" class="wide" min="0" step="10" value="330">
+        </div>
+        <div>
+          <label class="field" for="quotaRateInput" style="margin-top:4px">參考匯率（1 USD = NT$）</label>
+          <input id="quotaRateInput" type="number" class="wide" min="1" step="0.1" value="32.5">
+        </div>
+      </div>
+
+      <label class="field" for="quotaCalibrateInput" style="margin-top:12px">本月已用總額校正（選填，NT$）</label>
+      <div class="row">
+        <input id="quotaCalibrateInput" type="number" min="0" step="0.1" style="flex:1;min-width:0" placeholder="若 Google 帳單已用較多，可輸入帳單實際 NT$ 金額對齊">
+        <button id="quotaCalibrateBtn" type="button">套用帳單校正</button>
+      </div>
+      <p id="quotaCalibrationNote" class="status" style="margin-top:6px"></p>
+
+      <label class="field">
+        <input type="checkbox" id="quotaAutoStopCheck" checked> 🛡 估算用量達到本月預算上限時，自動暫停 AI 批次分類
+      </label>
+
+      <div class="hint" style="margin-top:12px;font-size:12.5px">
+        <b>小提醒：</b>Google 未提供前端 API 直接查詢雲端帳單餘額，因此本頁是依 Gemini 每次回傳的 Token 精算累計。若同一把 API Key 也在其他工具使用，可點下方按鈕去 Google 帳單核對並輸入校正金額。
+      </div>
+
+      <div class="dialog-foot" style="flex-wrap:wrap;gap:8px">
+        <div class="row">
+          <button id="quotaResetBtn" type="button" class="danger">歸零本月紀錄</button>
+          <a class="backup-link" href="https://aistudio.google.com/spend" target="_blank" rel="noopener noreferrer">↗ 開啟 AI Studio 帳單</a>
+        </div>
+        <button id="quotaSaveBtn" type="button" class="primary">儲存預算設定</button>
       </div>
     </div>
   </dialog>
@@ -659,6 +759,7 @@
         <li><b>排除標籤與比例篩選</b>：點「🚫 排除模式」（電腦可直接右鍵點擊標籤）排除特定標籤（例如 <code>內恰</code> ＋ 排除 <code>多人</code>）；上方可篩選直圖／橫圖挑桌布。</li>
         <li><b>自訂標準分類</b>：點「管理標籤 → ⚙ 自訂標準分類按鈕」，隨時新增馬娘角色或服裝／表情分類，AI 也會同步學會辨識。</li>
         <li><b>視覺相似圖清理</b>：點「🔍 相似圖」找出構圖幾乎一樣的 AI 重複圖，並排保留畫質最好的那一張。</li>
+        <li><b>本月 AI 額度追蹤</b>：點上方「📊 剩 NT$…」或側邊欄額度卡片，即時掌握本月 Gemini 已用／剩餘額度、預估還可分類幾張，並可設定達預算上限自動暫停與帳單校正。</li>
         <li><b>下載圖片備份</b>：點「⬇ 下載／備份」或批次選取後點「⬇ 下載選取」，可依角色分資料夾打包成 ZIP 下載保存。</li>
       </ol>
     </div>
@@ -666,6 +767,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=10"></script>
+  <script type="module" src="./app.js?v=11"></script>
 </body>
 </html>
