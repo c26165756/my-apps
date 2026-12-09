@@ -1812,7 +1812,13 @@ function savePhotoToDrive_(base64Data, productName) {
   const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(PHOTO_FOLDER_NAME);
   const blob = Utilities.newBlob(bytes, contentType, fileName);
   const file = folder.createFile(blob);
-  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Access.VIEW);
+  try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (_) {
+    try {
+      file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (__) {}
+  }
   return 'https://lh3.googleusercontent.com/d/' + file.getId();
 }
 
