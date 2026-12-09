@@ -137,6 +137,9 @@ body.theme-all {
     size: A4 landscape;
     margin: 8mm;
   }
+  html, body {
+    overflow: visible !important;
+  }
   body {
     background: #ffffff !important;
     background-image: none !important;
@@ -154,9 +157,11 @@ body.theme-all {
     left: 0;
     top: 0;
     width: 100%;
+    min-width: 0 !important;
     background: #ffffff;
   }
   .day-sheet {
+    margin-top: 0 !important;
     break-before: page;
     page-break-before: always;
   }

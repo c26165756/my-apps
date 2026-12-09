@@ -4216,74 +4216,139 @@
         return out;
       }
 
-      printArea.innerHTML = dates.map((dStr, idx) => {
-        const dayRows = groupRowsByVendor(grouped[dStr] || []);
-        const emptyCount = Math.max(0, 12 - dayRows.length);
-        const rowsHtml = dayRows.map(r => {
-          const packMark = r.pack === '可以' ? '✓' : (r.pack === '不可以' ? '<span style="color:#dc2626;font-weight:700;">✕</span>' : '');
-          const appMark = r.appearance === '可以' ? '✓' : (r.appearance === '不可以' ? '<span style="color:#dc2626;font-weight:700;">✕</span>' : '');
-          const forMark = r.foreign === '無' ? '✓' : (r.foreign ? `<span style="color:#dc2626;font-weight:700;">${DOMAIN.escapeHtml(r.foreign)}</span>` : '');
-          return `<tr style="height:30px;">
-            <td>${DOMAIN.escapeHtml(r.vendor)}</td>
-            <td style="font-weight:700;">${DOMAIN.escapeHtml(r.product)}</td>
-            <td>${DOMAIN.escapeHtml(r.spec)}</td>
-            <td style="text-align:center;">${DOMAIN.escapeHtml(r.unit)}</td>
-            <td style="text-align:center;">${DOMAIN.escapeHtml(r.orderQty)}</td>
-            <td style="text-align:center;font-weight:700;">${DOMAIN.escapeHtml(r.qty)}</td>
-            <td style="text-align:center;white-space:pre-line;line-height:1.25;">${DOMAIN.escapeHtml(String(r.batch || '').replace(/\s*\/\s*/g, '\n'))}</td>
-            <td style="text-align:center;">${getStaffSigHtml(r.prepSigner)}</td>
-            <td style="text-align:center;">${r.temp !== '' ? DOMAIN.escapeHtml(r.temp) : ''}</td>
-            <td style="text-align:center;font-size:13px;">${packMark}</td>
-            <td style="text-align:center;font-size:13px;">${appMark}</td>
-            <td style="text-align:center;font-size:12px;">${forMark}</td>
-            <td>${DOMAIN.escapeHtml(r.note)}</td>
-            <td style="text-align:center;">${getStaffSigHtml(r.qcSigner)}</td>
-          </tr>`;
-        }).join('');
-        const emptyHtml = Array.from({ length: emptyCount }).map(() => `<tr style="height:26px;">${'<td></td>'.repeat(14)}</tr>`).join('');
-        const divider = idx > 0
-          ? '<div class="page-break-indicator text-center text-[11px] font-bold text-slate-500 bg-slate-100 border border-dashed border-slate-300 py-1.5 rounded-lg mb-3">✂️ 自動分頁線（不同日期獨立換頁）</div>'
-          : '';
+      const MAX_ROWS_PER_PAGE = 15;
+      const MAX_BODY_PX = 500;
 
-        return `<div class="day-sheet">${divider}
-          <div class="paper-sheet p-5 rounded-md border border-slate-300">
-            <div style="text-align:center; font-size:19px; font-weight:700; letter-spacing:2px; margin-bottom:4px;">${DOMAIN.escapeHtml(compCfg.fullName)}</div>
-            <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1.5px solid #000; padding-top:4px; margin-bottom:4px;">
-              <div style="width:150px;"></div>
-              <div style="font-size:15px; font-weight:700; letter-spacing:3px;">進料驗收紀錄表</div>
-              <div style="width:150px; text-align:right; font-size:12px; font-weight:700;">日期 ${DOMAIN.toRocDateDot(dStr)}</div>
+      function visualUnits(str) {
+        let units = 0;
+        for (const ch of String(str || '')) {
+          units += /[\u0000-\u00ff]/.test(ch) ? 0.56 : 1;
+        }
+        return units;
+      }
+
+      function countWrappedLines(str, maxUnits) {
+        const s = String(str || '').trim();
+        if (!s) return 1;
+        const segments = s.split(/\r?\n/);
+        let total = 0;
+        for (const seg of segments) {
+          const u = visualUnits(seg.trim());
+          total += Math.max(1, Math.ceil(u / maxUnits));
+        }
+        return Math.max(1, total);
+      }
+
+      function estimateRowHeightPx(r) {
+        const batchNorm = String(r.batch || '').replace(/\s*\/\s*/g, '\n');
+        const lines = Math.max(
+          countWrappedLines(r.vendor, 9),
+          countWrappedLines(r.product, 11),
+          countWrappedLines(r.spec, 10),
+          countWrappedLines(batchNorm, 7.2),
+          countWrappedLines(r.note, 12)
+        );
+        return Math.max(31, lines * 14 + 14);
+      }
+
+      function paginateDayRows(rows) {
+        if (!Array.isArray(rows) || rows.length === 0) {
+          return [{ rows: [], heightPx: 0 }];
+        }
+        const pages = [];
+        let cur = { rows: [], heightPx: 0 };
+        for (const r of rows) {
+          const rowPx = estimateRowHeightPx(r);
+          if (cur.rows.length > 0 && (cur.rows.length >= MAX_ROWS_PER_PAGE || cur.heightPx + rowPx > MAX_BODY_PX)) {
+            pages.push(cur);
+            cur = { rows: [], heightPx: 0 };
+          }
+          cur.rows.push(r);
+          cur.heightPx += rowPx;
+        }
+        if (cur.rows.length > 0) pages.push(cur);
+        return pages;
+      }
+
+      const sheetsHtml = [];
+      let sheetIdx = 0;
+      dates.forEach(dStr => {
+        const dayRows = groupRowsByVendor(grouped[dStr] || []);
+        const pages = paginateDayRows(dayRows);
+        const totalPages = pages.length;
+
+        pages.forEach((page, pageIdx) => {
+          const maxBlankByHeight = Math.max(0, Math.floor((MAX_BODY_PX - page.heightPx) / 26));
+          const emptyCount = Math.min(Math.max(0, 12 - page.rows.length), maxBlankByHeight);
+          const rowsHtml = page.rows.map(r => {
+            const packMark = r.pack === '可以' ? '✓' : (r.pack === '不可以' ? '<span style="color:#dc2626;font-weight:700;">✕</span>' : '');
+            const appMark = r.appearance === '可以' ? '✓' : (r.appearance === '不可以' ? '<span style="color:#dc2626;font-weight:700;">✕</span>' : '');
+            const forMark = r.foreign === '無' ? '✓' : (r.foreign ? `<span style="color:#dc2626;font-weight:700;">${DOMAIN.escapeHtml(r.foreign)}</span>` : '');
+            return `<tr style="height:30px;">
+              <td>${DOMAIN.escapeHtml(r.vendor)}</td>
+              <td style="font-weight:700;">${DOMAIN.escapeHtml(r.product)}</td>
+              <td>${DOMAIN.escapeHtml(r.spec)}</td>
+              <td style="text-align:center;">${DOMAIN.escapeHtml(r.unit)}</td>
+              <td style="text-align:center;">${DOMAIN.escapeHtml(r.orderQty)}</td>
+              <td style="text-align:center;font-weight:700;">${DOMAIN.escapeHtml(r.qty)}</td>
+              <td style="text-align:center;white-space:pre-line;line-height:1.25;">${DOMAIN.escapeHtml(String(r.batch || '').replace(/\s*\/\s*/g, '\n'))}</td>
+              <td style="text-align:center;">${getStaffSigHtml(r.prepSigner)}</td>
+              <td style="text-align:center;">${r.temp !== '' ? DOMAIN.escapeHtml(r.temp) : ''}</td>
+              <td style="text-align:center;font-size:13px;">${packMark}</td>
+              <td style="text-align:center;font-size:13px;">${appMark}</td>
+              <td style="text-align:center;font-size:12px;">${forMark}</td>
+              <td>${DOMAIN.escapeHtml(r.note)}</td>
+              <td style="text-align:center;">${getStaffSigHtml(r.qcSigner)}</td>
+            </tr>`;
+          }).join('');
+          const emptyHtml = Array.from({ length: emptyCount }).map(() => `<tr style="height:26px;">${'<td></td>'.repeat(14)}</tr>`).join('');
+          const divider = sheetIdx > 0
+            ? `<div class="page-break-indicator text-center text-[11px] font-bold text-slate-500 bg-slate-100 border border-dashed border-slate-300 py-1.5 rounded-lg mb-3">${pageIdx > 0 ? `✂️ 自動分頁線（${DOMAIN.toRocDateDot(dStr)} 第 ${pageIdx + 1} / ${totalPages} 頁）` : '✂️ 自動分頁線（不同日期獨立換頁）'}</div>`
+            : '';
+
+          sheetsHtml.push(`<div class="day-sheet">${divider}
+            <div class="paper-sheet p-5 rounded-md border border-slate-300">
+              <div style="text-align:center; font-size:19px; font-weight:700; letter-spacing:2px; margin-bottom:4px;">${DOMAIN.escapeHtml(compCfg.fullName)}</div>
+              <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1.5px solid #000; padding-top:4px; margin-bottom:4px;">
+                <div style="width:150px; font-size:11px; font-weight:700;">${totalPages > 1 ? `頁次 ${pageIdx + 1} / ${totalPages}` : ''}</div>
+                <div style="font-size:15px; font-weight:700; letter-spacing:3px;">進料驗收紀錄表</div>
+                <div style="width:150px; text-align:right; font-size:12px; font-weight:700;">日期 ${DOMAIN.toRocDateDot(dStr)}</div>
+              </div>
+              <table class="paper-table">
+                <thead>
+                  <tr>
+                    <th rowspan="2" style="width:10%;">廠商簡稱</th>
+                    <th rowspan="2" style="width:12%;">品名</th>
+                    <th rowspan="2" style="width:11%;">規格</th>
+                    <th rowspan="2" style="width:4%;">單位</th>
+                    <th rowspan="2" style="width:5%;">採購<br>數量</th>
+                    <th rowspan="2" style="width:5%;">已交<br>數量</th>
+                    <th rowspan="2" style="width:8%;">批號</th>
+                    <th rowspan="2" style="width:8%;">驗收人</th>
+                    <th colspan="4" style="width:16%;">品質抽驗(檢查結果)</th>
+                    <th rowspan="2" style="width:13%;">備註</th>
+                    <th rowspan="2" style="width:8%;">衛管</th>
+                  </tr>
+                  <tr>
+                    <th style="width:4%;">溫度</th>
+                    <th style="width:4%;">包裝</th>
+                    <th style="width:4%;">外觀</th>
+                    <th style="width:4%;">無異物</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}${emptyHtml}</tbody>
+              </table>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:11px; font-weight:700;">
+                <span>${DOMAIN.escapeHtml(compCfg.footerText || '備貨組及衛管依『原物料驗收標準』驗收')}</span>
+                <span>${DOMAIN.escapeHtml(compCfg.docCode)}</span>
+              </div>
             </div>
-            <table class="paper-table">
-              <thead>
-                <tr>
-                  <th rowspan="2" style="width:10%;">廠商簡稱</th>
-                  <th rowspan="2" style="width:12%;">品名</th>
-                  <th rowspan="2" style="width:11%;">規格</th>
-                  <th rowspan="2" style="width:4%;">單位</th>
-                  <th rowspan="2" style="width:5%;">採購<br>數量</th>
-                  <th rowspan="2" style="width:5%;">已交<br>數量</th>
-                  <th rowspan="2" style="width:8%;">批號</th>
-                  <th rowspan="2" style="width:8%;">驗收人</th>
-                  <th colspan="4" style="width:16%;">品質抽驗(檢查結果)</th>
-                  <th rowspan="2" style="width:13%;">備註</th>
-                  <th rowspan="2" style="width:8%;">衛管</th>
-                </tr>
-                <tr>
-                  <th style="width:4%;">溫度</th>
-                  <th style="width:4%;">包裝</th>
-                  <th style="width:4%;">外觀</th>
-                  <th style="width:4%;">無異物</th>
-                </tr>
-              </thead>
-              <tbody>${rowsHtml}${emptyHtml}</tbody>
-            </table>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:11px; font-weight:700;">
-              <span>${DOMAIN.escapeHtml(compCfg.footerText || '備貨組及衛管依『原物料驗收標準』驗收')}</span>
-              <span>${DOMAIN.escapeHtml(compCfg.docCode)}</span>
-            </div>
-          </div>
-        </div>`;
-      }).join('');
+          </div>`);
+          sheetIdx++;
+        });
+      });
+
+      printArea.innerHTML = sheetsHtml.join('');
     } catch (err) {
       printArea.innerHTML = `<div class="card-surface p-6 text-center text-rose-600 text-xs">報表讀取失敗：${DOMAIN.escapeHtml(err.message)}</div>`;
     }
