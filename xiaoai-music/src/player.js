@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import {
   ActionRowBuilder,
@@ -36,6 +37,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const XIAOAI_AVATAR = 'https://c26165756.github.io/my-apps/xiaoai/xiaoai_cheer.png';
 const IDLE_LEAVE_MS = 5 * 60 * 1000;
 const EMPTY_ROOM_LEAVE_MS = 30 * 1000;
+// 48kHz * 2ch * 2bytes = 192,000 bytes/sec；1MB PCM 緩衝約等於 5.4 秒（邊播邊預存，起播零延遲）
+const PCM_BUFFER_BYTES = 1024 * 1024;
+const INPUT_BUFFER_BYTES = 512 * 1024;
 
 export function resolveFfmpegPath() {
   const localBin = path.resolve(__dirname, '..', 'bin', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
@@ -73,6 +77,7 @@ export class GuildMusicPlayer {
     this.controlMessage = null;
 
     this.activeProcs = [];
+    this.activeStreams = [];
     this.activeTempFile = null;
     this.currentResource = null;
     this.idleTimer = null;
@@ -113,6 +118,10 @@ export class GuildMusicPlayer {
   }
 
   killActiveProcs() {
+    for (const st of this.activeStreams) {
+      try { st.destroy(); } catch {}
+    }
+    this.activeStreams = [];
     for (const proc of this.activeProcs) {
       try {
         if (!proc.killed) proc.kill('SIGKILL');
@@ -356,6 +365,7 @@ export class GuildMusicPlayer {
 
     let ffmpeg;
     const procs = [];
+    const streams = [];
 
     if (localTempFile) {
       // 模式 A：本地暫存檔（備援必播模式，完整支援任何 m4a/m4s/mp4 容器）
@@ -363,6 +373,7 @@ export class GuildMusicPlayer {
       ffmpeg = spawn(FFMPEG_BIN, [
         '-hide_banner',
         '-loglevel', 'error',
+        '-thread_queue_size', '1024',
         '-i', localTempFile,
         '-vn',
         '-f', 's16le',
@@ -380,6 +391,8 @@ export class GuildMusicPlayer {
         '-reconnect', '1',
         '-reconnect_streamed', '1',
         '-reconnect_delay_max', '5',
+        '-thread_queue_size', '1024',
+        '-fflags', '+discardcorrupt',
         '-i', track.directStream.streamUrl,
         '-vn',
         '-f', 's16le',
@@ -390,7 +403,7 @@ export class GuildMusicPlayer {
       ffmpeg = spawn(FFMPEG_BIN, ffArgs, { windowsHide: true });
       procs.push(ffmpeg);
     } else {
-      // 模式 C：YouTube / SoundCloud 等串流（yt-dlp pipe 進 FFmpeg）
+      // 模式 C：YouTube / SoundCloud 等串流（yt-dlp → 512KB 輸入緩衝 → FFmpeg）
       const ytDlpBin = resolveYtDlpPath();
       const ytdlp = spawn(ytDlpBin, [
         '--no-warnings',
@@ -403,6 +416,8 @@ export class GuildMusicPlayer {
       ffmpeg = spawn(FFMPEG_BIN, [
         '-hide_banner',
         '-loglevel', 'error',
+        '-thread_queue_size', '1024',
+        '-fflags', '+discardcorrupt',
         '-i', 'pipe:0',
         '-vn',
         '-f', 's16le',
@@ -411,7 +426,11 @@ export class GuildMusicPlayer {
         'pipe:1'
       ], { windowsHide: true });
 
-      ytdlp.stdout.pipe(ffmpeg.stdin);
+      const inputBuffer = new PassThrough({ highWaterMark: INPUT_BUFFER_BYTES });
+      inputBuffer.on('error', () => {});
+      ytdlp.stdout.pipe(inputBuffer).pipe(ffmpeg.stdin);
+      streams.push(inputBuffer);
+
       ffmpeg.stdin.on('error', () => {});
       ytdlp.stdout.on('error', () => {});
       ytdlp.stderr.on('data', (chunk) => {
@@ -452,9 +471,17 @@ export class GuildMusicPlayer {
       }
     });
 
-    this.activeProcs = procs;
+    // 1MB (~5.4 秒) PCM 輸出緩衝：收到第一塊立刻出聲（零延遲），並在背景偷跑預存抗網路抖動
+    const pcmBuffer = new PassThrough({ highWaterMark: PCM_BUFFER_BYTES });
+    pcmBuffer.on('error', () => {});
+    ffmpeg.stdout.on('error', () => {});
+    ffmpeg.stdout.pipe(pcmBuffer);
+    streams.push(pcmBuffer);
 
-    const resource = createAudioResource(ffmpeg.stdout, {
+    this.activeProcs = procs;
+    this.activeStreams = streams;
+
+    const resource = createAudioResource(pcmBuffer, {
       inputType: StreamType.Raw,
       inlineVolume: true
     });
