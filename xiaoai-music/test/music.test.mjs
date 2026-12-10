@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { MUSIC_COMMANDS } from '../src/commands.js';
-import { detectSourceType, formatDuration, parseSpotifyUrl, sourceBadge } from '../src/resolver.js';
+import {
+  detectSourceType,
+  extractDirectStreamInfo,
+  formatDuration,
+  formatFfmpegHeaders,
+  parseSpotifyUrl,
+  sourceBadge
+} from '../src/resolver.js';
 import { listGreetingVoices, pickRandomGreetingVoice } from '../src/voices.js';
 
 // Discord 官方斜線指令名稱驗證規則（支援 Unicode 繁體中文，1~32 字元，無空白/大寫）
@@ -44,6 +51,24 @@ test('detectSourceType and parseSpotifyUrl correctly classify YouTube, Bilibili,
     parseSpotifyUrl('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT'),
     { type: 'track', id: '4cOdK2wGLETKBW3PvgPWqT' }
   );
+});
+
+test('extractDirectStreamInfo and formatFfmpegHeaders handle Bilibili DASH audio and Referer headers', () => {
+  const biliInfo = {
+    http_headers: { 'User-Agent': 'TestUA' },
+    formats: [
+      { url: 'https://cdn.bili.example/video.m4s', vcodec: 'avc1', acodec: 'none', tbr: 1500, ext: 'mp4' },
+      { url: 'https://cdn.bili.example/audio_low.m4s', vcodec: 'none', acodec: 'mp4a.40.2', abr: 64, ext: 'm4a' },
+      { url: 'https://cdn.bili.example/audio_hi.m4s', vcodec: 'none', acodec: 'mp4a.40.2', abr: 192, ext: 'm4a' }
+    ]
+  };
+  const info = extractDirectStreamInfo(biliInfo);
+  assert.equal(info.streamUrl, 'https://cdn.bili.example/audio_hi.m4s');
+  assert.equal(info.ext, 'm4a');
+
+  const hdr = formatFfmpegHeaders(info.headers, 'bilibili');
+  assert.match(hdr, /Referer: https:\/\/www\.bilibili\.com\/\r\n/);
+  assert.match(hdr, /User-Agent: TestUA\r\n/);
 });
 
 test('formatDuration and sourceBadge format cleanly', () => {

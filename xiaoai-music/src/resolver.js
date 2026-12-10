@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MAX_PLAYLIST_ITEMS = 50;
+const TMP_DIR = path.resolve(__dirname, '..', 'data', 'tmp');
 
 /**
  * 尋找 yt-dlp 執行檔：優先使用專案內 bin/yt-dlp.exe（Windows 免設 PATH），其次使用系統 PATH 中的 yt-dlp
@@ -13,6 +14,13 @@ export function resolveYtDlpPath() {
   const localBin = path.resolve(__dirname, '..', 'bin', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
   if (fs.existsSync(localBin)) return localBin;
   return 'yt-dlp';
+}
+
+/** 若 .env 有設定 YTDLP_COOKIES_BROWSER（例如 edge 或 chrome），自動附加瀏覽器 Cookie 參數 */
+export function getOptionalCookieArgs() {
+  const browser = String(process.env.YTDLP_COOKIES_BROWSER || '').trim();
+  if (!browser) return [];
+  return ['--cookies-from-browser', browser];
 }
 
 export function formatDuration(seconds) {
@@ -51,12 +59,16 @@ export function sourceBadge(source) {
   }
 }
 
-export function runYtDlpJson(args, timeoutMs = 35000) {
+export function runYtDlpJson(args, timeoutMs = 40000) {
   return new Promise((resolve, reject) => {
     const bin = resolveYtDlpPath();
-    const child = spawn(bin, ['--no-warnings', '--encoding', 'utf-8', ...args], {
-      windowsHide: true
-    });
+    const fullArgs = [
+      '--no-warnings',
+      '--encoding', 'utf-8',
+      ...getOptionalCookieArgs(),
+      ...args
+    ];
+    const child = spawn(bin, fullArgs, { windowsHide: true });
 
     let stdout = '';
     let stderr = '';
@@ -87,16 +99,103 @@ export function runYtDlpJson(args, timeoutMs = 35000) {
   });
 }
 
-function normalizeYtDlpEntry(entry, { source = 'youtube', requestedBy = '' } = {}) {
+/**
+ * 從 yt-dlp JSON 提取最佳音訊直鏈與對應 HTTP Headers（解決 B站 m4s/m4a 無法透過 pipe:0 seek 與 Referer 防盜鏈問題）
+ */
+export function extractDirectStreamInfo(data) {
+  if (!data || typeof data !== 'object') return null;
+
+  const baseHeaders = (data.http_headers && typeof data.http_headers === 'object') ? data.http_headers : {};
+
+  // 1. 優先檢查 requested_formats 中的純音訊軌
+  if (Array.isArray(data.requested_formats) && data.requested_formats.length > 0) {
+    const audioFmt =
+      data.requested_formats.find((f) => f && f.url && f.acodec && f.acodec !== 'none' && (!f.vcodec || f.vcodec === 'none')) ||
+      data.requested_formats.find((f) => f && f.url && f.acodec && f.acodec !== 'none');
+    if (audioFmt && /^https?:\/\//i.test(audioFmt.url)) {
+      return {
+        streamUrl: audioFmt.url,
+        headers: { ...baseHeaders, ...(audioFmt.http_headers || {}) },
+        ext: audioFmt.ext || 'm4a',
+        resolvedAt: Date.now()
+      };
+    }
+  }
+
+  // 2. 檢查頂層 url（當指定 -f bestaudio/best 時通常直接就是音訊直鏈）
+  if (data.url && /^https?:\/\//i.test(data.url)) {
+    return {
+      streamUrl: data.url,
+      headers: baseHeaders,
+      ext: data.ext || 'm4a',
+      resolvedAt: Date.now()
+    };
+  }
+
+  // 3. 從 formats 列表中挑選最高音質的純音訊軌
+  if (Array.isArray(data.formats) && data.formats.length > 0) {
+    const audioOnly = data.formats
+      .filter((f) => f && f.url && /^https?:\/\//i.test(f.url) && f.acodec && f.acodec !== 'none' && (!f.vcodec || f.vcodec === 'none'))
+      .sort((a, b) => (Number(b.abr || b.tbr) || 0) - (Number(a.abr || a.tbr) || 0));
+    if (audioOnly.length > 0) {
+      const best = audioOnly[0];
+      return {
+        streamUrl: best.url,
+        headers: { ...baseHeaders, ...(best.http_headers || {}) },
+        ext: best.ext || 'm4a',
+        resolvedAt: Date.now()
+      };
+    }
+
+    const anyWithAudio = data.formats
+      .filter((f) => f && f.url && /^https?:\/\//i.test(f.url) && f.acodec && f.acodec !== 'none')
+      .sort((a, b) => (Number(b.abr || b.tbr) || 0) - (Number(a.abr || a.tbr) || 0));
+    if (anyWithAudio.length > 0) {
+      const best = anyWithAudio[0];
+      return {
+        streamUrl: best.url,
+        headers: { ...baseHeaders, ...(best.http_headers || {}) },
+        ext: best.ext || 'mp4',
+        resolvedAt: Date.now()
+      };
+    }
+  }
+
+  return null;
+}
+
+/** 將 headers 物件轉成 FFmpeg `-headers` 接受的 CRLF 格式 */
+export function formatFfmpegHeaders(headers, source = '') {
+  const merged = { ...(headers || {}) };
+  if (source === 'bilibili') {
+    if (!merged.Referer && !merged.referer) {
+      merged.Referer = 'https://www.bilibili.com/';
+    }
+    if (!merged['User-Agent'] && !merged['user-agent']) {
+      merged['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36';
+    }
+  }
+  const lines = Object.entries(merged)
+    .filter(([k, v]) => k && v !== undefined && v !== null && String(v).trim() !== '')
+    .map(([k, v]) => `${k}: ${String(v).replace(/[\r\n]+/g, ' ')}`);
+  return lines.length > 0 ? lines.join('\r\n') + '\r\n' : '';
+}
+
+function normalizeYtDlpEntry(entry, { source = 'youtube', requestedBy = '', fallbackUrl = '' } = {}) {
   const id = entry.id || '';
-  let url = entry.webpage_url || entry.url || '';
+  let url = entry.webpage_url || entry.original_url || entry.url || fallbackUrl || '';
   if (url && !/^https?:\/\//i.test(url)) {
     if (source === 'youtube' && id) {
       url = `https://www.youtube.com/watch?v=${id}`;
+    } else if (fallbackUrl) {
+      url = fallbackUrl;
     }
   }
   if (!url && id && source === 'youtube') {
     url = `https://www.youtube.com/watch?v=${id}`;
+  }
+  if (!url && fallbackUrl) {
+    url = fallbackUrl;
   }
 
   let detectedSource = source;
@@ -109,6 +208,8 @@ function normalizeYtDlpEntry(entry, { source = 'youtube', requestedBy = '' } = {
       ? entry.thumbnails[entry.thumbnails.length - 1].url
       : null);
 
+  const directStream = extractDirectStreamInfo(entry);
+
   return {
     id: id || url,
     title: entry.title || '未命名曲目',
@@ -117,6 +218,7 @@ function normalizeYtDlpEntry(entry, { source = 'youtube', requestedBy = '' } = {
     duration: Number(entry.duration) || 0,
     thumbnail: thumb,
     source: detectedSource,
+    directStream,
     requestedBy
   };
 }
@@ -209,7 +311,6 @@ async function resolveSpotifyWithOfficialApi(parsed, token, requestedBy) {
 }
 
 async function resolveSpotifyNoApi(parsed, rawUrl, requestedBy) {
-  // 1. 嘗試解析 Spotify Embed 內嵌的 __NEXT_DATA__ JSON（可抓單曲、專輯與公開歌單曲目）
   try {
     const embedUrl = `https://open.spotify.com/embed/${parsed.type}/${parsed.id}`;
     const res = await fetch(embedUrl, {
@@ -271,7 +372,6 @@ async function resolveSpotifyNoApi(parsed, rawUrl, requestedBy) {
     // 繼續嘗試 oEmbed 保底
   }
 
-  // 2. 保底：Spotify oEmbed（保證單曲幾乎 100% 能抓到標題）
   const oembedRes = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(rawUrl)}`);
   if (!oembedRes.ok) {
     throw new Error('無法讀取這個 Spotify 連結（請確認歌單不是私人狀態）');
@@ -343,14 +443,14 @@ export async function resolveQuery(input, requestedBy = '') {
     return { playlistTitle: null, tracks: [candidates[0]] };
   }
 
-  // YouTube 播放清單判斷（純 /playlist 連結）
+  // 明確的歌單連結才用 --flat-playlist（B站單支影片/分P直接用 --no-playlist 一次拿到完整音訊直鏈與 headers！）
   const isExplicitPlaylist =
     (sourceType === 'youtube' && /[?&]list=/.test(q) && !/[?&]v=/.test(q) && !/youtu\.be\//.test(q)) ||
-    sourceType === 'bilibili';
+    (sourceType === 'bilibili' && /\/(medialist|favlist|lists)\//i.test(q));
 
   const args = isExplicitPlaylist
     ? ['--flat-playlist', '--playlist-end', String(MAX_PLAYLIST_ITEMS), '--dump-single-json', q]
-    : ['--no-playlist', '--dump-single-json', q];
+    : ['--no-playlist', '-f', 'bestaudio/best', '--dump-single-json', q];
 
   const data = await runYtDlpJson(args);
 
@@ -358,7 +458,7 @@ export async function resolveQuery(input, requestedBy = '') {
     const tracks = data.entries
       .filter(Boolean)
       .slice(0, MAX_PLAYLIST_ITEMS)
-      .map((entry) => normalizeYtDlpEntry(entry, { source: sourceType, requestedBy }));
+      .map((entry) => normalizeYtDlpEntry(entry, { source: sourceType, requestedBy, fallbackUrl: q }));
     return {
       playlistTitle: tracks.length > 1 ? (data.title || '播放清單') : null,
       tracks
@@ -367,32 +467,104 @@ export async function resolveQuery(input, requestedBy = '') {
 
   return {
     playlistTitle: null,
-    tracks: [normalizeYtDlpEntry(data, { source: sourceType, requestedBy })]
+    tracks: [normalizeYtDlpEntry(data, { source: sourceType, requestedBy, fallbackUrl: q })]
   };
 }
 
 /**
- * 真正開始播放前，確保 Spotify 曲目已轉成可播放的 YouTube 網址
+ * 真正開始播放前：
+ * 1. 若是 Spotify 曲目，先轉搜對應 YouTube 網址
+ * 2. 若是 B站（或尚未有新鮮直鏈），透過 yt-dlp 取得最新音訊直鏈與 Referer Headers
  */
 export async function preparePlayableTrack(track) {
-  if (!track.needsYoutubeResolve && track.playableUrl) return track;
-  if (!track.needsYoutubeResolve) {
-    return { ...track, playableUrl: track.url };
+  let prepared = { ...track };
+
+  if (prepared.needsYoutubeResolve) {
+    const hits = await searchYouTubeCandidates(prepared.searchQuery || prepared.title, 1, prepared.requestedBy);
+    if (hits.length === 0) {
+      throw new Error(`找不到「${prepared.title}」的對應音軌`);
+    }
+    const yt = hits[0];
+    prepared = {
+      ...prepared,
+      youtubeId: yt.id,
+      playableUrl: yt.url,
+      duration: prepared.duration || yt.duration,
+      thumbnail: prepared.thumbnail || yt.thumbnail,
+      needsYoutubeResolve: false,
+      directStream: null
+    };
+  } else if (!prepared.playableUrl) {
+    prepared.playableUrl = prepared.url;
   }
 
-  const hits = await searchYouTubeCandidates(track.searchQuery || track.title, 1, track.requestedBy);
-  if (hits.length === 0) {
-    throw new Error(`找不到「${track.title}」的對應音軌`);
+  // B站必須取得最新音訊直鏈 + Referer Headers（避免 m4s/m4a 無法透過 pipe:0 播放）
+  const streamAgeMs = prepared.directStream?.resolvedAt ? (Date.now() - prepared.directStream.resolvedAt) : Infinity;
+  if (prepared.source === 'bilibili' && (!prepared.directStream?.streamUrl || streamAgeMs > 2 * 60 * 1000)) {
+    const info = await runYtDlpJson([
+      '--no-playlist',
+      '-f', 'bestaudio/best',
+      '--dump-single-json',
+      prepared.playableUrl
+    ]);
+    prepared.directStream = extractDirectStreamInfo(info);
+    if (!prepared.duration && info.duration) prepared.duration = Number(info.duration) || 0;
+    if (!prepared.thumbnail && info.thumbnail) prepared.thumbnail = info.thumbnail;
   }
-  const yt = hits[0];
-  return {
-    ...track,
-    youtubeId: yt.id,
-    playableUrl: yt.url,
-    duration: track.duration || yt.duration,
-    thumbnail: track.thumbnail || yt.thumbnail,
-    needsYoutubeResolve: false
-  };
+
+  return prepared;
+}
+
+/**
+ * 保底方案：若串流直鏈在某個 B站 CDN 節點被 FFmpeg 拒收，改由 yt-dlp 下載短暫音檔到 data/tmp 後再由 FFmpeg 本地播放（100% 必播）
+ */
+export function downloadTrackAudioToTemp(track, timeoutMs = 45000) {
+  return new Promise((resolve, reject) => {
+    fs.mkdirSync(TMP_DIR, { recursive: true });
+    const safeId = `${Date.now()}_${String(track.id || 'audio').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24)}`;
+    const outTemplate = path.join(TMP_DIR, `${safeId}.%(ext)s`);
+
+    const bin = resolveYtDlpPath();
+    const args = [
+      '--no-warnings',
+      '--no-playlist',
+      ...getOptionalCookieArgs(),
+      '-f', 'bestaudio/best',
+      '-o', outTemplate,
+      '--print', 'after_move:filepath',
+      track.playableUrl || track.url
+    ];
+
+    const child = spawn(bin, args, { windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error('備援下載音檔逾時'));
+    }, timeoutMs);
+
+    child.stdout.on('data', (c) => { stdout += c.toString('utf8'); });
+    child.stderr.on('data', (c) => { stderr += c.toString('utf8'); });
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code !== 0) {
+        reject(new Error(stderr.trim().split('\n').slice(-2).join(' ') || `yt-dlp exit ${code}`));
+        return;
+      }
+      const lines = stdout.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const filePath = lines[lines.length - 1];
+      if (!filePath || !fs.existsSync(filePath)) {
+        reject(new Error('備援下載完成但找不到暫存音檔'));
+        return;
+      }
+      resolve(filePath);
+    });
+  });
 }
 
 /**
@@ -403,7 +575,6 @@ export async function findAutoplayNextTrack(lastTrack, playedIdsSet) {
 
   let seedId = lastTrack.youtubeId || (lastTrack.source === 'youtube' ? lastTrack.id : null);
   if (!seedId || !/^[A-Za-z0-9_-]{11}$/.test(String(seedId))) {
-    // 若上一首是 B站 或其他來源，先用歌名找一首 YouTube 種子
     const hits = await searchYouTubeCandidates(lastTrack.title, 2, '🤖 小愛自動接歌');
     const candidate = hits.find((h) => !playedIdsSet.has(h.id)) || hits[0];
     if (!candidate) return null;

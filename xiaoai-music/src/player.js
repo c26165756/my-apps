@@ -21,8 +21,10 @@ import {
 import ffmpegStatic from 'ffmpeg-static';
 
 import {
+  downloadTrackAudioToTemp,
   findAutoplayNextTrack,
   formatDuration,
+  formatFfmpegHeaders,
   preparePlayableTrack,
   resolveYtDlpPath,
   sourceBadge
@@ -71,11 +73,18 @@ export class GuildMusicPlayer {
     this.controlMessage = null;
 
     this.activeProcs = [];
+    this.activeTempFile = null;
     this.currentResource = null;
     this.idleTimer = null;
     this.emptyTimer = null;
     this.isPlayingGreeting = false;
     this.isDestroyed = false;
+
+    this.streamStartedAt = 0;
+    this.streamFailedEarly = false;
+    this.skipRequested = false;
+    this.retriedWithTemp = false;
+    this.lastStreamError = '';
 
     this.audioPlayer = createAudioPlayer({
       behaviors: { noSubscriber: NoSubscriberBehavior.Pause }
@@ -110,6 +119,17 @@ export class GuildMusicPlayer {
       } catch {}
     }
     this.activeProcs = [];
+  }
+
+  cleanupTempFile() {
+    if (!this.activeTempFile) return;
+    const target = this.activeTempFile;
+    this.activeTempFile = null;
+    setTimeout(() => {
+      try {
+        if (fs.existsSync(target)) fs.unlinkSync(target);
+      } catch {}
+    }, 800);
   }
 
   clearTimers() {
@@ -226,12 +246,49 @@ export class GuildMusicPlayer {
 
   async onTrackEnded() {
     const finished = this.current;
+    const wasSkipped = this.skipRequested;
+    const elapsedMs = Date.now() - this.streamStartedAt;
+    const failedEarly = this.streamFailedEarly;
+    const streamErr = this.lastStreamError;
+
+    this.skipRequested = false;
+    this.cleanupTempFile();
+
+    // 若非手動跳過、且播放不到幾秒就異常結束（例如 B站某 CDN 節點拒絕 FFmpeg 直連），自動切備援下載模式重試一次！
+    const looksBroken =
+      !wasSkipped &&
+      finished &&
+      !this.retriedWithTemp &&
+      !this.isDestroyed &&
+      (failedEarly || (finished.duration > 10 && elapsedMs < 2500));
+
+    if (looksBroken) {
+      this.retriedWithTemp = true;
+      console.warn(
+        `[player:${this.guildId}] 串流提早中斷 (${elapsedMs}ms${streamErr ? `: ${streamErr}` : ''})，改用備援暫存模式重試：${finished.title}`
+      );
+      try {
+        const tempFile = await downloadTrackAudioToTemp(finished);
+        if (this.isDestroyed) {
+          try { fs.unlinkSync(tempFile); } catch {}
+          return;
+        }
+        this.current = finished;
+        this.startAudioStream(finished, tempFile);
+        return;
+      } catch (err) {
+        console.error(`[player:${this.guildId}] 備援下載模式也失敗:`, err.message);
+        await this.sendNotice(`⚠️ 「${finished.title}」無法播放：${err.message}`);
+      }
+    }
+
     this.current = null;
     this.currentResource = null;
+    this.retriedWithTemp = false;
 
     if (finished) {
       this.lastPlayed = finished;
-      if (this.loopMode === 'track') {
+      if (this.loopMode === 'track' && !wasSkipped) {
         this.queue.unshift(finished);
       } else if (this.loopMode === 'queue') {
         this.queue.push(finished);
@@ -276,6 +333,9 @@ export class GuildMusicPlayer {
 
     this.current = track;
     this.lastPlayed = track;
+    this.retriedWithTemp = false;
+    this.skipRequested = false;
+
     if (track.youtubeId) this.playedHistory.add(track.youtubeId);
     if (track.id) this.playedHistory.add(track.id);
     if (this.playedHistory.size > 30) {
@@ -287,37 +347,112 @@ export class GuildMusicPlayer {
     await this.sendFreshControlMessage();
   }
 
-  startAudioStream(track) {
+  startAudioStream(track, localTempFile = null) {
     this.killActiveProcs();
-    const ytDlpBin = resolveYtDlpPath();
+    this.cleanupTempFile();
+    this.streamStartedAt = Date.now();
+    this.streamFailedEarly = false;
+    this.lastStreamError = '';
 
-    // 使用 yt-dlp 抽音訊串流 → pipe 進 FFmpeg 轉 PCM（原生搞定 YouTube 與 B站 Referer 防盜鏈！）
-    const ytdlp = spawn(ytDlpBin, [
-      '--no-warnings',
-      '--no-playlist',
-      '-f', 'bestaudio/best',
-      '-o', '-',
-      track.playableUrl || track.url
-    ], { windowsHide: true });
+    let ffmpeg;
+    const procs = [];
 
-    const ffmpeg = spawn(FFMPEG_BIN, [
-      '-hide_banner',
-      '-loglevel', 'error',
-      '-i', 'pipe:0',
-      '-f', 's16le',
-      '-ar', '48000',
-      '-ac', '2',
-      'pipe:1'
-    ], { windowsHide: true });
+    if (localTempFile) {
+      // 模式 A：本地暫存檔（備援必播模式，完整支援任何 m4a/m4s/mp4 容器）
+      this.activeTempFile = localTempFile;
+      ffmpeg = spawn(FFMPEG_BIN, [
+        '-hide_banner',
+        '-loglevel', 'error',
+        '-i', localTempFile,
+        '-vn',
+        '-f', 's16le',
+        '-ar', '48000',
+        '-ac', '2',
+        'pipe:1'
+      ], { windowsHide: true });
+      procs.push(ffmpeg);
+    } else if (track.source === 'bilibili' && track.directStream?.streamUrl) {
+      // 模式 B：B站音訊直鏈 + Referer/User-Agent（讓 FFmpeg 可做 HTTP Range seek 讀取 m4s/m4a moov atom！）
+      const headersStr = formatFfmpegHeaders(track.directStream.headers, 'bilibili');
+      const ffArgs = ['-hide_banner', '-loglevel', 'error'];
+      if (headersStr) ffArgs.push('-headers', headersStr);
+      ffArgs.push(
+        '-reconnect', '1',
+        '-reconnect_streamed', '1',
+        '-reconnect_delay_max', '5',
+        '-i', track.directStream.streamUrl,
+        '-vn',
+        '-f', 's16le',
+        '-ar', '48000',
+        '-ac', '2',
+        'pipe:1'
+      );
+      ffmpeg = spawn(FFMPEG_BIN, ffArgs, { windowsHide: true });
+      procs.push(ffmpeg);
+    } else {
+      // 模式 C：YouTube / SoundCloud 等串流（yt-dlp pipe 進 FFmpeg）
+      const ytDlpBin = resolveYtDlpPath();
+      const ytdlp = spawn(ytDlpBin, [
+        '--no-warnings',
+        '--no-playlist',
+        '-f', 'bestaudio/best',
+        '-o', '-',
+        track.playableUrl || track.url
+      ], { windowsHide: true });
 
-    ytdlp.stdout.pipe(ffmpeg.stdin);
+      ffmpeg = spawn(FFMPEG_BIN, [
+        '-hide_banner',
+        '-loglevel', 'error',
+        '-i', 'pipe:0',
+        '-vn',
+        '-f', 's16le',
+        '-ar', '48000',
+        '-ac', '2',
+        'pipe:1'
+      ], { windowsHide: true });
 
-    ffmpeg.stdin.on('error', () => {});
-    ytdlp.stdout.on('error', () => {});
-    ytdlp.on('error', (err) => console.error(`[yt-dlp:${this.guildId}]`, err.message));
-    ffmpeg.on('error', (err) => console.error(`[ffmpeg:${this.guildId}]`, err.message));
+      ytdlp.stdout.pipe(ffmpeg.stdin);
+      ffmpeg.stdin.on('error', () => {});
+      ytdlp.stdout.on('error', () => {});
+      ytdlp.stderr.on('data', (chunk) => {
+        const msg = chunk.toString('utf8').trim();
+        if (msg) {
+          this.lastStreamError = msg.slice(-180);
+          console.error(`[yt-dlp:${this.guildId}]`, msg);
+        }
+      });
+      ytdlp.on('error', (err) => {
+        this.streamFailedEarly = true;
+        this.lastStreamError = err.message;
+        console.error(`[yt-dlp:${this.guildId}]`, err.message);
+      });
+      ytdlp.on('close', (code) => {
+        if (code && code !== 0 && !this.skipRequested) {
+          this.streamFailedEarly = true;
+        }
+      });
+      procs.push(ytdlp, ffmpeg);
+    }
 
-    this.activeProcs = [ytdlp, ffmpeg];
+    ffmpeg.stderr.on('data', (chunk) => {
+      const msg = chunk.toString('utf8').trim();
+      if (msg) {
+        this.lastStreamError = msg.slice(-180);
+        console.error(`[ffmpeg:${this.guildId}]`, msg);
+      }
+    });
+    ffmpeg.on('error', (err) => {
+      this.streamFailedEarly = true;
+      this.lastStreamError = err.message;
+      console.error(`[ffmpeg:${this.guildId}]`, err.message);
+    });
+    ffmpeg.on('close', (code) => {
+      if (code && code !== 0 && !this.skipRequested) {
+        this.streamFailedEarly = true;
+      }
+    });
+
+    this.activeProcs = procs;
 
     const resource = createAudioResource(ffmpeg.stdout, {
       inputType: StreamType.Raw,
@@ -348,6 +483,7 @@ export class GuildMusicPlayer {
 
   skip() {
     if (!this.current && !this.isPlayingGreeting) return false;
+    this.skipRequested = true;
     if (this.loopMode === 'track') {
       // 手動跳過時不要卡在單曲循環
       this.current = null;
@@ -434,6 +570,7 @@ export class GuildMusicPlayer {
     this.current = null;
     this.isPlayingGreeting = false;
     this.killActiveProcs();
+    this.cleanupTempFile();
     try { this.audioPlayer.stop(true); } catch {}
     if (this.connection) {
       try { this.connection.destroy(); } catch {}
