@@ -1,0 +1,19 @@
+{
+  "name": "xiaoai-music-bot",
+  "version": "1.0.0",
+  "description": "小愛點歌機 Discord 音樂機器人 — 支援 YouTube、Spotify、B站、中文斜線指令、自動接歌與進房語音彩蛋",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@discordjs/voice": "^0.19.2",
+    "discord.js": "^14.28.1",
+    "dotenv": "^16.4.7",
+    "ffmpeg-static": "^5.3.0",
+    "libsodium-wrappers": "^0.8.4",
+    "opusscript": "^0.1.1"
+  }
+}
