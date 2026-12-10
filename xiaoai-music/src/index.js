@@ -359,7 +359,7 @@ async function bootstrap() {
   if (!token || token.includes('請貼上')) {
     console.error('❌ 尚未設定 DISCORD_BOT_TOKEN！');
     console.error('👉 請打開 xiaoai-music/.env，將你的「小愛點歌機」Bot Token 貼到 DISCORD_BOT_TOKEN= 後面再啟動。');
-    process.exit(1);
+    process.exit(2);
   }
 
   // 等待 libsodium-wrappers WASM 初始化完成（Discord 語音加密必要）
