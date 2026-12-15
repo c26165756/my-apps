@@ -1,0 +1,18 @@
+{
+  "id": "/my-apps/calibration/",
+  "name": "儀器校正管理系統",
+  "short_name": "儀器校正",
+  "start_url": "/my-apps/calibration/",
+  "scope": "/my-apps/calibration/",
+  "display": "standalone",
+  "background_color": "#0f766e",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/my-apps/calibration/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

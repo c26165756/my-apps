@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>儀器校正管理系統｜注春股份有限公司</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <link rel="preconnect" href="https://script.google.com" crossorigin />
+  <script>
+    /**
+     * 公司 Google Apps Script 部署完成後，可直接將 /exec 網址填入下方 gasUrl，
+     * 讓全廠手機打開即自動連線（也可先留空，於網頁「設定」分頁貼上或使用本機預覽模式測試）。
+     */
+    window.CALIBRATION_CONFIG = {
+      companyName: '注春股份有限公司',
+      gasUrl: 'https://script.google.com/macros/s/AKfycbwth9i2PucFUJyg7Huaim9hxttKQQ8w5UfDiAr2nAfsfeLxaYAot_DkCnLffzuTWQFpGQ/exec',
+      docCodeList: 'P-006-02-B',
+      docCodeResume: 'P-006-03-B',
+      publicBaseUrl: 'https://c26165756.github.io/my-apps/calibration/'
+    };
+  </script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="appMount"></div>
+  <div id="printArea" aria-hidden="true"></div>
+  <script src="./seed-data.js"></script>
+  <script src="./export.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+  </script>
+</body>
+</html>
