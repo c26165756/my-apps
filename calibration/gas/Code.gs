@@ -380,7 +380,14 @@ function readSettingsMap_(ss) {
       if (k) map[k] = String(r[1] || '');
     });
   }
-  const staff = safeJsonParse_(map.staff, ['黃鈺婷', '蔡昕岑', '亞諾士']);
+  const staff = safeJsonParse_(map.staff, ['黃鈺婷', '蔡昕岑', '羅懷恩', '田裕僑', '亞諾士']);
+  const staffProfiles = safeJsonParse_(map.staffProfiles, [
+    { name: '黃鈺婷', role: '校驗/確認' },
+    { name: '蔡昕岑', role: '校驗/確認' },
+    { name: '羅懷恩', role: '檢查員' },
+    { name: '田裕僑', role: '主管' },
+    { name: '亞諾士', role: '外校機構' }
+  ]);
   const lineWorks = safeJsonParse_(map.lineWorks, {
     enabled: false,
     webhookUrl: '',
@@ -393,7 +400,7 @@ function readSettingsMap_(ss) {
       signatures[k.slice(4)] = map[k];
     }
   });
-  return { staff, lineWorks, signatures };
+  return { staff, staffProfiles, lineWorks, signatures };
 }
 
 function upsertSettingKey_(ss, key, valueStr) {
@@ -423,6 +430,7 @@ function getBundle() {
     auditLogs: readAuditLogs_(ss),
     settings: {
       staff: cfg.staff,
+      staffProfiles: cfg.staffProfiles,
       lineWorks: cfg.lineWorks
     },
     signatures: cfg.signatures
@@ -708,6 +716,9 @@ function saveSettings(payload) {
   const ss = getSpreadsheet_();
   if (Array.isArray(payload.staff)) {
     upsertSettingKey_(ss, 'staff', JSON.stringify(payload.staff));
+  }
+  if (Array.isArray(payload.staffProfiles)) {
+    upsertSettingKey_(ss, 'staffProfiles', JSON.stringify(payload.staffProfiles));
   }
   if (payload.lineWorks && typeof payload.lineWorks === 'object') {
     upsertSettingKey_(ss, 'lineWorks', JSON.stringify(payload.lineWorks));

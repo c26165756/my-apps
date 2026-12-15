@@ -14241,6 +14241,15 @@ window.CALIBRATION_SEED = {
   "defaultStaff": [
     "黃鈺婷",
     "蔡昕岑",
+    "羅懷恩",
+    "田裕僑",
     "亞諾士"
+  ],
+  "defaultStaffProfiles": [
+    { "name": "黃鈺婷", "role": "校驗/確認" },
+    { "name": "蔡昕岑", "role": "校驗/確認" },
+    { "name": "羅懷恩", "role": "檢查員" },
+    { "name": "田裕僑", "role": "主管" },
+    { "name": "亞諾士", "role": "外校機構" }
   ]
 };
