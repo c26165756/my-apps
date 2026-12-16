@@ -453,6 +453,25 @@
     return parseApiResponse(res);
   }
 
+  function publishCardBrief() {
+    if (!window.XiaoaiEmbed || !window.XiaoaiEmbed.brief) return;
+    const bills = Array.isArray(appData.billings) ? appData.billings : [];
+    const dueList = bills
+      .map(function (b) {
+        const d = daysUntilDue(b.dueDay);
+        return { name: b.bank || b.name || '', dueDay: b.dueDay, daysLeft: d };
+      })
+      .filter(function (x) { return x.name && x.daysLeft >= 0 && x.daysLeft <= 3; })
+      .sort(function (a, b) { return a.daysLeft - b.daysLeft; });
+
+    window.XiaoaiEmbed.brief.update('card', {
+      dueSoonCount: dueList.length,
+      nextDue: dueList[0] || null,
+      jpyCash: Number(localJpyCash) || 0,
+      cardsCount: Array.isArray(appData.cards) ? appData.cards.length : 0
+    });
+  }
+
   function applyFreshData(fresh) {
     if (!fresh || !Array.isArray(fresh.cards)) return;
     appData = fresh;
@@ -461,6 +480,7 @@
       localJpyCash = Number(fresh.jpyCash) || localJpyCash;
     }
     renderAllViews();
+    publishCardBrief();
   }
 
   async function syncFromSheet(options) {
@@ -494,10 +514,14 @@
 
       icon.classList.remove('spinning');
       if (res && res.ok) {
+        if (window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+          window.XiaoaiEmbed.auth.remember(key);
+        }
         if (res.notModified) {
           appData.syncedAt = res.syncedAt || appData.syncedAt;
           saveDataCache(appData);
           updateSyncMeta();
+          publishCardBrief();
           btnText.textContent = '最新 ✓';
         } else {
           applyFreshData(res);
@@ -1543,7 +1567,15 @@
         clearSpendImage();
         $('spendTextInput').value = '';
         $('parsedSpendWrap').classList.add('hidden');
-        showToast('✓ 已更新 ' + (res.applied ? res.applied.length : updates.length) + ' 張卡的本月已刷！');
+        const updatedCount = res.applied ? res.applied.length : updates.length;
+        showToast('✓ 已更新 ' + updatedCount + ' 張卡的本月已刷！');
+        if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+          window.XiaoaiEmbed.emitAction('spend_updated', {
+            count: updatedCount,
+            mood: 'happy',
+            affectionDelta: 2
+          });
+        }
       } else {
         showToast((res && res.error) || '更新失敗');
       }
@@ -1874,7 +1906,15 @@
         const res = await apiPost('update_jpy_cash', { jpyCash: localJpyCash });
         if (res && res.ok) {
           if (res.data) applyFreshData(res.data);
+          publishCardBrief();
           showToast('✓ 已將 ¥' + fmtNum(localJpyCash) + ' 寫回試算表 E1');
+          if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+            window.XiaoaiEmbed.emitAction('jpy_cash_updated', {
+              jpyCash: localJpyCash,
+              mood: 'happy',
+              affectionDelta: 1
+            });
+          }
         } else {
           showToast((res && res.error) || '寫回失敗');
         }
@@ -1891,7 +1931,16 @@
       if (!eff) return;
       saveLocalJpyCash(localJpyCash - eff);
       renderJapan();
+      publishCardBrief();
       showToast('已扣除日幣現金 ¥' + fmtNum(eff) + '（點「寫回E1」可同步回試算表）');
+      if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+        window.XiaoaiEmbed.emitAction('jpy_cash_updated', {
+          jpyCash: localJpyCash,
+          deducted: eff,
+          mood: 'happy',
+          affectionDelta: 1
+        });
+      }
     });
     $('jpAiOnlineBtn').addEventListener('click', runAiJapan);
     $('closeJpAiBtn').addEventListener('click', function () { $('jpAiResultCard').classList.add('hidden'); });
@@ -2007,8 +2056,27 @@
     clearAuthKey();
     showLockScreen('請輸入新的專屬暗號');
   } else if (!getAuthKey()) {
-    showLockScreen('');
+    const sharedKey = (window.XiaoaiEmbed && window.XiaoaiEmbed.auth) ? window.XiaoaiEmbed.auth.getCandidate() : '';
+    if (sharedKey) {
+      apiGet('init', {}, sharedKey).then(function (res) {
+        if (res && res.ok) {
+          setAuthKey(sharedKey);
+          hideLockScreen();
+          applyFreshData(res);
+          showToast('🔓 已自動沿用小愛通行暗號');
+        } else {
+          showLockScreen('');
+        }
+      }).catch(function () {
+        showLockScreen('');
+      });
+    } else {
+      showLockScreen('');
+    }
   } else {
+    if (window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+      window.XiaoaiEmbed.auth.remember(getAuthKey());
+    }
     hideLockScreen();
     syncFromSheet();
   }

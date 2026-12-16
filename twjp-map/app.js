@@ -624,6 +624,15 @@
           backendVersion: p.backendVersion || ''
         };
       }
+      if (window.XiaoaiEmbed && window.XiaoaiEmbed.isApp) {
+        try {
+          if (!sessionStorage.getItem('twjp_app_theme_override')) {
+            prefs.theme = 'starry';
+          }
+        } catch (_) {
+          prefs.theme = 'starry';
+        }
+      }
 
       const rawAch = localStorage.getItem(KEYS.ACHIEVEMENTS);
       if (rawAch) {
@@ -1672,6 +1681,34 @@
     updateBrushUndoButton();
   }
 
+  function publishTwjpBrief(tw, jp, totalCombined) {
+    if (!window.XiaoaiEmbed || !window.XiaoaiEmbed.brief) return;
+    const now = new Date();
+    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const upcoming = (countdowns || [])
+      .map((c) => {
+        const m = String(c.date || '').match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (!m) return null;
+        const targetUtc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        const daysLeft = Math.round((targetUtc - todayUtc) / 86400000);
+        return { title: c.title || '', date: c.date || '', daysLeft };
+      })
+      .filter((x) => x && x.title && x.daysLeft >= 0)
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+
+    const unlockedCount = Object.keys((achState && achState.unlockedAt) || {}).length;
+    window.XiaoaiEmbed.brief.update('twjp-map', {
+      jpVisited: jp.visited,
+      jpTotal: jp.total,
+      twVisited: tw.visited,
+      twTotal: tw.total,
+      totalScore: totalCombined,
+      nextTrip: upcoming[0] || null,
+      achievementsUnlocked: unlockedCount,
+      achievementsTotal: Array.isArray(ACHIEVEMENTS) ? ACHIEVEMENTS.length : 18
+    });
+  }
+
   function renderHUD() {
     const cur = calcStats(prefs.country);
     const tw = calcStats('taiwan');
@@ -1683,6 +1720,7 @@
     document.getElementById('wish-summary').textContent = `⭐ ${cur.wishCount} 星標`;
     document.getElementById('total-combined-score').textContent = `台日總分 ${totalCombined}`;
     document.getElementById('xiaoai-rank-badge').textContent = getRankInfo(totalCombined);
+    publishTwjpBrief(tw, jp, totalCombined);
   }
 
   function createSvgElement(tag, attrs = {}) {
@@ -3904,6 +3942,15 @@
       } else {
         setXiaoaiMessage(`🏆 恭喜昕解鎖新成就「${spotlight.title}」！快打開成就牆看看閃亮亮的新徽章吧✨`);
       }
+      if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+        window.XiaoaiEmbed.emitAction('achievement_unlocked', {
+          count: newlyUnlocked.length,
+          title: spotlight.title || '',
+          id: spotlight.id || '',
+          mood: 'cheer',
+          affectionDelta: 5
+        });
+      }
     }
 
     renderAchievementNavBadge();
@@ -4791,6 +4838,9 @@
         return;
       }
       localStorage.setItem(STORAGE_KEY_AUTH, key);
+      if (window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+        window.XiaoaiEmbed.auth.remember(key);
+      }
       applyPulledSheetData(json, { isAuto: false });
       hideAuthLockScreen();
       showToast('🔓 解鎖成功，已同步最新台日足跡！', 'success');
@@ -4860,6 +4910,18 @@
     if (!pendingSync.regions.includes(code)) {
       pendingSync.regions.push(code);
       persistPendingSync();
+    }
+    if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+      const meta = PLACE_MAP[code];
+      const rec = getRecord(code);
+      window.XiaoaiEmbed.emitAction('region_updated', {
+        code,
+        name: meta ? meta.name : code,
+        level: rec ? rec.level : 0,
+        wish: Boolean(rec && rec.wish),
+        mood: 'happy',
+        affectionDelta: 2
+      });
     }
     updateSyncBadge();
     schedulePendingFlush(1000);
@@ -5227,6 +5289,9 @@
     // 主題與快刷模式
     document.getElementById('btn-theme').addEventListener('click', () => {
       prefs.theme = prefs.theme === 'sky' ? 'starry' : 'sky';
+      if (window.XiaoaiEmbed && window.XiaoaiEmbed.isApp) {
+        try { sessionStorage.setItem('twjp_app_theme_override', '1'); } catch (_) {}
+      }
       savePrefs();
       renderAll();
       if (prefs.theme === 'starry') {
@@ -5870,6 +5935,9 @@
     }
 
     if (prefs.gasUrl && getSavedAuthKey()) {
+      if (window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+        window.XiaoaiEmbed.auth.remember(getSavedAuthKey());
+      }
       const prefetch = window.__twjpPrefetch;
       const canUsePrefetch =
         prefetch &&
@@ -5888,6 +5956,26 @@
           isAuto: true,
           prefetchedPromise: canUsePrefetch ? prefetch.promise : null
         });
+      }
+    } else if (prefs.gasUrl && !getSavedAuthKey() && window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+      const candidate = window.XiaoaiEmbed.auth.getCandidate();
+      if (candidate) {
+        try {
+          const sep = prefs.gasUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${prefs.gasUrl}${sep}key=${encodeURIComponent(candidate)}&t=${Date.now()}`, {
+            method: 'GET',
+            redirect: 'follow'
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.code !== 'AUTH_FAILED') {
+              localStorage.setItem(STORAGE_KEY_AUTH, candidate);
+              applyPulledSheetData(json, { isAuto: true });
+              hideAuthLockScreen();
+              showToast('🔓 已自動沿用小愛通行暗號', 'success');
+            }
+          }
+        } catch (_) {}
       }
     }
   });

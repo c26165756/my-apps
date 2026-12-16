@@ -1,1 +1,34 @@
 # my-apps
+
+個人與工作用的輕量 Web / PWA 與自動化小工具集合，透過 GitHub Pages 託管於 `https://c26165756.github.io/my-apps/`。
+
+## ✨ 小愛空間（XiaoAi Web Suite）
+
+> 網頁端可從統一入口 **`xiaoai-hub/`** 單頁切換所有小愛工具；各獨立網址維持不變，並全面支援 **`?embed=app`** 供 Android 桌寵（`c26165756/xiaoai-desktop-pet-android`）WebView 內嵌使用。詳見 [`xiaoai-hub/README.md`](./xiaoai-hub/README.md)。
+
+| 資料夾 | 名稱 | 說明 |
+|---|---|---|
+| [`xiaoai-hub/`](./xiaoai-hub/) | **小愛空間 · 整合總控台** | 單一入口總控台（分頁快取不重載）＋共用 `embed.js` / `embed.css` |
+| [`xiaoai/`](./xiaoai/) | **小愛的電子幽靈秘密基地** | 倒數、打卡、番茄鐘專注、五十音假名＋共用語音／精靈素材 |
+| [`twjp-map/`](./twjp-map/) | **昕 × 小愛・台日制縣地圖** | 日本 47 都道府縣＋台灣 22 縣市足跡、成就牆與星標 |
+| [`flight/`](./flight/) | **日旅低價雷達 · 機票速查** | 台灣直飛日本 31 機場票價監控、即時查價與連假攻略 |
+| [`card/`](./card/) | **刷哪張？3 秒快查** | 台灣／日本消費刷卡推薦、拆刷與帳務訂閱 |
+
+## 🤖 小愛 Discord Bots（獨立維護）
+
+| 資料夾 | 名稱 | 運行環境 |
+|---|---|---|
+| [`xiaoai-bot/`](./xiaoai-bot/) | **小愛個人管家 Discord Bot** | Cloudflare Workers（24H 雲端） |
+| [`xiaoai-music/`](./xiaoai-music/) | **小愛點歌機 Discord 音樂機器人** | Windows 本機（Node.js + yt-dlp + FFmpeg） |
+
+## 🧩 其他個人工具
+
+- [`nature-atelier/`](./nature-atelier/) — 內恰的收藏室（Firebase + AI 標籤圖庫）
+- [`gym/`](./gym/) — 健身器材歷史快查
+
+## 🏭 廠務／工作系統
+
+- [`calibration/`](./calibration/) — P-006 量規儀器校正管理系統
+- [`receiving-v2/`](./receiving-v2/) — 進料驗收 V2（含舊版 `receiving/`、`receiving-prep/`、`receiving-qc/`）
+- [`factory/`](./factory/) — 廠內工作記事與交接系統
+- [`brix/`](./brix/) — 每日糖鹽度快記

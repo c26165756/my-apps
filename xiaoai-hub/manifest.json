@@ -1,0 +1,24 @@
+{
+  "name": "小愛空間 · 整合總控台",
+  "short_name": "小愛空間",
+  "description": "單一入口即時切換小愛秘密基地、台日制縣地圖、日旅低價雷達與刷哪張 3 秒快查",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b101b",
+  "theme_color": "#0d131f",
+  "icons": [
+    {
+      "src": "../xiaoai/xiaoai_idle.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "../xiaoai/xiaoai_idle.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

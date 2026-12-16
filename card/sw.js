@@ -1,11 +1,13 @@
-const CACHE_NAME = 'card-app-shell-v40';
+const CACHE_NAME = 'card-app-shell-v42';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './app.css',
   './app.js',
   './manifest.json',
-  './icon.png'
+  './icon.png',
+  '../xiaoai-hub/embed.css',
+  '../xiaoai-hub/embed.js'
 ];
 
 self.addEventListener('install', (event) => {

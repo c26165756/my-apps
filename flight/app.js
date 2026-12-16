@@ -266,7 +266,11 @@
   function applyTheme() {
     const th = state.settings.theme || 'auto';
     if (th === 'auto') {
-      document.documentElement.removeAttribute('data-theme');
+      if (window.XiaoaiEmbed && window.XiaoaiEmbed.isApp) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
     } else {
       document.documentElement.setAttribute('data-theme', th);
     }
@@ -818,37 +822,108 @@
     }
   }
 
+  function publishFlightBrief(emitDeals) {
+    if (!window.XiaoaiEmbed || !window.XiaoaiEmbed.brief) return;
+    const list = (state.data && state.data.watchlist) || [];
+    const deals = list
+      .filter(function (w) {
+        return w.status !== '暫停' && w.bestPrice > 0 && w.targetTotal > 0 && w.bestPrice <= w.targetTotal;
+      })
+      .sort(function (a, b) { return a.bestPrice - b.bestPrice; });
+
+    const best = deals[0] ? {
+      dest: deals[0].dest || deals[0].d1 || '',
+      destName: deals[0].destName || deals[0].name || deals[0].dest || '',
+      price: deals[0].bestPrice,
+      target: deals[0].targetTotal,
+      origin: deals[0].origin || deals[0].o1 || ''
+    } : null;
+
+    window.XiaoaiEmbed.brief.update('flight', {
+      dealsCount: deals.length,
+      watchCount: list.filter(function (w) { return w.status !== '暫停'; }).length,
+      bestDeal: best
+    });
+
+    if (emitDeals && deals.length > 0 && best && window.XiaoaiEmbed.emitAction) {
+      window.XiaoaiEmbed.emitAction('deal_found', {
+        dealsCount: deals.length,
+        bestDeal: best,
+        mood: 'excited',
+        affectionDelta: 1
+      });
+    }
+  }
+
   async function refreshData(force, usePrefetch) {
     state.loading = true;
     setSyncSpinning(true);
     updateHeaderStatus();
+    let sharedCandidateTried = false;
     try {
       let res = null;
       if (usePrefetch && window.__flightPrefetch) {
-        const p = window.__flightPrefetch;
+        const pf = window.__flightPrefetch;
         window.__flightPrefetch = null;
         try {
-          const resp = await p;
+          const resp = await (pf.promise || pf);
           const parsed = await parseResponseSafe(resp);
           if (parsed.isJson) {
             res = parsed.data;
-            if (res.authFailed) showLockScreen(res.error || '暗號驗證失敗');
+            if (pf.fromShared && pf.keyUsed) {
+              sharedCandidateTried = true;
+              if (res && res.ok) {
+                setKey(pf.keyUsed);
+                if (window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+                  window.XiaoaiEmbed.auth.remember(pf.keyUsed);
+                }
+                showToast('🔓 已自動沿用小愛通行暗號');
+              } else if (res && res.authFailed) {
+                showLockScreen('');
+              }
+            } else if (res.authFailed) {
+              showLockScreen(res.error || '暗號驗證失敗');
+            }
           }
         } catch (_) {}
       }
       if (!res) {
-        res = await apiGet('data', force ? { force: '1' } : {});
+        if (!getKey() && window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+          const candidate = window.XiaoaiEmbed.auth.getCandidate();
+          if (candidate) {
+            sharedCandidateTried = true;
+            setKey(candidate);
+            const testRes = await apiGet('data', force ? { force: '1' } : {});
+            if (testRes && testRes.ok) {
+              res = testRes;
+              showToast('🔓 已自動沿用小愛通行暗號');
+            } else if (testRes && testRes.authFailed) {
+              setKey('');
+              res = testRes;
+              showLockScreen('');
+            } else {
+              res = testRes;
+            }
+          }
+        }
+        if (!res) {
+          res = await apiGet('data', force ? { force: '1' } : {});
+        }
       }
 
       if (res && res.ok) {
         hideLockScreen();
+        if (getKey() && window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+          window.XiaoaiEmbed.auth.remember(getKey());
+        }
         state.legacyBackend = !res.apiVersion;
         state.data = normalizeData(res);
         saveJson(KEY_CACHE, state.data);
         updateLegacyBanner();
+        publishFlightBrief(true);
         if (force) showToast('已與試算表完成同步');
       } else if (res && res.authFailed) {
-        showLockScreen(res.error || '請輸入專屬暗號');
+        showLockScreen(sharedCandidateTried ? '' : (res.error || '請輸入專屬暗號'));
       } else if (res && res.error) {
         showToast(res.error);
       }
@@ -1939,6 +2014,15 @@
     state.liveSearching = false;
     state.liveResult = res;
     renderLiveTab();
+    if (res && res.ok && window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+      window.XiaoaiEmbed.emitAction('live_search_done', {
+        origin: f.o1,
+        dest: f.d1,
+        mode: f.mode,
+        mood: 'happy',
+        affectionDelta: 1
+      });
+    }
   }
 
   function copyGeminiPrompt() {

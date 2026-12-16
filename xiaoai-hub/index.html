@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-shell-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="小愛整合總控台：單一入口即時切換小愛秘密基地、台日制縣地圖、日旅低價雷達與刷哪張 3 秒快查。" />
+  <meta name="theme-color" content="#0D131F" id="hub-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="小愛空間" />
+  <title>小愛空間 · 整合總控台</title>
+  <link rel="icon" type="image/png" href="../xiaoai/xiaoai_idle.png" />
+  <link rel="apple-touch-icon" href="../xiaoai/xiaoai_idle.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('xiaoai_hub_shell_theme_v1');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-shell-theme', saved);
+          var meta = document.getElementById('hub-theme-color');
+          if (meta) meta.setAttribute('content', saved === 'light' ? '#F8FAFC' : '#0D131F');
+        }
+        if (localStorage.getItem('xiaoai_hub_sidebar_collapsed_v1') === '1') {
+          document.documentElement.setAttribute('data-sidebar-collapsed', '1');
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <div id="hub-shell" class="hub-shell">
+    <!-- ==================== Desktop Left Navigation Rail ==================== -->
+    <aside id="hub-sidebar" class="hub-sidebar" aria-label="小愛功能導覽">
+      <div class="hub-brand">
+        <div class="hub-avatar-wrap">
+          <img src="../xiaoai/xiaoai_idle.png" alt="小愛" class="hub-avatar" />
+        </div>
+        <div class="hub-brand-copy">
+          <h1 class="hub-title">小愛空間</h1>
+          <p class="hub-sub">XiaoAi Web Suite</p>
+        </div>
+      </div>
+
+      <nav class="hub-nav" role="tablist" aria-label="切換小愛模組">
+        <button type="button" class="hub-nav-item" data-hub-app="xiaoai" role="tab" aria-selected="false" title="小愛秘密基地 (Alt+1)">
+          <span class="hub-nav-icon" aria-hidden="true">👻</span>
+          <span class="hub-nav-text">
+            <span class="hub-nav-name">秘密基地</span>
+            <span class="hub-nav-desc">倒數・打卡・專注・假名</span>
+          </span>
+          <span class="hub-nav-meta">
+            <span class="hub-warm-dot" aria-hidden="true"></span>
+            <kbd class="hub-kbd">1</kbd>
+          </span>
+        </button>
+
+        <button type="button" class="hub-nav-item" data-hub-app="twjp-map" role="tab" aria-selected="false" title="台日制縣地圖 (Alt+2)">
+          <span class="hub-nav-icon" aria-hidden="true">🗺️</span>
+          <span class="hub-nav-text">
+            <span class="hub-nav-name">台日制縣地圖</span>
+            <span class="hub-nav-desc">日本 47・台灣 22 足跡</span>
+          </span>
+          <span class="hub-nav-meta">
+            <span class="hub-warm-dot" aria-hidden="true"></span>
+            <kbd class="hub-kbd">2</kbd>
+          </span>
+        </button>
+
+        <button type="button" class="hub-nav-item" data-hub-app="flight" role="tab" aria-selected="false" title="日旅低價雷達 (Alt+3)">
+          <span class="hub-nav-icon" aria-hidden="true">✈️</span>
+          <span class="hub-nav-text">
+            <span class="hub-nav-name">日旅低價雷達</span>
+            <span class="hub-nav-desc">31 機場監控・即時查價</span>
+          </span>
+          <span class="hub-nav-meta">
+            <span class="hub-warm-dot" aria-hidden="true"></span>
+            <kbd class="hub-kbd">3</kbd>
+          </span>
+        </button>
+
+        <button type="button" class="hub-nav-item" data-hub-app="card" role="tab" aria-selected="false" title="刷哪張？3 秒快查 (Alt+4)">
+          <span class="hub-nav-icon" aria-hidden="true">💳</span>
+          <span class="hub-nav-text">
+            <span class="hub-nav-name">刷哪張？</span>
+            <span class="hub-nav-desc">台日回饋・帳務訂閱</span>
+          </span>
+          <span class="hub-nav-meta">
+            <span class="hub-warm-dot" aria-hidden="true"></span>
+            <kbd class="hub-kbd">4</kbd>
+          </span>
+        </button>
+      </nav>
+
+      <div class="hub-footer">
+        <button id="btn-reload-desktop" type="button" class="hub-tool-btn" title="重新整理目前分頁">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+            <path d="M16 16h5v5"></path>
+          </svg>
+          <span class="hub-tool-label">重整目前頁</span>
+        </button>
+
+        <a id="btn-external-desktop" href="../xiaoai/" target="_blank" rel="noopener noreferrer" class="hub-tool-btn" title="在新分頁獨立開啟目前網站">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" y1="14" x2="21" y2="3"></line>
+          </svg>
+          <span class="hub-tool-label">獨立視窗開啟</span>
+        </a>
+
+        <div class="hub-footer-row">
+          <button id="btn-theme-toggle" type="button" class="hub-icon-btn" title="切換外殼深淺色" aria-label="切換外殼深淺色">
+            <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
+          </button>
+          <button id="btn-collapse-sidebar" type="button" class="hub-icon-btn" title="收合／展開側欄" aria-label="收合或展開側欄">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+              <line x1="9" y1="4" x2="9" y2="20"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ==================== Mobile Compact Top Switcher ==================== -->
+    <header class="hub-topbar" aria-label="小愛分頁切換列">
+      <img src="../xiaoai/xiaoai_idle.png" alt="小愛" class="hub-topbar-avatar" />
+      <div class="hub-topbar-tabs" role="tablist" aria-label="切換小愛模組">
+        <button type="button" class="hub-pill" data-hub-app="xiaoai" role="tab" aria-selected="false">
+          <span aria-hidden="true">👻</span><span>基地</span>
+        </button>
+        <button type="button" class="hub-pill" data-hub-app="twjp-map" role="tab" aria-selected="false">
+          <span aria-hidden="true">🗺️</span><span>地圖</span>
+        </button>
+        <button type="button" class="hub-pill" data-hub-app="flight" role="tab" aria-selected="false">
+          <span aria-hidden="true">✈️</span><span>機票</span>
+        </button>
+        <button type="button" class="hub-pill" data-hub-app="card" role="tab" aria-selected="false">
+          <span aria-hidden="true">💳</span><span>刷卡</span>
+        </button>
+      </div>
+      <div class="hub-topbar-actions">
+        <button id="btn-reload-mobile" type="button" class="hub-mini-btn" title="重新整理目前分頁" aria-label="重新整理目前分頁">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+            <path d="M16 16h5v5"></path>
+          </svg>
+        </button>
+        <a id="btn-external-mobile" href="../xiaoai/" target="_blank" rel="noopener noreferrer" class="hub-mini-btn" title="獨立分頁開啟" aria-label="獨立分頁開啟">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" y1="14" x2="21" y2="3"></line>
+          </svg>
+        </a>
+      </div>
+    </header>
+
+    <!-- ==================== Persistent Iframe Stage ==================== -->
+    <main id="hub-stage" class="hub-stage" aria-live="polite">
+      <div id="hub-progress" class="hub-progress" aria-hidden="true"></div>
+      <div id="hub-empty-loader" class="hub-loader">
+        <img src="../xiaoai/xiaoai_float.png" alt="小愛載入中" class="hub-loader-img" />
+        <p id="hub-loader-text" class="hub-loader-text">正在連線小愛模組…</p>
+      </div>
+    </main>
+  </div>
+
+  <script src="./app.js" defer></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>

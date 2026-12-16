@@ -11,6 +11,9 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.png">
   <link rel="apple-touch-icon" href="./icon.png">
+  <meta name="xiaoai-app-id" content="flight">
+  <link rel="stylesheet" href="../xiaoai-hub/embed.css">
+  <script src="../xiaoai-hub/embed.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -19,18 +22,26 @@
     (function () {
       try {
         var cfg = JSON.parse(window.localStorage.getItem('flight_settings_v5') || '{}');
+        var isAppMode = Boolean(window.XiaoaiEmbed && window.XiaoaiEmbed.isApp);
         if (cfg && (cfg.theme === 'dark' || cfg.theme === 'light')) {
           document.documentElement.setAttribute('data-theme', cfg.theme);
+        } else if (isAppMode) {
+          document.documentElement.setAttribute('data-theme', 'dark');
         }
       } catch (_) {}
       try {
         if (new URLSearchParams(location.search).get('reset') === '1') return;
-        var key = String(window.localStorage.getItem('flight_app_key') || '').trim();
+        var ownKey = String(window.localStorage.getItem('flight_app_key') || '').trim();
+        var key = ownKey || (window.XiaoaiEmbed && window.XiaoaiEmbed.auth ? window.XiaoaiEmbed.auth.getCandidate() : '');
         var url = window.FLIGHT_GAS_URL
           + '?action=data'
           + (key ? '&key=' + encodeURIComponent(key) : '')
           + '&t=' + Date.now();
-        window.__flightPrefetch = fetch(url, { method: 'GET', redirect: 'follow' });
+        window.__flightPrefetch = {
+          promise: fetch(url, { method: 'GET', redirect: 'follow' }),
+          keyUsed: key,
+          fromShared: Boolean(!ownKey && key)
+        };
       } catch (_) {}
     })();
   </script>

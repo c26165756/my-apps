@@ -1,11 +1,13 @@
-const CACHE_NAME = 'flight-app-shell-v5.2';
+const CACHE_NAME = 'flight-app-shell-v5.4';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './app.css',
   './app.js',
   './manifest.json',
-  './icon.png'
+  './icon.png',
+  '../xiaoai-hub/embed.css',
+  '../xiaoai-hub/embed.js'
 ];
 
 self.addEventListener('install', (event) => {

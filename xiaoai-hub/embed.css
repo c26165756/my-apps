@@ -1,0 +1,323 @@
+/* ==========================================================================
+   XiaoAi Suite Shared Embed & Cross-App Styles (xiaoai-hub/embed.css)
+   Applies cleanly across xiaoai/, twjp-map/, flight/, card/
+   ========================================================================== */
+
+:root {
+  --xiaoai-embed-top: 0px;
+  --xiaoai-embed-bottom: 0px;
+}
+
+/* ==================== Standalone Top Suite Ribbon ====================
+   Non-sticky on purpose: scrolls away immediately, 0px permanent footprint,
+   and NEVER shown in ?embed=app (Android WebView) or ?embed=hub (iframe). */
+html[data-xiaoai-embed="app"] #xiaoai-suite-bar,
+html[data-xiaoai-embed="hub"] #xiaoai-suite-bar {
+  display: none !important;
+}
+
+#xiaoai-suite-bar {
+  position: relative;
+  z-index: 45;
+  width: 100%;
+  background: rgba(11, 16, 28, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-family: "Noto Sans TC", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+#xiaoai-suite-bar .xsb-inner {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 5px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#xiaoai-suite-bar .xsb-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  min-width: 0;
+}
+
+#xiaoai-suite-bar .xsb-links::-webkit-scrollbar {
+  display: none;
+}
+
+#xiaoai-suite-bar .xsb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  color: #cbd5e1;
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+#xiaoai-suite-bar .xsb-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+#xiaoai-suite-bar .xsb-link.is-active {
+  background: rgba(244, 114, 182, 0.18);
+  color: #fbcfe8;
+}
+
+#xiaoai-suite-bar .xsb-hub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+  text-decoration: none;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+#xiaoai-suite-bar .xsb-hub:hover {
+  background: rgba(244, 114, 182, 0.22);
+  border-color: rgba(244, 114, 182, 0.35);
+}
+
+#xiaoai-suite-bar .xsb-avatar {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* ==================== Embedded App (?embed=app) & Hub (?embed=hub) ==================== */
+
+/* Optional inset support for Android WebView overlay bars */
+html[data-xiaoai-embed="app"] body {
+  padding-top: var(--xiaoai-embed-top);
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-has-bottom-inset="1"] body {
+  padding-bottom: calc(88px + var(--xiaoai-embed-bottom) + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-has-bottom-inset="1"] .bottom-nav,
+html[data-xiaoai-embed="app"][data-xiaoai-has-bottom-inset="1"][data-xiaoai-app="xiaoai"] nav.fixed.bottom-3 {
+  margin-bottom: var(--xiaoai-embed-bottom);
+}
+
+/* --------------------------------------------------------------------------
+   1. xiaoai (秘密基地 -> 桌寵內建實用工具面板)
+   In ?embed=app:
+   - Hide duplicate web floating pet & mode buttons
+   - Hide duplicate lobby pixel-XiaoAi cheer hero card (cheers live in Desktop Pet)
+   - Hide web-only avatar background remover panel in settings
+   - Slim header into single compact utility toolbar
+   -------------------------------------------------------------------------- */
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] #xiaoai-pet,
+html[data-xiaoai-hide-pet="1"] #xiaoai-pet,
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] .xiaoai-web-pet-controls,
+html[data-xiaoai-hide-pet="1"] .xiaoai-web-pet-controls,
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] .xiaoai-lobby-hero-card,
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] #panel-avatars {
+  display: none !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header {
+  padding-top: 8px;
+  padding-bottom: 4px;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header .xiaoai-header-bar {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 7px 12px !important;
+  border-radius: 18px !important;
+  gap: 8px !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header .xiaoai-brand-avatar,
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] #header-base-title {
+  display: none !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header .xiaoai-header-actions {
+  width: auto !important;
+  justify-content: flex-end !important;
+}
+
+html[data-xiaoai-embed="hub"][data-xiaoai-app="xiaoai"] header {
+  padding-top: 8px;
+  padding-bottom: 6px;
+}
+
+/* Cross-module XiaoAi Today Briefing Card (shown in xiaoai lobby) */
+.xiaoai-brief-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.xiaoai-brief-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--bg-soft, rgba(255, 255, 255, 0.055));
+  border: 1px solid var(--border-card, rgba(148, 163, 255, 0.18));
+  color: var(--text-main, #f3f6ff);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.xiaoai-brief-chip:hover {
+  border-color: rgba(255, 126, 182, 0.42);
+}
+
+.xiaoai-brief-chip:active {
+  transform: scale(0.97);
+}
+
+.xiaoai-brief-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted, #9aa7cc);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.xiaoai-brief-val {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+/* --------------------------------------------------------------------------
+   2. twjp-map (台日制縣地圖 -> 桌寵旅途地圖功能)
+   - Keep bottom-right #xiaoai-widget untouched (unless explicit ?hidePet=1)
+   - Hide redundant website brand title & PWA install instructions in ?embed=app
+   -------------------------------------------------------------------------- */
+html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #brand-title,
+html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] .xiaoai-pwa-guide {
+  display: none !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #top-bar > div:first-child {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+html[data-xiaoai-hide-pet="1"][data-xiaoai-app="twjp-map"] #xiaoai-widget {
+  display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. flight (日旅低價雷達 -> 桌寵機票雷達功能)
+   - Compact header without redundant site logo/title
+   - Align dark starry palette with XiaoAi pet in ?embed=app
+   -------------------------------------------------------------------------- */
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-icon,
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-title {
+  display: none !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-sub {
+  margin-top: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .header-inner,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .header-inner {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-theme="dark"] {
+  --bg: #0b0e1e;
+  --bg-top: #121631;
+  --bg-elev: #151c36;
+  --bg-soft: #1c2544;
+  --bg-input: #0e1326;
+  --header-bg: rgba(15, 19, 40, 0.92);
+  --nav-bg: rgba(15, 19, 40, 0.96);
+  --border: rgba(148, 163, 255, 0.18);
+  --border-strong: rgba(148, 163, 255, 0.28);
+  --primary: #7ce8ff;
+  --primary-hover: #a5f0ff;
+}
+
+/* --------------------------------------------------------------------------
+   4. card (刷哪張？3 秒快查 -> 桌寵刷卡管家功能)
+   - Compact header without redundant site logo/title so search box sits right at top
+   - Harmonize subtle starry background with XiaoAi pet in ?embed=app
+   -------------------------------------------------------------------------- */
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-icon,
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-title {
+  display: none !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-sub {
+  margin-top: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .header-inner,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] .header-inner {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] body {
+  background: radial-gradient(circle at 18% 8%, rgba(255, 126, 182, 0.12), transparent 42%),
+              radial-gradient(circle at 88% 18%, rgba(124, 232, 255, 0.1), transparent 44%),
+              linear-gradient(160deg, #0b0e1e 0%, #10162b 55%, #090d19 100%);
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .app-header {
+  background: rgba(15, 19, 40, 0.92);
+  border-bottom-color: rgba(148, 163, 255, 0.16);
+}
+
+/* Optional ?hideHeader=1 flag for ultra-clean WebView shells */
+html[data-xiaoai-hide-header="1"] header,
+html[data-xiaoai-hide-header="1"] #top-bar,
+html[data-xiaoai-hide-header="1"] .app-header {
+  display: none !important;
+}
+
+@media (max-width: 480px) {
+  #xiaoai-suite-bar .xsb-inner {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  #xiaoai-suite-bar .xsb-link {
+    padding: 6px 8px;
+    font-size: 11.5px;
+  }
+  #xiaoai-suite-bar .xsb-hub-text {
+    display: none;
+  }
+}

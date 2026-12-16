@@ -1,4 +1,4 @@
-const CACHE_NAME = 'twjp-map-shell-v3';
+const CACHE_NAME = 'twjp-map-shell-v5';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,8 @@ const SHELL_ASSETS = [
   './sprites/xiaoai_happy.png',
   './sprites/xiaoai_cheer.png',
   './sprites/xiaoai_float.png',
+  '../xiaoai-hub/embed.css',
+  '../xiaoai-hub/embed.js',
   'https://cdn.tailwindcss.com/3.4.17'
 ];
 

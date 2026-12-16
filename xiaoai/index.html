@@ -12,6 +12,9 @@
   <meta name="apple-mobile-web-app-title" content="小愛基地" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./xiaoai_idle.png" />
+  <meta name="xiaoai-app-id" content="xiaoai" />
+  <link rel="stylesheet" href="../xiaoai-hub/embed.css" />
+  <script src="../xiaoai-hub/embed.js"></script>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -319,10 +322,10 @@
        頂部導覽列（手機版上下雙排不擁擠，電腦版左右對齊）
        ========================================================================= -->
   <header class="sticky top-0 z-40 px-3 pt-3 pb-2">
-    <div class="max-w-2xl mx-auto glass-card rounded-3xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+    <div class="xiaoai-header-bar max-w-2xl mx-auto glass-card rounded-3xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
       <div class="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-2xl soft-box flex items-center justify-center shrink-0 overflow-hidden">
+          <div class="xiaoai-brand-avatar w-9 h-9 rounded-2xl soft-box flex items-center justify-center shrink-0 overflow-hidden">
             <img id="header-avatar-mini" alt="小愛" class="w-8 h-8 object-contain pixel-img" />
           </div>
           <div class="min-w-0">
@@ -335,7 +338,7 @@
         </div>
       </div>
 
-      <div class="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto">
+      <div class="xiaoai-header-actions flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto">
         <div class="flex items-center gap-1.5">
           <button type="button" onclick="cycleTheme()" id="btn-quick-theme"
             class="h-9 px-2.5 rounded-2xl soft-box flex items-center gap-1 text-xs font-bold hover:opacity-85 active:scale-95 transition"
@@ -352,7 +355,7 @@
         </div>
 
         <div class="flex items-center gap-1.5">
-          <div class="soft-box rounded-2xl p-1 flex items-center gap-0.5">
+          <div class="xiaoai-web-pet-controls soft-box rounded-2xl p-1 flex items-center gap-0.5">
             <button type="button" onclick="setPetMode('follow')" data-pet-btn="follow"
               class="pet-mode-btn px-2 py-1 rounded-xl text-[11px] font-bold transition flex items-center gap-1"
               title="跟隨滑鼠／點擊">
@@ -390,7 +393,7 @@
          ======================================================================= -->
     <section id="tab-lobby" class="tab-section space-y-4">
 
-      <div class="glass-card rounded-3xl p-5 flex flex-col items-center text-center relative overflow-hidden">
+      <div class="xiaoai-lobby-hero-card glass-card rounded-3xl p-5 flex flex-col items-center text-center relative overflow-hidden">
         <div class="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full opacity-20 blur-2xl" style="background: var(--accent-pink);"></div>
         <div class="pointer-events-none absolute -bottom-12 -left-12 w-36 h-36 rounded-full opacity-20 blur-2xl" style="background: var(--accent-cyan);"></div>
 
@@ -436,6 +439,17 @@
           style="color: var(--accent-pink);">
           💖 喜歡這句！收藏進試算表語錄
         </button>
+      </div>
+
+      <!-- ✨ 小愛今日簡報（跨模組總覽：地圖・機票・刷卡・日常） -->
+      <div id="lobby-suite-brief-card" class="glass-card rounded-3xl p-4 sm:p-5 space-y-3 hidden">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-2">
+            <span>✨</span><span>小愛今日簡報</span>
+          </h2>
+          <span id="lobby-brief-date" class="text-[11px] font-mono-num px-2 py-0.5 rounded-full soft-box" style="color: var(--text-muted);">跨模組同步</span>
+        </div>
+        <div id="lobby-suite-brief-grid" class="xiaoai-brief-grid"></div>
       </div>
 
       <!-- ⏳ 重要倒數 -->
@@ -1208,7 +1222,8 @@
     let kanaNextTimer = null;
 
     // 桌寵狀態（慢速持續巡邏 ＋ 休眠/喚醒動畫 ＋ 左右轉向 ＋ 按住拖曳）
-    let petMode = localStorage.getItem(STORAGE_KEY_PET_MODE) || 'patrol';
+    const isEmbedWebPetSuppressed = Boolean(window.XiaoaiEmbed && window.XiaoaiEmbed.hidePet);
+    let petMode = isEmbedWebPetSuppressed ? 'off' : (localStorage.getItem(STORAGE_KEY_PET_MODE) || 'patrol');
     const pet = {
       x: Math.max(40, window.innerWidth - 110),
       y: 150,
@@ -1430,10 +1445,36 @@
       };
       aiEnabled = Boolean(json.aiEnabled);
       saveLocalData();
-      applyTheme(getConfig('theme', 'cyber'), false);
+      if (window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+        window.XiaoaiEmbed.auth.remember(getSavedAuthKey());
+      }
+      const effectiveTheme = (window.XiaoaiEmbed && window.XiaoaiEmbed.isApp) ? 'cyber' : getConfig('theme', 'cyber');
+      applyTheme(effectiveTheme, false);
       renderAllViews();
       updateAiStatusBadges();
       setSyncStatus('ok', aiEnabled ? '已同步雲端 · AI 就緒' : '已同步雲端');
+      publishXiaoaiBrief(true);
+    }
+
+    async function tryAutoSharedAuth() {
+      if (getSavedAuthKey() || !apiUrl) return false;
+      const candidate = window.XiaoaiEmbed && window.XiaoaiEmbed.auth ? window.XiaoaiEmbed.auth.getCandidate() : '';
+      if (!candidate) return false;
+      setSyncStatus('loading', '自動驗證小愛通行碼...');
+      try {
+        const sep = apiUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${apiUrl}${sep}action=getAll&key=${encodeURIComponent(candidate)}&t=${Date.now()}`);
+        if (!res.ok) return false;
+        const json = await res.json();
+        if (!json || json.code === 'AUTH_FAILED' || json.status !== 'ok' || !json.data) return false;
+        localStorage.setItem(STORAGE_KEY_AUTH, candidate);
+        applyCloudData(json);
+        hideAuthLockScreen();
+        showToast('🔓 已自動沿用小愛通行暗號');
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
 
     async function submitAuthUnlock() {
@@ -1468,6 +1509,9 @@
           throw new Error((json && json.message) || '格式錯誤');
         }
         localStorage.setItem(STORAGE_KEY_AUTH, key);
+        if (window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+          window.XiaoaiEmbed.auth.remember(key);
+        }
         applyCloudData(json);
         hideAuthLockScreen();
         showToast('🔓 歡迎回到小愛秘密基地！');
@@ -2648,6 +2692,15 @@
         focusCrystals++;
         localStorage.setItem(STORAGE_KEY_CRYSTALS, String(focusCrystals));
         updateFocusDisplay();
+        if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+          window.XiaoaiEmbed.emitAction('focus_complete', {
+            crystals: focusCrystals,
+            minutes: focusPresetMinutes || 25,
+            mood: 'cheer',
+            affectionDelta: 5
+          });
+        }
+        publishXiaoaiBrief(false);
       }
 
       const played = playSceneVoice('complete', true);
@@ -2691,7 +2744,9 @@
 
       const badge = document.getElementById('lobby-pet-badge');
       if (badge) {
-        badge.textContent = petMode === 'patrol' ? '🪽 巡邏中' : petMode === 'follow' ? '🎯 跟隨中' : '💤 充電中';
+        badge.textContent = isEmbedWebPetSuppressed
+          ? '✨ 桌寵連線中'
+          : (petMode === 'patrol' ? '🪽 巡邏中' : petMode === 'follow' ? '🎯 跟隨中' : '💤 充電中');
       }
     }
 
@@ -3003,6 +3058,15 @@
         showPetBubble(played ? `🎙️ ${played.label}` : `✅ ${item.title} 打卡成功！`);
       }
       showToast(`✅ 已完成「${item.title}」打卡！`);
+      if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+        window.XiaoaiEmbed.emitAction('habit_done', {
+          id: item.id,
+          title: item.title,
+          mood: 'happy',
+          affectionDelta: 2
+        });
+      }
+      publishXiaoaiBrief(false);
       await postToCloud({ action: 'update', sheet: 'Habits', id: item.id, data: { last_done_date: today } });
     }
 
@@ -3528,6 +3592,14 @@
         if (kanaStreak > kanaBest) {
           kanaBest = kanaStreak;
           localStorage.setItem(STORAGE_KEY_KANA_BEST, String(kanaBest));
+          if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction && (kanaBest === 5 || kanaBest % 5 === 0)) {
+            window.XiaoaiEmbed.emitAction('kana_record', {
+              best: kanaBest,
+              streak: kanaStreak,
+              mood: 'cheer',
+              affectionDelta: 2
+            });
+          }
         }
         btnEl.style.background = 'rgba(16, 185, 129, 0.25)';
         btnEl.style.borderColor = '#34d399';
@@ -3724,8 +3796,10 @@
 
     function setPetMode(newMode, isInit = false) {
       const prevMode = petMode;
-      petMode = newMode;
-      localStorage.setItem(STORAGE_KEY_PET_MODE, petMode);
+      petMode = isEmbedWebPetSuppressed ? 'off' : newMode;
+      if (!isEmbedWebPetSuppressed) {
+        localStorage.setItem(STORAGE_KEY_PET_MODE, petMode);
+      }
       updatePetModeButtons();
 
       const el = document.getElementById('xiaoai-pet');
@@ -3958,8 +4032,111 @@
     }
 
     /* =========================================================================
-       第 12 區：全域畫面重繪與啟動初始化
+       第 12 區：跨模組小愛今日簡報、全域重繪與啟動初始化
        ========================================================================= */
+    function publishXiaoaiBrief(emitQuotes = false) {
+      if (!window.XiaoaiEmbed || !window.XiaoaiEmbed.brief) return;
+      const habits = appData.Habits || [];
+      let dueHabits = 0;
+      habits.forEach((h) => {
+        const interval = Math.max(1, parseInt(h.interval_days, 10) || 1);
+        const daysSince = h.last_done_date ? Math.max(0, -diffDaysFromToday(h.last_done_date)) : interval;
+        if (interval - daysSince <= 0) dueHabits++;
+      });
+
+      const upcoming = (appData.Countdowns || [])
+        .map((c) => ({ title: c.title || '', targetDate: c.target_date || '', daysLeft: diffDaysFromToday(c.target_date) }))
+        .filter((c) => c.title && Number.isFinite(c.daysLeft) && c.daysLeft >= 0)
+        .sort((a, b) => a.daysLeft - b.daysLeft);
+
+      const quotes = (appData.Quotes || [])
+        .filter((q) => q && q.text)
+        .slice(0, 60)
+        .map((q) => ({ text: String(q.text), time_slot: String(q.time_slot || 'any') }));
+
+      window.XiaoaiEmbed.brief.update('xiaoai', {
+        dueHabits,
+        totalHabits: habits.length,
+        focusCrystals,
+        nextCountdown: upcoming[0] || null,
+        quotes
+      });
+
+      if (emitQuotes && quotes.length > 0 && window.XiaoaiEmbed.emitAction) {
+        window.XiaoaiEmbed.emitAction('quotes_synced', {
+          count: quotes.length,
+          quotes
+        });
+      }
+      renderSuiteBriefCard();
+    }
+
+    function renderSuiteBriefCard() {
+      const cardEl = document.getElementById('lobby-suite-brief-card');
+      const gridEl = document.getElementById('lobby-suite-brief-grid');
+      const dateEl = document.getElementById('lobby-brief-date');
+      if (!cardEl || !gridEl || !window.XiaoaiEmbed || !window.XiaoaiEmbed.brief) return;
+
+      const all = window.XiaoaiEmbed.brief.getAll();
+      const mapB = all['twjp-map'];
+      const flightB = all.flight;
+      const cardB = all.card;
+      const baseB = all.xiaoai;
+      const hasOtherData = Boolean(mapB || flightB || cardB);
+      const showCard = window.XiaoaiEmbed.isEmbedded || hasOtherData;
+
+      cardEl.classList.toggle('hidden', !showCard);
+      if (!showCard) return;
+
+      if (dateEl) {
+        const now = new Date();
+        const days = ['日', '一', '二', '三', '四', '五', '六'];
+        dateEl.textContent = `${now.getMonth() + 1}/${now.getDate()} (週${days[now.getDay()]})`;
+      }
+
+      const mapVal = mapB
+        ? (mapB.nextTrip && Number.isFinite(mapB.nextTrip.daysLeft)
+            ? `${escapeHtml(mapB.nextTrip.title)} 剩 ${mapB.nextTrip.daysLeft} 天`
+            : `日本 ${mapB.jpVisited || 0}/47 · 台灣 ${mapB.twVisited || 0}/22`)
+        : '點此查看台日足跡';
+
+      const flightVal = flightB
+        ? (flightB.dealsCount > 0 && flightB.bestDeal
+            ? `${flightB.dealsCount} 條達標 · ${escapeHtml(flightB.bestDeal.destName || flightB.bestDeal.dest)} $${Number(flightB.bestDeal.price || 0).toLocaleString()}`
+            : `監控中 · 目前無低於目標價`)
+        : '點此掃描便宜機票';
+
+      const cardVal = cardB
+        ? (cardB.dueSoonCount > 0 && cardB.nextDue
+            ? `近 3 天 ${cardB.dueSoonCount} 張繳款 · ${escapeHtml(cardB.nextDue.name)}`
+            : (cardB.jpyCash ? `日幣現金 ¥${Number(cardB.jpyCash).toLocaleString()}` : '帳務正常 · 3 秒快查'))
+        : '點此查詢刷哪張';
+
+      const dueCount = baseB ? baseB.dueHabits : 0;
+      const routineVal = dueCount > 0
+        ? `${dueCount} 項待打卡 · 💎 ${focusCrystals}`
+        : `今日打卡完成 · 💎 ${focusCrystals}`;
+
+      gridEl.innerHTML = `
+        <button type="button" class="xiaoai-brief-chip" onclick="window.XiaoaiEmbed && window.XiaoaiEmbed.openApp('twjp-map')">
+          <span class="xiaoai-brief-label">🗺️ 旅途地圖</span>
+          <span class="xiaoai-brief-val">${mapVal}</span>
+        </button>
+        <button type="button" class="xiaoai-brief-chip" onclick="window.XiaoaiEmbed && window.XiaoaiEmbed.openApp('flight')">
+          <span class="xiaoai-brief-label">✈️ 機票雷達</span>
+          <span class="xiaoai-brief-val">${flightVal}</span>
+        </button>
+        <button type="button" class="xiaoai-brief-chip" onclick="window.XiaoaiEmbed && window.XiaoaiEmbed.openApp('card')">
+          <span class="xiaoai-brief-label">💳 刷卡管家</span>
+          <span class="xiaoai-brief-val">${cardVal}</span>
+        </button>
+        <button type="button" class="xiaoai-brief-chip" onclick="switchTab('focus')">
+          <span class="xiaoai-brief-label">🍅 日常專注</span>
+          <span class="xiaoai-brief-val">${routineVal}</span>
+        </button>
+      `;
+    }
+
     function renderAllViews() {
       renderLobbyHeader();
       pickAndRenderLobbyQuote(false);
@@ -3969,10 +4146,17 @@
       renderManageList();
       renderSettings();
       updateFocusDisplay();
+      publishXiaoaiBrief(false);
     }
 
     window.addEventListener('resize', () => {
       applyMarqueeCheck();
+    });
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'xiaoai_suite_brief_v1') {
+        renderSuiteBriefCard();
+      }
     });
 
     window.onload = function () {
@@ -3984,7 +4168,8 @@
         if (valEl) valEl.textContent = savedTol;
       }
 
-      applyTheme(getConfig('theme', 'cyber'), false);
+      const initialTheme = (window.XiaoaiEmbed && window.XiaoaiEmbed.isApp) ? 'cyber' : getConfig('theme', 'cyber');
+      applyTheme(initialTheme, false);
       syncVoiceToggleUI();
       setFocusPreset(25, 'focus', '專注模式');
       switchManageCategory('Countdowns');
@@ -4007,9 +4192,14 @@
       }
 
       if (getSavedAuthKey()) {
+        if (window.XiaoaiEmbed && window.XiaoaiEmbed.auth) {
+          window.XiaoaiEmbed.auth.remember(getSavedAuthKey());
+        }
         syncFromCloud(false);
       } else {
-        setSyncStatus('err', '等待暗號解鎖');
+        tryAutoSharedAuth().then((ok) => {
+          if (!ok) setSyncStatus('err', '等待暗號解鎖');
+        });
       }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').catch((err) => {
