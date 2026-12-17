@@ -1,0 +1,318 @@
+{
+  "width": 1080,
+  "height": 1920,
+  "anchors": {
+    "neck": [
+      540,
+      562
+    ],
+    "far": [
+      427,
+      655
+    ],
+    "near": [
+      653,
+      655
+    ],
+    "tail": [
+      540,
+      353
+    ],
+    "eyes": [
+      [
+        509,
+        492
+      ],
+      [
+        571,
+        492
+      ]
+    ],
+    "floor": [
+      540,
+      1841
+    ]
+  },
+  "parts": [
+    {
+      "id": "trainL",
+      "file": "textures/trainL.webp",
+      "x": 179,
+      "y": 766,
+      "w": 361,
+      "h": 965
+    },
+    {
+      "id": "trainR",
+      "file": "textures/trainR.webp",
+      "x": 540,
+      "y": 766,
+      "w": 361,
+      "h": 965
+    },
+    {
+      "id": "tail",
+      "file": "textures/tail.webp",
+      "x": 249,
+      "y": 337,
+      "w": 495,
+      "h": 785
+    },
+    {
+      "id": "halo",
+      "file": "textures/halo.webp",
+      "x": 393,
+      "y": 270,
+      "w": 294,
+      "h": 276
+    },
+    {
+      "id": "sleeve",
+      "file": "textures/sleeve.webp",
+      "x": 628,
+      "y": 701,
+      "w": 236,
+      "h": 350
+    },
+    {
+      "id": "far",
+      "file": "textures/far.webp",
+      "x": 151,
+      "y": 606,
+      "w": 382,
+      "h": 508
+    },
+    {
+      "id": "near",
+      "group": "arm",
+      "file": "textures/near.webp",
+      "x": 547,
+      "y": 606,
+      "w": 382,
+      "h": 508
+    },
+    {
+      "id": "offer",
+      "group": "arm",
+      "file": "textures/offer.webp",
+      "x": 545,
+      "y": 610,
+      "w": 442,
+      "h": 305
+    },
+    {
+      "id": "wave",
+      "group": "arm",
+      "file": "textures/wave.webp",
+      "x": 553,
+      "y": 571,
+      "w": 378,
+      "h": 347
+    },
+    {
+      "id": "body",
+      "file": "textures/body.webp",
+      "x": 240,
+      "y": 540,
+      "w": 600,
+      "h": 1303
+    },
+    {
+      "id": "face",
+      "group": "head",
+      "file": "textures/face.webp",
+      "x": 413,
+      "y": 334,
+      "w": 253,
+      "h": 298
+    },
+    {
+      "id": "fringe",
+      "group": "head",
+      "file": "textures/fringe.webp",
+      "x": 462,
+      "y": 373,
+      "w": 144.5,
+      "h": 138
+    },
+    {
+      "id": "l_open",
+      "group": "head",
+      "file": "textures/l_open.webp",
+      "x": 475.5,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "l_mid",
+      "group": "head",
+      "file": "textures/l_mid.webp",
+      "x": 475.5,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "l_shut",
+      "group": "head",
+      "file": "textures/l_shut.webp",
+      "x": 475.5,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "l_joy",
+      "group": "head",
+      "file": "textures/l_joy.webp",
+      "x": 475.5,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "l_shy",
+      "group": "head",
+      "file": "textures/l_shy.webp",
+      "x": 475.5,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "r_open",
+      "group": "head",
+      "file": "textures/r_open.webp",
+      "x": 543,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "r_mid",
+      "group": "head",
+      "file": "textures/r_mid.webp",
+      "x": 543,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "r_shut",
+      "group": "head",
+      "file": "textures/r_shut.webp",
+      "x": 543,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "r_joy",
+      "group": "head",
+      "file": "textures/r_joy.webp",
+      "x": 543,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "r_shy",
+      "group": "head",
+      "file": "textures/r_shy.webp",
+      "x": 543,
+      "y": 458,
+      "w": 61.5,
+      "h": 69
+    },
+    {
+      "id": "m_smile",
+      "group": "head",
+      "file": "textures/m_smile.webp",
+      "x": 519.5,
+      "y": 522,
+      "w": 43.5,
+      "h": 33
+    },
+    {
+      "id": "m_oh",
+      "group": "head",
+      "file": "textures/m_oh.webp",
+      "x": 519.5,
+      "y": 522,
+      "w": 43.5,
+      "h": 33
+    },
+    {
+      "id": "m_ah",
+      "group": "head",
+      "file": "textures/m_ah.webp",
+      "x": 519.5,
+      "y": 522,
+      "w": 43.5,
+      "h": 33
+    },
+    {
+      "id": "m_laugh",
+      "group": "head",
+      "file": "textures/m_laugh.webp",
+      "x": 519.5,
+      "y": 522,
+      "w": 43.5,
+      "h": 33
+    },
+    {
+      "id": "m_shy",
+      "group": "head",
+      "file": "textures/m_shy.webp",
+      "x": 519.5,
+      "y": 522,
+      "w": 43.5,
+      "h": 33
+    }
+  ],
+  "expressions": {
+    "smile": [
+      "near",
+      "l_open",
+      "r_open",
+      "m_smile"
+    ],
+    "blink": [
+      "near",
+      "l_shut",
+      "r_shut",
+      "m_smile"
+    ],
+    "talk": [
+      "near",
+      "l_open",
+      "r_open",
+      "m_ah"
+    ],
+    "happy": [
+      "near",
+      "l_joy",
+      "r_joy",
+      "m_laugh"
+    ],
+    "shy": [
+      "near",
+      "l_shy",
+      "r_shy",
+      "m_shy"
+    ],
+    "hello": [
+      "wave",
+      "l_joy",
+      "r_open",
+      "m_ah"
+    ],
+    "invite": [
+      "offer",
+      "l_open",
+      "r_open",
+      "m_ah"
+    ]
+  }
+}

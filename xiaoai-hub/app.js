@@ -1,18 +1,37 @@
 /* ==========================================================================
-   小愛空間 · 整合總控台邏輯 (xiaoai-hub/app.js)
+   小愛空間 · Live2D 整合總控台邏輯 (xiaoai-hub/app.js)
+   - Built-in Live2D Home (mouse parallax, head/body touch, voice + lip sync)
+   - Unified Observatory (星海) / Sunset (夕陽) scene sync across Hub + all iframes
+   - Reads & syncs Android Pet Cloud Profile + Base Countdowns/QuickNotes/Quotes
    - Lazy-creates persistent iframes per module (instant switching, state kept)
-   - Syncs ?app=... URL parameter & remembers last active app
-   - Handles cross-app navigation via postMessage (e.g. twjp-map -> flight?dest=NRT)
-   - Keyboard shortcuts Alt+1..4 on desktop
+   - Keyboard shortcuts Alt+1..5 on desktop
    ========================================================================== */
 (function () {
   'use strict';
 
+  var DEFAULT_BASE_API_URL = 'https://script.google.com/macros/s/AKfycbxqlwaFt1KVRB_b6I-2oxIEiELHcAdsp5nD6C0AvgQR9P9Qo57KWj7PpBpP3-qP1_801A/exec';
+
   var LAST_APP_KEY = 'xiaoai_hub_last_app_v1';
-  var THEME_KEY = 'xiaoai_hub_shell_theme_v1';
+  var SCENE_KEY = 'xiaoai_hub_scene_v1';
+  var LEGACY_THEME_KEY = 'xiaoai_hub_shell_theme_v1';
   var COLLAPSE_KEY = 'xiaoai_hub_sidebar_collapsed_v1';
+  var VOICE_KEY = 'xiaoai_hub_voice_enabled_v1';
+  var PET_CACHE_KEY = 'xiaoai_hub_pet_profile_cache_v1';
+
+  var BASE_API_KEY = 'xiaoai_secret_base_api_v2';
+  var BASE_AUTH_KEY = 'xiaoai_secret_base_auth_v1';
+  var BASE_DATA_KEY = 'xiaoai_secret_base_data_v2';
+  var SHARED_AUTH_KEY = 'xiaoai_shared_auth_key_v1';
+  var SHARED_BRIEF_KEY = 'xiaoai_suite_brief_v1';
 
   var APP_MAP = {
+    home: {
+      id: 'home',
+      title: '小愛 Live2D 主頁',
+      shortTitle: '小愛主頁',
+      isHome: true,
+      path: './live2d/stage.html'
+    },
     xiaoai: {
       id: 'xiaoai',
       title: '小愛的電子幽靈秘密基地',
@@ -38,33 +57,881 @@
       path: '../card/'
     }
   };
-  var APP_ORDER = ['xiaoai', 'twjp-map', 'flight', 'card'];
+  var APP_ORDER = ['home', 'xiaoai', 'twjp-map', 'flight', 'card'];
 
+  var AFFECTION_LEVELS = [
+    { min: 0, title: '星海初遇' },
+    { min: 30, title: '9072 頻道同頻' },
+    { min: 80, title: '閃耀小夥伴' },
+    { min: 160, title: '微光共鳴者' },
+    { min: 280, title: '甜點分享搭檔' },
+    { min: 430, title: '星光守護星' },
+    { min: 620, title: '心跳同步頻率' },
+    { min: 860, title: '星海專屬搭檔' },
+    { min: 1180, title: '永不離線的幽靈' },
+    { min: 1600, title: '永恆的秘密基地' }
+  ];
+
+  var BODY_MOTIONS = ['hello', 'offer', 'joy', 'talk', 'shy', 'rest'];
+
+  var VOICE_CLIPS = [
+    '../xiaoai/爱弥斯-感知-ja.ogg',
+    '../xiaoai/爱弥斯-获得补给·一-ja.ogg',
+    '../xiaoai/爱弥斯-获得补给·二-ja.ogg',
+    '../xiaoai/爱弥斯-获得补给·三-ja.ogg',
+    '../xiaoai/爱弥斯-变奏技能·一-ja.ogg',
+    '../xiaoai/爱弥斯-变奏技能·二-ja.ogg',
+    '../xiaoai/爱弥斯-滑翔-ja.ogg',
+    '../xiaoai/爱弥斯-共鸣技能·二-ja.ogg',
+    '../xiaoai/爱弥斯-共鸣技能·三-ja.ogg',
+    '../xiaoai/爱弥斯-闲趣·一-ja.ogg',
+    '../xiaoai/爱弥斯-闲趣·二-ja.ogg',
+    '../xiaoai/爱弥斯-闲趣·三-ja.ogg'
+  ];
+
+  var DEFAULT_QUOTES = [
+    '9072 頻道訊號滿格～電腦端也能隨時打開基地、地圖、機票跟刷卡速查喔！',
+    '點我的頭或身體會動起來喔～如果想專心看別的分頁，我會乖乖待命省電！',
+    '手機跟平板的桌寵好感度會透過基地試算表雲端同步，在這邊也能一眼看到進度✨',
+    '工作累了就站起來喝口水吧，倒數日程跟隨手便籤我都幫你顧得好好的！',
+    '想看星海夜空還是夕陽暖光？按一下場景切換，全部工具都會一起換上新配色喔🌅'
+  ];
+
+  var HEAD_LINES = [
+    '欸嘿～摸頭會讓訊號頻率變超好的啦♪',
+    '哼哼，被你發現我最喜歡被摸摸頭了嗎？',
+    '好感度感應中……嗯，今天跟你的同頻率也是 100%！',
+    '唔…突然摸頭會害羞啦，不過再多摸一下也可以喔♡'
+  ];
+
+  var ACTION_LINES = {
+    hello: '嗨嗨！歡迎回到小愛空間，今天想先處理哪一件事呢？',
+    joy: '太棒了～今天也要開開心心順順利利喔✨',
+    wink: '眨眼送你一點幸運加成～查機票跟刷卡都會選到最划算的！',
+    offer: '給～這是我整理好的今日簡報，隨時點右邊就能跳過去看喔！',
+    talk: '正在 9072 頻道廣播中～有什麼靈感記得丟進雲端隨手便籤！',
+    shy: '嗚哇…不要一直盯著我看啦，我會害羞的…',
+    rest: '稍微伸個懶腰喘口氣～休息完再繼續出發吧。'
+  };
+
+  /* ==================== DOM Elements ==================== */
   var stageEl = document.getElementById('hub-stage');
+  var homePanelEl = document.getElementById('hub-home-panel');
   var progressEl = document.getElementById('hub-progress');
   var loaderEl = document.getElementById('hub-empty-loader');
   var loaderTextEl = document.getElementById('hub-loader-text');
   var extDesktopEl = document.getElementById('btn-external-desktop');
   var extMobileEl = document.getElementById('btn-external-mobile');
-  var themeIconEl = document.getElementById('theme-toggle-icon');
+  var sceneIconDesktop = document.getElementById('scene-toggle-icon');
+  var sceneLabelDesktop = document.getElementById('scene-toggle-label');
+  var sceneIconMobile = document.getElementById('scene-mobile-icon');
+  var homeSceneBtn = document.getElementById('btn-home-scene');
+  var homeVoiceBtn = document.getElementById('btn-home-voice');
+  var toastEl = document.getElementById('hub-toast');
 
+  // Home Live2D DOM
+  var bgObsEl = document.getElementById('home-bg-observatory');
+  var bgSunEl = document.getElementById('home-bg-sunset');
+  var fgSparklesEl = document.getElementById('home-fg-sparkles');
+  var charBoxEl = document.getElementById('home-char-box');
+  var canvasEl = document.getElementById('home-live2d-canvas');
+  var fallbackImgEl = document.getElementById('home-live2d-fallback');
+  var speechBubbleEl = document.getElementById('home-speech-bubble');
+  var speechTagEl = document.getElementById('home-speech-tag');
+  var speechTextEl = document.getElementById('home-speech-text');
+
+  // Home HUD DOM
+  var greetingTitleEl = document.getElementById('home-greeting-title');
+  var lvBadgeEl = document.getElementById('home-lv-badge');
+  var lvTitleEl = document.getElementById('home-lv-title');
+  var affPtsEl = document.getElementById('home-aff-pts');
+  var affBarFillEl = document.getElementById('home-aff-bar-fill');
+  var affNextHintEl = document.getElementById('home-aff-next-hint');
+  var statCheckinEl = document.getElementById('stat-checkin-days');
+  var statStreakEl = document.getElementById('stat-streak-days');
+  var statPatEl = document.getElementById('stat-pat-count');
+  var statFeedPomoEl = document.getElementById('stat-feed-pomo');
+  var authBoxEl = document.getElementById('home-auth-box');
+  var authInputEl = document.getElementById('home-auth-input');
+  var authSaveBtn = document.getElementById('btn-home-auth-save');
+  var syncBtnEl = document.getElementById('btn-home-sync');
+  var syncMetaEl = document.getElementById('home-sync-meta');
+  var countdownsEl = document.getElementById('home-countdowns-list');
+  var noteWrapEl = document.getElementById('home-note-wrap');
+  var noteTextEl = document.getElementById('home-note-text');
+  var copyNoteBtn = document.getElementById('btn-copy-home-note');
+  var petMemosWrapEl = document.getElementById('home-pet-memos-wrap');
+  var petMemosListEl = document.getElementById('home-pet-memos-list');
+
+  /* ==================== State ==================== */
   var frames = {};
-  var loadedFlags = {};
+  var loadedFlags = { home: true };
   var currentApp = '';
   var currentQueryByApp = {};
   var progressTimer = null;
+  var toastTimer = null;
+  var currentScene = document.documentElement.getAttribute('data-hub-scene') === 'sunset' ? 'sunset' : 'observatory';
 
+  // Live2D runtime state
+  var pet = null;
+  var petMounted = false;
+  var petMounting = false;
+  var homeActive = false;
+  var tiltX = 0;
+  var tiltY = 0;
+  var targetTiltX = 0;
+  var targetTiltY = 0;
+  var pointerDown = false;
+  var pointerDownX = 0;
+  var pointerDownY = 0;
+  var pointerDownAt = 0;
+  var bodyMotionIdx = 0;
+  var lipSyncTimer = null;
+  var lipSyncEndAt = 0;
+  var activeAudio = null;
+  var voiceEnabled = true;
+
+  // Cloud state
+  var cloudQuotes = [];
+  var latestQuickNoteText = '';
+  var lastQuoteIdx = -1;
+  var isSyncing = false;
+
+  try {
+    voiceEnabled = localStorage.getItem(VOICE_KEY) !== '0';
+  } catch (_) {}
+
+  /* ==================== Utilities ==================== */
+  function readLocal(key) {
+    try { return localStorage.getItem(key) || ''; } catch (_) { return ''; }
+  }
+
+  function writeLocal(key, val) {
+    try {
+      if (val === null || val === undefined) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(val));
+    } catch (_) {}
+  }
+
+  function showToast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove('is-show');
+    }, 2400);
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function getAuthKey() {
+    return (
+      readLocal(BASE_AUTH_KEY).trim() ||
+      readLocal(SHARED_AUTH_KEY).trim() ||
+      ''
+    );
+  }
+
+  function getBaseApiUrl() {
+    return (readLocal(BASE_API_KEY).trim() || DEFAULT_BASE_API_URL);
+  }
+
+  function getAffectionInfo(points) {
+    var safe = Math.max(0, parseInt(points, 10) || 0);
+    var idx = 0;
+    for (var i = 0; i < AFFECTION_LEVELS.length; i++) {
+      if (safe >= AFFECTION_LEVELS[i].min) idx = i;
+      else break;
+    }
+    var cur = AFFECTION_LEVELS[idx];
+    var isMax = idx === AFFECTION_LEVELS.length - 1;
+    if (isMax) {
+      return {
+        level: idx + 1,
+        title: cur.title,
+        points: safe,
+        pct: 100,
+        nextHint: '已達成最高好感稱號 ✨'
+      };
+    }
+    var next = AFFECTION_LEVELS[idx + 1];
+    var span = Math.max(1, next.min - cur.min);
+    var inLv = Math.max(0, safe - cur.min);
+    var pct = Math.min(100, Math.round((inLv * 100) / span));
+    return {
+      level: idx + 1,
+      title: cur.title,
+      points: safe,
+      pct: pct,
+      nextHint: '再累積 ' + (next.min - safe) + ' 好感升級為「' + next.title + '」'
+    };
+  }
+
+  function getTimeGreeting(nickname) {
+    var h = new Date().getHours();
+    var who = nickname || '昕';
+    if (h >= 5 && h < 11) return '早安，' + who;
+    if (h >= 11 && h < 14) return '午安，' + who;
+    if (h >= 14 && h < 18) return '下午好，' + who;
+    if (h >= 18 && h < 23) return '晚上好，' + who;
+    return '夜深了，' + who;
+  }
+
+  function getTimeSlot() {
+    var h = new Date().getHours();
+    if (h >= 5 && h < 11) return 'morning';
+    if (h >= 11 && h < 17) return 'afternoon';
+    if (h >= 17 && h < 23) return 'evening';
+    return 'night';
+  }
+
+  function formatSyncTime(ts) {
+    if (!ts) return '';
+    var d = new Date(Number(ts));
+    if (isNaN(d.getTime())) return '';
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mi = String(d.getMinutes()).padStart(2, '0');
+    return mm + '/' + dd + ' ' + hh + ':' + mi;
+  }
+
+  function daysUntil(dateStr) {
+    var clean = String(dateStr || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+    var parts = clean.split('-');
+    var target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((target.getTime() - today.getTime()) / 86400000);
+  }
+
+  /* ==================== Unified Dual-Scene Sync ==================== */
+  function syncSceneUI() {
+    var isSunset = currentScene === 'sunset';
+    document.documentElement.setAttribute('data-hub-scene', currentScene);
+    document.documentElement.setAttribute('data-shell-theme', isSunset ? 'light' : 'dark');
+
+    var meta = document.getElementById('hub-theme-color');
+    if (meta) meta.setAttribute('content', isSunset ? '#FDF4EF' : '#0D131F');
+
+    if (bgObsEl) bgObsEl.classList.toggle('is-active', !isSunset);
+    if (bgSunEl) bgSunEl.classList.toggle('is-active', isSunset);
+
+    var icon = isSunset ? '🌅' : '🌌';
+    var label = isSunset ? '夕陽' : '星海';
+    if (sceneIconDesktop) sceneIconDesktop.textContent = icon;
+    if (sceneLabelDesktop) sceneLabelDesktop.textContent = label;
+    if (sceneIconMobile) sceneIconMobile.textContent = icon;
+    if (homeSceneBtn) homeSceneBtn.textContent = icon + ' ' + label;
+
+    if (currentApp === 'home') {
+      updateExternalLinks('home');
+    }
+  }
+
+  function broadcastSceneToFrames(scene) {
+    Object.keys(frames).forEach(function (id) {
+      var iframe = frames[id];
+      if (!iframe || !iframe.contentWindow) return;
+      try {
+        iframe.contentWindow.postMessage({
+          source: 'xiaoai-hub',
+          type: 'xiaoai:set_scene',
+          scene: scene
+        }, window.location.origin);
+      } catch (_) {}
+    });
+  }
+
+  function setScene(nextScene, announce) {
+    var normalized = nextScene === 'sunset' ? 'sunset' : 'observatory';
+    currentScene = normalized;
+    writeLocal(SCENE_KEY, normalized);
+    writeLocal(LEGACY_THEME_KEY, normalized === 'sunset' ? 'light' : 'dark');
+    syncSceneUI();
+    broadcastSceneToFrames(normalized);
+    if (announce) {
+      showToast(normalized === 'sunset' ? '🌅 已切換為「夕陽暖光」並同步各模組' : '🌌 已切換為「星海夜空」並同步各模組');
+    }
+  }
+
+  function toggleScene() {
+    setScene(currentScene === 'sunset' ? 'observatory' : 'sunset', true);
+  }
+
+  /* ==================== Live2D Stage Runtime ==================== */
+  function stopLipSync() {
+    if (lipSyncTimer) {
+      clearInterval(lipSyncTimer);
+      lipSyncTimer = null;
+    }
+    lipSyncEndAt = 0;
+    if (pet) {
+      try { pet.setMouth(null); } catch (_) {}
+    }
+  }
+
+  function startLipSync(durationMs) {
+    stopLipSync();
+    if (!pet || !homeActive) return;
+    var ms = Math.max(500, Math.min(9000, Number(durationMs) || 2200));
+    lipSyncEndAt = Date.now() + ms;
+    var startAt = Date.now();
+    lipSyncTimer = setInterval(function () {
+      var now = Date.now();
+      if (!pet || !homeActive || now >= lipSyncEndAt) {
+        stopLipSync();
+        return;
+      }
+      var t = (now - startAt) * 0.015;
+      var env = Math.min(1, (lipSyncEndAt - now) / 260);
+      var wave = 0.24 + 0.72 * Math.abs(Math.sin(t) * Math.cos(t * 0.43 + 0.6));
+      try { pet.setMouth(Math.max(0.05, Math.min(0.98, wave * env))); } catch (_) {}
+    }, 65);
+  }
+
+  function playVoiceClip() {
+    if (!voiceEnabled || !VOICE_CLIPS.length) return;
+    try {
+      if (activeAudio) {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+      }
+      var rawPath = VOICE_CLIPS[Math.floor(Math.random() * VOICE_CLIPS.length)];
+      var audio = new Audio(encodeURI(rawPath));
+      audio.volume = 0.68;
+      activeAudio = audio;
+      audio.addEventListener('loadedmetadata', function () {
+        if (audio.duration && isFinite(audio.duration)) {
+          startLipSync(Math.round(audio.duration * 1000));
+        }
+      }, { once: true });
+      audio.addEventListener('ended', function () {
+        stopLipSync();
+      }, { once: true });
+      var p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(function () {});
+      }
+    } catch (_) {}
+  }
+
+  function speakBubble(text, tag, motion, withVoice) {
+    if (speechTextEl && text) speechTextEl.textContent = text;
+    if (speechTagEl && tag) speechTagEl.textContent = tag;
+    if (pet && motion) {
+      try { pet.play(motion); } catch (_) {}
+    }
+    startLipSync(Math.min(4800, Math.max(1400, String(text || '').length * 75)));
+    if (withVoice) playVoiceClip();
+  }
+
+  function pickQuote() {
+    var slot = getTimeSlot();
+    var pool = [];
+    if (cloudQuotes.length) {
+      var slotMatched = cloudQuotes.filter(function (q) {
+        return !q.slot || q.slot === 'any' || q.slot === slot;
+      });
+      pool = (slotMatched.length ? slotMatched : cloudQuotes).map(function (q) {
+        return { text: q.text, tag: '雲端語錄' };
+      });
+    }
+    if (!pool.length) {
+      pool = DEFAULT_QUOTES.map(function (t) { return { text: t, tag: '9072 頻道' }; });
+    }
+    var idx = Math.floor(Math.random() * pool.length);
+    if (pool.length > 1 && idx === lastQuoteIdx) {
+      idx = (idx + 1) % pool.length;
+    }
+    lastQuoteIdx = idx;
+    return pool[idx];
+  }
+
+  function triggerPetAction(motion, withVoice) {
+    var m = motion || 'hello';
+    var line = ACTION_LINES[m] || pickQuote().text;
+    speakBubble(line, '即時互動', m, withVoice);
+  }
+
+  function syncVoiceButton() {
+    if (!homeVoiceBtn) return;
+    homeVoiceBtn.textContent = voiceEnabled ? '🔊 語音' : '🔇 靜音';
+    homeVoiceBtn.setAttribute('aria-pressed', voiceEnabled ? 'true' : 'false');
+    homeVoiceBtn.classList.toggle('is-muted', !voiceEnabled);
+  }
+
+  function updateLookFromPointer(clientX, clientY) {
+    if (!pet || !charBoxEl || !homeActive) return;
+    var r = charBoxEl.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    var lx = ((clientX - r.left) / r.width - 0.5) * 2.1;
+    var ly = ((clientY - r.top) / r.height - 0.256) * 1.9;
+    pet.look(Math.max(-1, Math.min(1, lx)), Math.max(-1, Math.min(1, ly)));
+  }
+
+  function runParallaxLoop() {
+    if (homeActive) {
+      tiltX += (targetTiltX - tiltX) * 0.1;
+      tiltY += (targetTiltY - tiltY) * 0.1;
+      var bgX = (-tiltX * 10).toFixed(2);
+      var bgY = (-tiltY * 10).toFixed(2);
+      var fgX = (tiltX * 16).toFixed(2);
+      var fgY = (tiltY * 16).toFixed(2);
+      var bgT = 'translate3d(' + bgX + 'px,' + bgY + 'px,0)';
+      if (bgObsEl) bgObsEl.style.transform = bgT;
+      if (bgSunEl) bgSunEl.style.transform = bgT;
+      if (fgSparklesEl) fgSparklesEl.style.transform = 'translate3d(' + fgX + 'px,' + fgY + 'px,0)';
+    }
+    requestAnimationFrame(runParallaxLoop);
+  }
+
+  function mountLive2DIfNeeded() {
+    if (petMounted || petMounting || !canvasEl) return;
+    if (!window.Xiaoai || typeof window.Xiaoai.mount !== 'function') {
+      if (canvasEl) canvasEl.style.display = 'none';
+      if (fallbackImgEl) fallbackImgEl.style.display = 'block';
+      return;
+    }
+    petMounting = true;
+    window.Xiaoai.mount(canvasEl, { base: './live2d/player/', fps: 30 })
+      .then(function (instance) {
+        pet = instance;
+        petMounted = true;
+        petMounting = false;
+        window.__xiaoaiHubPet = instance;
+        if (!homeActive) {
+          pet.pause();
+        } else {
+          setTimeout(function () {
+            if (homeActive && pet) {
+              try { pet.play('hello'); } catch (_) {}
+            }
+          }, 260);
+        }
+      })
+      .catch(function () {
+        petMounting = false;
+        if (canvasEl) canvasEl.style.display = 'none';
+        if (fallbackImgEl) fallbackImgEl.style.display = 'block';
+      });
+  }
+
+  function setHomeActive(active) {
+    homeActive = Boolean(active);
+    if (homePanelEl) homePanelEl.classList.toggle('is-active', homeActive);
+    if (homeActive) {
+      mountLive2DIfNeeded();
+      if (pet) {
+        try { pet.resume(); } catch (_) {}
+      }
+      renderCachedBriefBadges();
+    } else {
+      stopLipSync();
+      if (activeAudio) {
+        try { activeAudio.pause(); } catch (_) {}
+      }
+      if (pet) {
+        try { pet.pause(); } catch (_) {}
+      }
+    }
+  }
+
+  function bindLive2DEvents() {
+    if (homePanelEl) {
+      homePanelEl.addEventListener('pointermove', function (e) {
+        if (!homeActive || e.pointerType !== 'mouse') return;
+        var rect = homePanelEl.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        targetTiltX = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width - 0.5) * 1.4));
+        targetTiltY = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height - 0.5) * 1.1));
+        updateLookFromPointer(e.clientX, e.clientY);
+      });
+
+      homePanelEl.addEventListener('pointerleave', function () {
+        targetTiltX = 0;
+        targetTiltY = 0;
+        if (pet) pet.look(0, 0);
+      });
+    }
+
+    if (charBoxEl) {
+      charBoxEl.addEventListener('pointerdown', function (e) {
+        pointerDown = true;
+        pointerDownX = e.clientX;
+        pointerDownY = e.clientY;
+        pointerDownAt = Date.now();
+        updateLookFromPointer(e.clientX, e.clientY);
+      });
+
+      charBoxEl.addEventListener('pointerup', function (e) {
+        if (!pointerDown) return;
+        pointerDown = false;
+        var dist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+        var dt = Date.now() - pointerDownAt;
+        if (dist < 22 && dt < 450) {
+          var r = charBoxEl.getBoundingClientRect();
+          var nx = (e.clientX - r.left) / r.width;
+          var ny = (e.clientY - r.top) / r.height;
+          if (ny >= 0.1 && ny <= 0.39 && nx >= 0.25 && nx <= 0.75) {
+            var headMotion = Math.random() < 0.6 ? 'wink' : 'shy';
+            var headLine = HEAD_LINES[Math.floor(Math.random() * HEAD_LINES.length)];
+            speakBubble(headLine, '摸摸頭', headMotion, true);
+          } else {
+            var bodyMotion = BODY_MOTIONS[bodyMotionIdx % BODY_MOTIONS.length];
+            bodyMotionIdx += 1;
+            var q = pickQuote();
+            speakBubble(q.text, q.tag, bodyMotion, true);
+          }
+        }
+      });
+
+      charBoxEl.addEventListener('pointercancel', function () {
+        pointerDown = false;
+      });
+    }
+
+    if (speechBubbleEl) {
+      var onBubbleActivate = function () {
+        var q = pickQuote();
+        speakBubble(q.text, q.tag, 'talk', true);
+      };
+      speechBubbleEl.addEventListener('click', onBubbleActivate);
+      speechBubbleEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onBubbleActivate();
+        }
+      });
+    }
+
+    document.querySelectorAll('[data-pet-action]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var motion = btn.getAttribute('data-pet-action');
+        triggerPetAction(motion, true);
+      });
+    });
+
+    var quoteBtn = document.getElementById('btn-home-quote');
+    if (quoteBtn) {
+      quoteBtn.addEventListener('click', function () {
+        var q = pickQuote();
+        speakBubble(q.text, q.tag, 'talk', true);
+      });
+    }
+
+    if (homeVoiceBtn) {
+      homeVoiceBtn.addEventListener('click', function () {
+        voiceEnabled = !voiceEnabled;
+        writeLocal(VOICE_KEY, voiceEnabled ? '1' : '0');
+        syncVoiceButton();
+        if (!voiceEnabled && activeAudio) {
+          try { activeAudio.pause(); } catch (_) {}
+          stopLipSync();
+        }
+        showToast(voiceEnabled ? '🔊 已開啟小愛互動語音' : '🔇 已靜音小愛互動語音');
+      });
+    }
+
+    if (homeSceneBtn) {
+      homeSceneBtn.addEventListener('click', toggleScene);
+    }
+  }
+
+  /* ==================== Cloud Profile & Base Briefing ==================== */
+  function renderPetProfile(profile, updatedAt) {
+    if (!profile || typeof profile !== 'object') {
+      if (greetingTitleEl) greetingTitleEl.textContent = getTimeGreeting('昕');
+      return;
+    }
+
+    var nickname = String(profile.userNickname || '昕').trim() || '昕';
+    if (greetingTitleEl) greetingTitleEl.textContent = getTimeGreeting(nickname);
+
+    var aff = getAffectionInfo(profile.affectionPoints || 0);
+    if (lvBadgeEl) lvBadgeEl.textContent = 'Lv.' + aff.level;
+    if (lvTitleEl) lvTitleEl.textContent = aff.title;
+    if (affPtsEl) affPtsEl.textContent = aff.points + ' pt';
+    if (affBarFillEl) affBarFillEl.style.width = aff.pct + '%';
+    if (affNextHintEl) affNextHintEl.textContent = aff.nextHint;
+
+    if (statCheckinEl) statCheckinEl.textContent = (profile.totalCheckInDays || 0) + ' 天';
+    if (statStreakEl) statStreakEl.textContent = (profile.checkInStreakDays || 0) + ' 天';
+    if (statPatEl) statPatEl.textContent = (profile.patCount || 0) + ' 次';
+    if (statFeedPomoEl) {
+      statFeedPomoEl.textContent = (profile.feedCount || 0) + ' / ' + (profile.pomodoroCompletedCount || 0);
+    }
+
+    // Phone/tablet pet memos
+    var memos = Array.isArray(profile.memos) ? profile.memos.filter(function (m) { return String(m || '').trim(); }) : [];
+    if (petMemosWrapEl && petMemosListEl) {
+      if (memos.length) {
+        petMemosWrapEl.classList.remove('is-hidden');
+        petMemosListEl.innerHTML = memos.slice(0, 4).map(function (m) {
+          return '<span class="home-memo-chip" title="' + escapeHtml(m) + '">' + escapeHtml(m) + '</span>';
+        }).join('');
+      } else {
+        petMemosWrapEl.classList.add('is-hidden');
+      }
+    }
+
+    var ts = Number(updatedAt || profile.updatedAt || 0);
+    if (syncMetaEl && ts) {
+      syncMetaEl.textContent = '☁️ 雲端存檔更新於 ' + formatSyncTime(ts);
+    }
+  }
+
+  function renderBaseSummary(data) {
+    if (!data || typeof data !== 'object') return;
+
+    // 1. Quotes
+    if (Array.isArray(data.quotes) && data.quotes.length) {
+      cloudQuotes = data.quotes
+        .filter(function (q) { return q && String(q.text || '').trim(); })
+        .map(function (q) {
+          return {
+            text: String(q.text).trim(),
+            slot: String(q.time_slot || q.slot || 'any').trim().toLowerCase()
+          };
+        });
+    }
+
+    // 2. Countdowns
+    if (countdownsEl) {
+      var list = Array.isArray(data.countdowns) ? data.countdowns : [];
+      var upcoming = list
+        .map(function (c) {
+          var d = daysUntil(c.target_date || c.date);
+          return { item: c, days: d };
+        })
+        .filter(function (x) { return x.days !== null && x.days >= 0; })
+        .sort(function (a, b) { return a.days - b.days; })
+        .slice(0, 2);
+
+      if (upcoming.length) {
+        countdownsEl.innerHTML = upcoming.map(function (x) {
+          var icon = escapeHtml(x.item.icon || '📅');
+          var title = escapeHtml(x.item.title || '未命名日程');
+          var dateText = escapeHtml(String(x.item.target_date || x.item.date || '').slice(0, 10));
+          var dayBadge = x.days === 0 ? '就是今天！' : ('還有 ' + x.days + ' 天');
+          return (
+            '<div class="home-countdown-item" data-jump-app="xiaoai">' +
+              '<div class="home-countdown-left">' +
+                '<span>' + icon + '</span>' +
+                '<div style="min-width:0">' +
+                  '<div class="home-countdown-title">' + title + '</div>' +
+                  '<div class="home-countdown-date">' + dateText + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<span class="home-countdown-days">' + dayBadge + '</span>' +
+            '</div>'
+          );
+        }).join('');
+        countdownsEl.querySelectorAll('[data-jump-app]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            switchApp(el.getAttribute('data-jump-app'));
+          });
+        });
+      } else {
+        countdownsEl.innerHTML = '<div class="home-empty-line">目前沒有即將到來的倒數日程</div>';
+      }
+    }
+
+    // 3. Latest / Pinned QuickNote
+    var notes = Array.isArray(data.quickNotes) ? data.quickNotes.slice() : [];
+    notes.sort(function (a, b) {
+      var ap = (a.pinned === true || String(a.pinned).toLowerCase() === 'true') ? 1 : 0;
+      var bp = (b.pinned === true || String(b.pinned).toLowerCase() === 'true') ? 1 : 0;
+      if (ap !== bp) return bp - ap;
+      return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+    });
+
+    if (noteWrapEl && noteTextEl) {
+      if (notes.length && String(notes[0].content || notes[0].text || '').trim()) {
+        latestQuickNoteText = String(notes[0].content || notes[0].text).trim();
+        noteTextEl.textContent = latestQuickNoteText;
+        noteWrapEl.classList.remove('is-hidden');
+      } else {
+        latestQuickNoteText = '';
+        noteWrapEl.classList.add('is-hidden');
+      }
+    }
+
+    // 4. Config pet_profile_json fallback if bundled in getAll
+    if (Array.isArray(data.config)) {
+      var profileStr = '';
+      var profileTs = 0;
+      data.config.forEach(function (row) {
+        if (!row) return;
+        if (row.key === 'pet_profile_json') profileStr = String(row.value || '');
+        if (row.key === 'pet_profile_updated_at') profileTs = Number(row.value || 0) || 0;
+      });
+      if (profileStr) {
+        try {
+          var parsedProfile = JSON.parse(profileStr);
+          writeLocal(PET_CACHE_KEY, JSON.stringify({ profile: parsedProfile, updatedAt: profileTs }));
+          renderPetProfile(parsedProfile, profileTs);
+        } catch (_) {}
+      }
+    }
+  }
+
+  function renderCachedBriefBadges() {
+    try {
+      var raw = readLocal(SHARED_BRIEF_KEY);
+      if (!raw) return;
+      var all = JSON.parse(raw);
+      if (!all || typeof all !== 'object') return;
+
+      var xiaoaiEl = document.getElementById('badge-xiaoai');
+      if (xiaoaiEl && all.xiaoai) {
+        var b = all.xiaoai;
+        if (b.nextCountdownTitle) {
+          xiaoaiEl.textContent = b.nextCountdownTitle + (typeof b.nextCountdownDays === 'number' ? '・' + b.nextCountdownDays + ' 天' : '');
+        }
+      }
+
+      var mapEl = document.getElementById('badge-twjp-map');
+      if (mapEl && all['twjp-map']) {
+        var m = all['twjp-map'];
+        var parts = [];
+        if (m.jpVisited !== undefined) parts.push('日 ' + m.jpVisited + '/47');
+        if (m.twVisited !== undefined) parts.push('台 ' + m.twVisited + '/22');
+        if (parts.length) mapEl.textContent = parts.join('・');
+      }
+
+      var flEl = document.getElementById('badge-flight');
+      if (flEl && all.flight) {
+        var f = all.flight;
+        if (f.cheapestDest && f.cheapestPrice) {
+          flEl.textContent = f.cheapestDest + ' NT$' + Number(f.cheapestPrice).toLocaleString();
+        } else if (f.summary) {
+          flEl.textContent = f.summary;
+        }
+      }
+
+      var cardEl = document.getElementById('badge-card');
+      if (cardEl && all.card && all.card.summary) {
+        cardEl.textContent = all.card.summary;
+      }
+    } catch (_) {}
+  }
+
+  function loadCachedHomeData() {
+    // 1. Pet cache
+    try {
+      var cachedPet = JSON.parse(readLocal(PET_CACHE_KEY) || 'null');
+      if (cachedPet && cachedPet.profile) {
+        renderPetProfile(cachedPet.profile, cachedPet.updatedAt);
+      } else {
+        renderPetProfile(null, 0);
+      }
+    } catch (_) {
+      renderPetProfile(null, 0);
+    }
+
+    // 2. Base cache
+    try {
+      var cachedBase = JSON.parse(readLocal(BASE_DATA_KEY) || 'null');
+      if (cachedBase && typeof cachedBase === 'object') {
+        renderBaseSummary(cachedBase);
+      }
+    } catch (_) {}
+
+    // 3. Cross-app brief badges
+    renderCachedBriefBadges();
+
+    // 4. Show/hide auth unlock prompt
+    var hasKey = Boolean(getAuthKey());
+    if (authBoxEl) authBoxEl.classList.toggle('is-hidden', hasKey);
+  }
+
+  function syncCloudData(userInitiated) {
+    var key = getAuthKey();
+    if (!key) {
+      if (authBoxEl) authBoxEl.classList.remove('is-hidden');
+      if (syncMetaEl) syncMetaEl.textContent = '請先輸入通關密語或開啟秘密基地解鎖';
+      if (userInitiated) showToast('🔑 請先輸入秘密基地通關密語');
+      return Promise.resolve(false);
+    }
+    if (isSyncing) return Promise.resolve(false);
+    isSyncing = true;
+    if (syncBtnEl) syncBtnEl.disabled = true;
+    if (syncMetaEl) syncMetaEl.textContent = '⏳ 正在同步雲端存檔與基地資料…';
+
+    var baseUrl = getBaseApiUrl();
+    var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
+    var url = baseUrl + sep + 'action=getAll&key=' + encodeURIComponent(key);
+
+    return fetch(url, { method: 'GET' })
+      .then(function (res) { return res.json(); })
+      .then(function (json) {
+        if (!json || json.status !== 'ok' || !json.data) {
+          throw new Error((json && json.message) || '驗證失敗或無法讀取資料');
+        }
+        var data = json.data;
+        try {
+          writeLocal(BASE_DATA_KEY, JSON.stringify(data));
+        } catch (_) {}
+
+        renderBaseSummary(data);
+        if (authBoxEl) authBoxEl.classList.add('is-hidden');
+
+        var hasPetInConfig = Array.isArray(data.config) && data.config.some(function (r) {
+          return r && r.key === 'pet_profile_json' && r.value;
+        });
+
+        if (!hasPetInConfig && syncMetaEl) {
+          syncMetaEl.textContent = '✅ 基地已同步（手機／平板桌寵同步過一次後即顯示好感進度）';
+        }
+
+        if (userInitiated) {
+          showToast('☁️ 已同步最新桌寵與秘密基地資料');
+          var q = pickQuote();
+          speakBubble(q.text, q.tag, 'joy', false);
+        }
+        return true;
+      })
+      .catch(function (err) {
+        var msg = (err && err.message) ? err.message : '雲端連線失敗';
+        if (/密語|密碼|auth|unauthorized|401|key/i.test(msg)) {
+          if (authBoxEl) authBoxEl.classList.remove('is-hidden');
+        }
+        if (syncMetaEl) syncMetaEl.textContent = '⚠️ ' + msg;
+        if (userInitiated) showToast('⚠️ ' + msg);
+        return false;
+      })
+      .finally(function () {
+        isSyncing = false;
+        if (syncBtnEl) syncBtnEl.disabled = false;
+      });
+  }
+
+  /* ==================== Frame / Tab Orchestration ==================== */
   function buildSrc(appId, extraQuery) {
     var meta = APP_MAP[appId];
     var sp = new URLSearchParams(String(extraQuery || '').replace(/^\?/, ''));
     sp.set('embed', 'hub');
+    sp.set('scene', currentScene);
     return meta.path + '?' + sp.toString();
   }
 
   function buildStandaloneHref(appId, extraQuery) {
     var meta = APP_MAP[appId];
+    if (meta.isHome) {
+      return meta.path + '?scene=' + encodeURIComponent(currentScene);
+    }
     var sp = new URLSearchParams(String(extraQuery || '').replace(/^\?/, ''));
     sp.delete('embed');
+    sp.delete('scene');
     var qs = sp.toString();
     return qs ? meta.path + '?' + qs : meta.path;
   }
@@ -105,7 +972,7 @@
 
   function ensureFrame(appId, extraQuery, forceNavigate) {
     var meta = APP_MAP[appId];
-    if (!meta || !stageEl) return null;
+    if (!meta || meta.isHome || !stageEl) return null;
 
     var existing = frames[appId];
     var cleanQuery = String(extraQuery || '').replace(/^\?/, '');
@@ -122,6 +989,7 @@
       iframe.addEventListener('load', function () {
         loadedFlags[appId] = true;
         setNavStates(currentApp);
+        broadcastSceneToFrames(currentScene);
         if (currentApp === appId) {
           finishProgress();
           if (loaderEl) loaderEl.classList.add('is-hidden');
@@ -143,43 +1011,55 @@
   }
 
   function switchApp(appId, options) {
-    if (!APP_MAP[appId]) appId = 'xiaoai';
+    if (!APP_MAP[appId]) appId = 'home';
     var opts = options || {};
     var extraQuery = opts.query || '';
     var forceReload = Boolean(opts.forceReload);
 
-    var wasLoaded = Boolean(loadedFlags[appId]) && !forceReload && !extraQuery;
     currentApp = appId;
 
-    var frame = ensureFrame(appId, extraQuery, forceReload);
-    Object.keys(frames).forEach(function (id) {
-      frames[id].classList.toggle('is-active', id === appId);
-    });
-
-    if (wasLoaded) {
+    if (APP_MAP[appId].isHome) {
+      Object.keys(frames).forEach(function (id) {
+        frames[id].classList.remove('is-active');
+      });
       if (loaderEl) loaderEl.classList.add('is-hidden');
       finishProgress();
-    } else {
-      if (loaderTextEl) loaderTextEl.textContent = '正在載入「' + APP_MAP[appId].shortTitle + '」…';
-      if (loaderEl && !frames[appId].dataset.everLoaded) {
-        loaderEl.classList.remove('is-hidden');
+      setHomeActive(true);
+      loadCachedHomeData();
+      if (forceReload) {
+        syncCloudData(true);
       }
-      showProgress();
-    }
+    } else {
+      setHomeActive(false);
+      var wasLoaded = Boolean(loadedFlags[appId]) && !forceReload && !extraQuery;
+      var frame = ensureFrame(appId, extraQuery, forceReload);
+      Object.keys(frames).forEach(function (id) {
+        frames[id].classList.toggle('is-active', id === appId);
+      });
 
-    if (frame) {
-      frame.addEventListener('load', function markEver() {
-        frame.dataset.everLoaded = '1';
-      }, { once: true });
+      if (wasLoaded) {
+        if (loaderEl) loaderEl.classList.add('is-hidden');
+        finishProgress();
+      } else {
+        if (loaderTextEl) loaderTextEl.textContent = '正在載入「' + APP_MAP[appId].shortTitle + '」…';
+        if (loaderEl && frame && !frame.dataset.everLoaded) {
+          loaderEl.classList.remove('is-hidden');
+        }
+        showProgress();
+      }
+
+      if (frame) {
+        frame.addEventListener('load', function () {
+          frame.dataset.everLoaded = '1';
+        }, { once: true });
+      }
     }
 
     setNavStates(appId);
     updateExternalLinks(appId);
     document.title = APP_MAP[appId].shortTitle + ' · 小愛空間';
 
-    try {
-      localStorage.setItem(LAST_APP_KEY, appId);
-    } catch (_) {}
+    writeLocal(LAST_APP_KEY, appId);
 
     if (opts.updateUrl !== false && window.history && window.history.replaceState) {
       var nextParams = new URLSearchParams();
@@ -187,7 +1067,7 @@
       if (extraQuery) {
         var extra = new URLSearchParams(extraQuery.replace(/^\?/, ''));
         extra.forEach(function (val, key) {
-          if (key !== 'app' && key !== 'embed') nextParams.set(key, val);
+          if (key !== 'app' && key !== 'embed' && key !== 'scene') nextParams.set(key, val);
         });
       }
       var nextUrl = window.location.pathname + '?' + nextParams.toString();
@@ -197,6 +1077,10 @@
 
   function reloadCurrentApp() {
     if (!currentApp) return;
+    if (currentApp === 'home') {
+      syncCloudData(true);
+      return;
+    }
     switchApp(currentApp, {
       query: currentQueryByApp[currentApp] || '',
       forceReload: true,
@@ -204,29 +1088,14 @@
     });
   }
 
-  function syncThemeUI() {
-    var theme = document.documentElement.getAttribute('data-shell-theme') === 'light' ? 'light' : 'dark';
-    if (themeIconEl) themeIconEl.textContent = theme === 'light' ? '☀️' : '🌙';
-    var meta = document.getElementById('hub-theme-color');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#F8FAFC' : '#0D131F');
-  }
-
-  function toggleTheme() {
-    var cur = document.documentElement.getAttribute('data-shell-theme') === 'light' ? 'light' : 'dark';
-    var next = cur === 'light' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-shell-theme', next);
-    try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
-    syncThemeUI();
-  }
-
   function toggleSidebar() {
     var collapsed = document.documentElement.getAttribute('data-sidebar-collapsed') === '1';
     if (collapsed) {
       document.documentElement.removeAttribute('data-sidebar-collapsed');
-      try { localStorage.setItem(COLLAPSE_KEY, '0'); } catch (_) {}
+      writeLocal(COLLAPSE_KEY, '0');
     } else {
       document.documentElement.setAttribute('data-sidebar-collapsed', '1');
-      try { localStorage.setItem(COLLAPSE_KEY, '1'); } catch (_) {}
+      writeLocal(COLLAPSE_KEY, '1');
     }
   }
 
@@ -241,16 +1110,14 @@
     } else if (APP_MAP[hashApp]) {
       appId = hashApp;
     } else {
-      try {
-        var saved = localStorage.getItem(LAST_APP_KEY);
-        if (saved && APP_MAP[saved]) appId = saved;
-      } catch (_) {}
+      var saved = readLocal(LAST_APP_KEY);
+      if (saved && APP_MAP[saved]) appId = saved;
     }
-    if (!appId) appId = 'xiaoai';
+    if (!appId) appId = 'home';
 
     var forwarded = new URLSearchParams();
     params.forEach(function (val, key) {
-      if (key !== 'app' && key !== 'embed') forwarded.set(key, val);
+      if (key !== 'app' && key !== 'embed' && key !== 'scene') forwarded.set(key, val);
     });
 
     return { appId: appId, query: forwarded.toString() };
@@ -264,16 +1131,62 @@
       });
     });
 
+    document.querySelectorAll('[data-jump-app]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-jump-app');
+        if (id) switchApp(id);
+      });
+    });
+
     var reloadDesktop = document.getElementById('btn-reload-desktop');
     var reloadMobile = document.getElementById('btn-reload-mobile');
     if (reloadDesktop) reloadDesktop.addEventListener('click', reloadCurrentApp);
     if (reloadMobile) reloadMobile.addEventListener('click', reloadCurrentApp);
 
-    var themeBtn = document.getElementById('btn-theme-toggle');
-    if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
+    var sceneDesktop = document.getElementById('btn-scene-toggle');
+    var sceneMobile = document.getElementById('btn-scene-mobile');
+    if (sceneDesktop) sceneDesktop.addEventListener('click', toggleScene);
+    if (sceneMobile) sceneMobile.addEventListener('click', toggleScene);
 
     var collapseBtn = document.getElementById('btn-collapse-sidebar');
     if (collapseBtn) collapseBtn.addEventListener('click', toggleSidebar);
+
+    if (syncBtnEl) {
+      syncBtnEl.addEventListener('click', function () {
+        syncCloudData(true);
+      });
+    }
+
+    if (authSaveBtn && authInputEl) {
+      var submitAuth = function () {
+        var val = String(authInputEl.value || '').trim();
+        if (!val) {
+          showToast('請輸入通關密語');
+          return;
+        }
+        writeLocal(BASE_AUTH_KEY, val);
+        writeLocal(SHARED_AUTH_KEY, val);
+        authInputEl.value = '';
+        syncCloudData(true);
+      };
+      authSaveBtn.addEventListener('click', submitAuth);
+      authInputEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') submitAuth();
+      });
+    }
+
+    if (copyNoteBtn) {
+      copyNoteBtn.addEventListener('click', function () {
+        if (!latestQuickNoteText) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(latestQuickNoteText)
+            .then(function () { showToast('📋 已複製雲端便籤'); })
+            .catch(function () { showToast('⚠️ 無法存取剪貼簿'); });
+        } else {
+          showToast('📋 已選取便籤內容');
+        }
+      });
+    }
 
     window.addEventListener('keydown', function (e) {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -284,6 +1197,7 @@
       }
     });
 
+    // Listen to child iframe messages (ready, cross-app navigation, live brief updates)
     window.addEventListener('message', function (e) {
       if (e.origin !== window.location.origin || !e.data || e.data.source !== 'xiaoai-web') return;
       var msg = e.data;
@@ -294,17 +1208,43 @@
           finishProgress();
           if (loaderEl) loaderEl.classList.add('is-hidden');
         }
+        renderCachedBriefBadges();
       } else if (msg.type === 'xiaoai:navigate' && msg.payload && APP_MAP[msg.payload.app]) {
         switchApp(msg.payload.app, {
           query: msg.payload.query || '',
           forceReload: Boolean(msg.payload.query)
         });
+      } else if (msg.type === 'xiaoai:brief_updated') {
+        renderCachedBriefBadges();
+      }
+    });
+
+    // React if Base tab unlocked auth or updated data in same-origin localStorage
+    window.addEventListener('storage', function (e) {
+      if (!e || !e.key) return;
+      if (e.key === BASE_AUTH_KEY || e.key === BASE_DATA_KEY || e.key === SHARED_BRIEF_KEY) {
+        loadCachedHomeData();
       }
     });
   }
 
-  syncThemeUI();
+  /* ==================== Boot ==================== */
+  syncSceneUI();
+  syncVoiceButton();
   bindEvents();
+  bindLive2DEvents();
+  loadCachedHomeData();
+
+  var initialQuote = pickQuote();
+  if (speechTextEl) speechTextEl.textContent = initialQuote.text;
+  if (speechTagEl) speechTagEl.textContent = initialQuote.tag;
+
+  requestAnimationFrame(runParallaxLoop);
+
   var init = getInitialLaunch();
   switchApp(init.appId, { query: init.query });
+
+  if (getAuthKey()) {
+    syncCloudData(false);
+  }
 })();

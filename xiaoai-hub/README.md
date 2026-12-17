@@ -6,14 +6,15 @@
 
 | 模組 | 網址 | 在桌寵中的定位 |
 |---|---|---|
-| **小愛空間（整合總控台）** | `https://c26165756.github.io/my-apps/xiaoai-hub/` | 電腦／手機瀏覽器單一入口（支援 `Alt+1~4`、分頁快取不重載） |
+| **小愛空間（Live2D 整合總控台）** | `https://c26165756.github.io/my-apps/xiaoai-hub/` | 電腦／手機瀏覽器單一入口（內建 **🐾 小愛 Live2D 主頁**、桌寵雲端狀態同步、星海／夕陽全模組連動、支援 `Alt+1~5` 與分頁快取） |
 | **小愛日常基地** | `https://c26165756.github.io/my-apps/xiaoai/` | 倒數（含已達成回憶）、雲端便籤、打包與口袋清單、日旅速算／速查卡／點餐卡／測驗、小愛記憶與每週 AI 語錄 |
 | **台日制縣地圖** | `https://c26165756.github.io/my-apps/twjp-map/` | 日本 47 都道府縣＋台灣 22 縣市足跡、成就牆與星標 |
 | **日旅低價雷達** | `https://c26165756.github.io/my-apps/flight/` | 31 機場低價快照、即時查價與連假攻略 |
 | **刷哪張？3 秒快查** | `https://c26165756.github.io/my-apps/card/` | 台灣／日本信用卡回饋快查與帳務訂閱 |
 
 ### 總控台深連結（Deep-Link）
-- 指定開啟模組：`xiaoai-hub/?app=flight`（可選 `xiaoai` / `twjp-map` / `flight` / `card`）
+- 指定開啟模組：`xiaoai-hub/?app=home`（可選 `home` / `xiaoai` / `twjp-map` / `flight` / `card`）
+- 指定場景配色：`xiaoai-hub/?app=home&scene=sunset`（或 `observatory`）
 - 附帶子頁面參數：`xiaoai-hub/?app=flight&dest=NRT&tab=live`
 
 ---

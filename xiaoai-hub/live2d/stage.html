@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Xiaoai Live2D Stage</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0F1428;
+    touch-action: none;
+  }
+  #scene-root {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+  }
+  .bg-layer {
+    position: absolute;
+    inset: -24px;
+    width: calc(100% + 48px);
+    height: calc(100% + 48px);
+    object-fit: cover;
+    object-position: center center;
+    opacity: 0;
+    transition: opacity 0.45s ease;
+    will-change: transform, opacity;
+    pointer-events: none;
+  }
+  .bg-layer.active {
+    opacity: 1;
+  }
+  #char-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  #char-box {
+    position: relative;
+    height: min(100vh, calc(116vw * 16 / 9));
+    aspect-ratio: 9 / 16;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #xia, #xia-fallback {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  #xia-fallback {
+    display: none;
+  }
+  #fg-sparkles {
+    position: absolute;
+    inset: -32px;
+    width: calc(100% + 64px);
+    height: calc(100% + 64px);
+    object-fit: cover;
+    object-position: center center;
+    pointer-events: none;
+    opacity: 0.85;
+    will-change: transform, opacity;
+    animation: sparkleBreath 4.6s ease-in-out infinite;
+  }
+  @keyframes sparkleBreath {
+    0%, 100% { opacity: 0.72; }
+    50% { opacity: 0.96; }
+  }
+</style>
+</head>
+<body>
+<div id="scene-root">
+  <img id="bg-observatory" class="bg-layer active" src="./bg/observatory.webp" alt="">
+  <img id="bg-sunset" class="bg-layer" src="./bg/sunset.webp" alt="">
+
+  <div id="char-stage">
+    <div id="char-box">
+      <canvas id="xia" width="720" height="1280"></canvas>
+      <img id="xia-fallback" src="./player/static.webp" alt="Xiaoai">
+    </div>
+  </div>
+
+  <img id="fg-sparkles" src="./bg/foreground.webp" alt="">
+</div>
+
+<script src="./player/xiaoai.js"></script>
+<script>
+(function () {
+  const bgObs = document.getElementById('bg-observatory');
+  const bgSun = document.getElementById('bg-sunset');
+  const fgImg = document.getElementById('fg-sparkles');
+  const canvas = document.getElementById('xia');
+  const fallbackImg = document.getElementById('xia-fallback');
+  const charBox = document.getElementById('char-box');
+
+  let pet = null;
+  let paused = false;
+  let tiltX = 0, tiltY = 0;
+  let targetTiltX = 0, targetTiltY = 0;
+  let pointerActive = false;
+  let pointerDownX = 0, pointerDownY = 0, pointerDownTime = 0;
+  let bodyMotionIdx = 0;
+  let gestureTimer = null;
+  let lipSyncTimer = null;
+  let lipSyncEndAt = 0;
+
+  const BODY_MOTIONS = ['hello', 'offer', 'joy', 'talk', 'shy', 'rest'];
+  const GESTURE_DURATIONS = {
+    hello: 3400,
+    offer: 3900
+  };
+
+  function bridge() {
+    return window.AndroidBridge || null;
+  }
+
+  function notifyGesture(motion) {
+    if (gestureTimer) {
+      clearTimeout(gestureTimer);
+      gestureTimer = null;
+    }
+    const dur = GESTURE_DURATIONS[motion] || 0;
+    const b = bridge();
+    if (dur > 0) {
+      if (b && b.onGestureState) b.onGestureState(true);
+      gestureTimer = setTimeout(function () {
+        gestureTimer = null;
+        if (b && b.onGestureState) b.onGestureState(false);
+      }, dur);
+    } else {
+      if (b && b.onGestureState) b.onGestureState(false);
+    }
+  }
+
+  function applyParallaxLoop() {
+    if (!paused) {
+      tiltX += (targetTiltX - tiltX) * 0.14;
+      tiltY += (targetTiltY - tiltY) * 0.14;
+
+      const bgX = (-tiltX * 10).toFixed(2);
+      const bgY = (-tiltY * 10).toFixed(2);
+      const fgX = (tiltX * 18).toFixed(2);
+      const fgY = (tiltY * 18).toFixed(2);
+
+      const bgTransform = 'translate3d(' + bgX + 'px,' + bgY + 'px,0)';
+      bgObs.style.transform = bgTransform;
+      bgSun.style.transform = bgTransform;
+      fgImg.style.transform = 'translate3d(' + fgX + 'px,' + fgY + 'px,0)';
+
+      if (pet && !pointerActive) {
+        pet.look(tiltX * 0.45, tiltY * 0.35);
+      }
+    }
+    requestAnimationFrame(applyParallaxLoop);
+  }
+  requestAnimationFrame(applyParallaxLoop);
+
+  window.setScene = function (sceneName) {
+    const isSunset = sceneName === 'sunset';
+    bgObs.classList.toggle('active', !isSunset);
+    bgSun.classList.toggle('active', isSunset);
+  };
+
+  window.setTilt = function (x, y) {
+    targetTiltX = Math.max(-1, Math.min(1, Number(x) || 0));
+    targetTiltY = Math.max(-1, Math.min(1, Number(y) || 0));
+  };
+
+  window.playMotion = function (motion) {
+    if (!pet) return;
+    const m = String(motion || 'idle');
+    pet.play(m);
+    notifyGesture(m);
+  };
+
+  window.setMouth = function (val) {
+    if (!pet) return;
+    pet.setMouth(val);
+  };
+
+  window.stopLipSync = function () {
+    if (lipSyncTimer) {
+      clearInterval(lipSyncTimer);
+      lipSyncTimer = null;
+    }
+    lipSyncEndAt = 0;
+    if (pet) pet.setMouth(null);
+  };
+
+  window.startLipSync = function (durationMs) {
+    window.stopLipSync();
+    if (!pet) return;
+    const ms = Math.max(400, Math.min(12000, Number(durationMs) || 2200));
+    lipSyncEndAt = Date.now() + ms;
+    const startAt = Date.now();
+    lipSyncTimer = setInterval(function () {
+      const now = Date.now();
+      if (!pet || paused || now >= lipSyncEndAt) {
+        window.stopLipSync();
+        return;
+      }
+      const t = (now - startAt) * 0.015;
+      const env = Math.min(1, (lipSyncEndAt - now) / 260);
+      const wave = 0.25 + 0.72 * Math.abs(Math.sin(t) * Math.cos(t * 0.43 + 0.6));
+      pet.setMouth(Math.max(0.05, Math.min(0.98, wave * env)));
+    }, 65);
+  };
+
+  window.pausePet = function () {
+    paused = true;
+    window.stopLipSync();
+    if (pet) pet.pause();
+  };
+
+  window.resumePet = function () {
+    paused = false;
+    if (pet) pet.resume();
+  };
+
+  function updateLookFromPointer(clientX, clientY) {
+    if (!pet) return;
+    const r = charBox.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    const lx = ((clientX - r.left) / r.width - 0.5) * 2.4;
+    const ly = ((clientY - r.top) / r.height - 0.256) * 2.2;
+    pet.look(Math.max(-1, Math.min(1, lx)), Math.max(-1, Math.min(1, ly)));
+  }
+
+  charBox.addEventListener('pointerdown', function (e) {
+    pointerActive = true;
+    pointerDownX = e.clientX;
+    pointerDownY = e.clientY;
+    pointerDownTime = Date.now();
+    updateLookFromPointer(e.clientX, e.clientY);
+  });
+
+  charBox.addEventListener('pointermove', function (e) {
+    if (!pointerActive) return;
+    updateLookFromPointer(e.clientX, e.clientY);
+  });
+
+  function handlePointerRelease(e, isCancel) {
+    if (!pointerActive) return;
+    pointerActive = false;
+    const dx = e.clientX - pointerDownX;
+    const dy = e.clientY - pointerDownY;
+    const dt = Date.now() - pointerDownTime;
+
+    if (!isCancel && Math.hypot(dx, dy) < 20 && dt < 450) {
+      const r = charBox.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width;
+      const ny = (e.clientY - r.top) / r.height;
+
+      let zone = null;
+      let chosenMotion = null;
+      if (ny >= 0.12 && ny <= 0.37 && nx >= 0.28 && nx <= 0.72) {
+        zone = 'head';
+        chosenMotion = Math.random() < 0.6 ? 'wink' : 'shy';
+      } else if (ny > 0.37 && ny <= 0.96 && nx >= 0.18 && nx <= 0.82) {
+        zone = 'body';
+        chosenMotion = BODY_MOTIONS[bodyMotionIdx % BODY_MOTIONS.length];
+        bodyMotionIdx += 1;
+      }
+
+      if (zone && chosenMotion) {
+        window.playMotion(chosenMotion);
+        const b = bridge();
+        if (b && b.onCharacterTap) b.onCharacterTap(zone, chosenMotion);
+      }
+    }
+
+    if (pet) {
+      setTimeout(function () {
+        if (!pointerActive && pet) pet.look(0, 0);
+      }, 600);
+    }
+  }
+
+  charBox.addEventListener('pointerup', function (e) { handlePointerRelease(e, false); });
+  charBox.addEventListener('pointercancel', function (e) { handlePointerRelease(e, true); });
+
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse' || paused) return;
+    var w = window.innerWidth || 1;
+    var h = window.innerHeight || 1;
+    targetTiltX = Math.max(-1, Math.min(1, (e.clientX / w - 0.5) * 1.4));
+    targetTiltY = Math.max(-1, Math.min(1, (e.clientY / h - 0.5) * 1.1));
+    if (!pointerActive) updateLookFromPointer(e.clientX, e.clientY);
+  });
+
+  try {
+    var sp = new URLSearchParams(window.location.search || '');
+    var initScene = String(sp.get('scene') || '').trim().toLowerCase();
+    if (initScene === 'sunset' || initScene === 'observatory') {
+      window.setScene(initScene);
+    }
+  } catch (_) {}
+
+  (async function initLive2D() {
+    try {
+      pet = await Xiaoai.mount(canvas, { base: './player/', fps: 30 });
+      window.xiaoai = pet;
+      if (paused) pet.pause();
+      const b = bridge();
+      if (b && b.onStageReady) b.onStageReady(true);
+    } catch (err) {
+      canvas.style.display = 'none';
+      fallbackImg.style.display = 'block';
+      const b = bridge();
+      if (b && b.onStageReady) b.onStageReady(false);
+    }
+  })();
+})();
+</script>
+</body>
+</html>

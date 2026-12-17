@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="zh-Hant" data-shell-theme="dark">
+<html lang="zh-Hant" data-shell-theme="dark" data-hub-scene="observatory">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="小愛整合總控台：單一入口即時切換小愛秘密基地、台日制縣地圖、日旅低價雷達與刷哪張 3 秒快查。" />
+  <meta name="description" content="小愛整合總控台：Live2D 小愛主頁、跨裝置桌寵雲端同步，以及秘密基地、台日制縣地圖、日旅低價雷達與刷哪張 3 秒快查。" />
   <meta name="theme-color" content="#0D131F" id="hub-theme-color" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="小愛空間" />
-  <title>小愛空間 · 整合總控台</title>
+  <title>小愛空間 · Live2D 總控台</title>
   <link rel="icon" type="image/png" href="../xiaoai/xiaoai_idle.png" />
   <link rel="apple-touch-icon" href="../xiaoai/xiaoai_idle.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -18,12 +18,23 @@
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem('xiaoai_hub_shell_theme_v1');
-        if (saved === 'light' || saved === 'dark') {
-          document.documentElement.setAttribute('data-shell-theme', saved);
-          var meta = document.getElementById('hub-theme-color');
-          if (meta) meta.setAttribute('content', saved === 'light' ? '#F8FAFC' : '#0D131F');
+        var sp = new URLSearchParams(window.location.search || '');
+        var urlScene = String(sp.get('scene') || '').trim().toLowerCase();
+        var savedScene = localStorage.getItem('xiaoai_hub_scene_v1');
+        var legacyTheme = localStorage.getItem('xiaoai_hub_shell_theme_v1');
+        var scene = 'observatory';
+        if (urlScene === 'sunset' || urlScene === 'observatory') {
+          scene = urlScene;
+        } else if (savedScene === 'sunset' || savedScene === 'observatory') {
+          scene = savedScene;
+        } else if (legacyTheme === 'light') {
+          scene = 'sunset';
         }
+        var shellTheme = scene === 'sunset' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-hub-scene', scene);
+        document.documentElement.setAttribute('data-shell-theme', shellTheme);
+        var meta = document.getElementById('hub-theme-color');
+        if (meta) meta.setAttribute('content', scene === 'sunset' ? '#FDF4EF' : '#0D131F');
         if (localStorage.getItem('xiaoai_hub_sidebar_collapsed_v1') === '1') {
           document.documentElement.setAttribute('data-sidebar-collapsed', '1');
         }
@@ -42,16 +53,16 @@
         </div>
         <div class="hub-brand-copy">
           <h1 class="hub-title">小愛空間</h1>
-          <p class="hub-sub">XiaoAi Web Suite</p>
+          <p class="hub-sub">XiaoAi Live2D Hub</p>
         </div>
       </div>
 
       <nav class="hub-nav" role="tablist" aria-label="切換小愛模組">
-        <button type="button" class="hub-nav-item" data-hub-app="xiaoai" role="tab" aria-selected="false" title="小愛秘密基地 (Alt+1)">
-          <span class="hub-nav-icon" aria-hidden="true">👻</span>
+        <button type="button" class="hub-nav-item" data-hub-app="home" role="tab" aria-selected="false" title="小愛 Live2D 主頁 (Alt+1)">
+          <span class="hub-nav-icon" aria-hidden="true">🐾</span>
           <span class="hub-nav-text">
-            <span class="hub-nav-name">秘密基地</span>
-            <span class="hub-nav-desc">倒數・便籤・清單・日旅</span>
+            <span class="hub-nav-name">小愛主頁</span>
+            <span class="hub-nav-desc">Live2D・雲端狀態・簡報</span>
           </span>
           <span class="hub-nav-meta">
             <span class="hub-warm-dot" aria-hidden="true"></span>
@@ -59,11 +70,11 @@
           </span>
         </button>
 
-        <button type="button" class="hub-nav-item" data-hub-app="twjp-map" role="tab" aria-selected="false" title="台日制縣地圖 (Alt+2)">
-          <span class="hub-nav-icon" aria-hidden="true">🗺️</span>
+        <button type="button" class="hub-nav-item" data-hub-app="xiaoai" role="tab" aria-selected="false" title="小愛秘密基地 (Alt+2)">
+          <span class="hub-nav-icon" aria-hidden="true">👻</span>
           <span class="hub-nav-text">
-            <span class="hub-nav-name">台日制縣地圖</span>
-            <span class="hub-nav-desc">日本 47・台灣 22 足跡</span>
+            <span class="hub-nav-name">秘密基地</span>
+            <span class="hub-nav-desc">倒數・便籤・清單・日旅</span>
           </span>
           <span class="hub-nav-meta">
             <span class="hub-warm-dot" aria-hidden="true"></span>
@@ -71,11 +82,11 @@
           </span>
         </button>
 
-        <button type="button" class="hub-nav-item" data-hub-app="flight" role="tab" aria-selected="false" title="日旅低價雷達 (Alt+3)">
-          <span class="hub-nav-icon" aria-hidden="true">✈️</span>
+        <button type="button" class="hub-nav-item" data-hub-app="twjp-map" role="tab" aria-selected="false" title="台日制縣地圖 (Alt+3)">
+          <span class="hub-nav-icon" aria-hidden="true">🗺️</span>
           <span class="hub-nav-text">
-            <span class="hub-nav-name">日旅低價雷達</span>
-            <span class="hub-nav-desc">31 機場監控・即時查價</span>
+            <span class="hub-nav-name">台日制縣地圖</span>
+            <span class="hub-nav-desc">日本 47・台灣 22 足跡</span>
           </span>
           <span class="hub-nav-meta">
             <span class="hub-warm-dot" aria-hidden="true"></span>
@@ -83,7 +94,19 @@
           </span>
         </button>
 
-        <button type="button" class="hub-nav-item" data-hub-app="card" role="tab" aria-selected="false" title="刷哪張？3 秒快查 (Alt+4)">
+        <button type="button" class="hub-nav-item" data-hub-app="flight" role="tab" aria-selected="false" title="日旅低價雷達 (Alt+4)">
+          <span class="hub-nav-icon" aria-hidden="true">✈️</span>
+          <span class="hub-nav-text">
+            <span class="hub-nav-name">日旅低價雷達</span>
+            <span class="hub-nav-desc">31 機場監控・即時查價</span>
+          </span>
+          <span class="hub-nav-meta">
+            <span class="hub-warm-dot" aria-hidden="true"></span>
+            <kbd class="hub-kbd">4</kbd>
+          </span>
+        </button>
+
+        <button type="button" class="hub-nav-item" data-hub-app="card" role="tab" aria-selected="false" title="刷哪張？3 秒快查 (Alt+5)">
           <span class="hub-nav-icon" aria-hidden="true">💳</span>
           <span class="hub-nav-text">
             <span class="hub-nav-name">刷哪張？</span>
@@ -91,23 +114,23 @@
           </span>
           <span class="hub-nav-meta">
             <span class="hub-warm-dot" aria-hidden="true"></span>
-            <kbd class="hub-kbd">4</kbd>
+            <kbd class="hub-kbd">5</kbd>
           </span>
         </button>
       </nav>
 
       <div class="hub-footer">
-        <button id="btn-reload-desktop" type="button" class="hub-tool-btn" title="重新整理目前分頁">
+        <button id="btn-reload-desktop" type="button" class="hub-tool-btn" title="重新整理目前分頁或同步雲端">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
             <path d="M3 3v5h5"></path>
             <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
             <path d="M16 16h5v5"></path>
           </svg>
-          <span class="hub-tool-label">重整目前頁</span>
+          <span class="hub-tool-label">重整／同步</span>
         </button>
 
-        <a id="btn-external-desktop" href="../xiaoai/" target="_blank" rel="noopener noreferrer" class="hub-tool-btn" title="在新分頁獨立開啟目前網站">
+        <a id="btn-external-desktop" href="./live2d/stage.html" target="_blank" rel="noopener noreferrer" class="hub-tool-btn" title="在新分頁獨立開啟目前畫面">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
             <polyline points="15 3 21 3 21 9"></polyline>
@@ -117,10 +140,11 @@
         </a>
 
         <div class="hub-footer-row">
-          <button id="btn-theme-toggle" type="button" class="hub-icon-btn" title="切換外殼深淺色" aria-label="切換外殼深淺色">
-            <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
+          <button id="btn-scene-toggle" type="button" class="hub-icon-btn hub-scene-btn" title="切換星海夜空／夕陽暖光（全模組連動）" aria-label="切換星海夜空或夕陽暖光">
+            <span id="scene-toggle-icon" aria-hidden="true">🌌</span>
+            <span id="scene-toggle-label" class="hub-tool-label">星海</span>
           </button>
-          <button id="btn-collapse-sidebar" type="button" class="hub-icon-btn" title="收合／展開側欄" aria-label="收合或展開側欄">
+          <button id="btn-collapse-sidebar" type="button" class="hub-icon-btn hub-collapse-btn" title="收合／展開側欄" aria-label="收合或展開側欄">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="4" width="18" height="16" rx="2"></rect>
               <line x1="9" y1="4" x2="9" y2="20"></line>
@@ -132,8 +156,10 @@
 
     <!-- ==================== Mobile Compact Top Switcher ==================== -->
     <header class="hub-topbar" aria-label="小愛分頁切換列">
-      <img src="../xiaoai/xiaoai_idle.png" alt="小愛" class="hub-topbar-avatar" />
       <div class="hub-topbar-tabs" role="tablist" aria-label="切換小愛模組">
+        <button type="button" class="hub-pill" data-hub-app="home" role="tab" aria-selected="false">
+          <span aria-hidden="true">🐾</span><span>小愛</span>
+        </button>
         <button type="button" class="hub-pill" data-hub-app="xiaoai" role="tab" aria-selected="false">
           <span aria-hidden="true">👻</span><span>基地</span>
         </button>
@@ -148,16 +174,19 @@
         </button>
       </div>
       <div class="hub-topbar-actions">
+        <button id="btn-scene-mobile" type="button" class="hub-mini-btn" title="切換星海／夕陽場景" aria-label="切換星海或夕陽場景">
+          <span id="scene-mobile-icon" aria-hidden="true">🌌</span>
+        </button>
         <button id="btn-reload-mobile" type="button" class="hub-mini-btn" title="重新整理目前分頁" aria-label="重新整理目前分頁">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
             <path d="M3 3v5h5"></path>
             <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
             <path d="M16 16h5v5"></path>
           </svg>
         </button>
-        <a id="btn-external-mobile" href="../xiaoai/" target="_blank" rel="noopener noreferrer" class="hub-mini-btn" title="獨立分頁開啟" aria-label="獨立分頁開啟">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <a id="btn-external-mobile" href="./live2d/stage.html" target="_blank" rel="noopener noreferrer" class="hub-mini-btn" title="獨立分頁開啟" aria-label="獨立分頁開啟">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
             <polyline points="15 3 21 3 21 9"></polyline>
             <line x1="10" y1="14" x2="21" y2="3"></line>
@@ -166,16 +195,181 @@
       </div>
     </header>
 
-    <!-- ==================== Persistent Iframe Stage ==================== -->
+    <!-- ==================== Stage: Live2D Home + Persistent Iframes ==================== -->
     <main id="hub-stage" class="hub-stage" aria-live="polite">
       <div id="hub-progress" class="hub-progress" aria-hidden="true"></div>
-      <div id="hub-empty-loader" class="hub-loader">
+      <div id="hub-empty-loader" class="hub-loader is-hidden">
         <img src="../xiaoai/xiaoai_float.png" alt="小愛載入中" class="hub-loader-img" />
         <p id="hub-loader-text" class="hub-loader-text">正在連線小愛模組…</p>
       </div>
+
+      <!-- ==================== Live2D Home Panel ==================== -->
+      <section id="hub-home-panel" class="hub-home" aria-label="小愛 Live2D 主頁">
+        <div class="home-backdrop" aria-hidden="true">
+          <img id="home-bg-observatory" class="home-bg-layer is-active" src="./live2d/bg/observatory.webp" alt="" />
+          <img id="home-bg-sunset" class="home-bg-layer" src="./live2d/bg/sunset.webp" alt="" />
+          <img id="home-fg-sparkles" class="home-fg-sparkles" src="./live2d/bg/foreground.webp" alt="" />
+          <div class="home-vignette"></div>
+        </div>
+
+        <div class="home-layout">
+          <!-- Left / Center Interactive Live2D Character Stage -->
+          <div class="home-stage-col">
+            <div id="home-speech-bubble" class="home-speech-bubble" role="button" tabindex="0" title="點一下讓小愛換一句話">
+              <div class="home-speech-head">
+                <span class="home-speech-name">小愛</span>
+                <span id="home-speech-tag" class="home-speech-tag">9072 頻道</span>
+              </div>
+              <p id="home-speech-text" class="home-speech-text">歡迎回來～今天想先看看哪一個功能呢？</p>
+            </div>
+
+            <div class="home-char-wrap">
+              <div id="home-char-box" class="home-char-box" title="點小愛的頭或身體互動">
+                <canvas id="home-live2d-canvas" width="720" height="1280"></canvas>
+                <img id="home-live2d-fallback" src="./live2d/player/static.webp" alt="小愛 Live2D" />
+              </div>
+            </div>
+
+            <div class="home-action-dock" role="toolbar" aria-label="小愛互動按鈕">
+              <button type="button" class="home-dock-btn" data-pet-action="hello">👋 打招呼</button>
+              <button type="button" class="home-dock-btn" data-pet-action="joy">✨ 開心</button>
+              <button type="button" class="home-dock-btn" data-pet-action="wink">😉 眨眼</button>
+              <button type="button" class="home-dock-btn" id="btn-home-quote">💬 換句話</button>
+              <button type="button" class="home-dock-btn" id="btn-home-voice" aria-pressed="true" title="開關小愛互動語音">🔊 語音</button>
+              <button type="button" class="home-dock-btn" id="btn-home-scene" title="切換星海夜空／夕陽暖光">🌌 星海</button>
+            </div>
+          </div>
+
+          <!-- Right Glassmorphic Cloud Status & Briefing HUD -->
+          <div class="home-hud-col">
+            <!-- Card 1: Pet Cloud Profile -->
+            <article class="home-card">
+              <div class="home-card-head">
+                <div class="home-card-title-group">
+                  <span class="home-card-kicker">☁️ 桌寵雲端存檔</span>
+                  <h2 id="home-greeting-title" class="home-card-title">嗨，昕</h2>
+                </div>
+                <button type="button" id="btn-home-sync" class="home-chip-btn" title="從秘密基地試算表重新同步">
+                  🔄 同步
+                </button>
+              </div>
+
+              <div class="home-level-row">
+                <span id="home-lv-badge" class="home-lv-badge">Lv.1</span>
+                <span id="home-lv-title" class="home-lv-title">星海初遇</span>
+                <span id="home-aff-pts" class="home-aff-pts">-- pt</span>
+              </div>
+              <div class="home-progress-track" aria-hidden="true">
+                <div id="home-aff-bar-fill" class="home-progress-fill" style="width: 0%"></div>
+              </div>
+              <p id="home-aff-next-hint" class="home-sub-hint">連線秘密基地後會顯示手機／平板的同步好感度</p>
+
+              <div class="home-stats-grid">
+                <div class="home-stat-box">
+                  <span class="home-stat-label">累計簽到</span>
+                  <strong id="stat-checkin-days" class="home-stat-val">--</strong>
+                </div>
+                <div class="home-stat-box">
+                  <span class="home-stat-label">連續簽到</span>
+                  <strong id="stat-streak-days" class="home-stat-val">--</strong>
+                </div>
+                <div class="home-stat-box">
+                  <span class="home-stat-label">摸摸次數</span>
+                  <strong id="stat-pat-count" class="home-stat-val">--</strong>
+                </div>
+                <div class="home-stat-box">
+                  <span class="home-stat-label">餵食／番茄</span>
+                  <strong id="stat-feed-pomo" class="home-stat-val">--</strong>
+                </div>
+              </div>
+
+              <div id="home-auth-box" class="home-auth-box is-hidden">
+                <p class="home-auth-hint">🔑 輸入秘密基地通關密語，即可在電腦端同步手機／平板的桌寵存檔、倒數與便籤（與秘密基地共用，只需輸入一次）：</p>
+                <div class="home-auth-row">
+                  <input id="home-auth-input" type="password" class="home-auth-input" placeholder="輸入通關密語…" autocomplete="current-password" />
+                  <button type="button" id="btn-home-auth-save" class="home-auth-submit">連線</button>
+                </div>
+              </div>
+
+              <p id="home-sync-meta" class="home-sync-meta">尚未同步雲端</p>
+            </article>
+
+            <!-- Card 2: Countdowns, QuickNote & Pet Memos -->
+            <article class="home-card">
+              <div class="home-card-head">
+                <div class="home-card-title-group">
+                  <span class="home-card-kicker">📌 跨裝置即時速覽</span>
+                  <h2 class="home-card-title">倒數與隨手便籤</h2>
+                </div>
+                <button type="button" class="home-link-btn" data-jump-app="xiaoai">開啟基地 →</button>
+              </div>
+
+              <div id="home-countdowns-list" class="home-countdowns">
+                <div class="home-empty-line">尚無同步倒數資料</div>
+              </div>
+
+              <div id="home-note-wrap" class="home-note-wrap is-hidden">
+                <div class="home-note-head">
+                  <span class="home-note-label">📌 最新雲端便籤</span>
+                  <button type="button" id="btn-copy-home-note" class="home-mini-pill">📋 複製</button>
+                </div>
+                <p id="home-note-text" class="home-note-text"></p>
+              </div>
+
+              <div id="home-pet-memos-wrap" class="home-pet-memos-wrap is-hidden">
+                <span class="home-note-label">📝 手機／平板桌寵便籤</span>
+                <div id="home-pet-memos-list" class="home-memo-chips"></div>
+              </div>
+            </article>
+
+            <!-- Card 3: Quick Module Launchers -->
+            <article class="home-card home-card-compact">
+              <div class="home-card-head">
+                <div class="home-card-title-group">
+                  <span class="home-card-kicker">🚀 一鍵切換功能</span>
+                  <h2 class="home-card-title">小愛工具箱</h2>
+                </div>
+              </div>
+              <div class="home-modules-grid">
+                <button type="button" class="home-mod-btn" data-jump-app="xiaoai">
+                  <span class="home-mod-ico">👻</span>
+                  <span class="home-mod-body">
+                    <strong>秘密基地</strong>
+                    <small id="badge-xiaoai">倒數・便籤・清單・日旅</small>
+                  </span>
+                </button>
+                <button type="button" class="home-mod-btn" data-jump-app="twjp-map">
+                  <span class="home-mod-ico">🗺️</span>
+                  <span class="home-mod-body">
+                    <strong>台日制縣地圖</strong>
+                    <small id="badge-twjp-map">日本 47・台灣 22 足跡</small>
+                  </span>
+                </button>
+                <button type="button" class="home-mod-btn" data-jump-app="flight">
+                  <span class="home-mod-ico">✈️</span>
+                  <span class="home-mod-body">
+                    <strong>日旅低價雷達</strong>
+                    <small id="badge-flight">31 機場監控・即時查價</small>
+                  </span>
+                </button>
+                <button type="button" class="home-mod-btn" data-jump-app="card">
+                  <span class="home-mod-ico">💳</span>
+                  <span class="home-mod-body">
+                    <strong>刷哪張？</strong>
+                    <small id="badge-card">台日回饋・帳務訂閱</small>
+                  </span>
+                </button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
+  <div id="hub-toast" class="hub-toast" role="status" aria-live="polite"></div>
+
+  <script src="./live2d/player/xiaoai.js" defer></script>
   <script src="./app.js" defer></script>
   <script>
     if ('serviceWorker' in navigator) {

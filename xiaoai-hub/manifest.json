@@ -1,7 +1,7 @@
 {
-  "name": "小愛空間 · 整合總控台",
+  "name": "小愛空間 · Live2D 桌面總控台",
   "short_name": "小愛空間",
-  "description": "單一入口即時切換小愛秘密基地、台日制縣地圖、日旅低價雷達與刷哪張 3 秒快查",
+  "description": "小愛 Live2D 主頁與雲端同步總控台，單一入口即時切換秘密基地、台日制縣地圖、日旅低價雷達與刷哪張。",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

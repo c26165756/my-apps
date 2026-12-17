@@ -1,4 +1,4 @@
-const CACHE_NAME = 'xiaoai-hub-shell-v3';
+const CACHE_NAME = 'xiaoai-hub-shell-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,13 @@ const SHELL_ASSETS = [
   './app.js',
   './embed.css',
   './embed.js',
-  './manifest.json'
+  './manifest.json',
+  './live2d/player/xiaoai.js',
+  './live2d/player/rig.json',
+  './live2d/player/static.webp',
+  './live2d/bg/observatory.webp',
+  './live2d/bg/sunset.webp',
+  './live2d/bg/foreground.webp'
 ];
 
 self.addEventListener('install', (event) => {
@@ -37,6 +43,22 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Cache-first for immutable Live2D webp textures/backgrounds for fast repeat loads
+  if (url.pathname.includes('/xiaoai-hub/live2d/') && url.pathname.endsWith('.webp')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.status === 200) cache.put(req, res.clone());
+            return res;
+          });
+        })
+      )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
