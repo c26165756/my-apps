@@ -627,10 +627,10 @@
       if (window.XiaoaiEmbed && window.XiaoaiEmbed.isApp) {
         try {
           if (!sessionStorage.getItem('twjp_app_theme_override')) {
-            prefs.theme = 'starry';
+            prefs.theme = window.XiaoaiEmbed.scene === 'sunset' ? 'sky' : 'starry';
           }
         } catch (_) {
-          prefs.theme = 'starry';
+          prefs.theme = window.XiaoaiEmbed.scene === 'sunset' ? 'sky' : 'starry';
         }
       }
 
@@ -1697,13 +1697,18 @@
       .sort((a, b) => a.daysLeft - b.daysLeft);
 
     const unlockedCount = Object.keys((achState && achState.unlockedAt) || {}).length;
+    const totalVisited = (jp.visited || 0) + (tw.visited || 0);
     window.XiaoaiEmbed.brief.update('twjp-map', {
       jpVisited: jp.visited,
       jpTotal: jp.total,
       twVisited: tw.visited,
       twTotal: tw.total,
+      visitedCount: totalVisited,
+      totalVisited: totalVisited,
       totalScore: totalCombined,
       nextTrip: upcoming[0] || null,
+      achievementsCount: unlockedCount,
+      unlockedCount: unlockedCount,
       achievementsUnlocked: unlockedCount,
       achievementsTotal: Array.isArray(ACHIEVEMENTS) ? ACHIEVEMENTS.length : 18
     });
@@ -5924,6 +5929,14 @@
 
     evaluateAchievements({ announce: wasInitialized && isLateNight });
     renderAll();
+
+    if (window.XiaoaiEmbed && window.XiaoaiEmbed.onSceneChange) {
+      window.XiaoaiEmbed.onSceneChange((scene) => {
+        try { sessionStorage.removeItem('twjp_app_theme_override'); } catch (_) {}
+        prefs.theme = scene === 'sunset' ? 'sky' : 'starry';
+        renderAll();
+      });
+    }
 
     const authUnlockBtn = document.getElementById('auth-unlock-btn');
     const authKeyInput = document.getElementById('auth-key-input');

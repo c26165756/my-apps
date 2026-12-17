@@ -116,101 +116,21 @@ html[data-xiaoai-embed="app"][data-xiaoai-has-bottom-inset="1"] body {
   padding-bottom: calc(88px + var(--xiaoai-embed-bottom) + env(safe-area-inset-bottom, 0px)) !important;
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-has-bottom-inset="1"] .bottom-nav,
-html[data-xiaoai-embed="app"][data-xiaoai-has-bottom-inset="1"][data-xiaoai-app="xiaoai"] nav.fixed.bottom-3 {
+html[data-xiaoai-embed="app"][data-xiaoai-has-bottom-inset="1"] .bottom-nav {
   margin-bottom: var(--xiaoai-embed-bottom);
 }
 
 /* --------------------------------------------------------------------------
-   1. xiaoai (秘密基地 -> 桌寵內建實用工具面板)
-   In ?embed=app:
-   - Hide duplicate web floating pet & mode buttons
-   - Hide duplicate lobby pixel-XiaoAi cheer hero card (cheers live in Desktop Pet)
-   - Hide web-only avatar background remover panel in settings
-   - Slim header into single compact utility toolbar
+   1. xiaoai (秘密基地 -> 桌寵日常工具模組)
    -------------------------------------------------------------------------- */
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] #xiaoai-pet,
-html[data-xiaoai-hide-pet="1"] #xiaoai-pet,
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] .xiaoai-web-pet-controls,
-html[data-xiaoai-hide-pet="1"] .xiaoai-web-pet-controls,
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] .xiaoai-lobby-hero-card,
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] #panel-avatars {
-  display: none !important;
-}
-
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header {
-  padding-top: 8px;
-  padding-bottom: 4px;
-}
-
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header .xiaoai-header-bar {
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  padding: 7px 12px !important;
-  border-radius: 18px !important;
-  gap: 8px !important;
-}
-
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header .xiaoai-brand-avatar,
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] #header-base-title {
-  display: none !important;
-}
-
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header .xiaoai-header-actions {
-  width: auto !important;
-  justify-content: flex-end !important;
-}
-
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header,
 html[data-xiaoai-embed="hub"][data-xiaoai-app="xiaoai"] header {
   padding-top: 8px;
   padding-bottom: 6px;
 }
 
-/* Cross-module XiaoAi Today Briefing Card (shown in xiaoai lobby) */
-.xiaoai-brief-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.xiaoai-brief-chip {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 10px 12px;
-  border-radius: 16px;
-  background: var(--bg-soft, rgba(255, 255, 255, 0.055));
-  border: 1px solid var(--border-card, rgba(148, 163, 255, 0.18));
-  color: var(--text-main, #f3f6ff);
-  text-align: left;
-  cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease;
-}
-
-.xiaoai-brief-chip:hover {
-  border-color: rgba(255, 126, 182, 0.42);
-}
-
-.xiaoai-brief-chip:active {
-  transform: scale(0.97);
-}
-
-.xiaoai-brief-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted, #9aa7cc);
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.xiaoai-brief-val {
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.3;
-  word-break: break-word;
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] .xiaoai-top-bar {
+  border-radius: 18px;
 }
 
 /* --------------------------------------------------------------------------
@@ -235,7 +155,7 @@ html[data-xiaoai-hide-pet="1"][data-xiaoai-app="twjp-map"] #xiaoai-widget {
 /* --------------------------------------------------------------------------
    3. flight (日旅低價雷達 -> 桌寵機票雷達功能)
    - Compact header without redundant site logo/title
-   - Align dark starry palette with XiaoAi pet in ?embed=app
+   - Align dark starry (observatory) OR warm sunset cream (sunset) palette
    -------------------------------------------------------------------------- */
 html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-icon,
 html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-title {
@@ -268,10 +188,28 @@ html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-theme="dark"] {
   --primary-hover: #a5f0ff;
 }
 
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-xiaoai-scene="sunset"][data-theme="light"] {
+  --bg: #fff8f3;
+  --bg-top: #fceee7;
+  --bg-elev: #ffffff;
+  --bg-soft: #fdf0e8;
+  --bg-input: #fffaf7;
+  --header-bg: rgba(255, 248, 243, 0.92);
+  --nav-bg: rgba(252, 238, 231, 0.96);
+  --border: rgba(232, 122, 93, 0.20);
+  --border-strong: rgba(201, 106, 122, 0.30);
+  --primary: #c95439;
+  --primary-hover: #b0432a;
+  --primary-soft: rgba(232, 122, 93, 0.14);
+  --btn-bg: #d96446;
+  --btn-bg-hover: #c05136;
+}
+
 /* --------------------------------------------------------------------------
    4. card (刷哪張？3 秒快查 -> 桌寵刷卡管家功能)
    - Compact header without redundant site logo/title so search box sits right at top
-   - Harmonize subtle starry background with XiaoAi pet in ?embed=app
+   - Observatory keeps starry dark glow; Sunset uses warm dark-cocoa coral-gold glow
+     (preserving dark-mode text contrast across all card/app.css components)
    -------------------------------------------------------------------------- */
 html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-icon,
 html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-title {
@@ -299,6 +237,17 @@ html[data-xiaoai-embed="app"][data-xiaoai-app="card"] body {
 html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .app-header {
   background: rgba(15, 19, 40, 0.92);
   border-bottom-color: rgba(148, 163, 255, 0.16);
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"][data-xiaoai-scene="sunset"] body {
+  background: radial-gradient(circle at 18% 8%, rgba(232, 122, 93, 0.18), transparent 44%),
+              radial-gradient(circle at 86% 18%, rgba(245, 185, 66, 0.12), transparent 46%),
+              linear-gradient(160deg, #1a1114 0%, #150e12 55%, #0e0a0c 100%);
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"][data-xiaoai-scene="sunset"] .app-header {
+  background: rgba(26, 17, 20, 0.92);
+  border-bottom-color: rgba(232, 122, 93, 0.24);
 }
 
 /* Optional ?hideHeader=1 flag for ultra-clean WebView shells */

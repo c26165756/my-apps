@@ -267,7 +267,8 @@
     const th = state.settings.theme || 'auto';
     if (th === 'auto') {
       if (window.XiaoaiEmbed && window.XiaoaiEmbed.isApp) {
-        document.documentElement.setAttribute('data-theme', 'dark');
+        const sceneTheme = window.XiaoaiEmbed.scene === 'sunset' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', sceneTheme);
       } else {
         document.documentElement.removeAttribute('data-theme');
       }
@@ -2677,6 +2678,9 @@
 
   function boot() {
     applyTheme();
+    if (window.XiaoaiEmbed && window.XiaoaiEmbed.onSceneChange) {
+      window.XiaoaiEmbed.onSceneChange(function () { applyTheme(); });
+    }
     bindEvents();
 
     const params = new URLSearchParams(window.location.search);

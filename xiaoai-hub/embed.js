@@ -1,16 +1,18 @@
 /* ==========================================================================
-   XiaoAi Suite Shared Embed Runtime (xiaoai-hub/embed.js) v1.1
+   XiaoAi Suite Shared Embed Runtime (xiaoai-hub/embed.js) v1.2
    - Detects ?embed=app (Android WebView), ?embed=hub (Web Hub iframe), or standalone
+   - Detects & persists ?scene=sunset|observatory for live dual-theme sync
    - Persists ?embed=app in sessionStorage across in-WebView navigations
    - Provides cross-module Today Briefing store (localStorage + Android bridge)
    - Provides cross-module auth key sharing for silent one-time unlock
-   - Emits standardized pet interaction events (habit, focus, map, flight, card)
+   - Emits standardized pet interaction events (habit, checklist, pocket, map, flight, card)
    - Injects a non-intrusive suite switcher ribbon in standalone mode ONLY
    ========================================================================== */
 (function () {
   'use strict';
 
   var SESSION_MODE_KEY = 'xiaoai_embed_mode_v1';
+  var SESSION_SCENE_KEY = 'xiaoai_embed_scene_v1';
   var SHARED_BRIEF_KEY = 'xiaoai_suite_brief_v1';
   var SHARED_AUTH_KEY = 'xiaoai_shared_auth_key_v1';
   var KNOWN_AUTH_KEYS = [
@@ -75,6 +77,17 @@
     } catch (_) {}
   }
 
+  function normalizeScene(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    if (s === 'sunset' || s === 'cream' || s === 'light' || s === 'sky' || s === 'day') {
+      return 'sunset';
+    }
+    if (s === 'observatory' || s === 'cyber' || s === 'dark' || s === 'starry' || s === 'night') {
+      return 'observatory';
+    }
+    return '';
+  }
+
   var params = new URLSearchParams((window.location && window.location.search) || '');
   var rawEmbed = String(params.get('embed') || '').trim().toLowerCase();
   var mode = 'standalone';
@@ -105,6 +118,14 @@
   var hidePet = hidePetParam || (isApp && appId === 'xiaoai');
   var hideHeader = params.get('hideHeader') === '1' || params.get('hide_header') === '1';
 
+  var rawSceneParam = params.get('scene') || params.get('theme') || '';
+  var scene = normalizeScene(rawSceneParam);
+  if (scene) {
+    if (isApp) writeSession(SESSION_SCENE_KEY, scene);
+  } else if (isApp) {
+    scene = normalizeScene(readSession(SESSION_SCENE_KEY));
+  }
+
   var bottomInset = parseInt(params.get('bottomInset') || params.get('bottom_inset') || '0', 10);
   var topInset = parseInt(params.get('topInset') || params.get('top_inset') || '0', 10);
   if (!isFinite(bottomInset) || bottomInset < 0) bottomInset = 0;
@@ -114,6 +135,7 @@
   if (root) {
     root.setAttribute('data-xiaoai-embed', mode);
     if (appId) root.setAttribute('data-xiaoai-app', appId);
+    if (scene) root.setAttribute('data-xiaoai-scene', scene);
     if (hidePet) root.setAttribute('data-xiaoai-hide-pet', '1');
     if (hideHeader) root.setAttribute('data-xiaoai-hide-header', '1');
     if (topInset > 0) root.style.setProperty('--xiaoai-embed-top', topInset + 'px');
@@ -124,13 +146,28 @@
   }
 
   var hostListeners = [];
+  var sceneListeners = [];
+
+  function setScene(rawScene) {
+    var normalized = normalizeScene(rawScene);
+    if (!normalized) return '';
+    scene = normalized;
+    if (embedApi) embedApi.scene = normalized;
+    if (root) root.setAttribute('data-xiaoai-scene', normalized);
+    if (isApp) writeSession(SESSION_SCENE_KEY, normalized);
+    for (var i = 0; i < sceneListeners.length; i++) {
+      try { sceneListeners[i](normalized); } catch (_) {}
+    }
+    return normalized;
+  }
 
   function resolveAppUrl(targetAppId, queryString) {
     var base = '../' + encodeURIComponent(targetAppId) + '/';
     var q = String(queryString || '').replace(/^\?/, '');
     var sp = new URLSearchParams(q);
-    if (isApp && !sp.has('embed')) {
-      sp.set('embed', 'app');
+    if (isApp) {
+      if (!sp.has('embed')) sp.set('embed', 'app');
+      if (scene && !sp.has('scene')) sp.set('scene', scene);
     } else if (isHub && !sp.has('embed')) {
       sp.set('embed', 'hub');
     }
@@ -307,6 +344,9 @@
 
   window.addEventListener('message', function (e) {
     if (e.origin !== window.location.origin || !e.data || e.data.source !== 'xiaoai-hub') return;
+    if (e.data.type === 'xiaoai:set_scene' && e.data.scene) {
+      setScene(e.data.scene);
+    }
     for (var i = 0; i < hostListeners.length; i++) {
       try { hostListeners[i](e.data); } catch (_) {}
     }
@@ -317,9 +357,10 @@
     return JSON.stringify(loadBriefAll());
   };
 
-  window.XiaoaiEmbed = {
-    version: '1.1',
+  var embedApi = {
+    version: '1.2',
     mode: mode,
+    scene: scene,
     isApp: isApp,
     isHub: isHub,
     isEmbedded: isEmbedded,
@@ -334,10 +375,15 @@
     emitAction: emitAction,
     openApp: openApp,
     resolveAppUrl: resolveAppUrl,
+    setScene: setScene,
+    onSceneChange: function (fn) {
+      if (typeof fn === 'function') sceneListeners.push(fn);
+    },
     onHostMessage: function (fn) {
       if (typeof fn === 'function') hostListeners.push(fn);
     }
   };
+  window.XiaoaiEmbed = embedApi;
 
   function onReady() {
     injectStandaloneBar();
@@ -345,6 +391,7 @@
     notify('xiaoai:ready', {
       title: document.title || appId,
       url: window.location.href,
+      scene: scene,
       brief: loadBriefAll()
     });
   }

@@ -26,7 +26,8 @@
         if (cfg && (cfg.theme === 'dark' || cfg.theme === 'light')) {
           document.documentElement.setAttribute('data-theme', cfg.theme);
         } else if (isAppMode) {
-          document.documentElement.setAttribute('data-theme', 'dark');
+          var sceneTheme = (window.XiaoaiEmbed && window.XiaoaiEmbed.scene === 'sunset') ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', sceneTheme);
         }
       } catch (_) {}
       try {
