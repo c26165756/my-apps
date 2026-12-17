@@ -26,15 +26,15 @@
   const ROLE_OPTIONS = ['校驗/確認', '檢查員', '主管', '外校機構'];
 
   const FORM_TYPES = [
-    { id: 'scale', label: '磅秤', defaultLabelSize: '50x30', defaultStdRef: '1F-Q-W-01' },
-    { id: 'scale_mixue', label: '磅秤-米血', defaultLabelSize: '50x30', defaultStdRef: '1F-Q-W-01' },
-    { id: 'thermometer', label: '溫度計', defaultLabelSize: '30x20', defaultStdRef: '1F-Q-ST-02' },
-    { id: 'brix_salt', label: '糖鹽度計', defaultLabelSize: '30x20', defaultStdRef: '1F-Q-SS-01' },
-    { id: 'hygrometer', label: '溫濕度計', defaultLabelSize: '30x20', defaultStdRef: '1F-Q-ST-05' },
-    { id: 'weight', label: '砝碼', defaultLabelSize: '50x30', defaultStdRef: '' },
-    { id: 'cooler', label: '冷卻機', defaultLabelSize: '50x30', defaultStdRef: '1F-Q-ST-04' },
-    { id: 'cold_room', label: '冷凍藏庫', defaultLabelSize: '50x30', defaultStdRef: '1F-Q-ST-04' },
-    { id: 'other', label: '其他儀器', defaultLabelSize: '50x30', defaultStdRef: '' }
+    { id: 'scale', label: '磅秤', masterGroup: 'instrument', defaultLabelSize: '50x30', defaultStdRef: '1F-Q-W-01' },
+    { id: 'scale_mixue', label: '磅秤-米血', masterGroup: 'instrument', defaultLabelSize: '50x30', defaultStdRef: '1F-Q-W-01' },
+    { id: 'thermometer', label: '溫度計', masterGroup: 'instrument', defaultLabelSize: '30x20', defaultStdRef: '1F-Q-ST-02' },
+    { id: 'brix_salt', label: '糖鹽度計', masterGroup: 'instrument', defaultLabelSize: '30x20', defaultStdRef: '1F-Q-SS-01' },
+    { id: 'hygrometer', label: '溫濕度計', masterGroup: 'instrument', defaultLabelSize: '30x20', defaultStdRef: '1F-Q-ST-05' },
+    { id: 'weight', label: '砝碼', masterGroup: 'instrument', defaultLabelSize: '50x30', defaultStdRef: '' },
+    { id: 'cooler', label: '冷卻機', masterGroup: 'equipment', defaultLabelSize: '50x30', defaultStdRef: '1F-Q-ST-04' },
+    { id: 'cold_room', label: '冷凍藏庫', masterGroup: 'equipment', defaultLabelSize: '50x30', defaultStdRef: '1F-Q-ST-04' },
+    { id: 'other', label: '其他儀器', masterGroup: 'instrument', defaultLabelSize: '50x30', defaultStdRef: '' }
   ];
   const FORM_MAP = Object.fromEntries(FORM_TYPES.map(t => [t.id, t]));
 
@@ -65,10 +65,11 @@
     calYear: new Date().getFullYear(),
     selectedCalMonth: null,
 
-    // Calibrate tab（明確分離：一般件 vs 標準件）
+    // Calibrate tab（明確分離：一般件 vs 標準件；且分離量規儀器 vs 生產設備）
     calMode: 'general', // 'general' | 'standard'
+    patrolMasterGroup: 'instrument', // 'instrument' | 'equipment'
     patrolStatus: 'due', // due | all | suspended
-    patrolLocation: 'ALL',
+    patrolLocations: [], // 多選區域（空陣列 = 全部區域）
     patrolCategory: 'ALL',
     selectedUid: '',
     teamPrimary: '黃鈺婷',
@@ -77,13 +78,15 @@
     calDraft: null,
     pendingUploadFile: null,
 
-    // Instruments tab
+    // Instruments tab（多選區域 + 批次同時編輯 + 量規/設備不混淆）
     instSubTab: 'instrument', // instrument | equipment | audit
     instSearch: '',
     instCategoryFilter: 'ALL',
-    instLocationFilter: 'ALL',
+    instLocations: [], // 多選區域（空陣列 = 全部區域）
     instStatusFilter: 'ALL',
     instScopeFilter: 'ALL',
+    selectedInstUids: {},
+    openLocDropdown: '', // '' | 'inst' | 'patrol'
 
     // Export & Sign tab（拆成 3 個清爽子頁籤）
     exportSubTab: 'sign', // sign | report | label
@@ -395,16 +398,17 @@
     if (ft === 'scale') {
       const stds = (inst.stdValues && inst.stdValues.length) ? inst.stdValues : [50, 100, 300];
       const units = (inst.stdUnits && inst.stdUnits.length) ? inst.stdUnits : stds.map(() => 'g');
+      // 預設三個測定值先帶入與標準值相同，有差異再直接點進去微調
       points = stds.map((s, idx) => ({
         label: '標準' + (idx + 1), unit: units[idx] || 'g', std: s,
-        m1: '', m2: '', m3: '', diff: null, tol: inst.toleranceValue || 20, result: ''
+        m1: s, m2: s, m3: s, diff: 0, tol: inst.toleranceValue || 20, result: '合格'
       }));
     } else if (ft === 'scale_mixue') {
       const defStds = [50, 100, 200, 5, 10, 15];
       const defUnits = ['g', 'g', 'g', 'kg', 'kg', 'kg'];
       points = defStds.map((s, idx) => ({
         label: `標準${idx < 3 ? idx + 1 : idx - 2}(${defUnits[idx]})`, unit: defUnits[idx], std: s,
-        m1: '', m2: '', m3: '', diff: null, tol: defUnits[idx] === 'g' ? 20 : 0.02, result: ''
+        m1: s, m2: s, m3: s, diff: 0, tol: defUnits[idx] === 'g' ? 20 : 0.02, result: '合格'
       }));
     } else if (ft === 'thermometer') {
       points = [0, 1, 2].map(i => ({
@@ -467,7 +471,10 @@
       note: '',
       isRetest: Boolean(isRetest || inst.status === '暫停使用'),
       linkSuspend: true,
-      linkResume: true
+      linkResume: true,
+      coolerNotifyMaint: true,
+      coolerCanContinue: false,
+      coolerBothBad: false
     };
   }
 
@@ -502,14 +509,39 @@
         } else { p.diff = null; p.result = ''; }
       }
     });
+
+    // 冷卻機雙探針規則：只要有一邊合格就仍維持使用中，故障側照樣標示故障並帶入「已通知廠務維修」
+    d.coolerCanContinue = false;
+    d.coolerBothBad = false;
+    if (d.formType === 'cooler') {
+      const evalProbe = (probe) => {
+        const pts = d.points.filter(p => p.probe === probe);
+        if (!pts.length) return 'empty';
+        if (pts.some(p => p.fault)) return 'fault';
+        const filled = pts.filter(p => p.result);
+        if (!filled.length) return 'empty';
+        if (filled.some(p => p.result === '不合格')) return 'fail';
+        return 'pass';
+      };
+      const lSt = evalProbe('左');
+      const rSt = evalProbe('右');
+      const onePass = (lSt === 'pass' || rSt === 'pass');
+      const anyBad = (lSt === 'fault' || lSt === 'fail' || rSt === 'fault' || rSt === 'fail');
+      if (onePass && anyBad) {
+        d.coolerCanContinue = true;
+      } else if (!onePass && anyBad) {
+        d.coolerBothBad = true;
+      }
+    }
+
     d.result = !hasAny ? '' : (hasFault ? '故障' : (hasFail ? '不合格' : '合格'));
   }
 
-  // ==================== 巡檢清單（嚴格分離一般件 / 標準件） ====================
+  // ==================== 巡檢清單（嚴格分離：一般件/標準件 & 量規儀器/生產設備） ====================
   function getPatrolList(latestMap) {
     let list = state.instruments.filter(i => {
       if (state.calMode === 'standard') return Boolean(i.isStandard) && i.status !== '報廢';
-      return !i.isStandard;
+      return !i.isStandard && i.masterGroup === state.patrolMasterGroup;
     });
 
     if (state.calMode === 'standard') {
@@ -527,8 +559,8 @@
       list = list.filter(i => i.status === '使用中' && i.cycle !== '免校');
     }
 
-    if (state.patrolLocation !== 'ALL') {
-      list = list.filter(i => (i.location || '未設地點') === state.patrolLocation);
+    if (Array.isArray(state.patrolLocations) && state.patrolLocations.length > 0) {
+      list = list.filter(i => state.patrolLocations.includes(i.location || '未設地點'));
     }
     if (state.patrolCategory !== 'ALL') {
       list = list.filter(i => i.formType === state.patrolCategory);
@@ -825,14 +857,55 @@
       </section>`;
   }
 
-  // ==================== 分頁 2：校正輸入（一般件 vs 標準件明確分離 + 全下拉選單） ====================
+  // ==================== 通用多選區域下拉元件 ====================
+  function renderMultiLocDropdown(key, locations, selectedArr, label) {
+    const isOpen = state.openLocDropdown === key;
+    const count = selectedArr.length;
+    const text = count === 0
+      ? '全部區域'
+      : (count <= 2 ? selectedArr.join('、') : `已選 ${count} 個區域`);
+    return `
+      <div class="relative">
+        ${label ? `<label class="ui-label">${label}</label>` : ''}
+        <button type="button" onclick="event.stopPropagation(); CAL_APP.toggleLocDropdown('${key}')" class="ui-select text-left flex items-center justify-between gap-1">
+          <span class="truncate ${count ? 'text-teal-800 font-bold' : ''}">${esc(text)}</span>
+          <span class="text-[10px] text-slate-400 shrink-0">${isOpen ? '▲' : '▼'}</span>
+        </button>
+        ${isOpen ? `
+          <div onclick="event.stopPropagation()" class="absolute left-0 right-0 mt-1 z-30 bg-white border border-slate-200 rounded-xl shadow-xl p-2 space-y-1.5 min-w-[210px] animate-fade">
+            <div class="flex items-center justify-between pb-1.5 border-b border-slate-100 text-[11px]">
+              <span class="font-bold text-slate-500">可勾選多個區域</span>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="CAL_APP.clearMultiLoc('${key}')" class="text-teal-700 font-bold hover:underline">清除(全部)</button>
+                <button type="button" onclick="CAL_APP.toggleLocDropdown('')" class="text-slate-400 font-bold">完成</button>
+              </div>
+            </div>
+            <div class="max-h-52 overflow-y-auto space-y-0.5">
+              ${locations.map(loc => {
+                const checked = selectedArr.includes(loc);
+                return `
+                  <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-50 cursor-pointer text-xs">
+                    <input type="checkbox" ${checked ? 'checked' : ''} onchange="CAL_APP.toggleMultiLoc('${key}', '${esc(loc)}')" class="w-3.5 h-3.5 accent-teal-700" />
+                    <span class="${checked ? 'font-bold text-teal-900' : 'text-slate-700'}">${esc(loc)}</span>
+                  </label>`;
+              }).join('')}
+            </div>
+          </div>` : ''}
+      </div>`;
+  }
+
+  // ==================== 分頁 2：校正輸入（一般件/標準件分離 ＋ 量規/設備不混淆 ＋ 多選區域） ====================
   function renderCalibrateTab(latestMap) {
     const patrolList = getPatrolList(latestMap);
-    const generalCount = state.instruments.filter(i => !i.isStandard && i.status === '使用中' && i.cycle !== '免校').length;
+    const generalInstCount = state.instruments.filter(i => !i.isStandard && i.masterGroup === 'instrument' && i.status === '使用中' && i.cycle !== '免校').length;
+    const generalEqpCount = state.instruments.filter(i => !i.isStandard && i.masterGroup === 'equipment' && i.status === '使用中' && i.cycle !== '免校').length;
     const stdCount = state.instruments.filter(i => i.isStandard && i.status !== '報廢').length;
-    const locations = getAllLocations(state.instruments.filter(i => !i.isStandard));
 
-    // 確保 selectedUid 對應到目前模式
+    // 區域與分類嚴格只顯示目前「量規儀器」或「生產設備」的項目，絕不混在一起
+    const groupItems = state.instruments.filter(i => !i.isStandard && i.masterGroup === state.patrolMasterGroup);
+    const locations = getAllLocations(groupItems);
+    const groupCategories = FORM_TYPES.filter(t => t.masterGroup === state.patrolMasterGroup && !['weight', 'other'].includes(t.id));
+
     let selInst = patrolList.find(i => i.uid === state.selectedUid) || null;
     if (!selInst && patrolList.length) {
       selInst = patrolList[0];
@@ -851,13 +924,16 @@
     const pct = patrolList.length ? Math.round((doneInList / patrolList.length) * 100) : 0;
 
     return `
-      <!-- 1. 頂部分流：一般件 vs 標準件 -->
-      <div class="grid grid-cols-2 gap-2 p-1 bg-slate-200/70 rounded-2xl">
-        <button onclick="CAL_APP.setCalMode('general')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition ${state.calMode === 'general' ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600'}">
-          🔧 一般件（廠內校正・${generalCount} 台）
+      <!-- 1. 頂部分流：量規儀器（一般件）/ 生產設備 / 標準件外校 -->
+      <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/70 rounded-2xl">
+        <button onclick="CAL_APP.setCalGroup('general', 'instrument')" class="py-2.5 px-2 rounded-xl text-xs font-extrabold transition ${state.calMode === 'general' && state.patrolMasterGroup === 'instrument' ? 'bg-white text-teal-800 shadow-sm' : 'text-slate-600'}">
+          📏 量規儀器 (${generalInstCount})
         </button>
-        <button onclick="CAL_APP.setCalMode('standard')" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition ${state.calMode === 'standard' ? 'bg-white text-purple-800 shadow-sm' : 'text-slate-600'}">
-          ⭐ 標準件 / 砝碼（外校登錄・${stdCount} 台）
+        <button onclick="CAL_APP.setCalGroup('general', 'equipment')" class="py-2.5 px-2 rounded-xl text-xs font-extrabold transition ${state.calMode === 'general' && state.patrolMasterGroup === 'equipment' ? 'bg-white text-sky-800 shadow-sm' : 'text-slate-600'}">
+          ❄️ 生產設備 (${generalEqpCount})
+        </button>
+        <button onclick="CAL_APP.setCalGroup('standard', 'instrument')" class="py-2.5 px-2 rounded-xl text-xs font-extrabold transition ${state.calMode === 'standard' ? 'bg-white text-purple-800 shadow-sm' : 'text-slate-600'}">
+          ⭐ 標準件外校 (${stdCount})
         </button>
       </div>
 
@@ -869,22 +945,16 @@
               <label class="ui-label">巡檢清單範圍</label>
               <select onchange="CAL_APP.setPatrolFilterField('patrolStatus', this.value)" class="ui-select">
                 <option value="due" ${state.patrolStatus === 'due' ? 'selected' : ''}>⏰ 到期優先（逾期／30天內）</option>
-                <option value="all" ${state.patrolStatus === 'all' ? 'selected' : ''}>📋 全部使用中一般件</option>
+                <option value="all" ${state.patrolStatus === 'all' ? 'selected' : ''}>📋 全部使用中</option>
                 <option value="suspended" ${state.patrolStatus === 'suspended' ? 'selected' : ''}>🔧 暫停使用（維修複校）</option>
               </select>
             </div>
+            ${renderMultiLocDropdown('patrol', locations, state.patrolLocations, '依使用地點（可多選區域）')}
             <div>
-              <label class="ui-label">依使用地點（區域）</label>
-              <select onchange="CAL_APP.setPatrolFilterField('patrolLocation', this.value)" class="ui-select">
-                <option value="ALL">全部區域</option>
-                ${locations.map(loc => `<option value="${esc(loc)}" ${state.patrolLocation === loc ? 'selected' : ''}>${esc(loc)}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="ui-label">依設備分類</label>
+              <label class="ui-label">依${state.patrolMasterGroup === 'equipment' ? '設備' : '儀器'}分類</label>
               <select onchange="CAL_APP.setPatrolFilterField('patrolCategory', this.value)" class="ui-select">
                 <option value="ALL">全部分類</option>
-                ${FORM_TYPES.filter(t => !['weight', 'other'].includes(t.id)).map(t => `<option value="${t.id}" ${state.patrolCategory === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+                ${groupCategories.map(t => `<option value="${t.id}" ${state.patrolCategory === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
               </select>
             </div>
           </div>` : ''}
@@ -934,7 +1004,6 @@
     const hasNext = curIdx >= 0 && curIdx < patrolList.length - 1;
     const canReuseStd = ['thermometer', 'brix_salt', 'hygrometer'].includes(d.formType) && Boolean(state.batchStdMemory[d.formType]);
 
-    // 檢查選用標準件是否到期
     const selectedStdInst = !isStdMode && d.stdRefPrimary ? stdInstruments.find(s => s.code === d.stdRefPrimary) : null;
     const selectedStdDue = selectedStdInst ? getInstrumentDueInfo(selectedStdInst, latestMap) : null;
     const stdExpiredWarn = selectedStdDue && (selectedStdDue.state === 'overdue' || selectedStdDue.state === 'soon');
@@ -943,7 +1012,14 @@
       ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500">待輸入</span>'
       : d.result === '合格'
         ? '<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">✅ 合格</span>'
-        : `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">❌ ${esc(d.result)}</span>`;
+        : d.coolerCanContinue
+          ? '<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">⚠️ 單側故障（維持使用中）</span>'
+          : `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">❌ ${esc(d.result)}</span>`;
+
+    // 是否需要顯示「暫停使用」連動（冷卻機只要有一側合格就不暫停！）
+    const shouldOfferSuspend = (d.formType === 'cooler')
+      ? d.coolerBothBad
+      : (d.result === '不合格' || d.result === '故障');
 
     return `
       <div class="card-surface p-4 sm:p-5 space-y-4 animate-fade">
@@ -1003,7 +1079,6 @@
             </div>`}
         </div>
 
-        <!-- 一般件：單一下拉選標準件（取代原本整牆按鈕）｜標準件：直接顯示 PDF 上傳 -->
         ${isStdMode ? `
           <div class="p-3 rounded-xl bg-purple-50/60 border border-purple-200/80">
             <label class="ui-label text-purple-900">📎 上傳外校報告 PDF / 照片（存入公司雲端硬碟，限 10MB）</label>
@@ -1032,7 +1107,7 @@
         <!-- 量測數據區塊 -->
         <div class="space-y-2 pt-1">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-slate-800">量測數值</span>
+            <span class="text-xs font-extrabold text-slate-800">量測數值${(d.formType === 'scale' || d.formType === 'scale_mixue') ? ' <span class="font-normal text-slate-400">（已預填與標準值相同，有差異直接點進去改即可）</span>' : ''}</span>
             <div class="flex items-center gap-1.5">
               ${canReuseStd ? `<button type="button" onclick="CAL_APP.applyBatchStdMemory()" class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">📋 沿用上一台標準值</button>` : ''}
               ${d.formType !== 'cooler' ? `<button type="button" onclick="CAL_APP.addDraftPoint()" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">＋ 新增測點</button>` : ''}
@@ -1041,7 +1116,7 @@
           ${renderDraftPointsEditor(d)}
         </div>
 
-        <!-- 備註 & 選填附件折疊（一般件不佔版面） -->
+        <!-- 備註 & 選填附件 -->
         <div class="space-y-2.5">
           <div>
             <label class="ui-label">備註 / 處置說明</label>
@@ -1057,16 +1132,24 @@
             </details>` : ''}
         </div>
 
-        ${(d.result === '不合格' || d.result === '故障') ? `
-          <label class="flex items-center gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 cursor-pointer">
-            <input type="checkbox" ${d.linkSuspend ? 'checked' : ''} onchange="CAL_APP.updateDraftField('linkSuspend', this.checked)" class="w-4 h-4 accent-rose-600" />
-            <span>判定「${esc(d.result)}」，儲存時同步將設備狀態改為「暫停使用」</span>
+        <!-- 冷卻機單側合格提示：不暫停使用，改帶入「已通知廠務維修」 -->
+        ${d.coolerCanContinue ? `
+          <label class="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 cursor-pointer">
+            <input type="checkbox" ${d.coolerNotifyMaint ? 'checked' : ''} onchange="CAL_APP.updateDraftField('coolerNotifyMaint', this.checked)" class="w-4 h-4 accent-amber-600" />
+            <span>🔧 另一側探針合格，冷卻機維持「使用中」；儲存時自動在備註加上「已通知廠務維修」</span>
           </label>` : ''}
 
-        ${(inst.status === '暫停使用' && d.result === '合格') ? `
+        <!-- 不合格／雙側皆故障才連動暫停使用 -->
+        ${shouldOfferSuspend ? `
+          <label class="flex items-center gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 cursor-pointer">
+            <input type="checkbox" ${d.linkSuspend ? 'checked' : ''} onchange="CAL_APP.updateDraftField('linkSuspend', this.checked)" class="w-4 h-4 accent-rose-600" />
+            <span>🛑 ${d.formType === 'cooler' ? '兩側探針皆異常' : `判定「${esc(d.result)}」`}，儲存時同步改為「暫停使用」${d.formType === 'cooler' ? '並備註「已通知廠務維修」' : ''}</span>
+          </label>` : ''}
+
+        ${(inst.status === '暫停使用' && (d.result === '合格' || d.coolerCanContinue)) ? `
           <label class="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 cursor-pointer">
             <input type="checkbox" ${d.linkResume ? 'checked' : ''} onchange="CAL_APP.updateDraftField('linkResume', this.checked)" class="w-4 h-4 accent-emerald-600" />
-            <span>複校合格，儲存時同步恢復為「使用中」</span>
+            <span>複校已達可使用標準，儲存時同步恢復為「使用中」</span>
           </label>` : ''}
 
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -1087,7 +1170,7 @@
                 <div class="flex items-center justify-between gap-2 flex-wrap">
                   <div class="flex items-center gap-1.5">
                     <span class="text-xs font-bold text-slate-700">${esc(p.label)}</span>
-                    <input type="number" step="any" value="${esc(p.std)}" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" class="w-20 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-right bg-white tabular-nums" />
+                    <input type="number" step="any" value="${esc(p.std)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" class="w-20 border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-right bg-white tabular-nums" />
                     <select onchange="CAL_APP.updatePoint(${idx}, 'unit', this.value)" class="border border-slate-300 rounded-lg px-1.5 py-1 text-xs font-bold bg-white">
                       <option value="g" ${p.unit === 'g' ? 'selected' : ''}>g</option>
                       <option value="kg" ${p.unit === 'kg' ? 'selected' : ''}>kg</option>
@@ -1095,15 +1178,16 @@
                   </div>
                   <div class="flex items-center gap-1.5">
                     <button type="button" onclick="CAL_APP.copyScaleM1(${idx})" class="px-2 py-1 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold">⚡ 帶入 2、3 次</button>
+                    <button type="button" onclick="CAL_APP.resetScaleRow(${idx})" title="重設為標準值" class="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-500 text-[11px] font-bold">↺</button>
                     <span id="ptDiff-${idx}" class="text-xs font-bold tabular-nums text-slate-600">器差：${p.diff !== null ? EXP.formatNum(p.diff) : '-'}</span>
                     <span id="ptRes-${idx}" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${rCls}">${p.result || '-'}</span>
                     ${d.points.length > 1 ? `<button type="button" onclick="CAL_APP.removeDraftPoint(${idx})" class="text-slate-400 hover:text-rose-600 text-xs px-1">✕</button>` : ''}
                   </div>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
-                  <input type="number" step="any" value="${esc(p.m1)}" oninput="CAL_APP.updatePoint(${idx}, 'm1', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="1.測定值" class="ui-input text-center tabular-nums" />
-                  <input type="number" step="any" value="${esc(p.m2)}" oninput="CAL_APP.updatePoint(${idx}, 'm2', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="2.測定值" class="ui-input text-center tabular-nums" />
-                  <input type="number" step="any" value="${esc(p.m3)}" oninput="CAL_APP.updatePoint(${idx}, 'm3', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="3.測定值" class="ui-input text-center tabular-nums" />
+                  <input type="number" step="any" value="${esc(p.m1)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'm1', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="1.測定值" class="ui-input text-center tabular-nums" />
+                  <input type="number" step="any" value="${esc(p.m2)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'm2', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="2.測定值" class="ui-input text-center tabular-nums" />
+                  <input type="number" step="any" value="${esc(p.m3)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'm3', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="3.測定值" class="ui-input text-center tabular-nums" />
                 </div>
               </div>`;
           }).join('')}
@@ -1131,7 +1215,7 @@
                 探針故障 (×)
               </label>
             </div>
-            ${isFault ? '<div class="text-xs text-orange-700 font-semibold">已標記為故障（匯出將顯示 × 與故障）</div>' : `
+            ${isFault ? '<div class="text-xs text-orange-700 font-semibold">已標記為故障（若另一側合格仍維持使用中，並自動備註「已通知廠務維修」）</div>' : `
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 ${idxs.map(idx => {
                   const p = d.points[idx];
@@ -1143,8 +1227,8 @@
                         <span id="ptRes-${idx}" class="px-2 py-0.5 rounded-full text-[11px] ${rCls}">${p.diff !== null ? '差 ' + EXP.formatNum(p.diff) + '℃｜' : ''}${p.result || '-'}</span>
                       </div>
                       <div class="grid grid-cols-2 gap-2">
-                        <input type="number" step="any" value="${esc(p.std)}" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="標準值(℃)" class="ui-input tabular-nums" />
-                        <input type="number" step="any" value="${esc(p.meas)}" oninput="CAL_APP.updatePoint(${idx}, 'meas', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="測定值(℃)" class="ui-input tabular-nums" />
+                        <input type="number" step="any" value="${esc(p.std)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="標準值(℃)" class="ui-input tabular-nums" />
+                        <input type="number" step="any" value="${esc(p.meas)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'meas', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="測定值(℃)" class="ui-input tabular-nums" />
                       </div>
                     </div>`;
                 }).join('')}
@@ -1170,8 +1254,8 @@
                   </select>` : `<span class="text-xs font-bold text-slate-500">${esc(p.unit)}</span>`}
               </div>
               <div class="grid grid-cols-2 gap-2 flex-1">
-                <input type="number" step="any" value="${esc(p.std)}" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="標準值(${esc(p.unit)})" class="ui-input tabular-nums" />
-                <input type="number" step="any" value="${esc(p.meas)}" oninput="CAL_APP.updatePoint(${idx}, 'meas', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="${measPh}(${esc(p.unit)})" class="ui-input tabular-nums" />
+                <input type="number" step="any" value="${esc(p.std)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="標準值(${esc(p.unit)})" class="ui-input tabular-nums" />
+                <input type="number" step="any" value="${esc(p.meas)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'meas', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="${measPh}(${esc(p.unit)})" class="ui-input tabular-nums" />
               </div>
               <div class="flex items-center justify-between sm:justify-end gap-2 sm:w-32 shrink-0">
                 <span id="ptDiff-${idx}" class="text-xs font-bold tabular-nums text-slate-600">${p.diff !== null ? EXP.formatNum(p.diff) : '-'}</span>
@@ -1183,14 +1267,17 @@
       </div>`;
   }
 
-  // ==================== 分頁 3：儀器管理（全下拉快速查詢） ====================
+  // ==================== 分頁 3：儀器管理（量規/設備選項完全分離 ＋ 多選區域 ＋ 批次同時編輯） ====================
   function renderInstrumentsTab(latestMap) {
     const q = state.instSearch.trim().toLowerCase();
-    const locations = getAllLocations();
-    const filtered = state.instruments.filter(i => {
-      if (state.instSubTab !== 'audit' && i.masterGroup !== state.instSubTab) return false;
+    const curGroup = state.instSubTab === 'equipment' ? 'equipment' : 'instrument';
+    const groupPool = state.instruments.filter(i => i.masterGroup === curGroup);
+    const locations = getAllLocations(groupPool);
+    const groupCategories = FORM_TYPES.filter(t => t.masterGroup === curGroup);
+
+    const filtered = groupPool.filter(i => {
       if (state.instCategoryFilter !== 'ALL' && i.formType !== state.instCategoryFilter) return false;
-      if (state.instLocationFilter !== 'ALL' && (i.location || '未設地點') !== state.instLocationFilter) return false;
+      if (Array.isArray(state.instLocations) && state.instLocations.length > 0 && !state.instLocations.includes(i.location || '未設地點')) return false;
       if (state.instStatusFilter !== 'ALL') {
         if (state.instStatusFilter === '免校') { if (i.cycle !== '免校') return false; }
         else if (i.status !== state.instStatusFilter) return false;
@@ -1205,6 +1292,9 @@
       }
       return true;
     });
+
+    const selectedUids = Object.keys(state.selectedInstUids).filter(k => state.selectedInstUids[k]);
+    const allFilteredChecked = filtered.length > 0 && filtered.every(i => state.selectedInstUids[i.uid]);
 
     return `
       <div class="flex items-center justify-between flex-wrap gap-2">
@@ -1221,13 +1311,10 @@
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <input type="text" value="${esc(state.instSearch)}" oninput="CAL_APP.setStateField('instSearch', this.value)" placeholder="搜尋編號 / 名稱..." class="col-span-2 sm:col-span-1 ui-input" />
             <select onchange="CAL_APP.setStateField('instCategoryFilter', this.value)" class="ui-select">
-              <option value="ALL">全部類別</option>
-              ${FORM_TYPES.map(t => `<option value="${t.id}" ${state.instCategoryFilter === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+              <option value="ALL">全部${curGroup === 'equipment' ? '設備' : '儀器'}類別</option>
+              ${groupCategories.map(t => `<option value="${t.id}" ${state.instCategoryFilter === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
             </select>
-            <select onchange="CAL_APP.setStateField('instLocationFilter', this.value)" class="ui-select">
-              <option value="ALL">全部區域</option>
-              ${locations.map(loc => `<option value="${esc(loc)}" ${state.instLocationFilter === loc ? 'selected' : ''}>${esc(loc)}</option>`).join('')}
-            </select>
+            ${renderMultiLocDropdown('inst', locations, state.instLocations, '')}
             <select onchange="CAL_APP.setStateField('instStatusFilter', this.value)" class="ui-select">
               <option value="ALL">全部狀態</option>
               <option value="使用中" ${state.instStatusFilter === '使用中' ? 'selected' : ''}>使用中</option>
@@ -1237,19 +1324,34 @@
             </select>
             <select onchange="CAL_APP.setStateField('instScopeFilter', this.value)" class="ui-select">
               <option value="ALL">全部件別／範圍</option>
-              <option value="general" ${state.instScopeFilter === 'general' ? 'selected' : ''}>僅一般件</option>
-              <option value="standard" ${state.instScopeFilter === 'standard' ? 'selected' : ''}>僅標準件</option>
-              <option value="verified" ${state.instScopeFilter === 'verified' ? 'selected' : ''}>僅驗證範圍內</option>
-              <option value="mixue" ${state.instScopeFilter === 'mixue' ? 'selected' : ''}>僅米血區</option>
+              ${curGroup === 'instrument' ? `
+                <option value="general" ${state.instScopeFilter === 'general' ? 'selected' : ''}>僅一般件</option>
+                <option value="standard" ${state.instScopeFilter === 'standard' ? 'selected' : ''}>僅標準件</option>
+                <option value="verified" ${state.instScopeFilter === 'verified' ? 'selected' : ''}>僅驗證範圍內</option>
+                <option value="mixue" ${state.instScopeFilter === 'mixue' ? 'selected' : ''}>僅米血區</option>
+              ` : `
+                <option value="verified" ${state.instScopeFilter === 'verified' ? 'selected' : ''}>僅驗證範圍內</option>
+                <option value="mixue" ${state.instScopeFilter === 'mixue' ? 'selected' : ''}>非驗證範圍</option>
+              `}
             </select>
           </div>
 
-          <div class="text-xs text-slate-400 font-semibold">共 ${filtered.length} 台（點選任一列查看履歷、修改或變更編號）</div>
+          <!-- 批次同時編輯操作列 -->
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="text-xs text-slate-400 font-semibold">共 ${filtered.length} 台（勾選多台可批次編輯，點任一列查看履歷）</div>
+            ${selectedUids.length ? `
+              <div class="flex items-center gap-2 bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-xl text-xs animate-fade">
+                <span class="font-extrabold text-teal-900">已勾選 ${selectedUids.length} 台</span>
+                <button onclick="CAL_APP.openBatchEditModal()" class="px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-extrabold">✏️ 批次同時編輯</button>
+                <button onclick="CAL_APP.clearInstSelection()" class="text-slate-500 hover:text-slate-800 font-bold">取消</button>
+              </div>` : ''}
+          </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-2 px-2 w-8"><input type="checkbox" ${allFilteredChecked ? 'checked' : ''} onchange="CAL_APP.toggleAllInstCheck(this.checked)" class="w-4 h-4 accent-teal-700" title="全選目前篩選結果" /></th>
                   <th class="py-2 px-2">編號</th>
                   <th class="py-2 px-2">名稱 / 允收</th>
                   <th class="py-2 px-2">地點 / 週期</th>
@@ -1263,8 +1365,12 @@
                   const lat = latestMap[inst.uid];
                   const due = getInstrumentDueInfo(inst, latestMap);
                   const stCls = inst.status === '使用中' ? 'bg-emerald-50 text-emerald-700' : (inst.status === '報廢' ? 'bg-slate-100 text-slate-500' : 'bg-orange-50 text-orange-700');
+                  const checked = Boolean(state.selectedInstUids[inst.uid]);
                   return `
-                    <tr class="hover:bg-slate-50 cursor-pointer" onclick="CAL_APP.openDetail('${inst.uid}')">
+                    <tr class="hover:bg-slate-50 cursor-pointer ${checked ? 'bg-teal-50/40' : ''}" onclick="CAL_APP.openDetail('${inst.uid}')">
+                      <td class="py-2.5 px-2" onclick="event.stopPropagation()">
+                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="CAL_APP.toggleInstCheck('${inst.uid}', this.checked)" class="w-4 h-4 accent-teal-700" />
+                      </td>
                       <td class="py-2.5 px-2">
                         <div class="font-bold text-slate-900">${inst.isStandard ? '⭐ ' : ''}${esc(inst.code)}</div>
                         <div class="text-[10px] text-slate-400">${inst.labelSize === '30x20' ? '30×20' : '50×30'}${inst.scope !== '驗證範圍內' ? '・米血' : ''}</div>
@@ -1348,6 +1454,7 @@
             <select onchange="CAL_APP.setSignFilter(this.value)" class="ui-select">
               <option value="unconfirmed" ${state.signFilter === 'unconfirmed' ? 'selected' : ''}>待確認者（檢查員）簽核</option>
               <option value="unapproved" ${state.signFilter === 'unapproved' ? 'selected' : ''}>待主管核准</option>
+              <option value="wrongApprover" ${state.signFilter === 'wrongApprover' ? 'selected' : ''}>🔄 主管非「${esc(state.signApprover)}」（方便改簽）</option>
               <option value="all" ${state.signFilter === 'all' ? 'selected' : ''}>全部校正紀錄</option>
             </select>
           </div>
@@ -1389,16 +1496,17 @@
           </div>
         </div>
 
-        <div class="flex items-center justify-between text-xs">
-          <div class="flex items-center gap-2">
-            <button onclick="CAL_APP.toggleSelectAllSign(true)" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold">全選 (${Math.min(signList.length, 60)})</button>
+        <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button onclick="CAL_APP.toggleSelectAllSign(true)" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold">全選 (${Math.min(signList.length, 300)})</button>
             <button onclick="CAL_APP.toggleSelectAllSign(false)" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold">取消全選</button>
+            ${selectedCount ? `<button onclick="CAL_APP.runClearSign('approve')" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 font-bold">清除已選主管簽核</button>` : ''}
           </div>
           <span class="text-slate-400">符合 ${signList.length} 筆</span>
         </div>
 
         <div class="max-h-80 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl">
-          ${signList.slice(0, 60).map(c => {
+          ${signList.slice(0, 300).map(c => {
             const inst = instMap[c.uid];
             const checked = Boolean(state.selectedSignIds[c.id]);
             const rCls = c.result === '合格' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700';
@@ -1819,6 +1927,85 @@
             <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 text-white font-extrabold">確認更新</button>
           </div>
         </form>`;
+    } else if (m.type === 'batchEdit') {
+      const uids = m.uids || [];
+      const selectedItems = state.instruments.filter(i => uids.includes(i.uid));
+      const existingLocs = getAllLocations(state.instruments.filter(i => i.masterGroup === (state.instSubTab === 'equipment' ? 'equipment' : 'instrument'))).filter(l => l !== '未設地點');
+      body = `
+        <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+          <h3 class="text-base font-extrabold text-slate-900">✏️ 批次同時編輯（共 ${selectedItems.length} 台）</h3>
+          <button onclick="CAL_APP.closeModal()" class="text-slate-400 text-xl px-2">✕</button>
+        </div>
+        <form onsubmit="event.preventDefault(); CAL_APP.submitBatchEdit();" class="pt-3 space-y-3 text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 max-h-20 overflow-y-auto">
+            <b>已選設備：</b>${selectedItems.map(x => esc(x.code)).join('、')}
+          </div>
+          <p class="text-[11px] text-teal-800 font-bold">💡 只需填寫或選擇要統一修改的欄位，保留「不變更」或留空的欄位不會覆蓋原資料。</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="ui-label">統一修改「使用地點（區域）」</label>
+              <input id="beLocation" list="beLocSuggest" placeholder="留空表示不變更" class="ui-input" />
+              <datalist id="beLocSuggest">
+                ${existingLocs.map(l => `<option value="${esc(l)}"></option>`).join('')}
+              </datalist>
+            </div>
+            <div>
+              <label class="ui-label">統一修改「使用單位」</label>
+              <input id="beDept" placeholder="留空表示不變更（如 生產部 / 品保部）" class="ui-input" />
+            </div>
+            <div>
+              <label class="ui-label">統一修改「使用狀況」</label>
+              <select id="beStatus" class="ui-select">
+                <option value="">（不變更）</option>
+                <option value="使用中">使用中</option>
+                <option value="暫停使用">暫停使用</option>
+                <option value="報廢">報廢</option>
+              </select>
+            </div>
+            <div>
+              <label class="ui-label">統一修改「校驗週期」</label>
+              <select id="beCycle" class="ui-select">
+                <option value="">（不變更）</option>
+                <option value="季">季（3個月）</option>
+                <option value="半年">半年（6個月）</option>
+                <option value="年">年（12個月）</option>
+                <option value="免校">免校</option>
+              </select>
+            </div>
+            <div>
+              <label class="ui-label">統一修改「驗證範圍」</label>
+              <select id="beScope" class="ui-select">
+                <option value="">（不變更）</option>
+                <option value="驗證範圍內">驗證範圍內</option>
+                <option value="非驗證範圍(米血)">非驗證範圍(米血)</option>
+              </select>
+            </div>
+            <div>
+              <label class="ui-label">統一修改「精臣雲標籤尺寸」</label>
+              <select id="beLabelSize" class="ui-select">
+                <option value="">（不變更）</option>
+                <option value="50x30">大標籤 50×30mm</option>
+                <option value="30x20">小標籤 30×20mm</option>
+              </select>
+            </div>
+            <div>
+              <label class="ui-label">統一修改「標籤加印 QR」</label>
+              <select id="beUseQr" class="ui-select">
+                <option value="">（不變更）</option>
+                <option value="true">是（含 QR Code）</option>
+                <option value="false">否（純文字）</option>
+              </select>
+            </div>
+            <div>
+              <label class="ui-label">異動原因 / 追加備註（選填）</label>
+              <input id="beNote" placeholder="例：備品統一歸入品檢室" class="ui-input" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="CAL_APP.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">取消</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 text-white font-extrabold">💾 套用至這 ${selectedItems.length} 台設備</button>
+          </div>
+        </form>`;
     }
 
     return `
@@ -1879,6 +2066,7 @@
     return state.calibrations.filter(c => {
       if (state.signFilter === 'unconfirmed' && c.confirmedBy) return false;
       if (state.signFilter === 'unapproved' && (!c.confirmedBy || c.approvedBy)) return false;
+      if (state.signFilter === 'wrongApprover' && (!c.approvedBy || c.approvedBy === state.signApprover)) return false;
       if (state.signCategoryFilter !== 'ALL' && c.formType !== state.signCategoryFilter) return false;
       if (state.signDateFilter !== 'ALL' && c.date !== state.signDateFilter) return false;
       return true;
@@ -1939,17 +2127,43 @@
       state.activeTab = 'calibrate';
       state.calMode = mode;
       if (status) state.patrolStatus = status;
-      state.patrolLocation = 'ALL';
+      state.patrolLocations = [];
       state.patrolCategory = 'ALL';
       state.selectedUid = '';
       state.calDraft = null;
+      state.openLocDropdown = '';
       render();
     },
-    setCalMode(mode) {
+    setCalGroup(mode, masterGroup) {
       state.calMode = mode;
+      if (masterGroup) state.patrolMasterGroup = masterGroup;
+      state.patrolLocations = [];
+      state.patrolCategory = 'ALL';
       state.selectedUid = '';
       state.calDraft = null;
       state.pendingUploadFile = null;
+      state.openLocDropdown = '';
+      render();
+    },
+    toggleLocDropdown(key) {
+      state.openLocDropdown = (state.openLocDropdown === key ? '' : key);
+      render();
+    },
+    toggleMultiLoc(key, loc) {
+      const arrKey = key === 'patrol' ? 'patrolLocations' : 'instLocations';
+      const arr = Array.isArray(state[arrKey]) ? state[arrKey].slice() : [];
+      const idx = arr.indexOf(loc);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(loc);
+      state[arrKey] = arr;
+      if (key === 'patrol') { state.selectedUid = ''; state.calDraft = null; }
+      render();
+    },
+    clearMultiLoc(key) {
+      const arrKey = key === 'patrol' ? 'patrolLocations' : 'instLocations';
+      state[arrKey] = [];
+      if (key === 'patrol') { state.selectedUid = ''; state.calDraft = null; }
+      state.openLocDropdown = '';
       render();
     },
     setPatrolFilterField(field, val) {
@@ -1963,12 +2177,14 @@
       if (!inst) return;
       state.activeTab = 'calibrate';
       state.calMode = inst.isStandard ? 'standard' : 'general';
+      state.patrolMasterGroup = inst.masterGroup === 'equipment' ? 'equipment' : 'instrument';
       state.patrolStatus = inst.status === '暫停使用' ? 'suspended' : 'all';
-      state.patrolLocation = 'ALL';
+      state.patrolLocations = [];
       state.patrolCategory = 'ALL';
       state.selectedUid = uid;
       state.calDraft = createDraftForInstrument(inst, inst.status === '暫停使用');
       state.pendingUploadFile = null;
+      state.openLocDropdown = '';
       render();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
@@ -2045,7 +2261,9 @@
           ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500">待輸入</span>'
           : r === '合格'
             ? '<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">✅ 合格</span>'
-            : `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">❌ ${esc(r)}</span>`;
+            : state.calDraft.coolerCanContinue
+              ? '<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800">⚠️ 單側故障（維持使用中）</span>'
+              : `<span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-700">❌ ${esc(r)}</span>`;
       }
     },
     refreshDraftUI() { recalcDraft(); render(); },
@@ -2055,6 +2273,14 @@
       if (m1 === '' || m1 === null) { showToast('請先輸入 1.測定值', 'warn'); return; }
       state.calDraft.points[idx].m2 = m1;
       state.calDraft.points[idx].m3 = m1;
+      recalcDraft(); render();
+    },
+    resetScaleRow(idx) {
+      if (!state.calDraft || !state.calDraft.points[idx]) return;
+      const s = state.calDraft.points[idx].std;
+      state.calDraft.points[idx].m1 = s;
+      state.calDraft.points[idx].m2 = s;
+      state.calDraft.points[idx].m3 = s;
       recalcDraft(); render();
     },
     setCoolerProbeCalibrator(probe, name) {
@@ -2125,6 +2351,14 @@
       }
       try { localStorage.setItem(LS_KEY_BATCH_STD, JSON.stringify(state.batchStdMemory)); } catch (_) {}
 
+      // 冷卻機有探針故障時自動補入「已通知廠務維修」
+      let finalNote = String(d.note || '').trim();
+      if (d.formType === 'cooler' && (d.coolerCanContinue || d.coolerBothBad) && d.coolerNotifyMaint) {
+        if (!finalNote.includes('已通知廠務維修')) {
+          finalNote = finalNote ? (finalNote + '；已通知廠務維修') : '已通知廠務維修';
+        }
+      }
+
       const calObj = {
         id: 'CAL-' + d.date.replace(/-/g, '') + '-' + Date.now().toString().slice(-4),
         uid: d.uid, code: d.code, formType: d.formType, date: d.date, nextDate: d.nextDate,
@@ -2133,13 +2367,19 @@
         stdRefs: d.stdRefPrimary ? [d.stdRefPrimary] : [],
         points: JSON.parse(JSON.stringify(d.points)),
         result: d.result, reportNo: d.reportNo || '', reportUrl: d.reportUrl || '',
-        note: d.note || '', confirmedBy: '', confirmedAt: '', approvedBy: '', approvedAt: '',
+        note: finalNote, confirmedBy: '', confirmedAt: '', approvedBy: '', approvedAt: '',
         isRetest: Boolean(d.isRetest)
       };
 
+      // 冷卻機只要單側合格就不連動暫停使用；兩側皆異常或其他儀器不合格才連動暫停
       let linkStatusChange = '';
-      if ((d.result === '不合格' || d.result === '故障') && d.linkSuspend && inst && inst.status === '使用中') linkStatusChange = '暫停使用';
-      else if (d.result === '合格' && d.linkResume && inst && inst.status === '暫停使用') linkStatusChange = '使用中';
+      if (d.formType === 'cooler') {
+        if (d.coolerBothBad && d.linkSuspend && inst && inst.status === '使用中') linkStatusChange = '暫停使用';
+        else if ((d.result === '合格' || d.coolerCanContinue) && d.linkResume && inst && inst.status === '暫停使用') linkStatusChange = '使用中';
+      } else {
+        if ((d.result === '不合格' || d.result === '故障') && d.linkSuspend && inst && inst.status === '使用中') linkStatusChange = '暫停使用';
+        else if (d.result === '合格' && d.linkResume && inst && inst.status === '暫停使用') linkStatusChange = '使用中';
+      }
 
       const payload = { calibration: calObj, linkStatusChange, operator: state.currentUser };
       if (state.pendingUploadFile) {
@@ -2164,14 +2404,14 @@
           const res = await gasRequest('saveCalibration', payload, 'POST');
           if (res.calibration && res.calibration.reportUrl) calObj.reportUrl = res.calibration.reportUrl;
           persistLocalDb();
-          showToast(`✅ ${d.code} 已儲存至公司試算表（${d.result}）`);
+          showToast(`✅ ${d.code} 已儲存至公司試算表（${d.coolerCanContinue ? '單側故障・維持使用中' : d.result}）`);
         } catch (_) {
           state.offlineQueue.push({ action: 'saveCalibration', payload, queuedAt: Date.now() });
           saveOfflineQueue();
           showToast(`📦 目前斷線，${d.code} 已暫存離線佇列`, 'warn');
         }
       } else {
-        showToast(`✅ ${d.code} 已儲存（${d.result}）`);
+        showToast(`✅ ${d.code} 已儲存（${d.coolerCanContinue ? '單側故障・維持使用中' : d.result}）`);
       }
 
       state.pendingUploadFile = null;
@@ -2186,20 +2426,128 @@
       render();
     },
 
-    // 儀器管理
-    setInstSubTab(t) { state.instSubTab = t; render(); },
+    // 儀器管理（切換量規/設備自動重置篩選，避免跨類混淆）
+    setInstSubTab(t) {
+      state.instSubTab = t;
+      state.instCategoryFilter = 'ALL';
+      state.instLocations = [];
+      state.selectedInstUids = {};
+      state.openLocDropdown = '';
+      render();
+    },
+    toggleInstCheck(uid, checked) {
+      if (checked) state.selectedInstUids[uid] = true;
+      else delete state.selectedInstUids[uid];
+      render();
+    },
+    toggleAllInstCheck(checked) {
+      state.selectedInstUids = {};
+      if (checked) {
+        const curGroup = state.instSubTab === 'equipment' ? 'equipment' : 'instrument';
+        const q = state.instSearch.trim().toLowerCase();
+        state.instruments.filter(i => {
+          if (i.masterGroup !== curGroup) return false;
+          if (state.instCategoryFilter !== 'ALL' && i.formType !== state.instCategoryFilter) return false;
+          if (state.instLocations.length && !state.instLocations.includes(i.location || '未設地點')) return false;
+          if (state.instStatusFilter !== 'ALL') {
+            if (state.instStatusFilter === '免校') { if (i.cycle !== '免校') return false; }
+            else if (i.status !== state.instStatusFilter) return false;
+          }
+          if (state.instScopeFilter === 'standard' && !i.isStandard) return false;
+          else if (state.instScopeFilter === 'general' && i.isStandard) return false;
+          else if (state.instScopeFilter === 'verified' && i.scope !== '驗證範圍內') return false;
+          else if (state.instScopeFilter === 'mixue' && i.scope === '驗證範圍內') return false;
+          if (q && ![i.code, i.name, i.location, i.brandModel, i.note, ...(i.previousCodes || [])].join(' ').toLowerCase().includes(q)) return false;
+          return true;
+        }).forEach(i => { state.selectedInstUids[i.uid] = true; });
+      }
+      render();
+    },
+    clearInstSelection() { state.selectedInstUids = {}; render(); },
+    openBatchEditModal() {
+      const uids = Object.keys(state.selectedInstUids).filter(k => state.selectedInstUids[k]);
+      if (!uids.length) { showToast('請先勾選至少一台設備', 'warn'); return; }
+      state.modal = { type: 'batchEdit', uids };
+      render();
+    },
+    async submitBatchEdit() {
+      const uids = (state.modal && state.modal.uids) || [];
+      if (!uids.length) return;
+      const loc = document.getElementById('beLocation').value.trim();
+      const dept = document.getElementById('beDept').value.trim();
+      const status = document.getElementById('beStatus').value;
+      const cycle = document.getElementById('beCycle').value;
+      const scope = document.getElementById('beScope').value;
+      const labelSize = document.getElementById('beLabelSize').value;
+      const useQrRaw = document.getElementById('beUseQr').value;
+      const noteAdd = document.getElementById('beNote').value.trim();
+
+      if (!loc && !dept && !status && !cycle && !scope && !labelSize && !useQrRaw && !noteAdd) {
+        showToast('請至少填寫一項要批次修改的欄位', 'warn');
+        return;
+      }
+
+      const cycleMap = { '季': 3, '半年': 6, '年': 12, '免校': 0 };
+      const changes = [];
+      if (loc) changes.push('地點→' + loc);
+      if (dept) changes.push('單位→' + dept);
+      if (status) changes.push('狀態→' + status);
+      if (cycle) changes.push('週期→' + cycle);
+      if (scope) changes.push('範圍→' + scope);
+      if (labelSize) changes.push('標籤→' + labelSize);
+      if (useQrRaw) changes.push('QR→' + (useQrRaw === 'true' ? '是' : '否'));
+      if (noteAdd) changes.push('備註:' + noteAdd);
+      const summary = `批次修改 ${uids.length} 台：${changes.join('、')}`;
+
+      const updatedList = [];
+      state.instruments.forEach(inst => {
+        if (!uids.includes(inst.uid)) return;
+        if (loc) inst.location = loc;
+        if (dept) inst.department = dept;
+        if (status) inst.status = status;
+        if (cycle) { inst.cycle = cycle; inst.cycleMonths = cycleMap[cycle] ?? 0; }
+        if (scope) inst.scope = scope;
+        if (labelSize) inst.labelSize = labelSize;
+        if (useQrRaw) inst.useQr = (useQrRaw === 'true');
+        if (noteAdd) inst.note = inst.note ? `${inst.note}；${noteAdd}` : noteAdd;
+        updatedList.push(inst);
+      });
+
+      state.auditLogs.unshift({
+        id: 'LOG-' + Date.now(), timestamp: new Date().toISOString(),
+        uid: 'BATCH', code: `${updatedList.length}台設備`,
+        action: '批次編輯', operator: state.currentUser, detail: summary
+      });
+      persistLocalDb();
+
+      if (state.mode === 'cloud' && state.gasUrl) {
+        try {
+          await gasRequest('batchUpdateInstruments', { instruments: updatedList, operator: state.currentUser, summary }, 'POST');
+        } catch (_) {
+          // 兼容尚未更新 Code.gs 的舊版雲端：自動逐筆回退寫入 saveInstrument
+          for (const item of updatedList) {
+            try { await gasRequest('saveInstrument', { instrument: item, operator: state.currentUser, reason: summary }, 'POST'); } catch (__) {}
+          }
+        }
+      }
+      state.modal = null;
+      state.selectedInstUids = {};
+      render();
+      showToast(`✅ 已同時更新 ${updatedList.length} 台設備！`);
+    },
     openDetail(uid) { state.modal = { type: 'detail', uid }; render(); },
     closeModal() { state.modal = null; render(); },
     openNewInstrumentModal() {
+      const isEqp = state.instSubTab === 'equipment';
       state.modal = {
         type: 'editInst',
         draft: {
-          uid: '', code: '', name: '', masterGroup: 'instrument', formType: 'scale',
+          uid: '', code: '', name: '', masterGroup: isEqp ? 'equipment' : 'instrument', formType: isEqp ? 'cooler' : 'scale',
           range: '', brandModel: '', purchaseDate: fmtROC(todayISO()),
-          toleranceText: '±20g', toleranceValue: 20, toleranceValue2: null, toleranceInclusive: false,
-          location: '', department: '生產部', cycle: '半年', cycleMonths: 6, minUnit: '2g',
+          toleranceText: isEqp ? '±2℃' : '±20g', toleranceValue: isEqp ? 2 : 20, toleranceValue2: null, toleranceInclusive: isEqp,
+          location: '', department: '生產部', cycle: isEqp ? '季' : '半年', cycleMonths: isEqp ? 3 : 6, minUnit: isEqp ? '0.5℃' : '2g',
           status: '使用中', scope: '驗證範圍內', isStandard: false, labelSize: '50x30', useQr: true,
-          stdValues: [50, 300, 5000], stdUnits: ['g', 'g', 'g'], previousCodes: [], note: ''
+          stdValues: isEqp ? [] : [50, 300, 5000], stdUnits: isEqp ? [] : ['g', 'g', 'g'], previousCodes: [], note: ''
         }
       };
       render();
@@ -2331,7 +2679,7 @@
     toggleSignId(id, checked) { state.selectedSignIds[id] = checked; render(); },
     toggleSelectAllSign(on) {
       state.selectedSignIds = {};
-      if (on) getFilteredSignList().slice(0, 60).forEach(c => { state.selectedSignIds[c.id] = true; });
+      if (on) getFilteredSignList().slice(0, 300).forEach(c => { state.selectedSignIds[c.id] = true; });
       render();
     },
     async runBatchSign(role) {
@@ -2351,6 +2699,23 @@
       }
       state.selectedSignIds = {}; render();
       showToast(`已由「${signer}」完成 ${ids.length} 筆${role === 'approve' ? '主管核准' : '確認'}簽核！`);
+    },
+    async runClearSign(role) {
+      const ids = Object.keys(state.selectedSignIds).filter(k => state.selectedSignIds[k]);
+      if (!ids.length) return;
+      if (!confirm(`確定要清除這 ${ids.length} 筆的「${role === 'approve' ? '主管' : '確認者'}」簽核嗎？`)) return;
+      state.calibrations.forEach(c => {
+        if (!ids.includes(c.id)) return;
+        if (role === 'approve') { c.approvedBy = ''; c.approvedAt = ''; }
+        else { c.confirmedBy = ''; c.confirmedAt = ''; }
+      });
+      persistLocalDb();
+      if (state.mode === 'cloud' && state.gasUrl) {
+        try { await gasRequest('batchSign', { ids, role, clear: true }, 'POST'); }
+        catch (err) { showToast('提示：請先選「田裕僑」按主管核准即可直接覆蓋（或更新 Code.gs 啟用清除）', 'warn'); }
+      }
+      state.selectedSignIds = {}; render();
+      showToast(`已清除 ${ids.length} 筆簽核`);
     },
     applyExportPreset(preset) {
       state.exportPreset = preset;
@@ -2552,6 +2917,9 @@
 
     loadLocalDbOrSeed();
     window.addEventListener('online', () => { flushOfflineQueue(); });
+    document.addEventListener('click', () => {
+      if (state.openLocDropdown) { state.openLocDropdown = ''; render(); }
+    });
 
     const qrCodeParam = new URLSearchParams(location.search).get('id');
     if (qrCodeParam) {

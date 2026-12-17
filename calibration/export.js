@@ -38,6 +38,19 @@
     return (y - 1911) + '/' + mo + '/' + d;
   }
 
+  function formatPurchaseDate(raw) {
+    if (!raw) return '';
+    let s = String(raw).trim().replace(/\/+/g, '/');
+    // 修正 Google Sheets 自動把民國 109/11/24 轉成 0109-11-24 或 0109/11/24
+    const m0 = s.match(/^0(\d{2,3})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (m0) return Number(m0[1]) + '/' + Number(m0[2]) + '/' + Number(m0[3]);
+    const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (mIso && Number(mIso[1]) >= 1912) {
+      return (Number(mIso[1]) - 1911) + '/' + Number(mIso[2]) + '/' + Number(mIso[3]);
+    }
+    return s;
+  }
+
   function formatNum(v) {
     if (v === null || v === undefined || v === '') return '';
     const n = Number(v);
@@ -90,7 +103,7 @@
           <td class="meta-lbl">最小單位：</td><td>${esc(inst.minUnit || '-')}</td>
         </tr>
         <tr>
-          <td class="meta-lbl">購置日期：</td><td>${esc(inst.purchaseDate || '-')}</td>
+          <td class="meta-lbl">購置日期：</td><td>${esc(formatPurchaseDate(inst.purchaseDate) || '-')}</td>
           <td class="meta-lbl">使用狀況：</td><td>${esc(inst.status || '-')}</td>
         </tr>
         <tr>
@@ -294,7 +307,7 @@
           <td>${esc(inst.name)}</td>
           <td>${esc(inst.range || '')}</td>
           <td>${esc(inst.brandModel || '')}</td>
-          <td style="text-align:center;">${esc(inst.purchaseDate || '')}</td>
+          <td style="text-align:center;">${esc(formatPurchaseDate(inst.purchaseDate))}</td>
           <td style="text-align:center;">${esc(inst.toleranceText || '')}</td>
           <td style="text-align:center;">${esc(inst.location || '')}</td>
           <td style="text-align:center;">${esc(inst.department || '')}</td>
@@ -411,7 +424,7 @@
         const lat = latestMap[inst.uid];
         const res = inst.cycle === '免校' ? '免校' : (lat ? (lat.result === '合格' ? '校正合格' : lat.result) : '');
         const r = ws.addRow([
-          inst.code, inst.name, inst.range, inst.brandModel, inst.purchaseDate, inst.toleranceText,
+          inst.code, inst.name, inst.range, inst.brandModel, formatPurchaseDate(inst.purchaseDate), inst.toleranceText,
           inst.location, inst.department, inst.cycle, inst.minUnit, inst.status,
           lat ? formatDate(lat.date, mode) : '',
           lat && lat.nextDate ? formatDate(lat.nextDate, mode) : '',
@@ -478,7 +491,7 @@
             ['儀器名稱：', inst.name, '使用單位：', inst.department || '-'],
             ['廠牌及型號：', inst.brandModel || '-', '校驗週期：', inst.cycle || '-'],
             ['量測範圍：', inst.range || '-', '最小單位：', inst.minUnit || '-'],
-            ['購置日期：', inst.purchaseDate || '-', '使用狀況：', inst.status || '-'],
+            ['購置日期：', formatPurchaseDate(inst.purchaseDate) || '-', '使用狀況：', inst.status || '-'],
             ['允收範圍：', inst.toleranceText || '-', '備註：', [inst.note, prevNote].filter(Boolean).join(' ') || '-']
           ];
           metaPairs.forEach(mp => {
@@ -713,6 +726,7 @@
   window.CALIBRATION_EXPORT = {
     FORM_LABELS,
     formatDate,
+    formatPurchaseDate,
     formatNum,
     buildQrUrl,
     renderResumePageHtml,

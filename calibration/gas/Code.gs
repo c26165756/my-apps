@@ -195,6 +195,8 @@ function dispatchApi_(action, payload) {
       return getBundle();
     case 'saveInstrument':
       return saveInstrument(payload);
+    case 'batchUpdateInstruments':
+      return batchUpdateInstruments(payload);
     case 'changeInstrumentCode':
       return changeInstrumentCode(payload);
     case 'updateInstrumentStatus':
@@ -672,15 +674,16 @@ function batchSign(payload) {
     const sh = ensureSheet_(ss, SHEET_CALIBRATIONS, CAL_HEADERS);
     const ids = Array.isArray(payload.ids) ? payload.ids : [];
     const role = String(payload.role || 'confirm'); // 'confirm' | 'approve'
-    const signer = String(payload.signer || '').trim();
-    if (!ids.length || !signer) throw new Error('缺少簽核紀錄或簽核人姓名');
+    const isClear = Boolean(payload.clear);
+    const signer = isClear ? '' : String(payload.signer || '').trim();
+    if (!ids.length || (!isClear && !signer)) throw new Error('缺少簽核紀錄或簽核人姓名');
 
     const lastRow = sh.getLastRow();
     if (lastRow <= 1) return { signedCount: 0, version: getDataVersion_() };
     const idSet = {};
     ids.forEach(x => { idSet[String(x)] = true; });
     const allIds = sh.getRange(2, 1, lastRow - 1, 1).getValues();
-    const nowStr = getNowISO_();
+    const nowStr = isClear ? '' : getNowISO_();
     let count = 0;
 
     for (let i = 0; i < allIds.length; i++) {
@@ -696,6 +699,42 @@ function batchSign(payload) {
       }
     }
     return { signedCount: count, signedAt: nowStr, version: bumpVersion_() };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function batchUpdateInstruments(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = getSpreadsheet_();
+    const sh = ensureSheet_(ss, SHEET_INSTRUMENTS, INST_HEADERS);
+    const list = Array.isArray(payload.instruments) ? payload.instruments : [];
+    const operator = String(payload.operator || '現場人員');
+    const summary = String(payload.summary || '');
+    if (!list.length) return { updatedCount: 0, version: getDataVersion_() };
+
+    const lastRow = sh.getLastRow();
+    const rowMap = {};
+    if (lastRow > 1) {
+      sh.getRange(2, 1, lastRow - 1, 1).getValues().forEach((r, idx) => {
+        rowMap[String(r[0] || '').trim()] = idx + 2;
+      });
+    }
+    let count = 0;
+    list.forEach(inst => {
+      const rIdx = rowMap[String(inst.uid || '').trim()];
+      if (rIdx) {
+        sh.getRange(rIdx, 1, 1, INST_HEADERS.length).setValues([instrumentToRow_(inst)]);
+        count++;
+      }
+    });
+    if (count > 0) {
+      appendAuditLog_(ss, 'BATCH', count + '台設備', '批次編輯', operator,
+        summary || ('批次更新 ' + count + ' 台設備基本資料'));
+    }
+    return { updatedCount: count, version: bumpVersion_() };
   } finally {
     lock.releaseLock();
   }
