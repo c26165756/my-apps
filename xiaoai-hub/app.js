@@ -303,11 +303,29 @@
     return mm + '/' + dd + ' ' + hh + ':' + mi;
   }
 
+  function parseLocalDate(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return null;
+    if (s.indexOf('T') !== -1) {
+      var parsedIso = new Date(s);
+      if (!isNaN(parsedIso.getTime())) {
+        return new Date(parsedIso.getFullYear(), parsedIso.getMonth(), parsedIso.getDate());
+      }
+    }
+    var m = s.slice(0, 10).match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  function formatDateYmd(raw) {
+    var d = parseLocalDate(raw);
+    if (!d) return String(raw || '').slice(0, 10);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
   function daysUntil(dateStr) {
-    var clean = String(dateStr || '').trim().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
-    var parts = clean.split('-');
-    var target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    var target = parseLocalDate(dateStr);
+    if (!target) return null;
     var now = new Date();
     var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return Math.round((target.getTime() - today.getTime()) / 86400000);
@@ -692,9 +710,14 @@
   function renderBaseSummary(data) {
     if (!data || typeof data !== 'object') return;
 
+    var quotesRaw = Array.isArray(data.Quotes) ? data.Quotes : (Array.isArray(data.quotes) ? data.quotes : []);
+    var countdownsRaw = Array.isArray(data.Countdowns) ? data.Countdowns : (Array.isArray(data.countdowns) ? data.countdowns : []);
+    var notesRaw = Array.isArray(data.QuickNotes) ? data.QuickNotes : (Array.isArray(data.quickNotes) ? data.quickNotes : []);
+    var configRaw = Array.isArray(data.Config) ? data.Config : (Array.isArray(data.config) ? data.config : []);
+
     // 1. Quotes
-    if (Array.isArray(data.quotes) && data.quotes.length) {
-      cloudQuotes = data.quotes
+    if (quotesRaw.length) {
+      cloudQuotes = quotesRaw
         .filter(function (q) { return q && String(q.text || '').trim(); })
         .map(function (q) {
           return {
@@ -702,12 +725,16 @@
             slot: String(q.time_slot || q.slot || 'any').trim().toLowerCase()
           };
         });
+      if (speechTagEl && speechTagEl.textContent === '9072 頻道' && cloudQuotes.length) {
+        var freshQ = pickQuote();
+        if (speechTextEl) speechTextEl.textContent = freshQ.text;
+        speechTagEl.textContent = freshQ.tag;
+      }
     }
 
     // 2. Countdowns
     if (countdownsEl) {
-      var list = Array.isArray(data.countdowns) ? data.countdowns : [];
-      var upcoming = list
+      var upcoming = countdownsRaw
         .map(function (c) {
           var d = daysUntil(c.target_date || c.date);
           return { item: c, days: d };
@@ -720,7 +747,7 @@
         countdownsEl.innerHTML = upcoming.map(function (x) {
           var icon = escapeHtml(x.item.icon || '📅');
           var title = escapeHtml(x.item.title || '未命名日程');
-          var dateText = escapeHtml(String(x.item.target_date || x.item.date || '').slice(0, 10));
+          var dateText = escapeHtml(formatDateYmd(x.item.target_date || x.item.date));
           var dayBadge = x.days === 0 ? '就是今天！' : ('還有 ' + x.days + ' 天');
           return (
             '<div class="home-countdown-item" data-jump-app="xiaoai">' +
@@ -746,7 +773,7 @@
     }
 
     // 3. Latest / Pinned QuickNote
-    var notes = Array.isArray(data.quickNotes) ? data.quickNotes.slice() : [];
+    var notes = notesRaw.slice();
     notes.sort(function (a, b) {
       var ap = (a.pinned === true || String(a.pinned).toLowerCase() === 'true') ? 1 : 0;
       var bp = (b.pinned === true || String(b.pinned).toLowerCase() === 'true') ? 1 : 0;
@@ -755,9 +782,14 @@
     });
 
     if (noteWrapEl && noteTextEl) {
-      if (notes.length && String(notes[0].content || notes[0].text || '').trim()) {
-        latestQuickNoteText = String(notes[0].content || notes[0].text).trim();
-        noteTextEl.textContent = latestQuickNoteText;
+      var firstNote = notes.find(function (n) {
+        return n && (String(n.content || n.text || '').trim() || String(n.title || '').trim());
+      });
+      if (firstNote) {
+        var nTitle = String(firstNote.title || '').trim();
+        var nBody = String(firstNote.content || firstNote.text || '').trim();
+        latestQuickNoteText = nBody || nTitle;
+        noteTextEl.textContent = (nTitle && nBody) ? ('【' + nTitle + '】' + nBody) : (nBody || nTitle);
         noteWrapEl.classList.remove('is-hidden');
       } else {
         latestQuickNoteText = '';
@@ -765,11 +797,11 @@
       }
     }
 
-    // 4. Config pet_profile_json fallback if bundled in getAll
-    if (Array.isArray(data.config)) {
+    // 4. Config pet_profile_json (stored by Android Pet Cloud Sync)
+    if (configRaw.length) {
       var profileStr = '';
       var profileTs = 0;
-      data.config.forEach(function (row) {
+      configRaw.forEach(function (row) {
         if (!row) return;
         if (row.key === 'pet_profile_json') profileStr = String(row.value || '');
         if (row.key === 'pet_profile_updated_at') profileTs = Number(row.value || 0) || 0;
@@ -794,8 +826,11 @@
       var xiaoaiEl = document.getElementById('badge-xiaoai');
       if (xiaoaiEl && all.xiaoai) {
         var b = all.xiaoai;
-        if (b.nextCountdownTitle) {
-          xiaoaiEl.textContent = b.nextCountdownTitle + (typeof b.nextCountdownDays === 'number' ? '・' + b.nextCountdownDays + ' 天' : '');
+        if (b.nextCountdown && b.nextCountdown.title) {
+          var d = b.nextCountdown.daysLeft;
+          xiaoaiEl.textContent = b.nextCountdown.title + (typeof d === 'number' ? '・' + d + ' 天' : '');
+        } else if (typeof b.notesCount === 'number' || typeof b.pocketCount === 'number') {
+          xiaoaiEl.textContent = '便籤 ' + (b.notesCount || 0) + '・口袋 ' + (b.pocketCount || 0);
         }
       }
 
@@ -811,16 +846,24 @@
       var flEl = document.getElementById('badge-flight');
       if (flEl && all.flight) {
         var f = all.flight;
-        if (f.cheapestDest && f.cheapestPrice) {
+        if (f.bestDeal && (f.bestDeal.city || f.bestDeal.dest || f.bestDeal.airport) && f.bestDeal.price) {
+          var destName = f.bestDeal.city || f.bestDeal.dest || f.bestDeal.airport;
+          flEl.textContent = destName + ' NT$' + Number(f.bestDeal.price).toLocaleString();
+        } else if (f.cheapestDest && f.cheapestPrice) {
           flEl.textContent = f.cheapestDest + ' NT$' + Number(f.cheapestPrice).toLocaleString();
-        } else if (f.summary) {
-          flEl.textContent = f.summary;
+        } else if (f.dealsCount) {
+          flEl.textContent = '目前 ' + f.dealsCount + ' 筆低價追蹤';
         }
       }
 
       var cardEl = document.getElementById('badge-card');
-      if (cardEl && all.card && all.card.summary) {
-        cardEl.textContent = all.card.summary;
+      if (cardEl && all.card) {
+        var c = all.card;
+        if (c.dueSoonCount > 0 && c.nextDue && c.nextDue.name) {
+          cardEl.textContent = '待繳 ' + c.dueSoonCount + ' 筆・' + c.nextDue.name;
+        } else if (c.cardsCount) {
+          cardEl.textContent = '已整理 ' + c.cardsCount + ' 張卡片回饋';
+        }
       }
     } catch (_) {}
   }
@@ -869,7 +912,7 @@
 
     var baseUrl = getBaseApiUrl();
     var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
-    var url = baseUrl + sep + 'action=getAll&key=' + encodeURIComponent(key);
+    var url = baseUrl + sep + 'action=getAll&key=' + encodeURIComponent(key) + '&t=' + Date.now();
 
     return fetch(url, { method: 'GET' })
       .then(function (res) { return res.json(); })
@@ -885,8 +928,9 @@
         renderBaseSummary(data);
         if (authBoxEl) authBoxEl.classList.add('is-hidden');
 
-        var hasPetInConfig = Array.isArray(data.config) && data.config.some(function (r) {
-          return r && r.key === 'pet_profile_json' && r.value;
+        var configList = Array.isArray(data.Config) ? data.Config : (Array.isArray(data.config) ? data.config : []);
+        var hasPetInConfig = configList.some(function (r) {
+          return r && r.key === 'pet_profile_json' && String(r.value || '').trim();
         });
 
         if (!hasPetInConfig && syncMetaEl) {
@@ -894,7 +938,7 @@
         }
 
         if (userInitiated) {
-          showToast('☁️ 已同步最新桌寵與秘密基地資料');
+          showToast(hasPetInConfig ? '☁️ 已同步最新桌寵與秘密基地資料' : '✅ 基地已同步（等待桌寵首次上傳存檔）');
           var q = pickQuote();
           speakBubble(q.text, q.tag, 'joy', false);
         }
