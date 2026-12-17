@@ -779,6 +779,26 @@ function doGet(e) {
     if (authErr) return jsonOut_(authErr);
 
     var ss = getSpreadsheet_();
+    var getAction = String(params.action || 'getAll').trim();
+
+    if (getAction === 'getPetProfile') {
+      var cfgList = readSheetObjects_(ss, 'Config');
+      var profileJson = '';
+      var updatedAt = 0;
+      cfgList.forEach(function (row) {
+        if (row.key === 'pet_profile_json') profileJson = String(row.value || '');
+        if (row.key === 'pet_profile_updated_at') updatedAt = Number(row.value || 0) || 0;
+      });
+      return jsonOut_({
+        status: 'ok',
+        apiVersion: API_VERSION,
+        data: {
+          profileJson: profileJson,
+          updatedAt: updatedAt
+        }
+      });
+    }
+
     ensureV2Sheets_(ss);
 
     var data = {
@@ -848,6 +868,20 @@ function doPost(e) {
     if (action === 'saveConfig') {
       upsertConfig_(ss, body.key, body.value, body.note);
       return jsonOut_({ status: 'ok', apiVersion: API_VERSION });
+    }
+
+    if (action === 'savePetProfile') {
+      var profileRaw = typeof body.profileJson === 'string'
+        ? body.profileJson
+        : JSON.stringify(body.profile || {});
+      var ts = Number(body.updatedAt) || Date.now();
+      upsertConfig_(ss, 'pet_profile_json', profileRaw, '桌寵跨裝置雲端存檔（手機／平板互通）');
+      upsertConfig_(ss, 'pet_profile_updated_at', String(ts), '桌寵存檔最後同步時間戳');
+      return jsonOut_({
+        status: 'ok',
+        apiVersion: API_VERSION,
+        data: { updatedAt: ts }
+      });
     }
 
     if (action === 'upgradeSheet') {
