@@ -1,4 +1,4 @@
-const CACHE_NAME = 'xiaoai-base-v2';
+const CACHE_NAME = 'xiaoai-base-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

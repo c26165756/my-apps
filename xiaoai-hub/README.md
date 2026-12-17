@@ -7,7 +7,7 @@
 | 模組 | 網址 | 在桌寵中的定位 |
 |---|---|---|
 | **小愛空間（整合總控台）** | `https://c26165756.github.io/my-apps/xiaoai-hub/` | 電腦／手機瀏覽器單一入口（支援 `Alt+1~4`、分頁快取不重載） |
-| **小愛日常基地** | `https://c26165756.github.io/my-apps/xiaoai/` | 倒數（含已達成回憶）、打卡（延後／連勝）、打包與口袋清單、日文＆點餐卡、小愛記憶與語錄 |
+| **小愛日常基地** | `https://c26165756.github.io/my-apps/xiaoai/` | 倒數（含已達成回憶）、雲端便籤、打包與口袋清單、日旅速算／速查卡／點餐卡／測驗、小愛記憶與每週 AI 語錄 |
 | **台日制縣地圖** | `https://c26165756.github.io/my-apps/twjp-map/` | 日本 47 都道府縣＋台灣 22 縣市足跡、成就牆與星標 |
 | **日旅低價雷達** | `https://c26165756.github.io/my-apps/flight/` | 31 機場低價快照、即時查價與連假攻略 |
 | **刷哪張？3 秒快查** | `https://c26165756.github.io/my-apps/card/` | 台灣／日本信用卡回饋快查與帳務訂閱 |
@@ -29,9 +29,13 @@ https://c26165756.github.io/my-apps/flight/?embed=app&scene=observatory
 https://c26165756.github.io/my-apps/card/?embed=app&scene=observatory
 ```
 
-### 啟用 `?embed=app` 與 Base v2.0 後的整合調整
+### 啟用 `?embed=app` 與 Base v2.1 後的整合調整
 1. **基地瘦身與精準分工（4 分頁極簡資料中樞）**：
-   - `xiaoai/` 移除與桌寵重複的番茄鐘、白噪音播放器、快速傳送門、大廳重複簡報卡片、網頁浮動桌寵與頭像去背工具，專注於「日常（倒數＋打卡）」、「清單（打包清單＋口袋清單）」、「日文（五十音＋日旅單字速刷＋日旅點餐結帳卡）」、「小愛大腦（長期記憶＋雲端語錄）」。
+   - `xiaoai/` 移除番茄鐘、白噪音、傳送門、週期打卡（改由 Gemini 定期提醒）、大廳重複簡報與網頁浮動桌寵，專注於四大高頻工具：
+     - **📋 日常**：重要倒數（含已達成回憶收摺）＋ **📌 雲端隨手便籤／跨裝置剪貼簿**（置頂、一鍵複製、網址直開）。
+     - **🎒 清單**：可重置出行打包清單 ＋ 口袋清單（想吃／想買／待看／靈感、一鍵清除已完成）。
+     - **🇯🇵 日旅**：**💴 日旅速算卡**（日幣↔台幣雙向換算、即時匯率、免稅 10% 與 ¥5,500 門檻、鞋號／服飾／氣溫穿衣速查）、**🪪 旅日／常用速查小卡**（飯店地址／航班會員、一鍵放大出示給司機櫃檯看）、**🗣️ 日旅點餐結帳卡**、**🔤 五十音與日旅單字速刷**。
+     - **🧠 大腦**：小愛長期記憶庫 ＋ 桌寵雲端語錄 ＋ **每週 Gemini 整理指令複製** ＆ JSON 同步包匯入。
    - 在 `?embed=app` 下會自動隱藏底部網頁導覽列與重複抬頭列（統一由 Android 桌寵底部 5 鍵與頂部 Host 列負責）。
    - `twjp-map/` 保留右下角像素小愛對話元件原樣不動，隱藏重複的 PWA 安裝教學。
    - **重要**：`xiaoai/` 根目錄既有的 `.png` 與 `.ogg` 語音／立繪檔案全數保留，供 `twjp-map`、`flight`、`xiaoai-bot` 與 `xiaoai-music` 共用。
@@ -40,7 +44,7 @@ https://c26165756.github.io/my-apps/card/?embed=app&scene=observatory
    - **`observatory`（星海觀測室深色系）**：`xiaoai/` 為賽博星夜（`cyber`）、`twjp-map/` 為星海夜間（`starry`）、`flight/` 為深夜（`dark`）、`card/` 為星夜深藍。
    - WebView 已開啟時，Android 端切換場景可直接呼叫 `window.XiaoaiEmbed.setScene(scene)` 或透過 `postMessage({ type: 'xiaoai:set_scene', scene })` 即時切換，無須整頁重載。
 3. **跨模組摘要、語錄與長期記憶聯動**：
-   - 四個模組同步後將摘要寫入 `localStorage['xiaoai_suite_brief_v1']`：包含 `xiaoai` 的 `upcomingTrip`、`pendingHabits`、`quotes`（字串陣列）與 `memories`（字串陣列），以及 `twjp-map` 的 `visitedCount` / `achievementsCount`。
+   - 四個模組同步後將摘要寫入 `localStorage['xiaoai_suite_brief_v1']`：包含 `xiaoai` 的 `upcomingTrip`、`notesCount`、`pocketCount`、`quotes`（字串陣列）與 `memories`（字串陣列），以及 `twjp-map` 的 `visitedCount` / `achievementsCount`。
    - Android 桌寵的「今日總覽」、氣泡語錄與 **Gemini AI 對話大腦** 會直接讀取基地雲端語錄與 `Memory` 長期記憶（最多取最新 10 條注入 system prompt）。
 4. **跨模組暗號聯動**：
    - 任一模組成功解鎖 GAS 後會記住通行暗號；切到其他尚未解鎖的模組時會靜默嘗試驗證，驗證通過即自動進入。
@@ -60,13 +64,14 @@ https://c26165756.github.io/my-apps/card/?embed=app&scene=observatory
 
 ---
 
-## 🗄️ 試算表與 GAS v2.0 升級（`xiaoai/gas/Code.gs`）
+## 🗄️ 試算表與 GAS v2.1 升級 ＆ 每週自動語錄（`xiaoai/gas/Code.gs`）
 
-`xiaoai/index.html` 在尚未升級 GAS 前仍**向下相容 v1 試算表**（`Checklists` 與 `PocketList` 會暫存於本機 `localStorage`）。若要啟用完整雲端同步：
+`xiaoai/index.html` 向下相容舊版 GAS（尚未升級時 `QuickNotes` / `TravelCards` 暫存於本機 `localStorage`）。升級至 v2.1 步驟：
 
 1. 開啟原「小愛秘密基地資料庫」Google 試算表的 **擴充功能 → Apps Script**。
-2. 將 [`xiaoai/gas/Code.gs`](../xiaoai/gas/Code.gs)（v2.0）完整貼上取代，並**重新部署為新版本**（網頁應用程式 URL 不變，權限維持「所有人」）。
-3. 進入秘密基地 **⚙️ 設定 → 查看／複製 GAS v2.0** 頁面，點擊 **「🪄 一鍵升級／檢查試算表結構」**，自動補齊 `Checklists`、`PocketList` 分頁與 `Habits.streak_count` 欄位，並可選擇是否將舊的 `Portals` 封存為 `_Portals_Archive`。
+2. 將 [`xiaoai/gas/Code.gs`](../xiaoai/gas/Code.gs)（v2.1）完整貼上取代並**重新部署為新版本**（網頁應用程式 URL 不變）。
+3. **開啟每週自動更新語錄**：在 Apps Script 上方函式下拉選 **`setupWeeklyTrigger`** 點一次「▶ 執行」（會自動註冊每週日 10:00 台灣時間執行 `weeklyAutoMaintenance()`，進行舊倒數歸檔、語錄去重與上限控制，並用 `GEMINI_API_KEY` 依最新 `Memory` 生成 5 句各時段新語錄）。
+4. 進入秘密基地 **⚙️ 設定** 點擊 **「🔧 一鍵初始化／整理試算表」**，自動建立 `QuickNotes`、`TravelCards`、`Checklists`、`PocketList`，並可選擇將舊的 `Habits` / `Portals` 備份至 `_Archive` 後移除。
 
 ---
 
@@ -81,7 +86,8 @@ https://c26165756.github.io/my-apps/card/?embed=app&scene=observatory
 
 | 來源模組 | `payload.action` | 建議 `mood` / `affectionDelta` | 附帶欄位 |
 |---|---|---|---|
-| `xiaoai` | `habit_done` | `happy` / `+2` | `id`, `title`, `streak` |
+| `xiaoai` | `note_saved` | `happy` / `+1` | `title` |
+| `xiaoai` | `travel_card_saved` | `happy` / `+1` | `title` |
 | `xiaoai` | `checklist_completed` | `cheer` / `+2` | `title` |
 | `xiaoai` | `pocket_added` | `happy` / `+1` | `title`, `category` |
 | `xiaoai` | `memory_updated` | `happy` / `+1` | `category` |

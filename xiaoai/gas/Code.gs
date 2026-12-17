@@ -1,5 +1,5 @@
 /**
- * 小愛的電子幽靈秘密基地 — Google Apps Script JSON API + 試算表後端 (v2.0)
+ * 小愛的電子幽靈秘密基地 — Google Apps Script JSON API + 試算表後端 (v2.1)
  * 前端：https://c26165756.github.io/my-apps/xiaoai/
  * 對應試算表：「小愛秘密基地資料庫」
  *
@@ -8,35 +8,40 @@
  *   - Memory      (id, category, content, updated_at)
  *   - Quotes      (id, time_slot, mood, text)
  *   - Countdowns  (id, title, target_date, icon, note)
- *   - Habits      (id, title, interval_days, last_done_date, icon, streak_count)
- *   - Checklists  (id, title, icon, category, items_json, updated_at)          [v2.0 新增]
- *   - PocketList  (id, category, title, note, url, done, created_at)          [v2.0 新增]
+ *   - QuickNotes  (id, title, content, pinned, updated_at)                    [v2.1 新增：雲端便籤]
+ *   - TravelCards (id, category, title, content, sub_text, updated_at)        [v2.1 新增：旅日速查卡]
+ *   - Checklists  (id, title, icon, category, items_json, updated_at)         [v2.0]
+ *   - PocketList  (id, category, title, note, url, done, created_at)          [v2.0]
  *   - _Archive    (archived_at, source_sheet, original_id, summary, raw_json)
  *
  * ───────────── 部署與升級步驟 ─────────────
  * 1. 打開試算表「小愛秘密基地資料庫」→ 擴充功能 → Apps Script。
  * 2. 以本檔案內容覆蓋 Code.gs 並儲存。
- * 3. 專案設定 → 指令碼屬性，確認已設定 `ACCESS_KEY`（專屬暗號）；選填 `GEMINI_API_KEY`。
+ * 3. 專案設定 → 指令碼屬性，確認已設定 `ACCESS_KEY` 與 `GEMINI_API_KEY`。
  * 4. 部署 → 管理部署作業 → 編輯（鉛筆）→ 版本選「新版本」→ 部署（網址不變）。
- * 5. 回到基地「⚙️ 設定」點「🔧 一鍵初始化／整理試算表」即可完成升級！
+ * 5. 【每週自動更新語錄】在 Apps Script 上方函式下拉選 `setupWeeklyTrigger` 點「執行」一次，
+ *    或到左側「⏰ 觸發條件」新增每週執行 `weeklyAutoMaintenance`！
+ * 6. 回到基地「⚙️ 設定」點「🔧 一鍵初始化／整理試算表」即可完成 v2.1 升級！
  */
 
 var SPREADSHEET_ID = '1FnUGQcpJCjFcwVll7HMR81pZoED4Sr4zQcf76Z9Myvc';
-var API_VERSION = '2.0';
+var API_VERSION = '2.1';
 var TIMEZONE = 'Asia/Taipei';
+var MAX_QUOTES_POOL = 40;
 
 var SCHEMAS = {
-  Config:     ['key', 'value', 'note'],
-  Memory:     ['id', 'category', 'content', 'updated_at'],
-  Quotes:     ['id', 'time_slot', 'mood', 'text'],
-  Countdowns: ['id', 'title', 'target_date', 'icon', 'note'],
-  Habits:     ['id', 'title', 'interval_days', 'last_done_date', 'icon', 'streak_count'],
-  Checklists: ['id', 'title', 'icon', 'category', 'items_json', 'updated_at'],
-  PocketList: ['id', 'category', 'title', 'note', 'url', 'done', 'created_at'],
-  _Archive:   ['archived_at', 'source_sheet', 'original_id', 'summary', 'raw_json']
+  Config:      ['key', 'value', 'note'],
+  Memory:      ['id', 'category', 'content', 'updated_at'],
+  Quotes:      ['id', 'time_slot', 'mood', 'text'],
+  Countdowns:  ['id', 'title', 'target_date', 'icon', 'note'],
+  QuickNotes:  ['id', 'title', 'content', 'pinned', 'updated_at'],
+  TravelCards: ['id', 'category', 'title', 'content', 'sub_text', 'updated_at'],
+  Checklists:  ['id', 'title', 'icon', 'category', 'items_json', 'updated_at'],
+  PocketList:  ['id', 'category', 'title', 'note', 'url', 'done', 'created_at'],
+  _Archive:    ['archived_at', 'source_sheet', 'original_id', 'summary', 'raw_json']
 };
 
-var ENTITY_SHEETS = ['Countdowns', 'Habits', 'Quotes', 'Memory', 'Checklists', 'PocketList'];
+var ENTITY_SHEETS = ['Countdowns', 'Quotes', 'Memory', 'Checklists', 'PocketList', 'QuickNotes', 'TravelCards'];
 
 /* ==================== 基礎工具與驗證 ==================== */
 
@@ -99,7 +104,7 @@ function formatCellValue_(val, headerName) {
   if (val instanceof Date) {
     return Utilities.formatDate(val, TIMEZONE, 'yyyy-MM-dd');
   }
-  if (headerName === 'done') {
+  if (headerName === 'done' || headerName === 'pinned') {
     if (val === true || val === 'true' || val === 'TRUE' || val === 1 || val === '1') return true;
     return false;
   }
@@ -203,11 +208,33 @@ function getStarterChecklists_() {
   ];
 }
 
+function getStarterTravelCards_() {
+  var today = todayStr_();
+  return [
+    {
+      id: 'tc_hotel_sample',
+      category: '住宿地址',
+      title: '下榻飯店日文地址（點我編輯）',
+      content: '〒160-0022 東京都新宿区新宿 3-XX-XX',
+      sub_text: '搭計程車時點「🔍 放大給對方看」即可直接出示',
+      updated_at: today
+    },
+    {
+      id: 'tc_flight_sample',
+      category: '航班會員',
+      title: '航空會員／常用編號（點我編輯）',
+      content: '虎航 / JAL / ANA 會員號或訂位代號',
+      sub_text: '出國前把班機時間、航廈與報到櫃檯記在這裡',
+      updated_at: today
+    }
+  ];
+}
+
 function ensureV2Sheets_(ss) {
   var createdSheets = [];
   var updatedHeaders = [];
 
-  ['Config', 'Memory', 'Quotes', 'Countdowns', 'Habits', '_Archive'].forEach(function (name) {
+  ['Config', 'Memory', 'Quotes', 'Countdowns', '_Archive'].forEach(function (name) {
     var r = ensureSheetWithHeaders_(ss, name, SCHEMAS[name], '#f1f5f9');
     if (r.created) createdSheets.push(name);
     if (r.addedCols.length) updatedHeaders.push(name + '+' + r.addedCols.join(','));
@@ -218,8 +245,7 @@ function ensureV2Sheets_(ss) {
     createdSheets.push('Checklists');
   }
   if (chkRes.sheet.getLastRow() <= 1 && chkRes.created) {
-    var starters = getStarterChecklists_();
-    starters.forEach(function (item) {
+    getStarterChecklists_().forEach(function (item) {
       addRow_(ss, 'Checklists', item);
     });
   }
@@ -227,6 +253,21 @@ function ensureV2Sheets_(ss) {
   var pktRes = ensureSheetWithHeaders_(ss, 'PocketList', SCHEMAS.PocketList, '#e0f2fe');
   if (pktRes.created) {
     createdSheets.push('PocketList');
+  }
+
+  var noteRes = ensureSheetWithHeaders_(ss, 'QuickNotes', SCHEMAS.QuickNotes, '#fef3c7');
+  if (noteRes.created) {
+    createdSheets.push('QuickNotes');
+  }
+
+  var cardRes = ensureSheetWithHeaders_(ss, 'TravelCards', SCHEMAS.TravelCards, '#ede9fe');
+  if (cardRes.created) {
+    createdSheets.push('TravelCards');
+  }
+  if (cardRes.sheet.getLastRow() <= 1 && cardRes.created) {
+    getStarterTravelCards_().forEach(function (item) {
+      addRow_(ss, 'TravelCards', item);
+    });
   }
 
   return { createdSheets: createdSheets, updatedHeaders: updatedHeaders };
@@ -361,11 +402,32 @@ function upsertConfig_(ss, key, value, note) {
 
 /* ==================== 試算表維護、升級與 AI 語錄 ==================== */
 
+function archiveAndRemoveSheet_(ss, sheetName, summaryFn) {
+  var sh = ss.getSheetByName(sheetName);
+  if (!sh) return { count: 0, removed: false };
+  var rows = readSheetObjects_(ss, sheetName);
+  var count = 0;
+  rows.forEach(function (row) {
+    addRow_(ss, '_Archive', {
+      archived_at: todayStr_(),
+      source_sheet: sheetName,
+      original_id: row.id || '',
+      summary: summaryFn(row),
+      raw_json: JSON.stringify(row)
+    });
+    count++;
+  });
+  ss.deleteSheet(sh);
+  return { count: count, removed: true };
+}
+
 function upgradeSpreadsheet_(ss, opts) {
   var info = ensureV2Sheets_(ss);
   var cleanedConfigKeys = [];
   var archivedPortals = 0;
   var removedPortalsSheet = false;
+  var archivedHabits = 0;
+  var removedHabitsSheet = false;
 
   // 清除舊版網頁像素頭像 Config 鍵值（avatar_idle / float / happy / cheer）
   var cfgSheet = ss.getSheetByName('Config');
@@ -382,22 +444,20 @@ function upgradeSpreadsheet_(ss, opts) {
 
   // 若使用者勾選清理舊 Portals 工作表：先備份到 _Archive 再移除工作表
   if (opts && opts.removeLegacyPortals) {
-    var portalSh = ss.getSheetByName('Portals');
-    if (portalSh) {
-      var rows = readSheetObjects_(ss, 'Portals');
-      rows.forEach(function (row) {
-        addRow_(ss, '_Archive', {
-          archived_at: todayStr_(),
-          source_sheet: 'Portals',
-          original_id: row.id || '',
-          summary: (row.title || '') + ' ' + (row.url || ''),
-          raw_json: JSON.stringify(row)
-        });
-        archivedPortals++;
-      });
-      ss.deleteSheet(portalSh);
-      removedPortalsSheet = true;
-    }
+    var pRes = archiveAndRemoveSheet_(ss, 'Portals', function (row) {
+      return (row.title || '') + ' ' + (row.url || '');
+    });
+    archivedPortals = pRes.count;
+    removedPortalsSheet = pRes.removed;
+  }
+
+  // 若使用者勾選清理舊 Habits 打卡工作表：先備份到 _Archive 再移除工作表
+  if (opts && opts.removeLegacyHabits) {
+    var hRes = archiveAndRemoveSheet_(ss, 'Habits', function (row) {
+      return (row.title || '') + ' (上次 ' + (row.last_done_date || '') + ')';
+    });
+    archivedHabits = hRes.count;
+    removedHabitsSheet = hRes.removed;
   }
 
   return {
@@ -405,7 +465,9 @@ function upgradeSpreadsheet_(ss, opts) {
     updatedHeaders: info.updatedHeaders,
     cleanedConfigKeys: cleanedConfigKeys,
     archivedPortals: archivedPortals,
-    removedPortalsSheet: removedPortalsSheet
+    removedPortalsSheet: removedPortalsSheet,
+    archivedHabits: archivedHabits,
+    removedHabitsSheet: removedHabitsSheet
   };
 }
 
@@ -444,6 +506,7 @@ function callGeminiForXiaoai_(promptText) {
 function runMaintenance_(ss) {
   ensureV2Sheets_(ss);
   var archivedCountdowns = 0;
+  var archivedQuotes = 0;
   var addedQuotes = 0;
   var aiSkippedReason = '';
 
@@ -468,9 +531,10 @@ function runMaintenance_(ss) {
     }
   });
 
-  // 2. 語錄去重
+  // 2. 語錄去重，並控制總語錄上限避免試算表膨脹（超過上限先把最舊的歸檔）
   var quotes = readSheetObjects_(ss, 'Quotes');
   var seenTexts = {};
+  var uniqueQuotes = [];
   quotes.forEach(function (q) {
     var t = String(q.text || '').trim();
     if (!t) return;
@@ -478,10 +542,27 @@ function runMaintenance_(ss) {
       deleteRow_(ss, 'Quotes', q.id);
     } else {
       seenTexts[t] = true;
+      uniqueQuotes.push(q);
     }
   });
 
-  // 3. 依 Memory 與近期倒數生成 5 句各時段新語錄
+  var maxKeepBeforeAdd = Math.max(10, MAX_QUOTES_POOL - 5);
+  if (uniqueQuotes.length > maxKeepBeforeAdd) {
+    var excessCount = uniqueQuotes.length - maxKeepBeforeAdd;
+    uniqueQuotes.slice(0, excessCount).forEach(function (oldQ) {
+      addRow_(ss, '_Archive', {
+        archived_at: todayStr_(),
+        source_sheet: 'Quotes',
+        original_id: oldQ.id || '',
+        summary: '[' + (oldQ.time_slot || 'any') + '] ' + (oldQ.text || ''),
+        raw_json: JSON.stringify(oldQ)
+      });
+      if (oldQ.id) deleteRow_(ss, 'Quotes', oldQ.id);
+      archivedQuotes++;
+    });
+  }
+
+  // 3. 依 Memory、近期倒數與口袋清單生成 5 句各時段新語錄
   if (!getGeminiKey_()) {
     aiSkippedReason = '尚未設定 GEMINI_API_KEY';
   } else {
@@ -491,14 +572,20 @@ function runMaintenance_(ss) {
     var cdSummary = readSheetObjects_(ss, 'Countdowns').slice(0, 5).map(function (c) {
       return c.title + ' (' + c.target_date + ')';
     }).join('、');
+    var pocketSummary = readSheetObjects_(ss, 'PocketList').filter(function (p) {
+      return !p.done;
+    }).slice(0, 6).map(function (p) {
+      return (p.category || '') + ':' + (p.title || '');
+    }).join('、');
 
     var prompt = [
       '你是電子幽靈少女「小愛」（愛彌斯風格），駐守在昕的個人秘密基地。',
-      '請根據主人的個人記憶與近期重要倒數，為 morning / afternoon / evening / night / any 五個時段各寫 1 句繁體中文打氣語錄（共 5 句）。',
-      '每句 20～45 字、溫柔親切帶星海科幻感、不能與既有語錄重複。',
+      '請根據主人的個人記憶、近期重要倒數與口袋清單，為 morning / afternoon / evening / night / any 五個時段各寫 1 句繁體中文打氣語錄（共 5 句）。',
+      '每句 20～45 字、溫柔親切帶星海科幻感、自然呼應主人近況、不能與既有語錄重複。',
       '回傳 JSON 陣列：[{"time_slot":"morning","mood":"float","text":"..."}, ...]，mood 可選 idle/float/happy/cheer。',
       '主人記憶：\n' + (memories || '無'),
-      '近期倒數：' + (cdSummary || '無')
+      '近期倒數：' + (cdSummary || '無'),
+      '口袋清單（想吃/想買/待看）：' + (pocketSummary || '無')
     ].join('\n\n');
 
     try {
@@ -524,11 +611,47 @@ function runMaintenance_(ss) {
     }
   }
 
+  var runTimestamp = Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd HH:mm');
+  upsertConfig_(ss, 'last_weekly_maintenance', runTimestamp, '最近一次 AI 巡檢與語錄更新時間');
+
   return {
     archivedCountdowns: archivedCountdowns,
+    archivedQuotes: archivedQuotes,
     addedQuotes: addedQuotes,
-    aiSkippedReason: aiSkippedReason
+    aiSkippedReason: aiSkippedReason,
+    lastRunAt: runTimestamp
   };
+}
+
+/**
+ * ⏰ 每週自動排程入口函式（可直接在 Apps Script「觸發條件」中選取）
+ * 每次執行會：歸檔超過 30 天舊倒數、整理語錄上限、呼叫 Gemini 依最新 Memory 生成 5 句新語錄。
+ */
+function weeklyAutoMaintenance() {
+  var ss = getSpreadsheet_();
+  var result = runMaintenance_(ss);
+  Logger.log('XiaoAi weeklyAutoMaintenance result: ' + JSON.stringify(result));
+  return result;
+}
+
+/**
+ * 🪄 一鍵建立每週排程觸發器（在 Apps Script 編輯器上方選此函式點「執行」一次即可）
+ * 預設：每週日早上 10:00（台灣時間）自動執行 weeklyAutoMaintenance()
+ */
+function setupWeeklyTrigger() {
+  var triggers = ScriptApp.getProjectTriggers();
+  triggers.forEach(function (t) {
+    if (t.getHandlerFunction() === 'weeklyAutoMaintenance') {
+      ScriptApp.deleteTrigger(t);
+    }
+  });
+  ScriptApp.newTrigger('weeklyAutoMaintenance')
+    .timeBased()
+    .onWeekDay(ScriptApp.WeekDay.SUNDAY)
+    .atHour(10)
+    .inTimezone(TIMEZONE)
+    .create();
+  Logger.log('已建立每週日 10:00 (Asia/Taipei) weeklyAutoMaintenance 排程！');
 }
 
 function runAiCheer_(ss, timeSlot) {
@@ -552,7 +675,7 @@ function runAiCheer_(ss, timeSlot) {
 
 function importSyncPack_(ss, pack) {
   ensureV2Sheets_(ss);
-  var imported = { memories: 0, countdowns: 0, habits: 0, quotes: 0, checklists: 0, pocketList: 0 };
+  var imported = { memories: 0, countdowns: 0, quotes: 0, checklists: 0, pocketList: 0, quickNotes: 0, travelCards: 0 };
   var today = todayStr_();
 
   (Array.isArray(pack.memories) ? pack.memories : []).forEach(function (m) {
@@ -576,19 +699,6 @@ function importSyncPack_(ss, pack) {
       note: c.note || ''
     });
     imported.countdowns++;
-  });
-
-  (Array.isArray(pack.habits) ? pack.habits : []).forEach(function (h) {
-    if (!h || !h.title) return;
-    addRow_(ss, 'Habits', {
-      id: h.id || makeId_('hb'),
-      title: h.title,
-      interval_days: Math.max(1, Number(h.interval_days) || 3),
-      last_done_date: h.last_done_date || today,
-      icon: h.icon || '🪴',
-      streak_count: Number(h.streak_count) || 0
-    });
-    imported.habits++;
   });
 
   (Array.isArray(pack.quotes) ? pack.quotes : []).forEach(function (q) {
@@ -632,6 +742,31 @@ function importSyncPack_(ss, pack) {
     imported.pocketList++;
   });
 
+  (Array.isArray(pack.quickNotes) ? pack.quickNotes : []).forEach(function (n) {
+    if (!n || !n.content) return;
+    addRow_(ss, 'QuickNotes', {
+      id: n.id || makeId_('note'),
+      title: n.title || '',
+      content: n.content,
+      pinned: Boolean(n.pinned),
+      updated_at: n.updated_at || today
+    });
+    imported.quickNotes++;
+  });
+
+  (Array.isArray(pack.travelCards) ? pack.travelCards : []).forEach(function (tc) {
+    if (!tc || !tc.title || !tc.content) return;
+    addRow_(ss, 'TravelCards', {
+      id: tc.id || makeId_('tc'),
+      category: tc.category || '常用備忘',
+      title: tc.title,
+      content: tc.content,
+      sub_text: tc.sub_text || '',
+      updated_at: tc.updated_at || today
+    });
+    imported.travelCards++;
+  });
+
   return imported;
 }
 
@@ -650,10 +785,11 @@ function doGet(e) {
       Config: readSheetObjects_(ss, 'Config'),
       Quotes: readSheetObjects_(ss, 'Quotes'),
       Countdowns: readSheetObjects_(ss, 'Countdowns'),
-      Habits: readSheetObjects_(ss, 'Habits'),
       Memory: readSheetObjects_(ss, 'Memory'),
       Checklists: readSheetObjects_(ss, 'Checklists'),
-      PocketList: readSheetObjects_(ss, 'PocketList')
+      PocketList: readSheetObjects_(ss, 'PocketList'),
+      QuickNotes: readSheetObjects_(ss, 'QuickNotes'),
+      TravelCards: readSheetObjects_(ss, 'TravelCards')
     };
 
     return jsonOut_({
@@ -715,7 +851,10 @@ function doPost(e) {
     }
 
     if (action === 'upgradeSheet') {
-      var upg = upgradeSpreadsheet_(ss, { removeLegacyPortals: Boolean(body.removeLegacyPortals) });
+      var upg = upgradeSpreadsheet_(ss, {
+        removeLegacyPortals: Boolean(body.removeLegacyPortals),
+        removeLegacyHabits: Boolean(body.removeLegacyHabits)
+      });
       return jsonOut_({ status: 'ok', apiVersion: API_VERSION, data: upg });
     }
 

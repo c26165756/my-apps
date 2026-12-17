@@ -226,7 +226,7 @@
         </button>
         <button type="button" onclick="switchTab('japanese')" data-tab="japanese" role="tab"
           class="top-tab-btn py-1.5 rounded-lg text-xs font-extrabold transition active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap">
-          <span>🇯🇵</span><span>日文</span>
+          <span>🇯🇵</span><span>日旅</span>
         </button>
         <button type="button" onclick="switchTab('brain')" data-tab="brain" role="tab"
           class="top-tab-btn py-1.5 rounded-lg text-xs font-extrabold transition active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap">
@@ -241,7 +241,7 @@
        ========================================================================= -->
   <main class="max-w-2xl mx-auto px-3 pt-1.5 space-y-3.5">
 
-    <!-- ==================== 分頁 1：📋 日常（重要倒數 ＋ 週期照顧） ==================== -->
+    <!-- ==================== 分頁 1：📋 日常（重要倒數 ＋ 雲端隨手便籤） ==================== -->
     <section id="tab-daily" class="tab-section space-y-3.5">
       <!-- ⏳ 重要倒數 -->
       <div class="glass-card rounded-3xl p-4 space-y-3">
@@ -262,22 +262,33 @@
         <div id="daily-countdown-past"></div>
       </div>
 
-      <!-- 🪴 週期照顧與打卡 -->
+      <!-- 📌 雲端隨手便籤 / 跨裝置剪貼簿 -->
       <div class="glass-card rounded-3xl p-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
-              <span>🪴</span><span>週期照顧與打卡</span>
+              <span>📌</span><span>雲端隨手便籤</span>
             </h2>
-            <span id="daily-habit-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full soft-box" style="color: var(--text-muted);">0 項</span>
+            <span id="daily-notes-count" class="text-[11px] font-mono-num px-2 py-0.5 rounded-full soft-box" style="color: var(--text-muted);">0 則</span>
           </div>
-          <button type="button" onclick="openAddModal('Habits')"
-            class="px-3 py-1.5 rounded-xl btn-primary text-xs font-extrabold active:scale-95 transition">
-            ＋ 新增
-          </button>
+          <span class="text-[10px] font-bold" style="color: var(--text-muted);">跨裝置剪貼簿・一鍵複製</span>
         </div>
 
-        <div id="daily-habit-list" class="space-y-2.5"></div>
+        <!-- 快速存一則便籤 -->
+        <div class="soft-box rounded-2xl p-2.5 space-y-2">
+          <div class="flex items-center gap-1.5">
+            <input id="note-quick-title" type="text" placeholder="標題（選填，例：取票代碼、訂房連結）"
+              class="themed-input flex-1 min-w-0 rounded-xl px-3 py-1.5 text-xs font-bold" />
+            <button type="button" onclick="quickAddNote()"
+              class="px-3 py-1.5 rounded-xl btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
+              💾 存便籤
+            </button>
+          </div>
+          <textarea id="note-quick-content" rows="2" placeholder="貼上文字、編號或連結，手機電腦兩邊都能一鍵複製..."
+            class="themed-input w-full rounded-xl px-3 py-2 text-xs leading-relaxed"></textarea>
+        </div>
+
+        <div id="daily-notes-list" class="space-y-2"></div>
       </div>
     </section>
 
@@ -339,21 +350,148 @@
       </div>
     </section>
 
-    <!-- ==================== 分頁 3：🇯🇵 日文（速刷測驗 ＋ 日旅急救卡） ==================== -->
+    <!-- ==================== 分頁 3：🇯🇵 日旅（速算尺碼 ＋ 速查小卡 ＋ 點餐卡 ＋ 測驗） ==================== -->
     <section id="tab-japanese" class="tab-section hidden space-y-3.5">
-      <div class="glass-card rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
-        <button type="button" onclick="switchJaSubTab('quiz')" data-jsub="quiz"
-          class="jsub-btn py-2 rounded-xl text-xs font-extrabold transition active:scale-95">
-          🔤 五十音與單字速刷
+      <div class="glass-card rounded-2xl p-1 grid grid-cols-4 gap-1">
+        <button type="button" onclick="switchJaSubTab('calc')" data-jsub="calc"
+          class="jsub-btn py-2 rounded-xl text-[11px] font-extrabold transition active:scale-95 whitespace-nowrap">
+          💴 速算
+        </button>
+        <button type="button" onclick="switchJaSubTab('cards')" data-jsub="cards"
+          class="jsub-btn py-2 rounded-xl text-[11px] font-extrabold transition active:scale-95 whitespace-nowrap">
+          🪪 速查卡
         </button>
         <button type="button" onclick="switchJaSubTab('phrases')" data-jsub="phrases"
-          class="jsub-btn py-2 rounded-xl text-xs font-extrabold transition active:scale-95">
-          🗣️ 日旅點餐結帳卡
+          class="jsub-btn py-2 rounded-xl text-[11px] font-extrabold transition active:scale-95 whitespace-nowrap">
+          🗣️ 點餐卡
+        </button>
+        <button type="button" onclick="switchJaSubTab('quiz')" data-jsub="quiz"
+          class="jsub-btn py-2 rounded-xl text-[11px] font-extrabold transition active:scale-95 whitespace-nowrap">
+          🔤 測驗
         </button>
       </div>
 
-      <!-- 子分頁 A：速刷測驗 -->
-      <div id="ja-pane-quiz" class="glass-card rounded-3xl p-4 sm:p-5 space-y-4 text-center">
+      <!-- 子分頁 1：💴 日旅速算卡（匯率 ＋ 免稅 10% ＋ 尺碼／氣溫對照） -->
+      <div id="ja-pane-calc" class="space-y-3.5">
+        <div class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+              <span>💴</span><span>日幣速算 & 免稅計算</span>
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold" style="color: var(--text-muted);">匯率</span>
+              <input id="calc-rate-input" type="number" step="0.0005" min="0.05" max="1" value="0.215"
+                oninput="onCalcRateChange()"
+                class="themed-input w-20 rounded-xl px-2 py-1 text-xs font-mono-num font-bold text-center" />
+              <button type="button" onclick="fetchLiveJpyRate()" id="btn-fetch-rate"
+                class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-bold active:scale-95 transition"
+                style="color: var(--accent-cyan);">
+                🔄 即時
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="soft-box rounded-2xl p-3 space-y-1">
+              <label for="calc-jpy-input" class="block text-[11px] font-bold" style="color: var(--text-muted);">🇯🇵 日幣 JPY (含稅)</label>
+              <input id="calc-jpy-input" type="number" inputmode="decimal" min="0" placeholder="5500"
+                oninput="calcFromJpy()"
+                class="themed-input w-full rounded-xl px-2.5 py-2 text-lg font-mono-num font-black" />
+            </div>
+            <div class="soft-box rounded-2xl p-3 space-y-1">
+              <label for="calc-twd-input" class="block text-[11px] font-bold" style="color: var(--text-muted);">🇹🇼 台幣 TWD</label>
+              <input id="calc-twd-input" type="number" inputmode="decimal" min="0" placeholder="1183"
+                oninput="calcFromTwd()"
+                class="themed-input w-full rounded-xl px-2.5 py-2 text-lg font-mono-num font-black" />
+            </div>
+          </div>
+
+          <!-- 常用日幣快填 -->
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" onclick="setQuickJpy(500)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0">¥500</button>
+            <button type="button" onclick="setQuickJpy(1000)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0">¥1,000</button>
+            <button type="button" onclick="setQuickJpy(3000)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0">¥3,000</button>
+            <button type="button" onclick="setQuickJpy(5500)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0" style="color: var(--accent-pink);">¥5,500</button>
+            <button type="button" onclick="setQuickJpy(10000)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0">¥10,000</button>
+            <button type="button" onclick="setQuickJpy(0)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-bold shrink-0" style="color: var(--text-muted);">清除</button>
+          </div>
+
+          <!-- 免稅計算結果 -->
+          <div id="calc-taxfree-box" class="soft-box rounded-2xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold">🛍️ 免稅 10% 估算（÷ 1.1）</span>
+              <span id="calc-taxfree-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full soft-box" style="color: var(--text-muted);">輸入日幣即時試算</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
+              <div class="rounded-xl px-2.5 py-1.5" style="background: var(--pill-active-bg);">
+                <div class="text-[10px] font-bold" style="color: var(--text-muted);">退稅後日幣</div>
+                <div id="calc-taxfree-jpy" class="text-sm font-mono-num font-black" style="color: var(--accent-pink);">¥0</div>
+              </div>
+              <div class="rounded-xl px-2.5 py-1.5" style="background: var(--pill-active-bg);">
+                <div class="text-[10px] font-bold" style="color: var(--text-muted);">退稅後台幣</div>
+                <div id="calc-taxfree-twd" class="text-sm font-mono-num font-black" style="color: var(--accent-cyan);">NT$ 0</div>
+              </div>
+            </div>
+            <div id="calc-rate-meta" class="text-[10px]" style="color: var(--text-muted);">可手動填入你的換匯成本，或點右上「🔄 即時」抓最新參考匯率</div>
+          </div>
+        </div>
+
+        <!-- 👟 👕 🌡️ 尺碼與氣溫穿衣速查表 -->
+        <div class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h3 class="font-extrabold text-sm flex items-center gap-1.5">
+              <span>📏</span><span>台日尺碼 & 氣溫穿衣速查</span>
+            </h3>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="switchSizeGuideTab('shoes')" data-sguide="shoes"
+                class="sguide-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition">👟 鞋號</button>
+              <button type="button" onclick="switchSizeGuideTab('clothes')" data-sguide="clothes"
+                class="sguide-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition">👕 服飾</button>
+              <button type="button" onclick="switchSizeGuideTab('weather')" data-sguide="weather"
+                class="sguide-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition">🌡️ 穿衣</button>
+            </div>
+          </div>
+          <div id="size-guide-content" class="text-xs"></div>
+        </div>
+      </div>
+
+      <!-- 子分頁 2：🪪 旅日／常用速查小卡（可放大給司機／櫃檯看＋一鍵複製） -->
+      <div id="ja-pane-cards" class="hidden space-y-3">
+        <div class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
+                <span>🪪</span><span>旅日／常用速查小卡</span>
+              </h2>
+              <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">存飯店日文地址、航班、會員號，點「放大出示」直接給司機或櫃檯看</p>
+            </div>
+            <button type="button" onclick="openAddModal('TravelCards')"
+              class="px-3 py-1.5 rounded-xl btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
+              ＋ 新增
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="travel-card-filter-pills"></div>
+          <div id="travel-card-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- 子分頁 3：🗣️ 日旅急救卡（點一下發音＋放大給店員看） -->
+      <div id="ja-pane-phrases" class="hidden space-y-3">
+        <div class="glass-card rounded-3xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="font-extrabold text-sm sm:text-base">🗣️ 日旅實用急救卡</h2>
+              <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">點卡片立刻日語發音＋放大成「給店員看」大字卡</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="phrase-cat-pills"></div>
+          <div id="phrase-card-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- 子分頁 4：🔤 速刷測驗 -->
+      <div id="ja-pane-quiz" class="hidden glass-card rounded-3xl p-4 sm:p-5 space-y-4 text-center">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
             <span>🇯🇵</span><span>三分鐘日文速刷</span>
@@ -394,23 +532,9 @@
 
         <div id="kana-options-grid" class="grid grid-cols-2 gap-2.5"></div>
       </div>
-
-      <!-- 子分頁 B：日旅急救卡（點一下發音＋放大給店員看） -->
-      <div id="ja-pane-phrases" class="hidden space-y-3">
-        <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="font-extrabold text-sm sm:text-base">🗣️ 日旅實用急救卡</h2>
-              <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">點卡片立刻日語發音＋放大成「給店員看」大字卡</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="phrase-cat-pills"></div>
-          <div id="phrase-card-list" class="space-y-2"></div>
-        </div>
-      </div>
     </section>
 
-    <!-- ==================== 分頁 4：🧠 大腦（小愛記憶庫 ＋ 雲端語錄） ==================== -->
+    <!-- ==================== 分頁 4：🧠 大腦（小愛記憶庫 ＋ 雲端語錄 ＋ 每週同步） ==================== -->
     <section id="tab-brain" class="tab-section hidden space-y-3.5">
       <!-- 🧠 小愛長期記憶庫 -->
       <div class="glass-card rounded-3xl p-4 space-y-3">
@@ -432,11 +556,12 @@
       <!-- 💬 雲端應援語錄 -->
       <div class="glass-card rounded-3xl p-4 space-y-3">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
             <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
               <span>💬</span><span>桌寵雲端語錄</span>
             </h2>
             <span id="brain-quotes-count" class="text-[11px] font-mono-num px-2 py-0.5 rounded-full soft-box" style="color: var(--text-muted);">0 句</span>
+            <span id="brain-last-maint" class="hidden text-[10px] font-mono-num px-2 py-0.5 rounded-full soft-box" style="color: var(--accent-cyan);"></span>
           </div>
           <div class="flex items-center gap-1.5">
             <button type="button" onclick="runCloudMaintenance()" id="btn-run-maintenance"
@@ -455,17 +580,28 @@
         <div id="brain-quotes-list" class="space-y-2 max-h-[380px] overflow-y-auto pr-0.5"></div>
       </div>
 
-      <!-- 📥 一鍵匯入同步包 -->
-      <div class="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
+      <!-- ✨ 每週 Gemini 整理指令 ＋ 一鍵匯入同步包 -->
+      <div class="glass-card rounded-3xl p-4 space-y-3">
         <div>
-          <div class="text-xs sm:text-sm font-extrabold">📥 匯入小愛同步包 (JSON)</div>
-          <div class="text-[11px] mt-0.5" style="color: var(--text-muted);">批次寫入記憶、倒數、照顧、清單與語錄</div>
+          <div class="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
+            <span>✨</span><span>每週 Gemini 記憶整理 ＆ 同步包</span>
+          </div>
+          <p class="text-[11px] mt-1 leading-relaxed" style="color: var(--text-muted);">
+            1️⃣ 語錄可由 Apps Script 排程函式 <code>weeklyAutoMaintenance</code> 每週自動生成；<br />
+            2️⃣ 想更新近期記憶與清單時，複製下方指令貼給平常聊天的 Gemini，再把吐出的 JSON 貼回匯入！
+          </p>
         </div>
-        <button type="button" onclick="openSyncPackModal()"
-          class="px-3.5 py-2 rounded-xl soft-box text-xs font-extrabold shrink-0 active:scale-95 transition"
-          style="color: var(--accent-cyan);">
-          開啟匯入
-        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="copyWeeklyGeminiPrompt()" id="btn-copy-weekly-prompt"
+            class="py-2.5 px-3 rounded-xl btn-primary text-xs font-extrabold active:scale-95 transition">
+            📋 複製每週整理指令
+          </button>
+          <button type="button" onclick="openSyncPackModal()"
+            class="py-2.5 px-3 rounded-xl soft-box text-xs font-extrabold active:scale-95 transition"
+            style="color: var(--accent-cyan);">
+            📥 匯入同步包 (JSON)
+          </button>
+        </div>
       </div>
     </section>
 
@@ -572,6 +708,37 @@
       ];
     }
 
+    function getDefaultTravelCards() {
+      const today = getTodayString();
+      return [
+        {
+          id: 'tc_hotel_sample',
+          category: '住宿地址',
+          title: '下榻飯店日文地址（點我編輯）',
+          content: '〒160-0022 東京都新宿区新宿 3-XX-XX',
+          sub_text: '搭計程車時點「🔍 給對方看」即可直接放大出示',
+          updated_at: today
+        },
+        {
+          id: 'tc_flight_sample',
+          category: '航班會員',
+          title: '航空會員／常用編號（點我編輯）',
+          content: '虎航 / JAL / ANA 會員號或訂位代號',
+          sub_text: '出發前把班機時間、航廈與報到櫃檯記在這裡',
+          updated_at: today
+        }
+      ];
+    }
+
+    const STORAGE_KEY_JPY_RATE = 'xiaoai_jpy_rate_v1';
+    const TRAVEL_CARD_CATEGORIES = [
+      { id: 'all', label: '全部' },
+      { id: '住宿地址', label: '🏨 住宿地址' },
+      { id: '航班會員', label: '✈️ 航班會員' },
+      { id: '緊急聯絡', label: '🆘 緊急聯絡' },
+      { id: '常用備忘', label: '📌 常用備忘' }
+    ];
+
     function getTodayString() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -593,9 +760,8 @@
       Countdowns: [
         { id: 'cd_1', title: '下一趟日本旅行', target_date: '2027-03-15', icon: '✈️', note: '期待吃爆拉麵跟燒肉！' }
       ],
-      Habits: [
-        { id: 'hb_1', title: '白金葛澆水', interval_days: 5, last_done_date: getTodayString(), icon: '🪴', streak_count: 0 }
-      ],
+      QuickNotes: [],
+      TravelCards: getDefaultTravelCards(),
       Memory: [
         { id: 'mem_1', category: '近期目標', content: '正在練習日文假名，也想保持規律運動的習慣', updated_at: getTodayString() }
       ],
@@ -607,9 +773,11 @@
     let appData = loadLocalData();
     let activeTab = 'daily';
     let listSubTab = 'checklists';
-    let jaSubTab = 'quiz';
+    let jaSubTab = 'calc';
+    let sizeGuideTab = 'shoes';
     let activeChecklistId = (appData.Checklists[0] && appData.Checklists[0].id) || '';
     let pocketCategoryFilter = 'all';
+    let travelCardFilter = 'all';
     let quoteSlotFilter = 'all';
     let phraseCategoryFilter = 'all';
     let backendApiVersion = '';
@@ -626,7 +794,7 @@
     let kanaNextTimer = null;
 
     /* =========================================================================
-       第 2 區：日期工具、本地讀寫、Toast 與特效
+       第 2 區：日期工具、本地讀寫、剪貼簿與 Toast
        ========================================================================= */
     function parseDateSafe(str) {
       if (!str) return null;
@@ -663,6 +831,35 @@
         .replace(/'/g, '&#39;');
     }
 
+    async function copyTextSafe(text, successMsg = '📋 已複製到剪貼簿！') {
+      const val = String(text ?? '');
+      if (!val) return false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(val);
+          if (successMsg) showToast(successMsg);
+          return true;
+        }
+      } catch (_) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = val;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) {
+          if (successMsg) showToast(successMsg);
+          return true;
+        }
+      } catch (_) {}
+      showToast('⚠️ 無法自動複製，請手動選取內容');
+      return false;
+    }
+
     function getConfig(key, fallback = '') {
       const list = appData.Config || [];
       const found = list.find(item => item.key === key);
@@ -689,7 +886,8 @@
           Config: Array.isArray(parsed.Config) ? parsed.Config : DEFAULT_APP_DATA.Config,
           Quotes: Array.isArray(parsed.Quotes) ? parsed.Quotes : DEFAULT_APP_DATA.Quotes,
           Countdowns: Array.isArray(parsed.Countdowns) ? parsed.Countdowns : [],
-          Habits: Array.isArray(parsed.Habits) ? parsed.Habits : [],
+          QuickNotes: Array.isArray(parsed.QuickNotes) ? parsed.QuickNotes : [],
+          TravelCards: Array.isArray(parsed.TravelCards) && parsed.TravelCards.length ? parsed.TravelCards : getDefaultTravelCards(),
           Memory: Array.isArray(parsed.Memory) ? parsed.Memory : [],
           Checklists: Array.isArray(parsed.Checklists) && parsed.Checklists.length ? parsed.Checklists : getDefaultChecklists(),
           PocketList: Array.isArray(parsed.PocketList) ? parsed.PocketList : []
@@ -795,21 +993,8 @@
 
     function applyCloudData(json) {
       const cloudData = json.data || {};
-      backendApiVersion = String(json.apiVersion || (Array.isArray(cloudData.Checklists) ? '2.0' : '1.0'));
+      backendApiVersion = String(json.apiVersion || (Array.isArray(cloudData.QuickNotes) ? '2.1' : (Array.isArray(cloudData.Checklists) ? '2.0' : '1.0')));
       updateApiVersionBadge();
-
-      // 保留舊版 GAS 尚未回傳之 Habits.streak_count 與本機清單
-      const prevHabitStreakMap = {};
-      (appData.Habits || []).forEach(h => {
-        if (h && h.id && h.streak_count) prevHabitStreakMap[String(h.id)] = Number(h.streak_count) || 0;
-      });
-
-      const mergedHabits = (Array.isArray(cloudData.Habits) ? cloudData.Habits : []).map(h => ({
-        ...h,
-        streak_count: (h.streak_count !== undefined && h.streak_count !== '')
-          ? Number(h.streak_count) || 0
-          : (prevHabitStreakMap[String(h.id)] || 0)
-      }));
 
       const nextChecklists = Array.isArray(cloudData.Checklists)
         ? (cloudData.Checklists.length ? cloudData.Checklists : getDefaultChecklists())
@@ -819,11 +1004,20 @@
         ? cloudData.PocketList
         : (Array.isArray(appData.PocketList) ? appData.PocketList : []);
 
+      const nextQuickNotes = Array.isArray(cloudData.QuickNotes)
+        ? cloudData.QuickNotes
+        : (Array.isArray(appData.QuickNotes) ? appData.QuickNotes : []);
+
+      const nextTravelCards = Array.isArray(cloudData.TravelCards)
+        ? (cloudData.TravelCards.length ? cloudData.TravelCards : getDefaultTravelCards())
+        : (Array.isArray(appData.TravelCards) && appData.TravelCards.length ? appData.TravelCards : getDefaultTravelCards());
+
       appData = {
         Config: Array.isArray(cloudData.Config) ? cloudData.Config : appData.Config,
         Quotes: Array.isArray(cloudData.Quotes) ? cloudData.Quotes : appData.Quotes,
         Countdowns: Array.isArray(cloudData.Countdowns) ? cloudData.Countdowns : [],
-        Habits: mergedHabits,
+        QuickNotes: nextQuickNotes,
+        TravelCards: nextTravelCards,
         Memory: Array.isArray(cloudData.Memory) ? cloudData.Memory : [],
         Checklists: nextChecklists,
         PocketList: nextPocketList
@@ -980,8 +1174,18 @@
       return parseFloat(backendApiVersion || '0') >= 2;
     }
 
+    function isV21BackendReady() {
+      return parseFloat(backendApiVersion || '0') >= 2.1;
+    }
+
+    function isSheetSyncedOnBackend(sheet) {
+      if (sheet === 'QuickNotes' || sheet === 'TravelCards') return isV21BackendReady();
+      if (sheet === 'Checklists' || sheet === 'PocketList') return isV2BackendReady();
+      return true;
+    }
+
     /* =========================================================================
-       第 4 區：分頁 1 — 📋 日常（重要倒數 ＋ 週期照顧與打卡）
+       第 4 區：分頁 1 — 📋 日常（重要倒數 ＋ 雲端隨手便籤）
        ========================================================================= */
     function renderDailyCountdowns() {
       const listEl = document.getElementById('daily-countdown-list');
@@ -1061,117 +1265,112 @@
       }
     }
 
-    function renderDailyHabits() {
-      const listEl = document.getElementById('daily-habit-list');
-      const badgeEl = document.getElementById('daily-habit-badge');
+    function renderDailyNotes() {
+      const listEl = document.getElementById('daily-notes-list');
+      const countEl = document.getElementById('daily-notes-count');
       if (!listEl) return;
 
-      const items = appData.Habits || [];
-      if (!items.length) {
-        if (badgeEl) badgeEl.textContent = '0 項';
-        listEl.innerHTML = `<div class="soft-box rounded-2xl p-4 text-center text-xs" style="color: var(--text-muted);">目前沒有週期照顧項目，點右上「＋ 新增」幫植物或居家雜事設提醒 🪴</div>`;
+      const raw = Array.isArray(appData.QuickNotes) ? appData.QuickNotes : [];
+      const sorted = raw.slice().sort((a, b) => {
+        const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+        if (pinDiff !== 0) return pinDiff;
+        return String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+      });
+
+      if (countEl) countEl.textContent = `${sorted.length} 則`;
+      if (!sorted.length) {
+        listEl.innerHTML = `<div class="soft-box rounded-2xl p-4 text-center text-xs" style="color: var(--text-muted);">目前還沒有便籤，在上方貼上常用文字、編號或連結，手機電腦就能隨時一鍵複製 📌</div>`;
         return;
       }
 
-      const enriched = items.map(h => {
-        const interval = Math.max(1, parseInt(h.interval_days, 10) || 1);
-        const daysSince = h.last_done_date ? Math.max(0, -diffDaysFromToday(h.last_done_date)) : interval;
-        const daysLeft = interval - daysSince;
-        const pct = Math.min(100, Math.max(8, Math.round((daysSince / interval) * 100)));
-        const streak = Math.max(0, parseInt(h.streak_count, 10) || 0);
-        return { ...h, interval, daysSince, daysLeft, pct, streak };
-      }).sort((a, b) => a.daysLeft - b.daysLeft);
-
-      const dueCount = enriched.filter(h => h.daysLeft <= 0).length;
-      if (badgeEl) {
-        badgeEl.textContent = dueCount > 0 ? `🔔 ${dueCount} 項待照顧` : `✨ 全部就緒 (${enriched.length})`;
-        badgeEl.style.color = dueCount > 0 ? '#e11d48' : 'var(--text-muted)';
-      }
-
-      listEl.innerHTML = enriched.map(h => {
-        const isDue = h.daysLeft <= 0;
-        const statusText = h.daysLeft < 0
-          ? `<span class="text-rose-500 font-extrabold">已逾期 ${Math.abs(h.daysLeft)} 天</span>`
-          : h.daysLeft === 0
-            ? `<span class="text-rose-500 font-extrabold">今天該照顧囉！</span>`
-            : `每 ${h.interval} 天 · 還有 <span class="font-mono-num font-bold" style="color: var(--accent-cyan);">${h.daysLeft}</span> 天`;
-
+      listEl.innerHTML = sorted.map(n => {
+        const urlMatch = String(n.content || '').match(/https?:\/\/[^\s]+/i);
+        const safeUrl = urlMatch ? urlMatch[0] : '';
         return `
-          <div class="soft-box rounded-2xl px-3.5 py-3 space-y-2 ${isDue ? 'ring-1 ring-rose-400/50' : ''}">
-            <div class="flex items-center justify-between gap-2">
-              <button type="button" onclick="openEditModal('Habits', '${escapeHtml(h.id)}')"
-                class="flex items-center gap-2.5 min-w-0 flex-1 text-left">
-                <span class="text-2xl shrink-0">${escapeHtml(h.icon || '🪴')}</span>
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <span class="font-extrabold text-sm truncate">${escapeHtml(h.title)}</span>
-                    ${h.streak > 0 ? `<span class="text-[10px] font-mono-num font-extrabold px-1.5 py-0.5 rounded-md soft-box" style="color: var(--accent-pink);">🔥 ${h.streak}</span>` : ''}
-                  </div>
-                  <div class="text-[11px] mt-0.5" style="color: var(--text-muted);">
-                    ${statusText}${h.last_done_date ? ` · 上次 ${escapeHtml(h.last_done_date)}` : ''}
-                  </div>
+          <div class="soft-box rounded-2xl px-3.5 py-3 space-y-2 ${n.pinned ? 'ring-1' : ''}" style="${n.pinned ? 'border-color: var(--accent-pink);' : ''}">
+            <div class="flex items-start justify-between gap-2">
+              <button type="button" onclick="openEditModal('QuickNotes', '${escapeHtml(n.id)}')"
+                class="flex-1 min-w-0 text-left space-y-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${n.pinned ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md" style="background: var(--pill-active-bg); color: var(--accent-pink);">📌 置頂</span>` : ''}
+                  ${n.title ? `<span class="text-xs sm:text-sm font-extrabold break-words">${escapeHtml(n.title)}</span>` : ''}
+                  <span class="text-[10px] font-mono-num" style="color: var(--text-muted);">${escapeHtml(n.updated_at || '')}</span>
                 </div>
+                <div class="text-xs leading-relaxed whitespace-pre-wrap break-words" style="color: var(--text-main);">${escapeHtml(n.content || '')}</div>
               </button>
-
-              <div class="flex items-center gap-1.5 shrink-0">
-                ${isDue ? `
-                  <button type="button" onclick="snoozeHabitOneDay('${escapeHtml(h.id)}')"
-                    class="px-2.5 py-1.5 rounded-xl soft-box text-[11px] font-bold hover:opacity-85 active:scale-95 transition"
-                    title="延後到明天再提醒（不計入連勝）">
-                    💤 +1天
-                  </button>
-                ` : ''}
-                <button type="button" onclick="checkInHabit('${escapeHtml(h.id)}', event)"
-                  class="px-3 py-1.5 rounded-xl text-xs font-extrabold active:scale-95 transition ${isDue ? 'btn-primary' : 'soft-box'}">
-                  ✅ 打卡
+              <div class="flex flex-col gap-1 shrink-0">
+                <button type="button" onclick="copyNoteContent('${escapeHtml(n.id)}')"
+                  class="px-2.5 py-1.5 rounded-xl btn-primary text-[11px] font-extrabold active:scale-95 transition whitespace-nowrap">
+                  📋 複製
                 </button>
+                <div class="flex items-center gap-1 justify-end">
+                  ${safeUrl ? `
+                    <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"
+                      class="px-2 py-1 rounded-lg soft-box text-[10px] font-bold" style="color: var(--accent-cyan);" title="開啟連結">↗</a>
+                  ` : ''}
+                  <button type="button" onclick="toggleNotePin('${escapeHtml(n.id)}')"
+                    class="px-2 py-1 rounded-lg soft-box text-[10px] font-bold transition"
+                    style="color: ${n.pinned ? 'var(--accent-pink)' : 'var(--text-muted)'};"
+                    title="${n.pinned ? '取消置頂' : '置頂便籤'}">📌</button>
+                </div>
               </div>
-            </div>
-            <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: rgba(148,163,184,0.18);">
-              <div class="h-full rounded-full transition-all duration-500"
-                style="width: ${h.pct}%; background: ${isDue ? '#fb7185' : 'var(--accent-grad)'};"></div>
             </div>
           </div>
         `;
       }).join('');
     }
 
-    async function checkInHabit(id, ev) {
-      const item = (appData.Habits || []).find(h => String(h.id) === String(id));
-      if (!item) return;
-      const today = getTodayString();
-      const nextStreak = (parseInt(item.streak_count, 10) || 0) + 1;
-      item.last_done_date = today;
-      item.streak_count = nextStreak;
+    async function quickAddNote() {
+      const titleEl = document.getElementById('note-quick-title');
+      const contentEl = document.getElementById('note-quick-content');
+      const title = (titleEl ? titleEl.value : '').trim();
+      const content = (contentEl ? contentEl.value : '').trim();
+      if (!content) {
+        showToast('請輸入要存起來的文字或連結喔！');
+        return;
+      }
+      const newObj = {
+        id: 'note_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        title,
+        content,
+        pinned: false,
+        updated_at: getTodayString()
+      };
+      if (!Array.isArray(appData.QuickNotes)) appData.QuickNotes = [];
+      appData.QuickNotes.unshift(newObj);
+      if (titleEl) titleEl.value = '';
+      if (contentEl) contentEl.value = '';
       saveLocalData();
-      renderAllViews();
-
-      if (ev) spawnParticles(ev.clientX || window.innerWidth / 2, ev.clientY || 300, ['🪴', '✨', '💖'], 9);
-      showToast(`✅ 已完成「${item.title}」打卡！（🔥 連續 ${nextStreak} 次）`);
+      renderDailyNotes();
+      publishXiaoaiBrief(false);
 
       if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
-        window.XiaoaiEmbed.emitAction('habit_done', {
-          id: item.id,
-          title: item.title,
-          streak: nextStreak,
-          mood: 'happy',
-          affectionDelta: 2
-        });
+        window.XiaoaiEmbed.emitAction('note_saved', { title: title || content.slice(0, 18), mood: 'happy', affectionDelta: 1 });
       }
-      await postToCloud({ action: 'update', sheet: 'Habits', id: item.id, data: { last_done_date: today, streak_count: nextStreak } });
+      if (isV21BackendReady()) {
+        showToast('📌 已存到雲端便籤！');
+        await postToCloud({ action: 'add', sheet: 'QuickNotes', data: newObj });
+      } else {
+        showToast('📌 已暫存本機（升級 GAS v2.1 後即可跨裝置同步）');
+      }
     }
 
-    async function snoozeHabitOneDay(id) {
-      const item = (appData.Habits || []).find(h => String(h.id) === String(id));
+    async function toggleNotePin(id) {
+      const item = (appData.QuickNotes || []).find(x => String(x.id) === String(id));
       if (!item) return;
-      const interval = Math.max(1, parseInt(item.interval_days, 10) || 1);
-      const today = getTodayString();
-      const shiftedDate = addDaysToDateStr(today, -(interval - 1));
-      item.last_done_date = shiftedDate;
+      item.pinned = !item.pinned;
+      item.updated_at = getTodayString();
       saveLocalData();
-      renderAllViews();
-      showToast(`💤 已將「${item.title}」延後 1 天，明天再提醒你！`);
-      await postToCloud({ action: 'update', sheet: 'Habits', id: item.id, data: { last_done_date: shiftedDate } });
+      renderDailyNotes();
+      if (isV21BackendReady()) {
+        await postToCloud({ action: 'update', sheet: 'QuickNotes', id: item.id, data: { pinned: item.pinned, updated_at: item.updated_at } });
+      }
+    }
+
+    function copyNoteContent(id) {
+      const item = (appData.QuickNotes || []).find(x => String(x.id) === String(id));
+      if (!item) return;
+      copyTextSafe(item.content, '📋 已複製便籤內容！');
     }
 
     /* =========================================================================
@@ -1601,10 +1800,324 @@
         btn.style.background = active ? 'var(--pill-active-bg)' : 'transparent';
         btn.style.color = active ? 'var(--accent-pink)' : 'var(--text-muted)';
       });
-      document.getElementById('ja-pane-quiz')?.classList.toggle('hidden', sub !== 'quiz');
+      document.getElementById('ja-pane-calc')?.classList.toggle('hidden', sub !== 'calc');
+      document.getElementById('ja-pane-cards')?.classList.toggle('hidden', sub !== 'cards');
       document.getElementById('ja-pane-phrases')?.classList.toggle('hidden', sub !== 'phrases');
-      if (sub === 'quiz' && !currentKanaItem) setKanaMode(kanaMode);
+      document.getElementById('ja-pane-quiz')?.classList.toggle('hidden', sub !== 'quiz');
+      if (sub === 'calc') { initTravelCalc(); switchSizeGuideTab(sizeGuideTab); }
+      if (sub === 'cards') renderTravelCards();
       if (sub === 'phrases') renderTravelPhrases();
+      if (sub === 'quiz' && !currentKanaItem) setKanaMode(kanaMode);
+    }
+
+    /* ---------------- 日旅速算卡（匯率 / 免稅 10% / 尺碼與氣溫） ---------------- */
+    let calcInitialized = false;
+    function getCalcRate() {
+      const el = document.getElementById('calc-rate-input');
+      const v = parseFloat(el ? el.value : '');
+      return Number.isFinite(v) && v > 0 ? v : 0.215;
+    }
+
+    function initTravelCalc() {
+      const rateEl = document.getElementById('calc-rate-input');
+      const metaEl = document.getElementById('calc-rate-meta');
+      if (!calcInitialized && rateEl) {
+        calcInitialized = true;
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_JPY_RATE) || 'null');
+          if (saved && Number(saved.rate) > 0) {
+            rateEl.value = Number(saved.rate).toFixed(4);
+            if (metaEl && saved.updatedAt) {
+              metaEl.textContent = `目前採用匯率 1 JPY ≈ NT$ ${Number(saved.rate).toFixed(4)}（${saved.source || '自訂'} · ${saved.updatedAt}）`;
+            }
+          }
+        } catch (_) {}
+      }
+      updateTaxFreeDisplay(parseFloat(document.getElementById('calc-jpy-input')?.value || '0') || 0);
+    }
+
+    function onCalcRateChange() {
+      const rate = getCalcRate();
+      try {
+        localStorage.setItem(STORAGE_KEY_JPY_RATE, JSON.stringify({ rate, source: '手動設定', updatedAt: getTodayString() }));
+      } catch (_) {}
+      const metaEl = document.getElementById('calc-rate-meta');
+      if (metaEl) metaEl.textContent = `目前採用自訂匯率 1 JPY = NT$ ${rate.toFixed(4)}`;
+      calcFromJpy();
+    }
+
+    async function fetchLiveJpyRate() {
+      const btn = document.getElementById('btn-fetch-rate');
+      const metaEl = document.getElementById('calc-rate-meta');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/JPY');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        const rate = Number(json && json.rates && json.rates.TWD);
+        if (!Number.isFinite(rate) || rate <= 0) throw new Error('無有效匯率');
+        const rateEl = document.getElementById('calc-rate-input');
+        if (rateEl) rateEl.value = rate.toFixed(4);
+        const nowStr = getTodayString();
+        localStorage.setItem(STORAGE_KEY_JPY_RATE, JSON.stringify({ rate, source: '即時參考', updatedAt: nowStr }));
+        if (metaEl) metaEl.textContent = `已更新即時匯率：1 JPY ≈ NT$ ${rate.toFixed(4)}（${nowStr}）`;
+        calcFromJpy();
+        showToast(`💴 已更新即時匯率：1 日幣 ≈ NT$ ${rate.toFixed(4)}`);
+      } catch (_) {
+        showToast('⚠️ 無法抓取即時匯率，可手動輸入你的換匯成本');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '🔄 即時'; }
+      }
+    }
+
+    function setQuickJpy(amount) {
+      const jpyEl = document.getElementById('calc-jpy-input');
+      const twdEl = document.getElementById('calc-twd-input');
+      if (!amount) {
+        if (jpyEl) jpyEl.value = '';
+        if (twdEl) twdEl.value = '';
+        updateTaxFreeDisplay(0);
+        return;
+      }
+      if (jpyEl) jpyEl.value = String(amount);
+      calcFromJpy();
+    }
+
+    function calcFromJpy() {
+      const jpy = parseFloat(document.getElementById('calc-jpy-input')?.value || '');
+      const twdEl = document.getElementById('calc-twd-input');
+      if (!Number.isFinite(jpy) || jpy <= 0) {
+        if (twdEl) twdEl.value = '';
+        updateTaxFreeDisplay(0);
+        return;
+      }
+      const rate = getCalcRate();
+      if (twdEl) twdEl.value = String(Math.round(jpy * rate));
+      updateTaxFreeDisplay(jpy);
+    }
+
+    function calcFromTwd() {
+      const twd = parseFloat(document.getElementById('calc-twd-input')?.value || '');
+      const jpyEl = document.getElementById('calc-jpy-input');
+      if (!Number.isFinite(twd) || twd <= 0) {
+        if (jpyEl) jpyEl.value = '';
+        updateTaxFreeDisplay(0);
+        return;
+      }
+      const rate = getCalcRate();
+      const jpy = Math.round(twd / rate);
+      if (jpyEl) jpyEl.value = String(jpy);
+      updateTaxFreeDisplay(jpy);
+    }
+
+    function updateTaxFreeDisplay(jpy) {
+      const badgeEl = document.getElementById('calc-taxfree-badge');
+      const tfJpyEl = document.getElementById('calc-taxfree-jpy');
+      const tfTwdEl = document.getElementById('calc-taxfree-twd');
+      if (!badgeEl || !tfJpyEl || !tfTwdEl) return;
+
+      const rate = getCalcRate();
+      if (!jpy || jpy <= 0) {
+        badgeEl.textContent = '輸入日幣即時試算';
+        badgeEl.style.color = 'var(--text-muted)';
+        tfJpyEl.textContent = '¥0';
+        tfTwdEl.textContent = 'NT$ 0';
+        return;
+      }
+
+      const taxFreeJpy = Math.round(jpy / 1.1);
+      const savedJpy = Math.max(0, Math.round(jpy - taxFreeJpy));
+      const taxFreeTwd = Math.round(taxFreeJpy * rate);
+      tfJpyEl.textContent = `¥${taxFreeJpy.toLocaleString()}`;
+      tfTwdEl.textContent = `NT$ ${taxFreeTwd.toLocaleString()}`;
+
+      if (jpy >= 5500) {
+        badgeEl.textContent = `✅ 已達免稅門檻（省 ¥${savedJpy.toLocaleString()}）`;
+        badgeEl.style.color = '#10b981';
+      } else {
+        const remain = Math.ceil(5500 - jpy);
+        badgeEl.textContent = `還差 ¥${remain.toLocaleString()} 達 ¥5,500 免稅`;
+        badgeEl.style.color = 'var(--accent-pink)';
+      }
+    }
+
+    function switchSizeGuideTab(tab) {
+      sizeGuideTab = tab;
+      document.querySelectorAll('.sguide-btn').forEach(btn => {
+        const active = btn.dataset.sguide === tab;
+        btn.style.background = active ? 'var(--pill-active-bg)' : 'transparent';
+        btn.style.color = active ? 'var(--accent-pink)' : 'var(--text-muted)';
+      });
+      const box = document.getElementById('size-guide-content');
+      if (!box) return;
+
+      if (tab === 'shoes') {
+        const rows = [
+          ['23.0', '5', '6', '36.5'], ['23.5', '5.5', '6.5', '37.5'], ['24.0', '6', '7', '38'],
+          ['24.5', '6.5', '7.5', '38.5'], ['25.0', '7', '8', '40'], ['25.5', '7.5', '8.5', '40.5'],
+          ['26.0', '8', '9', '41'], ['26.5', '8.5', '9.5', '42'], ['27.0', '9', '10', '42.5'],
+          ['27.5', '9.5', '10.5', '43'], ['28.0', '10', '11', '44'], ['28.5', '10.5', '11.5', '44.5']
+        ];
+        box.innerHTML = `
+          <div class="overflow-x-auto">
+            <table class="w-full text-center font-mono-num text-[11px] border-collapse">
+              <thead>
+                <tr class="soft-box" style="color: var(--accent-cyan);">
+                  <th class="py-1.5 rounded-l-lg">日本 JP (cm)</th>
+                  <th class="py-1.5">US 男</th>
+                  <th class="py-1.5">US 女</th>
+                  <th class="py-1.5 rounded-r-lg">歐洲 EU</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(r => `
+                  <tr class="border-b" style="border-color: var(--border-card);">
+                    <td class="py-1.5 font-extrabold" style="color: var(--accent-pink);">${r[0]}</td>
+                    <td class="py-1.5">${r[1]}</td>
+                    <td class="py-1.5">${r[2]}</td>
+                    <td class="py-1.5">${r[3]}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (tab === 'clothes') {
+        const rows = [
+          ['S', '155–165 cm', '80–88 cm', '68–76 cm'],
+          ['M', '165–175 cm', '88–96 cm', '76–84 cm'],
+          ['L', '175–185 cm', '96–104 cm', '84–92 cm'],
+          ['XL', '175–185 cm', '104–112 cm', '92–100 cm']
+        ];
+        box.innerHTML = `
+          <div class="space-y-2">
+            <table class="w-full text-center font-mono-num text-[11px] border-collapse">
+              <thead>
+                <tr class="soft-box" style="color: var(--accent-cyan);">
+                  <th class="py-1.5 rounded-l-lg">日版尺碼</th>
+                  <th class="py-1.5">建議身高</th>
+                  <th class="py-1.5">胸圍</th>
+                  <th class="py-1.5 rounded-r-lg">腰圍</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(r => `
+                  <tr class="border-b" style="border-color: var(--border-card);">
+                    <td class="py-1.5 font-extrabold" style="color: var(--accent-pink);">${r[0]}</td>
+                    <td class="py-1.5">${r[1]}</td>
+                    <td class="py-1.5">${r[2]}</td>
+                    <td class="py-1.5">${r[3]}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+            <p class="text-[11px]" style="color: var(--text-muted);">💡 日牌（Uniqlo / GU / 日系選物）通常比歐美版略小半號，厚針織或外套建議試穿大一號。</p>
+          </div>
+        `;
+      } else {
+        const items = [
+          ['❄️ 5°C 以下', '發熱衣 ＋ 毛衣 ＋ 防風厚羽絨外套、圍巾手套（室內暖氣強，內層別穿太厚）'],
+          ['🧣 6–12°C', '薄發熱衣／長袖 ＋ 針織衫／大學 T ＋ 大衣或輕羽絨'],
+          ['🧥 13–18°C', '長袖襯衫或薄針織 ＋ 風衣／夾克（早晚溫差大，採洋蔥式穿搭）'],
+          ['👕 19–25°C', '短袖或薄長袖 ＋ 隨身薄外套（電車冷氣或入夜微涼）'],
+          ['☀️ 26°C 以上', '透氣短袖、帽子、防曬、折疊傘與隨身補水']
+        ];
+        box.innerHTML = `
+          <div class="space-y-1.5">
+            ${items.map(it => `
+              <div class="soft-box rounded-xl px-3 py-2 flex items-start gap-2">
+                <span class="font-extrabold shrink-0 w-24" style="color: var(--accent-pink);">${it[0]}</span>
+                <span class="leading-relaxed" style="color: var(--text-main);">${it[1]}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    }
+
+    /* ---------------- 旅日／常用速查小卡 (TravelCards) ---------------- */
+    function renderTravelCards() {
+      const pillsEl = document.getElementById('travel-card-filter-pills');
+      const listEl = document.getElementById('travel-card-list');
+      if (!pillsEl || !listEl) return;
+
+      const all = Array.isArray(appData.TravelCards) ? appData.TravelCards : [];
+      pillsEl.innerHTML = TRAVEL_CARD_CATEGORIES.map(c => {
+        const active = travelCardFilter === c.id;
+        const cnt = c.id === 'all' ? all.length : all.filter(x => x.category === c.id).length;
+        return `
+          <button type="button" onclick="setTravelCardFilter('${c.id}')"
+            class="px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 border transition"
+            style="background: ${active ? 'var(--pill-active-bg)' : 'transparent'}; border-color: ${active ? 'var(--accent-pink)' : 'var(--border-card)'}; color: ${active ? 'var(--accent-pink)' : 'var(--text-muted)'};">
+            ${c.label} (${cnt})
+          </button>
+        `;
+      }).join('');
+
+      const list = travelCardFilter === 'all' ? all : all.filter(x => x.category === travelCardFilter);
+      if (!list.length) {
+        listEl.innerHTML = `<div class="soft-box rounded-2xl p-4 text-center text-xs" style="color: var(--text-muted);">這個分類目前還沒有速查卡，點右上「＋ 新增」存下飯店日文地址、班機或會員編號 🪪</div>`;
+        return;
+      }
+
+      const catIconMap = { '住宿地址': '🏨', '航班會員': '✈️', '緊急聯絡': '🆘', '常用備忘': '📌' };
+      listEl.innerHTML = list.map(tc => {
+        const icon = catIconMap[tc.category] || '🪪';
+        return `
+          <div class="soft-box rounded-2xl p-3.5 space-y-2.5">
+            <button type="button" onclick="openEditModal('TravelCards', '${escapeHtml(tc.id)}')" class="w-full text-left space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md" style="background: var(--pill-active-bg); color: var(--accent-pink);">${icon} ${escapeHtml(tc.category || '常用備忘')}</span>
+                <span class="text-[10px] font-mono-num" style="color: var(--text-muted);">點文字編輯</span>
+              </div>
+              <div class="text-xs sm:text-sm font-extrabold break-words">${escapeHtml(tc.title || '')}</div>
+              <div class="text-sm font-bold leading-relaxed whitespace-pre-wrap break-words" style="color: var(--accent-cyan);">${escapeHtml(tc.content || '')}</div>
+              ${tc.sub_text ? `<div class="text-[11px] leading-relaxed" style="color: var(--text-muted);">${escapeHtml(tc.sub_text)}</div>` : ''}
+            </button>
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
+              <button type="button" onclick="openTravelCardShowModal('${escapeHtml(tc.id)}')"
+                class="py-1.5 rounded-xl btn-primary text-xs font-extrabold active:scale-95 transition">
+                🔍 放大出示
+              </button>
+              <button type="button" onclick="copyTravelCard('${escapeHtml(tc.id)}')"
+                class="py-1.5 rounded-xl soft-box text-xs font-bold active:scale-95 transition">
+                📋 複製內容
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setTravelCardFilter(cat) {
+      travelCardFilter = cat;
+      renderTravelCards();
+    }
+
+    function copyTravelCard(id) {
+      const tc = (appData.TravelCards || []).find(x => String(x.id) === String(id));
+      if (!tc) return;
+      copyTextSafe(tc.content, `📋 已複製「${tc.title || '速查卡'}」！`);
+    }
+
+    function openTravelCardShowModal(id) {
+      const tc = (appData.TravelCards || []).find(x => String(x.id) === String(id));
+      if (!tc) return;
+      const overlay = document.getElementById('app-modal-overlay');
+      document.getElementById('modal-title').textContent = `🪪 ${tc.title || '旅日速查卡'}`;
+      document.getElementById('modal-body').innerHTML = `
+        <div class="soft-box rounded-3xl p-5 text-center space-y-3">
+          <div class="text-xs font-bold px-2.5 py-0.5 rounded-full soft-box inline-block" style="color: var(--accent-pink);">${escapeHtml(tc.category || '出示卡片')}</div>
+          <div class="text-2xl sm:text-3xl font-black leading-relaxed whitespace-pre-wrap break-words select-all">${escapeHtml(tc.content || '')}</div>
+          ${tc.sub_text ? `<div class="text-xs leading-relaxed" style="color: var(--text-muted);">${escapeHtml(tc.sub_text)}</div>` : ''}
+        </div>
+      `;
+      document.getElementById('modal-footer').innerHTML = `
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-2xl soft-box text-xs font-bold">關閉</button>
+        <button type="button" onclick="copyTravelCard('${escapeHtml(tc.id)}')"
+          class="px-5 py-2 rounded-2xl btn-primary text-xs font-extrabold active:scale-95 transition">📋 複製文字</button>
+      `;
+      overlay.classList.remove('hidden');
     }
 
     function getKanaPool() {
@@ -1852,6 +2365,16 @@
 
       const quotes = appData.Quotes || [];
       if (qCntEl) qCntEl.textContent = `${quotes.length} 句`;
+      const lastMaintEl = document.getElementById('brain-last-maint');
+      const lastMaint = getConfig('last_weekly_maintenance', '');
+      if (lastMaintEl) {
+        if (lastMaint) {
+          lastMaintEl.textContent = `⏰ 上次自動巡檢 ${lastMaint}`;
+          lastMaintEl.classList.remove('hidden');
+        } else {
+          lastMaintEl.classList.add('hidden');
+        }
+      }
 
       if (slotPillsEl) {
         slotPillsEl.innerHTML = QUOTE_SLOTS.map(s => {
@@ -1896,6 +2419,51 @@
       renderBrainView();
     }
 
+    function copyWeeklyGeminiPrompt() {
+      const owner = getConfig('owner_name', '昕');
+      const today = getTodayString();
+      const existingMems = (appData.Memory || [])
+        .slice(0, 12)
+        .map(m => `- [${m.category || '記憶'}] ${m.content}`)
+        .join('\n') || '（目前尚無記憶）';
+
+      const prompt = [
+        `請幫我整理這週我們聊天提到的近況、旅遊規劃、想吃／想買清單與重要日期，產出一份可以直接貼進「小愛秘密基地 v2.1」的 JSON 同步包。`,
+        `今天日期：${today}；主人稱呼：${owner}。`,
+        ``,
+        `【目前基地已有的記憶（請避免重複，只補充新的或有變動的）】`,
+        existingMems,
+        ``,
+        `【輸出規則】`,
+        `1. 請「只輸出」一個合法的 JSON 物件（不要多餘解釋文字，可用 \`\`\`json 包起來）。`,
+        `2. 沒有新增項目的欄位請留空陣列 []。`,
+        `3. quotes 請依這週近況，以電子幽靈少女「小愛」溫柔活潑的語氣寫 3～5 句繁體中文應援語錄（20～45字），time_slot 可用 morning / afternoon / evening / night / any，mood 可用 idle / float / happy / cheer。`,
+        `4. JSON 格式範例：`,
+        `{`,
+        `  "memories": [`,
+        `    { "category": "近期重點", "content": "這週的新目標、心情或喜好變化" }`,
+        `  ],`,
+        `  "countdowns": [`,
+        `    { "icon": "✈️", "title": "事件名稱", "target_date": "YYYY-MM-DD", "note": "備註" }`,
+        `  ],`,
+        `  "quickNotes": [`,
+        `    { "title": "便籤標題", "content": "要跨裝置保留的文字或連結", "pinned": false }`,
+        `  ],`,
+        `  "travelCards": [`,
+        `    { "category": "住宿地址", "title": "飯店名稱", "content": "日文地址或航班編號", "sub_text": "補充說明" }`,
+        `  ],`,
+        `  "pocketList": [`,
+        `    { "category": "想吃", "title": "店名或物品", "note": "備註", "url": "" }`,
+        `  ],`,
+        `  "quotes": [`,
+        `    { "time_slot": "morning", "mood": "happy", "text": "早安${owner}！..." }`,
+        `  ]`,
+        `}`
+      ].join('\n');
+
+      copyTextSafe(prompt, '📋 已複製每週給 Gemini 的整理指令！貼給 Gemini 後把 JSON 貼回匯入即可 ✨');
+    }
+
     /* =========================================================================
        第 8 區：通用原地 新增 / 編輯 / 刪除 彈窗 + 同步包 + AI 巡檢
        ========================================================================= */
@@ -1915,17 +2483,24 @@
           <input id="f-date" type="date" value="${getTodayString()}" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" />
           <input id="f-note" type="text" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" placeholder="備註（選填）" />
         `;
-      } else if (sheet === 'Habits') {
-        titleEl.textContent = '🪴 新增週期照顧';
+      } else if (sheet === 'QuickNotes') {
+        titleEl.textContent = '📌 新增雲端便籤';
         bodyEl.innerHTML = `
-          <div class="grid grid-cols-4 gap-2">
-            <input id="f-icon" type="text" value="🪴" class="themed-input rounded-2xl px-3 py-2.5 text-center text-lg" />
-            <input id="f-title" type="text" class="col-span-3 themed-input rounded-2xl px-3.5 py-2.5 text-sm" placeholder="項目名稱（例如：幫盆栽換水）" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1" style="color: var(--text-muted);">每隔幾天提醒一次？</label>
-            <input id="f-interval" type="number" min="1" max="365" value="3" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm font-mono-num" />
-          </div>
+          <input id="f-title" type="text" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" placeholder="標題（選填）" />
+          <textarea id="f-content" rows="4" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" placeholder="貼上要跨裝置保留的文字、編號或連結..."></textarea>
+        `;
+      } else if (sheet === 'TravelCards') {
+        titleEl.textContent = '🪪 新增旅日／常用速查卡';
+        bodyEl.innerHTML = `
+          <select id="f-tcat" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm font-bold">
+            <option value="住宿地址">🏨 住宿地址</option>
+            <option value="航班會員">✈️ 航班會員</option>
+            <option value="緊急聯絡">🆘 緊急聯絡</option>
+            <option value="常用備忘">📌 常用備忘</option>
+          </select>
+          <input id="f-title" type="text" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" placeholder="卡片標題（例：新宿格拉斯麗飯店）" />
+          <textarea id="f-content" rows="3" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" placeholder="主內容（例：〒160-8466 東京都新宿区歌舞伎町1-19-1）"></textarea>
+          <input id="f-sub" type="text" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-xs" placeholder="補充說明（例：Check-in 15:00 / 訂位代號，選填）" />
         `;
       } else if (sheet === 'Checklists') {
         titleEl.textContent = '🧳 新增打包清單';
@@ -1994,11 +2569,22 @@
         const target_date = document.getElementById('f-date')?.value.trim();
         if (!title || !target_date) { showToast('請填寫事件名稱與日期喔！'); return; }
         newObj = { id, title, target_date, icon: document.getElementById('f-icon')?.value.trim() || '⏳', note: document.getElementById('f-note')?.value.trim() || '' };
-      } else if (sheet === 'Habits') {
+      } else if (sheet === 'QuickNotes') {
+        const content = document.getElementById('f-content')?.value.trim();
+        if (!content) { showToast('請輸入便籤內容喔！'); return; }
+        newObj = { id, title: document.getElementById('f-title')?.value.trim() || '', content, pinned: false, updated_at: getTodayString() };
+      } else if (sheet === 'TravelCards') {
         const title = document.getElementById('f-title')?.value.trim();
-        const interval_days = Math.max(1, parseInt(document.getElementById('f-interval')?.value || '3', 10));
-        if (!title) { showToast('請填寫項目名稱喔！'); return; }
-        newObj = { id, title, interval_days, last_done_date: getTodayString(), icon: document.getElementById('f-icon')?.value.trim() || '🪴', streak_count: 0 };
+        const content = document.getElementById('f-content')?.value.trim();
+        if (!title || !content) { showToast('請填寫卡片標題與主內容喔！'); return; }
+        newObj = {
+          id,
+          category: document.getElementById('f-tcat')?.value || '常用備忘',
+          title,
+          content,
+          sub_text: document.getElementById('f-sub')?.value.trim() || '',
+          updated_at: getTodayString()
+        };
       } else if (sheet === 'Checklists') {
         const title = document.getElementById('f-title')?.value.trim();
         if (!title) { showToast('請填寫清單名稱喔！'); return; }
@@ -2047,9 +2633,12 @@
       if (sheet === 'PocketList' && window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
         window.XiaoaiEmbed.emitAction('pocket_added', { title: newObj.title, category: newObj.category, mood: 'happy', affectionDelta: 1 });
       }
+      if (sheet === 'TravelCards' && window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+        window.XiaoaiEmbed.emitAction('travel_card_saved', { title: newObj.title, mood: 'happy', affectionDelta: 1 });
+      }
 
-      if ((sheet === 'Checklists' || sheet === 'PocketList') && !isV2BackendReady()) {
-        showToast('✨ 已儲存在本機（升級 GAS v2.0 後即可雲端同步）');
+      if (!isSheetSyncedOnBackend(sheet)) {
+        showToast('✨ 已儲存在本機（升級 GAS v2.1 後即可雲端同步）');
         return;
       }
       showToast('✨ 新增成功，正在同步試算表！');
@@ -2075,27 +2664,25 @@
           <input id="e-date" type="date" value="${escapeHtml(String(item.target_date || '').slice(0, 10))}" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" />
           <input id="e-note" type="text" value="${escapeHtml(item.note || '')}" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" placeholder="備註（選填）" />
         `;
-      } else if (sheet === 'Habits') {
-        titleEl.textContent = '🪴 編輯週期照顧';
+      } else if (sheet === 'QuickNotes') {
+        titleEl.textContent = '📌 編輯雲端便籤';
         bodyEl.innerHTML = `
-          <div class="grid grid-cols-4 gap-2">
-            <input id="e-icon" type="text" value="${escapeHtml(item.icon || '🪴')}" class="themed-input rounded-2xl px-3 py-2.5 text-center text-lg" />
-            <input id="e-title" type="text" value="${escapeHtml(item.title || '')}" class="col-span-3 themed-input rounded-2xl px-3.5 py-2.5 text-sm" />
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <label class="block text-xs font-bold mb-1" style="color: var(--text-muted);">週期天數</label>
-              <input id="e-interval" type="number" min="1" max="365" value="${escapeHtml(item.interval_days || 3)}" class="themed-input w-full rounded-2xl px-3 py-2 text-sm font-mono-num" />
-            </div>
-            <div>
-              <label class="block text-xs font-bold mb-1" style="color: var(--text-muted);">連續打卡次數</label>
-              <input id="e-streak" type="number" min="0" value="${escapeHtml(item.streak_count || 0)}" class="themed-input w-full rounded-2xl px-3 py-2 text-sm font-mono-num" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-bold mb-1" style="color: var(--text-muted);">上次完成日期</label>
-            <input id="e-last" type="date" value="${escapeHtml(String(item.last_done_date || '').slice(0, 10))}" class="themed-input w-full rounded-2xl px-3.5 py-2 text-sm" />
-          </div>
+          <input id="e-title" type="text" value="${escapeHtml(item.title || '')}" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" placeholder="標題（選填）" />
+          <textarea id="e-content" rows="5" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm">${escapeHtml(item.content || '')}</textarea>
+          <label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
+            <input id="e-pinned" type="checkbox" ${item.pinned ? 'checked' : ''} class="rounded" />
+            <span>📌 置頂此便籤</span>
+          </label>
+        `;
+      } else if (sheet === 'TravelCards') {
+        titleEl.textContent = '🪪 編輯旅日速查卡';
+        bodyEl.innerHTML = `
+          <select id="e-tcat" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm font-bold">
+            ${['住宿地址', '航班會員', '緊急聯絡', '常用備忘'].map(c => `<option value="${c}" ${item.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+          <input id="e-title" type="text" value="${escapeHtml(item.title || '')}" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm" />
+          <textarea id="e-content" rows="4" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-sm">${escapeHtml(item.content || '')}</textarea>
+          <input id="e-sub" type="text" value="${escapeHtml(item.sub_text || '')}" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-xs" placeholder="補充說明（選填）" />
         `;
       } else if (sheet === 'Checklists') {
         titleEl.textContent = '🧳 編輯打包清單';
@@ -2162,15 +2749,25 @@
           target_date,
           note: document.getElementById('e-note')?.value.trim() || ''
         };
-      } else if (sheet === 'Habits') {
-        const title = document.getElementById('e-title')?.value.trim();
-        if (!title) { showToast('請填寫項目名稱'); return; }
+      } else if (sheet === 'QuickNotes') {
+        const content = document.getElementById('e-content')?.value.trim();
+        if (!content) { showToast('請輸入便籤內容'); return; }
         patch = {
-          icon: document.getElementById('e-icon')?.value.trim() || '🪴',
+          title: document.getElementById('e-title')?.value.trim() || '',
+          content,
+          pinned: Boolean(document.getElementById('e-pinned')?.checked),
+          updated_at: getTodayString()
+        };
+      } else if (sheet === 'TravelCards') {
+        const title = document.getElementById('e-title')?.value.trim();
+        const content = document.getElementById('e-content')?.value.trim();
+        if (!title || !content) { showToast('請填寫標題與內容'); return; }
+        patch = {
+          category: document.getElementById('e-tcat')?.value || '常用備忘',
           title,
-          interval_days: Math.max(1, parseInt(document.getElementById('e-interval')?.value || '3', 10)),
-          streak_count: Math.max(0, parseInt(document.getElementById('e-streak')?.value || '0', 10)),
-          last_done_date: document.getElementById('e-last')?.value.trim() || getTodayString()
+          content,
+          sub_text: document.getElementById('e-sub')?.value.trim() || '',
+          updated_at: getTodayString()
         };
       } else if (sheet === 'Checklists') {
         const title = document.getElementById('e-title')?.value.trim();
@@ -2216,7 +2813,7 @@
       if (sheet === 'Memory' && window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
         window.XiaoaiEmbed.emitAction('memory_updated', { category: item.category, mood: 'happy', affectionDelta: 1 });
       }
-      if ((sheet === 'Checklists' || sheet === 'PocketList') && !isV2BackendReady()) {
+      if (!isSheetSyncedOnBackend(sheet)) {
         showToast('✅ 已儲存修改');
         return;
       }
@@ -2245,7 +2842,7 @@
         saveLocalData();
         renderAllViews();
         showToast('🗑️ 已刪除資料');
-        if ((sheet === 'Checklists' || sheet === 'PocketList') && !isV2BackendReady()) return;
+        if (!isSheetSyncedOnBackend(sheet)) return;
         await postToCloud({ action: 'delete', sheet, id });
       });
     }
@@ -2259,10 +2856,10 @@
       document.getElementById('modal-title').textContent = '📥 一鍵匯入小愛同步包';
       document.getElementById('modal-body').innerHTML = `
         <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
-          貼上 JSON 同步包，可一次批次寫入 <strong style="color: var(--accent-cyan);">記憶、倒數、照顧、語錄、打包清單與口袋清單</strong>！
+          貼上 Gemini 產出的 JSON 同步包，可一次批次寫入 <strong style="color: var(--accent-cyan);">記憶、倒數、雲端便籤、旅日速查卡、清單與語錄</strong>！
         </p>
         <textarea id="f-syncpack-json" rows="7" class="themed-input w-full rounded-2xl px-3.5 py-2.5 text-xs font-mono-num"
-          placeholder='{"memories":[{"category":"近況","content":"..."}],"pocketList":[{"category":"想吃","title":"..."}]}'></textarea>
+          placeholder='{"memories":[{"category":"近況","content":"..."}],"quickNotes":[{"title":"...","content":"..."}],"pocketList":[{"category":"想吃","title":"..."}]}'></textarea>
       `;
       document.getElementById('modal-footer').innerHTML = `
         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-2xl soft-box text-xs font-bold">取消</button>
@@ -2298,7 +2895,8 @@
         const parts = [];
         if (imp.memories) parts.push(`記憶+${imp.memories}`);
         if (imp.countdowns) parts.push(`倒數+${imp.countdowns}`);
-        if (imp.habits) parts.push(`照顧+${imp.habits}`);
+        if (imp.quickNotes) parts.push(`便籤+${imp.quickNotes}`);
+        if (imp.travelCards) parts.push(`速查卡+${imp.travelCards}`);
         if (imp.quotes) parts.push(`語錄+${imp.quotes}`);
         if (imp.checklists) parts.push(`清單+${imp.checklists}`);
         if (imp.pocketList) parts.push(`口袋+${imp.pocketList}`);
@@ -2330,19 +2928,21 @@
     }
 
     /* =========================================================================
-       第 9 區：設定中心（雲端試算表、GAS v2.0 升級中心、備份匯出與登出）
+       第 9 區：設定中心（雲端試算表、GAS v2.1 升級中心、備份匯出與登出）
        ========================================================================= */
     function openSettingsModal() {
       const overlay = document.getElementById('app-modal-overlay');
-      const vBadge = isV2BackendReady()
+      const vBadge = isV21BackendReady()
         ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">v${escapeHtml(backendApiVersion)} 已就緒</span>`
-        : `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">v1 舊版（清單暫存本機）</span>`;
+        : isV2BackendReady()
+          ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">v${escapeHtml(backendApiVersion)}（可升級 v2.1 同步便籤/速查卡）</span>`
+          : `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">v1 舊版（新項目暫存本機）</span>`;
 
       document.getElementById('modal-title').textContent = '⚙️ 基地設定與試算表升級';
       document.getElementById('modal-body').innerHTML = `
         <div class="space-y-3">
           <div class="soft-box rounded-2xl p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-xs font-extrabold">☁️ 試算表與基本資料</span>
               ${vBadge}
             </div>
@@ -2360,10 +2960,14 @@
           </div>
 
           <div class="soft-box rounded-2xl p-3.5 space-y-2.5">
-            <div class="text-xs font-extrabold">🔧 試算表 v2.0 結構初始化與整理</div>
+            <div class="text-xs font-extrabold">🔧 試算表 v2.1 結構初始化與整理</div>
             <p class="text-[11px] leading-relaxed" style="color: var(--text-muted);">
-              在「小愛秘密基地資料庫」建立 <code>Checklists</code>、<code>PocketList</code>、補齊 <code>streak_count</code> 欄位並清理舊頭像設定（需先部署下方 v2.0 Code.gs）。
+              在「小愛秘密基地資料庫」建立 <code>QuickNotes</code>（雲端便籤）、<code>TravelCards</code>（旅日速查卡）、<code>Checklists</code>、<code>PocketList</code> 並清理舊頭像設定（需先部署下方 v2.1 Code.gs）。
             </p>
+            <label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
+              <input id="chk-remove-habits" type="checkbox" checked class="rounded" />
+              <span>封存並移除舊版 <code>Habits</code> 打卡工作表</span>
+            </label>
             <label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
               <input id="chk-remove-portals" type="checkbox" checked class="rounded" />
               <span>封存並移除舊版 <code>Portals</code> 傳送門工作表</span>
@@ -2377,17 +2981,18 @@
 
           <details id="gas-v2-details" class="soft-box rounded-2xl overflow-hidden" ontoggle="if(this.open) loadGasV2Code()">
             <summary class="px-3.5 py-2.5 text-xs font-extrabold cursor-pointer select-none">
-              📋 GAS v2.0 升級程式碼（點此展開・一鍵複製）
+              📋 GAS v2.1 升級程式碼 & 每週自動語錄排程（展開複製）
             </summary>
             <div class="px-3.5 pb-3.5 pt-2 space-y-2 border-t text-[11px]" style="border-color: var(--border-card); color: var(--text-muted);">
               <ol class="list-decimal list-inside space-y-1">
                 <li>打開「小愛秘密基地資料庫」→ 擴充功能 → Apps Script。</li>
                 <li>整份覆蓋貼上 <code>Code.gs</code> 並儲存。</li>
                 <li>部署 → 管理部署作業 → 編輯 → 版本選「<strong>新版本</strong>」→ 部署。</li>
+                <li><strong>【每週自動更新語錄】</strong>在 Apps Script 編輯器上方下拉選 <code>setupWeeklyTrigger</code> 點一次「▶ 執行」，即會在每週日 10:00 自動執行 <code>weeklyAutoMaintenance</code> 並由 Gemini 生成 5 句新語錄！</li>
               </ol>
               <pre id="gas-code-preview" class="rounded-xl p-2.5 text-[10px] font-mono-num overflow-x-auto max-h-48" style="background: rgba(10,14,30,0.85); color: #e2e8f0;">展開後載入 ./gas/Code.gs ...</pre>
               <button type="button" onclick="copyGasV2Code()" class="w-full py-2 rounded-xl btn-primary text-xs font-extrabold active:scale-95 transition">
-                📋 複製 GAS v2.0 程式碼
+                📋 複製 GAS v2.1 程式碼
               </button>
             </div>
           </details>
@@ -2432,12 +3037,7 @@
     async function copyGasV2Code() {
       const code = await loadGasV2Code();
       if (!code) { showToast('⚠️ 無法讀取程式碼'); return; }
-      try {
-        await navigator.clipboard.writeText(code);
-        showToast('📋 已複製 GAS v2.0 程式碼！');
-      } catch (_) {
-        showToast('請長按上方程式碼區塊全選複製');
-      }
+      copyTextSafe(code, '📋 已複製 GAS v2.1 程式碼！');
     }
 
     async function saveBasicSettings() {
@@ -2456,18 +3056,20 @@
     async function runSheetUpgrade() {
       const btn = document.getElementById('btn-upgrade-sheet');
       const removeLegacyPortals = Boolean(document.getElementById('chk-remove-portals')?.checked);
+      const removeLegacyHabits = Boolean(document.getElementById('chk-remove-habits')?.checked);
       if (btn) { btn.disabled = true; btn.textContent = '⏳ 整理中...'; }
-      const res = await postToCloud({ action: 'upgradeSheet', removeLegacyPortals }, true);
+      const res = await postToCloud({ action: 'upgradeSheet', removeLegacyPortals, removeLegacyHabits }, true);
       if (btn) { btn.disabled = false; btn.textContent = '🔧 一鍵初始化／整理試算表'; }
       if (res && res.status === 'ok') {
         const d = res.data || {};
         const notes = [];
         if (d.createdSheets && d.createdSheets.length) notes.push('新建 ' + d.createdSheets.join(','));
+        if (d.removedHabitsSheet) notes.push('已歸檔清理 Habits');
         if (d.removedPortalsSheet) notes.push('已清理 Portals');
         showToast('✅ 試算表升級完成！' + (notes.length ? '（' + notes.join('、') + '）' : ''), 3800);
         await syncFromCloud(false);
       } else {
-        showToast('⚠️ 請先將下方 GAS v2.0 Code.gs 部署至試算表再試！', 3800);
+        showToast('⚠️ 請先將下方 GAS v2.1 Code.gs 部署至試算表再試！', 3800);
       }
     }
 
@@ -2494,7 +3096,8 @@
             Config: Array.isArray(parsed.Config) ? parsed.Config : appData.Config,
             Quotes: Array.isArray(parsed.Quotes) ? parsed.Quotes : appData.Quotes,
             Countdowns: Array.isArray(parsed.Countdowns) ? parsed.Countdowns : appData.Countdowns,
-            Habits: Array.isArray(parsed.Habits) ? parsed.Habits : appData.Habits,
+            QuickNotes: Array.isArray(parsed.QuickNotes) ? parsed.QuickNotes : appData.QuickNotes,
+            TravelCards: Array.isArray(parsed.TravelCards) ? parsed.TravelCards : appData.TravelCards,
             Memory: Array.isArray(parsed.Memory) ? parsed.Memory : appData.Memory,
             Checklists: Array.isArray(parsed.Checklists) ? parsed.Checklists : appData.Checklists,
             PocketList: Array.isArray(parsed.PocketList) ? parsed.PocketList : appData.PocketList
@@ -2533,7 +3136,7 @@
         btn.style.color = active ? 'var(--accent-pink)' : 'var(--text-muted)';
       });
 
-      if (tab === 'daily') { renderDailyCountdowns(); renderDailyHabits(); }
+      if (tab === 'daily') { renderDailyCountdowns(); renderDailyNotes(); }
       if (tab === 'lists') switchListSubTab(listSubTab);
       if (tab === 'japanese') switchJaSubTab(jaSubTab);
       if (tab === 'brain') renderBrainView();
@@ -2585,13 +3188,6 @@
 
     function publishXiaoaiBrief(emitQuotes = false) {
       if (!window.XiaoaiEmbed || !window.XiaoaiEmbed.brief) return;
-      const habits = appData.Habits || [];
-      let pendingHabits = 0;
-      habits.forEach(h => {
-        const interval = Math.max(1, parseInt(h.interval_days, 10) || 1);
-        const daysSince = h.last_done_date ? Math.max(0, -diffDaysFromToday(h.last_done_date)) : interval;
-        if (interval - daysSince <= 0) pendingHabits++;
-      });
 
       const upcoming = (appData.Countdowns || [])
         .map(c => ({ title: c.title || '', targetDate: c.target_date || '', daysLeft: diffDaysFromToday(c.target_date) }))
@@ -2610,15 +3206,16 @@
         .map(m => `${m.category ? m.category + '：' : ''}${String(m.content).trim()}`);
 
       const pocketOpen = (appData.PocketList || []).filter(p => !p.done).length;
+      const notesCount = (appData.QuickNotes || []).length;
 
       window.XiaoaiEmbed.brief.update('xiaoai', {
-        pendingHabits,
-        dueHabits: pendingHabits,
-        totalHabits: habits.length,
+        pendingHabits: 0,
         nextCountdown: upcoming[0] || null,
         nextTrip: upcoming[0] || null,
         quotes,
         memories,
+        notesCount,
+        travelCardsCount: (appData.TravelCards || []).length,
         checklistsCount: (appData.Checklists || []).length,
         pocketCount: pocketOpen
       });
@@ -2630,8 +3227,9 @@
 
     function renderAllViews() {
       renderDailyCountdowns();
-      renderDailyHabits();
+      renderDailyNotes();
       if (activeTab === 'lists') switchListSubTab(listSubTab);
+      if (activeTab === 'japanese') switchJaSubTab(jaSubTab);
       if (activeTab === 'brain') renderBrainView();
       publishXiaoaiBrief(false);
     }
