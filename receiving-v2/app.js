@@ -1351,16 +1351,16 @@
         <div id="prepStickyBar" class="hidden fixed bottom-0 left-0 right-0 z-30 sticky-bar-blur">
           <div class="max-w-2xl mx-auto px-3 py-2.5 flex items-center gap-2">
             <button type="button" id="prepSubmitBtn" onclick="APP.submitPrepReceiving('normal')"
-              class="flex-1 bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 font-extrabold py-3 rounded-xl text-sm shadow-sm transition">
+              class="flex-1 min-w-0 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold py-3 px-2 rounded-xl text-xs sm:text-sm shadow-sm whitespace-nowrap transition">
               ✅ 確認收貨
             </button>
             <button type="button" id="prepEarlyBtn" onclick="APP.submitPrepReceiving('early')" title="將此品項記於今天並自動對銷未來排程"
-              class="px-3 py-3 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 font-bold rounded-xl text-xs whitespace-nowrap transition">
-              ⏩ 提早
+              class="flex-1 min-w-0 bg-amber-400 hover:bg-amber-500 active:scale-[0.99] text-slate-950 font-extrabold py-3 px-2 rounded-xl text-xs sm:text-sm shadow-sm whitespace-nowrap transition">
+              ⏩ 提早來貨
             </button>
             <button type="button" id="prepNoShowBtn" onclick="APP.submitPrepReceiving('noshow')" title="標記當日未到貨"
-              class="px-3 py-3 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 font-bold rounded-xl text-xs whitespace-nowrap transition">
-              🚫 未到
+              class="flex-1 min-w-0 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-extrabold py-3 px-2 rounded-xl text-xs sm:text-sm shadow-sm whitespace-nowrap transition">
+              🚫 未到貨
             </button>
             <button type="button" id="prepCancelEditBtn" onclick="APP.cancelPrepEdit()"
               class="hidden px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs whitespace-nowrap transition">
