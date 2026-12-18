@@ -100,6 +100,7 @@
     patrolCategories: [],
     patrolSearch: '',
     patrolFilterOpen: false,
+    stdRefsOpen: false,
     showNextDateOverride: false,
     selectedUid: '',
     teamPrimary: '黃鈺婷',
@@ -136,6 +137,7 @@
     exportIncludeLists: true,
     exportIncludeResumes: true,
     exportIncludeSignatures: true,
+    exportSupervisorStampDate: true,
     exportDateFrom: '',
     exportDateTo: '',
 
@@ -601,11 +603,52 @@
     return getSharedStandardInstruments().filter(s => s.formType === 'weight').slice(0, 3).map(s => s.code);
   }
 
+  function getLatestCalibrationForUid(uid) {
+    let best = null;
+    state.calibrations.forEach(c => {
+      if (c.uid !== uid) return;
+      if (!best || (c.date || '') > (best.date || '') || ((c.date || '') === (best.date || '') && (c.id || '') > (best.id || ''))) {
+        best = c;
+      }
+    });
+    return best;
+  }
+
+  function isDualReportInstrument(inst, existingReportNo) {
+    if (inst && inst.formType === 'thermometer' && /紅外線/.test(String(inst.name || ''))) return true;
+    return /探針\s*[:：]/.test(String(existingReportNo || ''));
+  }
+
+  function parseReportNos(raw, isDual) {
+    const s = String(raw || '').trim();
+    if (!isDual) return { ir: '', probe: '', single: s };
+    if (!s) return { ir: '', probe: '', single: '' };
+    const mIr = s.match(/紅外線\s*[:：]\s*([^/／\n]+)/);
+    const mPr = s.match(/探針\s*[:：]\s*([^/／\n]+)/);
+    if (mIr || mPr) {
+      return { ir: mIr ? mIr[1].trim() : '', probe: mPr ? mPr[1].trim() : '', single: s };
+    }
+    const parts = s.split(/\s*[/／]\s*/);
+    return { ir: (parts[0] || '').trim(), probe: (parts[1] || '').trim(), single: s };
+  }
+
+  function formatReportNos(d) {
+    if (!d) return '';
+    if (!d.isDualReport) return String(d.reportNo || '').trim();
+    const ir = String(d.reportNoIr || '').trim();
+    const pr = String(d.reportNoProbe || '').trim();
+    const segs = [];
+    if (ir) segs.push('紅外線:' + ir);
+    if (pr) segs.push('探針:' + pr);
+    return segs.join(' / ');
+  }
+
   // ==================== 校正草稿建立器（支援新增 & 編輯既有紀錄） ====================
   function createDraftForInstrument(inst, isRetest = false, existingRec = null) {
     const ft = inst.formType;
     const isStd = Boolean(inst.isStandard);
     state.showNextDateOverride = false;
+    state.stdRefsOpen = false;
 
     if (existingRec) {
       const pts = JSON.parse(JSON.stringify(existingRec.points || []));
@@ -620,6 +663,8 @@
         }
       });
       const existRefs = Array.isArray(existingRec.stdRefs) ? existingRec.stdRefs.filter(Boolean) : [];
+      const dualRep = isDualReportInstrument(inst, existingRec.reportNo);
+      const repParsed = parseReportNos(existingRec.reportNo, dualRep);
       return {
         editingCalId: existingRec.id,
         uid: inst.uid,
@@ -634,7 +679,12 @@
         stdRefs: existRefs,
         points: pts,
         result: existingRec.result || '',
-        reportNo: existingRec.reportNo || '',
+        isDualReport: dualRep,
+        reportNo: repParsed.single,
+        reportNoIr: repParsed.ir,
+        reportNoProbe: repParsed.probe,
+        reportNoPrefilled: false,
+        prefilledFromDate: '',
         reportUrl: existingRec.reportUrl || '',
         note: existingRec.note || '',
         confirmedBy: existingRec.confirmedBy || '',
@@ -654,6 +704,10 @@
     const nextDate = inst.cycleMonths ? addMonthsISO(date, inst.cycleMonths) : '';
     const mem = state.batchStdMemory[ft] || null;
     const defRef = (!isStd && FORM_MAP[ft] && FORM_MAP[ft].defaultStdRef) ? FORM_MAP[ft].defaultStdRef : '';
+    const prevRec = getLatestCalibrationForUid(inst.uid);
+    const prevPts = (prevRec && Array.isArray(prevRec.points)) ? prevRec.points : [];
+    let prefilledAny = false;
+    const hasVal = (v) => v !== '' && v !== null && v !== undefined;
 
     let points = [];
     if (ft === 'scale') {
@@ -662,34 +716,66 @@
       points = stds.map((s, idx) => {
         const u = units[idx] || 'g';
         const tol = u === 'kg' ? ((inst.toleranceValue || 20) >= 1 ? (inst.toleranceValue || 20) / 1000 : (inst.toleranceValue || 0.02)) : (inst.toleranceValue || 20);
+        const pp = prevPts[idx];
+        const usePrev = pp && !pp.fault && Number(pp.std) === Number(s) && (pp.unit || 'g') === u && (hasVal(pp.m1) || hasVal(pp.m2) || hasVal(pp.m3));
+        if (usePrev) prefilledAny = true;
         return {
           label: '標準' + (idx + 1), unit: u, std: s,
-          m1: s, m2: s, m3: s, diff: 0, tol, result: '合格'
+          m1: usePrev ? pp.m1 : s,
+          m2: usePrev ? (hasVal(pp.m2) ? pp.m2 : pp.m1) : s,
+          m3: usePrev ? (hasVal(pp.m3) ? pp.m3 : pp.m1) : s,
+          diff: 0, tol, result: '合格'
         };
       });
     } else if (ft === 'scale_mixue') {
       const defStds = [50, 100, 200, 5, 10, 15];
       const defUnits = ['g', 'g', 'g', 'kg', 'kg', 'kg'];
-      points = defStds.map((s, idx) => ({
-        label: `標準${idx < 3 ? idx + 1 : idx - 2}(${defUnits[idx]})`, unit: defUnits[idx], std: s,
-        m1: s, m2: s, m3: s, diff: 0, tol: defUnits[idx] === 'g' ? 20 : 0.02, result: '合格'
-      }));
+      points = defStds.map((s, idx) => {
+        const u = defUnits[idx];
+        const pp = prevPts[idx];
+        const usePrev = pp && !pp.fault && Number(pp.std) === Number(s) && (pp.unit || u) === u && (hasVal(pp.m1) || hasVal(pp.m2) || hasVal(pp.m3));
+        if (usePrev) prefilledAny = true;
+        return {
+          label: `標準${idx < 3 ? idx + 1 : idx - 2}(${u})`, unit: u, std: s,
+          m1: usePrev ? pp.m1 : s,
+          m2: usePrev ? (hasVal(pp.m2) ? pp.m2 : pp.m1) : s,
+          m3: usePrev ? (hasVal(pp.m3) ? pp.m3 : pp.m1) : s,
+          diff: 0, tol: u === 'g' ? 20 : 0.02, result: '合格'
+        };
+      });
     } else if (ft === 'thermometer') {
-      points = [0, 1, 2].map(i => ({
-        label: ['高溫點', '中溫點', '低溫點'][i], unit: '℃',
-        std: mem && mem[i] !== undefined ? mem[i] : '', meas: '', diff: null, tol: inst.toleranceValue || 2, result: ''
-      }));
+      const count = Math.max(3, prevPts.length || 3);
+      points = Array.from({ length: count }, (_, i) => {
+        const pp = prevPts[i];
+        const stdV = (mem && hasVal(mem[i])) ? mem[i] : (pp && !pp.fault && hasVal(pp.std) ? pp.std : '');
+        const measV = (pp && !pp.fault && hasVal(pp.meas)) ? pp.meas : '';
+        if (hasVal(measV)) prefilledAny = true;
+        return {
+          label: (pp && pp.label) || ['高溫點', '中溫點', '低溫點'][i] || ('測點' + (i + 1)),
+          unit: '℃', std: stdV, meas: measV, diff: null, tol: inst.toleranceValue || 2, result: ''
+        };
+      });
     } else if (ft === 'brix_salt') {
       const u = inst.name.includes('鹽度計') ? '%鹽度' : '%';
+      const pp = prevPts[0];
+      const stdV = (mem && hasVal(mem[0])) ? mem[0] : (pp && !pp.fault && hasVal(pp.std) ? pp.std : (isStd ? 60 : 0));
+      const measV = (pp && !pp.fault && hasVal(pp.meas)) ? pp.meas : '';
+      if (hasVal(measV)) prefilledAny = true;
       points = [{
-        label: '測點1', unit: u,
-        std: mem && mem[0] !== undefined ? mem[0] : (isStd ? 60 : 0),
-        meas: '', diff: null, tol: inst.toleranceValue || 0.5, result: ''
+        label: (pp && pp.label) || '測點1', unit: (pp && pp.unit) || u,
+        std: stdV, meas: measV, diff: null, tol: inst.toleranceValue || 0.5, result: ''
       }];
     } else if (ft === 'hygrometer') {
+      const ppT = prevPts.find(p => p.kind === 'temp' || String(p.label || '').includes('溫')) || prevPts[0];
+      const ppR = prevPts.find(p => p.kind === 'rh' || String(p.label || '').includes('濕')) || prevPts[1];
+      const tStd = (mem && hasVal(mem.temp)) ? mem.temp : (ppT && !ppT.fault && hasVal(ppT.std) ? ppT.std : '');
+      const tMeas = (ppT && !ppT.fault && hasVal(ppT.meas)) ? ppT.meas : '';
+      const rStd = (mem && hasVal(mem.rh)) ? mem.rh : (ppR && !ppR.fault && hasVal(ppR.std) ? ppR.std : '');
+      const rMeas = (ppR && !ppR.fault && hasVal(ppR.meas)) ? ppR.meas : '';
+      if (hasVal(tMeas) || hasVal(rMeas)) prefilledAny = true;
       points = [
-        { label: '溫度1', kind: 'temp', unit: '℃', std: mem && mem.temp !== undefined ? mem.temp : '', meas: '', diff: null, tol: 2, result: '' },
-        { label: '濕度1', kind: 'rh', unit: '%RH', std: mem && mem.rh !== undefined ? mem.rh : '', meas: '', diff: null, tol: 5, result: '' }
+        { label: '溫度1', kind: 'temp', unit: '℃', std: tStd, meas: tMeas, diff: null, tol: 2, result: '' },
+        { label: '濕度1', kind: 'rh', unit: '%RH', std: rStd, meas: rMeas, diff: null, tol: 5, result: '' }
       ];
     } else if (ft === 'weight') {
       const m = inst.name.match(/(\d+(?:\.\d+)?)\s*(kg|g)/i);
@@ -697,20 +783,43 @@
       const unit = m ? m[2].toLowerCase() : 'g';
       const tol = (unit === 'kg' && (inst.toleranceText || '').includes('g') && !(inst.toleranceText || '').includes('kg'))
         ? (inst.toleranceValue || 5) / 1000 : (inst.toleranceValue || 2);
-      points = [{ label: '標準砝碼', unit, std: defStd, meas: '', diff: null, tol, result: '' }];
+      const pp = prevPts[0];
+      const stdV = (pp && !pp.fault && hasVal(pp.std)) ? pp.std : defStd;
+      const measV = (pp && !pp.fault && hasVal(pp.meas)) ? pp.meas : '';
+      if (hasVal(measV)) prefilledAny = true;
+      points = [{ label: '標準砝碼', unit, std: stdV, meas: measV, diff: null, tol, result: '' }];
     } else if (ft === 'cooler') {
       const leftCal = state.teamPrimary || '黃鈺婷';
       const rightCal = state.teamSecondary || leftCal;
-      points = [
-        { probe: '左', label: '左探針-低溫', unit: '℃', calibrator: leftCal, fault: false, std: '', meas: '', diff: null, tol: 2, result: '' },
-        { probe: '左', label: '左探針-高溫', unit: '℃', calibrator: leftCal, fault: false, std: '', meas: '', diff: null, tol: 2, result: '' },
-        { probe: '右', label: '右探針-低溫', unit: '℃', calibrator: rightCal, fault: false, std: '', meas: '', diff: null, tol: 2, result: '' },
-        { probe: '右', label: '右探針-高溫', unit: '℃', calibrator: rightCal, fault: false, std: '', meas: '', diff: null, tol: 2, result: '' }
+      const templates = [
+        { probe: '左', label: '左探針-低溫', calibrator: leftCal },
+        { probe: '左', label: '左探針-高溫', calibrator: leftCal },
+        { probe: '右', label: '右探針-低溫', calibrator: rightCal },
+        { probe: '右', label: '右探針-高溫', calibrator: rightCal }
       ];
+      points = templates.map((t, idx) => {
+        const pp = prevPts.find(p => p.probe === t.probe && p.label === t.label) || prevPts[idx];
+        const okPrev = pp && !pp.fault;
+        const stdV = okPrev && hasVal(pp.std) ? pp.std : '';
+        const measV = okPrev && hasVal(pp.meas) ? pp.meas : '';
+        if (hasVal(measV)) prefilledAny = true;
+        return {
+          probe: t.probe, label: t.label, unit: '℃', calibrator: t.calibrator,
+          fault: false, std: stdV, meas: measV, diff: null, tol: 2, result: ''
+        };
+      });
     } else if (ft === 'cold_room') {
-      points = [{ label: '庫溫面板比對', unit: '℃', std: '', meas: '', diff: null, tol: 2, result: '' }];
+      const pp = prevPts[0];
+      const stdV = (pp && !pp.fault && hasVal(pp.std)) ? pp.std : '';
+      const measV = (pp && !pp.fault && hasVal(pp.meas)) ? pp.meas : '';
+      if (hasVal(measV)) prefilledAny = true;
+      points = [{ label: '庫溫面板比對', unit: '℃', std: stdV, meas: measV, diff: null, tol: 2, result: '' }];
     } else {
-      points = [{ label: '測點1', unit: inst.minUnit || '', std: '', meas: '', diff: null, tol: inst.toleranceValue || 1, result: '' }];
+      const pp = prevPts[0];
+      const stdV = (pp && !pp.fault && hasVal(pp.std)) ? pp.std : '';
+      const measV = (pp && !pp.fault && hasVal(pp.meas)) ? pp.meas : '';
+      if (hasVal(measV)) prefilledAny = true;
+      points = [{ label: '測點1', unit: inst.minUnit || '', std: stdV, meas: measV, diff: null, tol: inst.toleranceValue || 1, result: '' }];
     }
 
     const activeCalibrators = isStd
@@ -722,6 +831,17 @@
       : ((ft === 'scale' || ft === 'scale_mixue')
           ? inferScaleWeightRefs(points)
           : (defRef ? [defRef] : []));
+
+    // 外校報告編號自動帶入：同次巡檢剛輸入的同類外校編號優先，否則帶入本儀器上次紀錄的報告編號
+    const sessionReportMem = (state.batchStdMemory && state.batchStdMemory.__extReportNo && state.batchStdMemory.__extReportNo[ft]) || '';
+    const lastHistWithReport = state.calibrations
+      .filter(c => c.uid === inst.uid && c.reportNo)
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
+    const autoReportRaw = (isStd && sessionReportMem)
+      ? sessionReportMem
+      : ((prevRec && prevRec.reportNo) || (lastHistWithReport && lastHistWithReport.reportNo) || '');
+    const dualRep = isDualReportInstrument(inst, autoReportRaw);
+    const repParsed = parseReportNos(autoReportRaw, dualRep);
 
     return {
       editingCalId: '',
@@ -737,7 +857,12 @@
       stdRefs: initStdRefs,
       points,
       result: '',
-      reportNo: '',
+      isDualReport: dualRep,
+      reportNo: repParsed.single,
+      reportNoIr: repParsed.ir,
+      reportNoProbe: repParsed.probe,
+      reportNoPrefilled: Boolean(autoReportRaw),
+      prefilledFromDate: prefilledAny && prevRec ? (prevRec.date || '') : '',
       reportUrl: '',
       note: '',
       confirmedBy: '',
@@ -830,6 +955,8 @@
       });
     } else if (state.patrolStatus === 'suspended') {
       list = list.filter(i => i.status === '暫停使用');
+    } else if (state.patrolStatus === 'active_and_suspended') {
+      list = list.filter(i => (i.status === '使用中' && i.cycle !== '免校') || i.status === '暫停使用');
     } else {
       list = list.filter(i => i.status === '使用中' && i.cycle !== '免校');
     }
@@ -1240,7 +1367,7 @@
     }).length;
     const pct = patrolList.length ? Math.round((doneInList / patrolList.length) * 100) : 0;
 
-    const statusLabelMap = { due: '到期優先', all: '全部使用中', suspended: '暫停/備機' };
+    const statusLabelMap = { due: '到期優先', all: '全部使用中', active_and_suspended: '使用中＋暫停/備機', suspended: '暫停/備機' };
     const activeFilterCount = (state.patrolLocations.length ? 1 : 0) + (state.patrolCategories.length ? 1 : 0) + (state.patrolStatus !== 'due' ? 1 : 0);
     const filterSummary = [
       statusLabelMap[state.patrolStatus] || '到期優先',
@@ -1265,7 +1392,7 @@
       ${state.calMode === 'standard' && stdCount === 0 && isXS ? `
         <div class="card-surface p-5 text-center space-y-2.5 bg-purple-50/50 border-purple-200">
           <div class="text-sm font-extrabold text-purple-900">⭐ 香山共用注春標準件（10 件）</div>
-          <p class="text-xs text-slate-600">香山內校時可直接於表單下拉選用注春的標準件做 ISO 追溯；若要登錄標準件外校報告，請切換至注春廠區。</p>
+          <p class="text-xs text-slate-600">香山內校時可直接於表單選用注春的標準件做 ISO 追溯；若要登錄標準件外校報告，請切換至注春廠區。</p>
           <button onclick="CAL_APP.goSharedStandard()" class="px-4 py-2 rounded-xl bg-purple-700 text-white text-xs font-extrabold">前往注春標準件外校 →</button>
         </div>` : `
 
@@ -1288,7 +1415,8 @@
                 <select onchange="CAL_APP.setPatrolFilterField('patrolStatus', this.value)" class="ui-select">
                   <option value="due" ${state.patrolStatus === 'due' ? 'selected' : ''}>⏰ 到期優先（逾期／30天內）</option>
                   <option value="all" ${state.patrolStatus === 'all' ? 'selected' : ''}>📋 全部使用中</option>
-                  <option value="suspended" ${state.patrolStatus === 'suspended' ? 'selected' : ''}>🔧 暫停使用／備機</option>
+                  <option value="active_and_suspended" ${state.patrolStatus === 'active_and_suspended' ? 'selected' : ''}>📋 使用中＋暫停／備機</option>
+                  <option value="suspended" ${state.patrolStatus === 'suspended' ? 'selected' : ''}>🔧 僅暫停使用／備機</option>
                 </select>
               </div>
               ${renderMultiCheckDropdown('patrolLoc', locOptions, state.patrolLocations, '使用地點（多選）', '全部區域', '可勾選多個區域')}
@@ -1302,7 +1430,8 @@
               const due = getInstrumentDueInfo(inst, latestMap);
               const lat = latestMap[inst.uid];
               const doneMark = (lat && lat.result === '合格' && daysBetween(lat.date, todayISO()) <= 25) ? '✅ ' : '';
-              return `<option value="${inst.uid}" ${inst.uid === state.selectedUid ? 'selected' : ''}>${doneMark}${esc(inst.code)}｜${esc(inst.name)}（${esc(inst.location || '-')}・${esc(due.label)}）</option>`;
+              const suspMark = inst.status === '暫停使用' ? '🔧 ' : '';
+              return `<option value="${inst.uid}" ${inst.uid === state.selectedUid ? 'selected' : ''}>${doneMark}${suspMark}${esc(inst.code)}｜${esc(inst.name)}（${esc(inst.location || '-')}・${esc(due.label)}）</option>`;
             }).join('') : '<option value="">此篩選條件下無設備（點上方篩選切換全部）</option>'}
           </select>
           ${patrolList.length > 1 ? `
@@ -1323,7 +1452,7 @@
       ${selInst && state.calDraft ? renderCalibrationForm(selInst, latestMap, patrolList, curIdx) : `
         <div class="card-surface p-6 text-center space-y-2">
           <div class="text-xs text-slate-500 font-semibold">目前篩選條件沒有待校設備</div>
-          ${state.patrolStatus === 'due' ? `<button onclick="CAL_APP.setPatrolFilterField('patrolStatus', 'all')" class="px-3.5 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold">切換顯示「全部使用中」</button>` : ''}
+          ${state.patrolStatus === 'due' ? `<button onclick="CAL_APP.setPatrolFilterField('patrolStatus', 'active_and_suspended')" class="px-3.5 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold">切換顯示「使用中＋暫停／備機」</button>` : ''}
         </div>`}`}`;
   }
 
@@ -1356,15 +1485,32 @@
 
     const weightStds = stdInstruments.filter(s => s.formType === 'weight');
     const defStdCode = (FORM_MAP[d.formType] && FORM_MAP[d.formType].defaultStdRef) || '';
-    const sortedStdDropItems = stdInstruments.slice().sort((a, b) => {
+    const sortedStdInsts = stdInstruments.slice().sort((a, b) => {
       if (a.code === defStdCode) return -1;
       if (b.code === defStdCode) return 1;
       return (a.code || '').localeCompare(b.code || '');
-    }).map(s => {
-      const sDue = getInstrumentDueInfo(s, latestMap);
-      const flag = sDue.state === 'overdue' ? ' [已過期]' : (sDue.state === 'soon' ? ` [${sDue.daysLeft}天到期]` : '');
-      return { value: s.code, label: `${s.code}｜${s.name}${flag}` };
     });
+
+    // 精簡版單行摘要（如 1F-Q-W-01/02/03/04）
+    const shortStdSummary = (() => {
+      if (!selectedStdCodes.length) return '無 / 不指定';
+      if (isScaleForm && selectedStdCodes.every(c => c.startsWith('1F-Q-W-'))) {
+        return `1F-Q-W-${selectedStdCodes.map(c => c.slice(7)).join('/')}（${selectedStdCodes.length}顆）`;
+      }
+      if (selectedStdCodes.length === 1) {
+        const one = selectedStdEntries[0];
+        return one ? `${one.inst.code} ${one.inst.name}` : selectedStdCodes[0];
+      }
+      return `${selectedStdCodes.join('、')}（${selectedStdCodes.length}件）`;
+    })();
+
+    const compactStdBadge = stdOverdueEntries.length
+      ? '<span class="px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold shrink-0">⚠️已過期</span>'
+      : stdSoonEntries.length
+        ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold shrink-0">⚠️${minSoonDays}天</span>`
+        : selectedStdEntries.length
+          ? '<span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold shrink-0">✓正常</span>'
+          : '';
 
     const stdStatusHtml = stdOverdueEntries.length
       ? `<span class="text-rose-700 font-bold">⚠️ 已逾期：${esc(stdOverdueEntries.map(x => x.inst.code).join('、'))}</span>`
@@ -1386,6 +1532,8 @@
       ? d.coolerBothBad
       : (d.result === '不合格' || d.result === '故障'));
 
+    const reportPrefillTag = d.reportNoPrefilled ? ' <span class="text-purple-600 font-normal">（已帶入上次）</span>' : '';
+
     return `
       <div class="card-surface p-3.5 sm:p-5 space-y-3.5 animate-fade ${isEditing ? 'ring-2 ring-indigo-500' : ''}">
         ${isEditing ? `
@@ -1400,6 +1548,7 @@
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-base sm:text-lg font-black text-slate-900">${esc(inst.code)}</span>
               <span class="text-xs sm:text-sm font-bold text-slate-600">${esc(inst.name)}</span>
+              ${inst.status === '暫停使用' ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-800">暫停/備機</span>' : ''}
               ${inst.scope !== '驗證範圍內' ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">米血</span>' : ''}
             </div>
             <div class="text-[11px] text-slate-400 mt-0.5">
@@ -1412,7 +1561,7 @@
           </div>
         </div>
 
-        <!-- 校正日期（自動帶入下次校正日，不再佔輸入框）＋ 人員 2 欄並排 -->
+        <!-- 校正日期（自動帶入下次校正日）＋ 人員／外校報告編號 -->
         <div class="space-y-2.5">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
             <div>
@@ -1432,18 +1581,32 @@
             </div>` : ''}
 
           ${isStdMode ? `
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="ui-label">委外校正機構</label>
-                <select onchange="CAL_APP.setDraftExternalLab(this.value)" class="ui-select">
-                  ${getExternalLabs().map(n => `<option value="${esc(n)}" ${d.externalLab === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}
-                  <option value="其他外校" ${d.externalLab === '其他外校' ? 'selected' : ''}>其他外校機構</option>
-                </select>
+            <div class="space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="ui-label">委外校正機構</label>
+                  <select onchange="CAL_APP.setDraftExternalLab(this.value)" class="ui-select">
+                    ${getExternalLabs().map(n => `<option value="${esc(n)}" ${d.externalLab === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+                    <option value="其他外校" ${d.externalLab === '其他外校' ? 'selected' : ''}>其他外校機構</option>
+                  </select>
+                </div>
+                ${d.isDualReport ? '' : `
+                <div>
+                  <label class="ui-label">外校報告編號${reportPrefillTag}</label>
+                  <input type="text" value="${esc(d.reportNo || '')}" oninput="CAL_APP.updateDraftField('reportNo', this.value)" placeholder="例：ANS-N015..." class="ui-input" />
+                </div>`}
               </div>
-              <div>
-                <label class="ui-label">外校報告編號</label>
-                <input type="text" value="${esc(d.reportNo || '')}" oninput="CAL_APP.updateDraftField('reportNo', this.value)" placeholder="例：ANS-N015..." class="ui-input" />
-              </div>
+              ${d.isDualReport ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-xl bg-purple-50/40 border border-purple-200/70">
+                  <div>
+                    <label class="ui-label text-purple-900">紅外線外校報告編號（表）${reportPrefillTag}</label>
+                    <input type="text" value="${esc(d.reportNoIr || '')}" oninput="CAL_APP.updateDraftField('reportNoIr', this.value)" placeholder="例：紅外線報告編號..." class="ui-input" />
+                  </div>
+                  <div>
+                    <label class="ui-label text-purple-900">探針外校報告編號（中）</label>
+                    <input type="text" value="${esc(d.reportNoProbe || '')}" oninput="CAL_APP.updateDraftField('reportNoProbe', this.value)" placeholder="例：探針報告編號..." class="ui-input" />
+                  </div>
+                </div>` : ''}
             </div>` : `
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -1470,43 +1633,67 @@
             </div>
             <input type="file" accept=".pdf,image/*" onchange="CAL_APP.handleReportFileSelect(this)" class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-purple-700 file:text-white" />
             ${state.pendingUploadFile ? `<div class="text-xs text-purple-800 font-bold">已選取：${esc(state.pendingUploadFile.name)} (${Math.round(state.pendingUploadFile.size / 1024)} KB)</div>` : ''}
-          </div>` : (isScaleForm ? `
-          <div class="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <label class="ui-label mb-0">本次比對標準砝碼（${isXS ? '共用注春標準件・' : ''}可複選・已選 ${selectedStdCodes.length} 顆）</label>
-              <button type="button" onclick="CAL_APP.autoMatchScaleStdRefs()" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-teal-800 shrink-0">⚡ 依測點自動勾選</button>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${weightStds.map(s => {
-                const on = selectedStdCodes.includes(s.code);
-                const sDue = getInstrumentDueInfo(s, latestMap);
-                const warnDot = (sDue.state === 'overdue' || sDue.state === 'soon')
-                  ? `<span class="w-1.5 h-1.5 rounded-full ${on ? 'bg-amber-300' : 'bg-rose-500'} shrink-0"></span>` : '';
-                const massLabel = String(s.name || '').replace(/^砝碼/, '');
-                return `
-                  <button type="button" onclick="CAL_APP.toggleDraftStdRef('${esc(s.code)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition ${on ? (isXS ? 'bg-amber-600 text-white border-amber-600 shadow-xs' : 'bg-teal-700 text-white border-teal-700 shadow-xs') : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
-                    <span>${on ? '✓' : '＋'}</span>
-                    <span class="tabular-nums">${esc(s.code)}</span>
-                    <span class="text-[11px] ${on ? 'opacity-90' : 'text-slate-500'}">${esc(massLabel)}</span>
-                    ${warnDot}
-                  </button>`;
-              }).join('')}
-            </div>
-            <div class="text-[11px]">${stdStatusHtml}</div>
           </div>` : `
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
-            <div>
-              ${renderMultiCheckDropdown('draftStdRefs', sortedStdDropItems, selectedStdCodes, `本次比對標準件（${isXS ? '共用注春標準件 ' : ''}ISO 追溯，可複選）`, '無 / 不指定', '可勾選 1 件或以上標準件')}
-            </div>
-            <div class="text-[11px] pb-1">${stdStatusHtml}</div>
-          </div>`)}
+          <!-- 精簡可收合比對標準件列（手機省空間，有需要再點開更改） -->
+          <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 overflow-hidden">
+            <button type="button" onclick="CAL_APP.toggleStdRefsOpen()" class="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-100/70 transition">
+              <div class="flex items-center gap-1.5 min-w-0 text-xs">
+                <span class="text-slate-500 font-bold shrink-0">📐 標準件：</span>
+                <span class="font-extrabold text-slate-800 truncate tabular-nums">${esc(shortStdSummary)}</span>
+                ${compactStdBadge}
+              </div>
+              <span class="text-[11px] font-bold ${isXS ? 'text-amber-700' : 'text-teal-700'} shrink-0">${state.stdRefsOpen ? '收合 ▲' : '更改 ▼'}</span>
+            </button>
+            ${state.stdRefsOpen ? `
+              <div class="px-3 pb-2.5 pt-2 border-t border-slate-200/70 space-y-2 animate-fade">
+                ${isScaleForm ? `
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-[11px] font-bold text-slate-500">點選標準砝碼（${isXS ? '共用注春・' : ''}已選 ${selectedStdCodes.length} 顆）</span>
+                    <button type="button" onclick="CAL_APP.autoMatchScaleStdRefs()" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-teal-800 shrink-0">⚡ 依測點自動勾選</button>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${weightStds.map(s => {
+                      const on = selectedStdCodes.includes(s.code);
+                      const sDue = getInstrumentDueInfo(s, latestMap);
+                      const warnDot = (sDue.state === 'overdue' || sDue.state === 'soon')
+                        ? `<span class="w-1.5 h-1.5 rounded-full ${on ? 'bg-amber-300' : 'bg-rose-500'} shrink-0"></span>` : '';
+                      const massLabel = String(s.name || '').replace(/^砝碼/, '');
+                      return `
+                        <button type="button" onclick="CAL_APP.toggleDraftStdRef('${esc(s.code)}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-bold transition ${on ? (isXS ? 'bg-amber-600 text-white border-amber-600' : 'bg-teal-700 text-white border-teal-700') : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
+                          <span>${on ? '✓' : '＋'}</span>
+                          <span class="tabular-nums">${esc(s.code)}</span>
+                          <span class="text-[11px] ${on ? 'opacity-90' : 'text-slate-500'}">${esc(massLabel)}</span>
+                          ${warnDot}
+                        </button>`;
+                    }).join('')}
+                  </div>` : `
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-slate-500">勾選比對標準件（${isXS ? '共用注春・' : ''}可複選）</span>
+                    ${selectedStdCodes.length ? `<button type="button" onclick="CAL_APP.clearMultiCheck('draftStdRefs')" class="text-[11px] font-bold text-slate-500 hover:text-rose-600">清除</button>` : ''}
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-48 overflow-y-auto">
+                    ${sortedStdInsts.map(s => {
+                      const on = selectedStdCodes.includes(s.code);
+                      const sDue = getInstrumentDueInfo(s, latestMap);
+                      const flag = sDue.state === 'overdue' ? ' [已過期]' : (sDue.state === 'soon' ? ` [${sDue.daysLeft}天]` : '');
+                      return `
+                        <label class="flex items-center gap-2 px-2 py-1.5 rounded-lg border cursor-pointer text-xs ${on ? 'bg-teal-50 border-teal-300 font-bold text-teal-900' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}">
+                          <input type="checkbox" ${on ? 'checked' : ''} onchange="CAL_APP.toggleDraftStdRef('${esc(s.code)}')" class="w-3.5 h-3.5 accent-teal-700 shrink-0" />
+                          <span class="truncate">${esc(s.code)}｜${esc(s.name)}<span class="${sDue.state === 'overdue' || sDue.state === 'soon' ? 'text-rose-600 font-bold' : 'text-slate-400'}">${esc(flag)}</span></span>
+                        </label>`;
+                    }).join('')}
+                  </div>`}
+                <div class="text-[11px]">${stdStatusHtml}</div>
+              </div>` : ''}
+          </div>`}
 
         <!-- 量測數據區塊 -->
         <div class="space-y-2 pt-0.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-xs font-extrabold text-slate-800">量測數值${(d.formType === 'scale' || d.formType === 'scale_mixue') ? ' <span class="font-normal text-slate-400">（已預填標準值，點進去即可改）</span>' : ''}</span>
+            <span class="text-xs font-extrabold text-slate-800">量測數值${d.prefilledFromDate ? ` <span class="font-normal text-teal-700">（已預帶 ${fmtROC(d.prefilledFromDate)} 紀錄，點入微調）</span>` : (isScaleForm ? ' <span class="font-normal text-slate-400">（已預填標準值，點入微調）</span>' : '')}</span>
             <div class="flex items-center gap-1.5">
               ${canReuseStd ? `<button type="button" onclick="CAL_APP.applyBatchStdMemory()" class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold">📋 沿用標準值</button>` : ''}
+              ${!isScaleForm ? `<button type="button" onclick="CAL_APP.clearDraftMeasurements()" title="清空測定值重新填寫" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 text-[11px] font-bold">🧹 清空</button>` : ''}
               ${d.formType !== 'cooler' ? `<button type="button" onclick="CAL_APP.addDraftPoint()" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold">＋ 測點</button>` : ''}
             </div>
           </div>
@@ -1520,10 +1707,15 @@
             <input type="text" value="${esc(d.note || '')}" oninput="CAL_APP.updateDraftField('note', this.value)" placeholder="選填" class="ui-input" />
           </div>
           ${!isStdMode ? `
-            <details class="text-xs text-slate-500" ${d.reportUrl || d.reportNo ? 'open' : ''}>
+            <details class="text-xs text-slate-500" ${d.reportUrl || d.reportNo || d.reportNoIr || d.reportNoProbe ? 'open' : ''}>
               <summary class="cursor-pointer font-bold text-slate-500 hover:text-slate-700 select-none">＋ 選填：附加外校報告編號或 PDF 檔案${d.reportUrl ? '（已有附件）' : ''}</summary>
-              <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <input type="text" value="${esc(d.reportNo || '')}" oninput="CAL_APP.updateDraftField('reportNo', this.value)" placeholder="報告編號（選填）" class="ui-input" />
+              <div class="mt-2 space-y-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                ${d.isDualReport ? `
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="text" value="${esc(d.reportNoIr || '')}" oninput="CAL_APP.updateDraftField('reportNoIr', this.value)" placeholder="紅外線外校報告編號（表）" class="ui-input" />
+                    <input type="text" value="${esc(d.reportNoProbe || '')}" oninput="CAL_APP.updateDraftField('reportNoProbe', this.value)" placeholder="探針外校報告編號（中）" class="ui-input" />
+                  </div>` : `
+                  <input type="text" value="${esc(d.reportNo || '')}" oninput="CAL_APP.updateDraftField('reportNo', this.value)" placeholder="報告編號（選填）" class="ui-input" />`}
                 <div class="space-y-1">
                   <input type="file" accept=".pdf,image/*" onchange="CAL_APP.handleReportFileSelect(this)" class="text-xs w-full" />
                   ${d.reportUrl ? `<a href="${esc(d.reportUrl)}" target="_blank" rel="noopener" class="text-[11px] font-bold text-purple-700 underline">📄 開啟已上傳附件</a>` : ''}
@@ -2056,7 +2248,8 @@
             <div class="font-bold text-slate-700 mb-1">匯出項目</div>
             <label class="flex items-center gap-1.5"><input type="checkbox" ${state.exportIncludeLists ? 'checked' : ''} onchange="CAL_APP.setStateField('exportIncludeLists', this.checked)" class="accent-teal-700" /> 一覽表 (${esc(pm.docCodeList)})</label>
             <label class="flex items-center gap-1.5"><input type="checkbox" ${state.exportIncludeResumes ? 'checked' : ''} onchange="CAL_APP.setStateField('exportIncludeResumes', this.checked)" class="accent-teal-700" /> 各儀器履歷表 (${esc(pm.docCodeResume)})</label>
-            <label class="flex items-center gap-1.5"><input type="checkbox" ${state.exportIncludeSignatures ? 'checked' : ''} onchange="CAL_APP.setStateField('exportIncludeSignatures', this.checked)" class="accent-teal-700" /> 套印電子簽名／印章</label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" ${state.exportIncludeSignatures ? 'checked' : ''} onchange="CAL_APP.setStateField('exportIncludeSignatures', this.checked)" class="accent-teal-700" /> 套印電子簽名／印章（含左下角主管簽名：${esc(state.signApprover)}）</label>
+            <label class="flex items-center gap-1.5 pl-4 text-slate-600"><input type="checkbox" ${state.exportSupervisorStampDate ? 'checked' : ''} onchange="CAL_APP.setStateField('exportSupervisorStampDate', this.checked)" class="accent-rose-700" /> 主管章加印日期（簽核日／列印日）</label>
           </div>
           <div class="space-y-2 p-3 rounded-xl border border-slate-200">
             <div class="font-bold text-slate-700">自訂日期區間（選填）</div>
@@ -2192,7 +2385,9 @@
               <select id="stampStyleSelect" class="ui-select">
                 <option value="rect">紅框長方職名章</option>
                 <option value="oval">紅框橢圓審核章</option>
+                <option value="supervisor">紅框主管核准章（雙格日期章樣式）</option>
               </select>
+              <div class="text-[11px] text-slate-500">💡 匯出 PDF／XLSX 時，系統會自動於<b>主管簽章下方動態帶入簽核日／列印日</b>（不需每次重製印章）。</div>
               <button onclick="CAL_APP.generateAndSaveStamp()" class="w-full py-2 rounded-xl bg-rose-700 text-white text-xs font-extrabold">🔴 產生「${esc(state.sigTargetUser)}」電子印章</button>
             </div>
             <div class="pt-2 border-t border-slate-200 flex items-center gap-2 flex-wrap">
@@ -2655,6 +2850,17 @@
     const c = document.createElement('canvas'); c.width = 240; c.height = 100;
     const ctx = c.getContext('2d');
     ctx.strokeStyle = '#dc2626'; ctx.fillStyle = '#dc2626'; ctx.lineWidth = 5;
+    if (style === 'supervisor') {
+      ctx.strokeRect(8, 6, 224, 88);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(8, 36); ctx.lineTo(232, 36); ctx.stroke();
+      ctx.font = 'bold 20px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('主 管 核 准', 120, 22);
+      ctx.font = 'bold 38px "DFKai-SB", "BiauKai", "Noto Serif TC", serif';
+      ctx.fillText(name, 120, 66);
+      return c.toDataURL('image/png');
+    }
     if (style === 'oval') { ctx.beginPath(); ctx.ellipse(120, 50, 108, 40, 0, 0, Math.PI * 2); ctx.stroke(); }
     else ctx.strokeRect(8, 10, 224, 80);
     ctx.font = 'bold 42px "DFKai-SB", "BiauKai", "Noto Serif TC", serif';
@@ -3119,6 +3325,24 @@
       }
       recalcDraft(); render(); showToast('已沿用上一台標準值');
     },
+    toggleStdRefsOpen() {
+      state.stdRefsOpen = !state.stdRefsOpen;
+      render();
+    },
+    clearDraftMeasurements() {
+      const d = state.calDraft;
+      if (!d) return;
+      d.points.forEach(p => {
+        if (p.meas !== undefined) p.meas = '';
+        if (p.m1 !== undefined) { p.m1 = ''; p.m2 = ''; p.m3 = ''; }
+        p.diff = null;
+        p.result = '';
+      });
+      d.prefilledFromDate = '';
+      recalcDraft();
+      render();
+      showToast('已清空測定值');
+    },
     handleReportFileSelect(input) {
       const file = input.files && input.files[0];
       if (!file) { state.pendingUploadFile = null; render(); return; }
@@ -3134,6 +3358,7 @@
 
       const inst = state.instruments.find(i => i.uid === d.uid);
       const isEditing = Boolean(d.editingCalId);
+      const finalReportNo = formatReportNos(d);
 
       if (!isEditing) {
         if (d.formType === 'hygrometer') {
@@ -3141,6 +3366,12 @@
           state.batchStdMemory.hygrometer = { temp: tp ? tp.std : '', rh: rp ? rp.std : '' };
         } else if (['thermometer', 'brix_salt'].includes(d.formType)) {
           state.batchStdMemory[d.formType] = d.points.map(p => p.std);
+        }
+        if (d.isExternal && finalReportNo) {
+          if (!state.batchStdMemory.__extReportNo || typeof state.batchStdMemory.__extReportNo !== 'object') {
+            state.batchStdMemory.__extReportNo = {};
+          }
+          state.batchStdMemory.__extReportNo[d.formType] = finalReportNo;
         }
         try { localStorage.setItem(LS_KEY_BATCH_STD, JSON.stringify(state.batchStdMemory)); } catch (_) {}
       }
@@ -3171,7 +3402,7 @@
         isExternal: Boolean(d.isExternal),
         stdRefs: Array.isArray(d.stdRefs) ? d.stdRefs.filter(Boolean) : [],
         points: cleanPoints,
-        result: d.result, reportNo: d.reportNo || '', reportUrl: d.reportUrl || '',
+        result: d.result, reportNo: finalReportNo, reportUrl: d.reportUrl || '',
         note: finalNote,
         confirmedBy: isEditing ? (d.confirmedBy || '') : '',
         confirmedAt: isEditing ? (d.confirmedAt || '') : '',
@@ -3728,7 +3959,12 @@
     printSingleResume(uid) {
       const inst = state.instruments.find(i => i.uid === uid); if (!inst) return;
       document.getElementById('printArea').innerHTML = EXP.renderResumePageHtml(inst, state.calibrations.filter(c => c.uid === uid), state.signatures, {
-        plant: normPlant(inst), dateMode: state.exportDateMode, includeSignatures: state.exportIncludeSignatures
+        plant: normPlant(inst),
+        dateMode: state.exportDateMode,
+        includeSignatures: state.exportIncludeSignatures,
+        supervisorStampDate: state.exportSupervisorStampDate,
+        supervisorName: state.signApprover,
+        printDate: todayISO()
       });
       setTimeout(() => window.print(), 120);
     },
@@ -3736,12 +3972,19 @@
       const targets = getSelectedExportInstruments();
       if (!targets.length) { showToast('沒有選取任何設備', 'warn'); return; }
       const latestMap = getLatestCalibrationMap(), calsByUid = getFilteredCalsByUid();
-      const opts = { plant: state.currentPlant, dateMode: state.exportDateMode, includeSignatures: state.exportIncludeSignatures };
+      const opts = {
+        plant: state.currentPlant,
+        dateMode: state.exportDateMode,
+        includeSignatures: state.exportIncludeSignatures,
+        supervisorStampDate: state.exportSupervisorStampDate,
+        supervisorName: state.signApprover,
+        printDate: todayISO()
+      };
       let html = '';
       if (state.exportIncludeLists) {
         const l1 = targets.filter(i => i.masterGroup === 'instrument'), l2 = targets.filter(i => i.masterGroup === 'equipment');
-        if (l1.length) html += EXP.renderMasterListHtml('instrument', l1, latestMap, opts);
-        if (l2.length) html += EXP.renderMasterListHtml('equipment', l2, latestMap, opts);
+        if (l1.length) html += EXP.renderMasterListHtml('instrument', l1, latestMap, state.signatures, opts);
+        if (l2.length) html += EXP.renderMasterListHtml('equipment', l2, latestMap, state.signatures, opts);
       }
       if (state.exportIncludeResumes) targets.forEach(inst => { html += EXP.renderResumePageHtml(inst, calsByUid[inst.uid] || [], state.signatures, opts); });
       if (!html) { showToast('請勾選匯出項目', 'warn'); return; }
@@ -3763,6 +4006,9 @@
             includeLists: state.exportIncludeLists,
             includeResumes: state.exportIncludeResumes,
             includeSignatures: state.exportIncludeSignatures,
+            supervisorStampDate: state.exportSupervisorStampDate,
+            supervisorName: state.signApprover,
+            printDate: todayISO(),
             scopeTag: state.exportScopeTag + yrTag
           }
         });

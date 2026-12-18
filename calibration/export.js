@@ -81,12 +81,35 @@
     return base.replace(/index\.html$/, '') + '?id=' + encodeURIComponent(inst.code) + plantParam;
   }
 
-  function renderSigHtml(name, signatures, includeSignatures) {
-    if (!name) return '';
-    if (includeSignatures && signatures && signatures[name]) {
+  function formatStampDate(iso, mode) {
+    if (!iso) return '';
+    const s = String(iso).trim();
+    const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (m) return formatDate(m[1], mode || 'roc');
+    return s;
+  }
+
+  function renderSigHtml(name, signatures, includeSignatures, stampDate, mode, showDate) {
+    if (!name || !includeSignatures) return '';
+    const dateStr = (showDate && stampDate) ? formatStampDate(stampDate, mode) : '';
+    const hasImg = Boolean(signatures && signatures[name]);
+    if (hasImg) {
+      if (dateStr) {
+        return '<span class="sig-dated-wrap"><img class="sig-img-cell" src="' + signatures[name] + '" alt="' + esc(name) + '" /><span class="sig-date-text">' + esc(dateStr) + '</span></span>';
+      }
       return '<img class="sig-img-cell" src="' + signatures[name] + '" alt="' + esc(name) + '" />';
     }
-    return includeSignatures ? esc(name) : '';
+    if (dateStr) {
+      return '<span class="sig-dated-wrap"><span class="sig-name-text">' + esc(name) + '</span><span class="sig-date-text">' + esc(dateStr) + '</span></span>';
+    }
+    return esc(name);
+  }
+
+  function renderFooterSupervisorHtml(supName, supDate, signatures, includeSignatures, mode, showDate) {
+    if (!includeSignatures || !supName) {
+      return '<span class="paper-footer-sig">主管：_____________________</span>';
+    }
+    return '<span class="paper-footer-sig"><span>主管：</span>' + renderSigHtml(supName, signatures, true, supDate, mode, showDate) + '</span>';
   }
 
   // ==================== HTML PDF 列印渲染 ====================
@@ -132,6 +155,7 @@
   function renderResumeTableHtml(inst, records, signatures, opts) {
     const mode = opts.dateMode || 'roc';
     const incSig = opts.includeSignatures !== false;
+    const showSupDate = opts.supervisorStampDate !== false;
     const ft = inst.formType;
     const sorted = records.slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
@@ -160,8 +184,8 @@
             bodyRows += `<td style="text-align:right;">${esc(formatNum(p.diff))}</td>`;
             bodyRows += `<td style="text-align:center;" class="${resCls}">${esc(p.result || '')}</td>`;
             if (pi === 0) {
-              bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.confirmedBy, signatures, incSig)}</td>`;
-              bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.approvedBy, signatures, incSig)}</td>`;
+              bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.confirmedBy, signatures, incSig, '', mode, false)}</td>`;
+              bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.approvedBy, signatures, incSig, rec.approvedAt || rec.date, mode, showSupDate)}</td>`;
               bodyRows += `<td rowspan="${rs}" style="text-align:center;">${esc(formatDate(rec.nextDate, mode))}</td>`;
               bodyRows += `<td rowspan="${rs}">${esc(noteLines)}</td>`;
             }
@@ -211,8 +235,8 @@
             bodyRows += `<td style="text-align:right;">${p.fault ? '-' : esc(formatNum(p.diff))}</td>`;
             bodyRows += `<td style="text-align:center;" class="${resCls}">${esc(p.result || '')}</td>`;
             if (pi === 0) {
-              bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.confirmedBy, signatures, incSig)}</td>`;
-              bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.approvedBy, signatures, incSig)}</td>`;
+              bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.confirmedBy, signatures, incSig, '', mode, false)}</td>`;
+              bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.approvedBy, signatures, incSig, rec.approvedAt || rec.date, mode, showSupDate)}</td>`;
               bodyRows += `<td rowspan="${rs}" style="text-align:center;">${esc(formatDate(rec.nextDate, mode))}</td>`;
               bodyRows += `<td rowspan="${rs}">${esc(noteLines)}</td>`;
             }
@@ -265,8 +289,8 @@
           bodyRows += `<td style="text-align:right;">${esc(formatNum(p.diff))}</td>`;
           bodyRows += `<td style="text-align:center;" class="${resCls}">${esc(p.result || '')}</td>`;
           if (pi === 0) {
-            bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.confirmedBy, signatures, incSig)}</td>`;
-            bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.approvedBy, signatures, incSig)}</td>`;
+            bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.confirmedBy, signatures, incSig, '', mode, false)}</td>`;
+            bodyRows += `<td rowspan="${rs}" style="text-align:center;">${renderSigHtml(rec.approvedBy, signatures, incSig, rec.approvedAt || rec.date, mode, showSupDate)}</td>`;
             bodyRows += `<td rowspan="${rs}" style="text-align:center;">${esc(formatDate(rec.nextDate, mode))}</td>`;
             bodyRows += `<td rowspan="${rs}">${esc(noteLines)}</td>`;
           }
@@ -293,23 +317,38 @@
   }
 
   function renderResumePageHtml(inst, records, signatures, opts) {
-    const pm = getPlantMeta((opts && opts.plant) || inst.plant);
+    const o = opts || {};
+    const pm = getPlantMeta(o.plant || inst.plant);
+    const mode = o.dateMode || 'roc';
+    const incSig = o.includeSignatures !== false;
+    const showSupDate = o.supervisorStampDate !== false;
+    const sorted = (records || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const latestApproved = sorted.slice().reverse().find(r => r.approvedBy);
+    const supName = (latestApproved && latestApproved.approvedBy) || o.supervisorName || '';
+    const supDate = (latestApproved && (latestApproved.approvedAt || latestApproved.date)) || o.printDate || new Date().toISOString().slice(0, 10);
     return `
       <section class="paper-sheet">
         <div class="paper-title-co">${esc(pm.companyName)}</div>
         <div class="paper-title-doc">量規儀器履歷表</div>
         ${renderMetaBlockHtml(inst)}
-        ${renderResumeTableHtml(inst, records, signatures, opts)}
+        ${renderResumeTableHtml(inst, records, signatures, o)}
         <div class="paper-footer">
-          <span>分類：${esc(FORM_LABELS[inst.formType] || inst.formType)}｜驗證範圍：${esc(inst.scope || '驗證範圍內')}</span>
-          <span>${esc(pm.docCodeResume)}</span>
+          ${renderFooterSupervisorHtml(supName, supDate, signatures, incSig, mode, showSupDate)}
+          <span>分類：${esc(FORM_LABELS[inst.formType] || inst.formType)}｜${esc(inst.scope || '驗證範圍內')}｜${esc(pm.docCodeResume)}</span>
         </div>
       </section>`;
   }
 
-  function renderMasterListHtml(group, instruments, latestMap, opts) {
-    const pm = getPlantMeta((opts && opts.plant) || (instruments[0] && instruments[0].plant));
+  function renderMasterListHtml(group, instruments, latestMap, signaturesOrOpts, maybeOpts) {
+    const hasSigArg = maybeOpts !== undefined;
+    const signatures = hasSigArg ? (signaturesOrOpts || {}) : {};
+    const opts = hasSigArg ? (maybeOpts || {}) : (signaturesOrOpts || {});
+    const pm = getPlantMeta(opts.plant || (instruments[0] && instruments[0].plant));
     const mode = opts.dateMode || 'roc';
+    const incSig = opts.includeSignatures !== false;
+    const showSupDate = opts.supervisorStampDate !== false;
+    const supName = opts.supervisorName || '';
+    const supDate = opts.printDate || new Date().toISOString().slice(0, 10);
     const title = group === 'equipment' ? '生產設備一覽表' : '量規儀器一覽表';
     const codeHeader = group === 'equipment' ? '生產設備編號' : '儀器編號';
     let rows = '';
@@ -353,7 +392,7 @@
           <tbody>${rows || '<tr><td colspan="16" style="text-align:center;">無資料</td></tr>'}</tbody>
         </table>
         <div class="paper-footer">
-          <span>主管：_____________________</span>
+          ${renderFooterSupervisorHtml(supName, supDate, signatures, incSig, mode, showSupDate)}
           <span>共 ${instruments.length} 台｜${esc(pm.docCodeList)}</span>
         </div>
       </section>`;
@@ -385,30 +424,74 @@
     }, 300);
   }
 
-  function addSigImageToSheet(wb, ws, dataUrl, colIdx0, rowIdx0) {
+  function addSigImageToSheet(wb, ws, dataUrl, colIdx0, rowIdx0, size) {
     if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return;
     try {
       const ext = dataUrl.includes('image/jpeg') ? 'jpeg' : 'png';
       const imgId = wb.addImage({ base64: dataUrl, extension: ext });
       ws.addImage(imgId, {
-        tl: { col: colIdx0 + 0.12, row: rowIdx0 + 0.12 },
-        ext: { width: 58, height: 22 }
+        tl: { col: colIdx0 + 0.08, row: rowIdx0 + 0.08 },
+        ext: size || { width: 64, height: 26 }
       });
     } catch (_) {}
+  }
+
+  /** 將主管電子簽章／印章與核准日期合成為單張 PNG，方便寫入 XLSX 儲存格 */
+  function composeDatedSigDataUrl(baseDataUrl, dateText) {
+    if (!baseDataUrl || !dateText || typeof document === 'undefined') return Promise.resolve(baseDataUrl);
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = 240, h = 128;
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          const ratio = Math.min((w - 8) / (img.width || w), 92 / (img.height || 92));
+          const dw = (img.width || w) * ratio;
+          const dh = (img.height || 92) * ratio;
+          ctx.drawImage(img, (w - dw) / 2, (94 - dh) / 2, dw, dh);
+          ctx.fillStyle = '#b91c1c';
+          ctx.font = 'bold 26px "Microsoft JhengHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(dateText, w / 2, 112);
+          resolve(c.toDataURL('image/png'));
+        } catch (_) { resolve(baseDataUrl); }
+      };
+      img.onerror = () => resolve(baseDataUrl);
+      img.src = baseDataUrl;
+    });
   }
 
   async function exportAuditXlsx(params) {
     if (!window.ExcelJS) throw new Error('ExcelJS 套件尚未載入完成，請稍候再試');
     const { instruments, calibrationsByUid, latestMap, signatures, opts } = params;
-    const pm = getPlantMeta((opts && opts.plant) || (instruments[0] && instruments[0].plant));
-    const mode = opts.dateMode || 'roc';
-    const incSig = opts.includeSignatures !== false;
+    const o = opts || {};
+    const pm = getPlantMeta(o.plant || (instruments[0] && instruments[0].plant));
+    const mode = o.dateMode || 'roc';
+    const incSig = o.includeSignatures !== false;
+    const showSupDate = o.supervisorStampDate !== false;
+    const defaultSupName = o.supervisorName || '';
+    const printDateIso = o.printDate || new Date().toISOString().slice(0, 10);
+
+    const datedSigCache = new Map();
+    const getDatedSigImg = async (name, dateIso) => {
+      if (!incSig || !name || !signatures || !signatures[name]) return '';
+      const dateStr = (showSupDate && dateIso) ? formatStampDate(dateIso, mode) : '';
+      if (!dateStr) return signatures[name];
+      const key = name + '|' + dateStr;
+      if (!datedSigCache.has(key)) {
+        datedSigCache.set(key, await composeDatedSigDataUrl(signatures[name], dateStr));
+      }
+      return datedSigCache.get(key);
+    };
 
     const wb = new window.ExcelJS.Workbook();
     wb.creator = pm.companyName;
     wb.created = new Date();
 
-    const addMasterSheet = (title, list) => {
+    const addMasterSheet = async (title, list) => {
       if (!list.length) return;
       const ws = wb.addWorksheet(title);
       ws.mergeCells('A1:P1');
@@ -459,9 +542,21 @@
         });
       });
 
-      const foot = ws.addRow(['主管：', '', '', '', '', '', '', '', '', '', '', '', '', '', '', pm.docCodeList]);
+      const supImg = await getDatedSigImg(defaultSupName, printDateIso);
+      const supDateText = (showSupDate && printDateIso) ? formatStampDate(printDateIso, mode) : '';
+      const supFallback = (incSig && defaultSupName && !supImg)
+        ? (defaultSupName + (supDateText ? ' (' + supDateText + ')' : ''))
+        : '';
+      const foot = ws.addRow(['主管：', supFallback, '', '', '', '', '', '', '', '', '', '', '', '', '', pm.docCodeList]);
+      foot.height = 30;
       foot.getCell(1).font = { name: 'Microsoft JhengHei', size: 10, bold: true };
-      foot.getCell(16).alignment = { horizontal: 'right' };
+      foot.getCell(1).alignment = { horizontal: 'right', vertical: 'middle' };
+      foot.getCell(2).font = { name: 'Microsoft JhengHei', size: 10, bold: true, color: { argb: 'FFB91C1C' } };
+      foot.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' };
+      foot.getCell(16).alignment = { horizontal: 'right', vertical: 'middle' };
+      if (supImg) {
+        addSigImageToSheet(wb, ws, supImg, 1, foot.number - 1, { width: 70, height: 34 });
+      }
 
       ws.columns = [
         { width: 16 }, { width: 18 }, { width: 16 }, { width: 18 }, { width: 12 }, { width: 12 },
@@ -470,16 +565,16 @@
       ];
     };
 
-    if (opts.includeLists !== false) {
-      addMasterSheet('量規儀器一覽表', instruments.filter(i => i.masterGroup === 'instrument'));
-      addMasterSheet('生產設備一覽表', instruments.filter(i => i.masterGroup === 'equipment'));
+    if (o.includeLists !== false) {
+      await addMasterSheet('量規儀器一覽表', instruments.filter(i => i.masterGroup === 'instrument'));
+      await addMasterSheet('生產設備一覽表', instruments.filter(i => i.masterGroup === 'equipment'));
     }
 
-    if (opts.includeResumes !== false) {
+    if (o.includeResumes !== false) {
       const catOrder = ['scale', 'scale_mixue', 'thermometer', 'brix_salt', 'hygrometer', 'weight', 'cooler', 'cold_room', 'other'];
-      catOrder.forEach(ft => {
+      for (const ft of catOrder) {
         const list = instruments.filter(i => i.formType === ft);
-        if (!list.length) return;
+        if (!list.length) continue;
         const ws = wb.addWorksheet(FORM_LABELS[ft] || ft);
         const isScale = ft === 'scale' || ft === 'scale_mixue';
         const isCooler = ft === 'cooler';
@@ -487,7 +582,7 @@
         const lastColLet = isScale ? 'M' : 'L';
         let rPtr = 1;
 
-        list.forEach(inst => {
+        for (const inst of list) {
           const recs = (calibrationsByUid[inst.uid] || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
           ws.mergeCells(`A${rPtr}:${lastColLet}${rPtr}`);
           ws.getCell(`A${rPtr}`).value = pm.companyName;
@@ -554,16 +649,20 @@
             applyThinBorder(ws.getCell(`A${rPtr}`));
             rPtr++;
           } else {
-            recs.forEach((rec, idx) => {
+            for (let idx = 0; idx < recs.length; idx++) {
+              const rec = recs[idx];
               const pts = (rec.points && rec.points.length) ? rec.points : [{ label: '-', std: '', meas: '', diff: '', result: rec.result }];
               const startR = rPtr;
               const noteTxt = [rec.reportNo ? ('報告編號：' + rec.reportNo) : '', rec.isRetest ? '【維修複校】' : '', rec.note].filter(Boolean).join(' ');
               const confCol = isScale ? 10 : 9;
               const apprCol = isScale ? 11 : 10;
+              const apprDateIso = rec.approvedAt || rec.date || '';
+              const apprDateStr = (showSupDate && apprDateIso) ? formatStampDate(apprDateIso, mode) : '';
+              const apprText = rec.approvedBy ? (rec.approvedBy + (apprDateStr ? '\n' + apprDateStr : '')) : '';
 
               pts.forEach((p, pi) => {
                 const row = ws.getRow(rPtr);
-                row.height = 22;
+                row.height = (pts.length === 1 && showSupDate && rec.approvedBy) ? 30 : 22;
                 let vals;
                 if (isScale) {
                   vals = [
@@ -574,7 +673,7 @@
                     formatNum(p.m1), formatNum(p.m2), formatNum(p.m3),
                     formatNum(p.diff), p.result || '',
                     pi === 0 ? (incSig && !signatures[rec.confirmedBy] ? rec.confirmedBy : '') : '',
-                    pi === 0 ? (incSig && !signatures[rec.approvedBy] ? rec.approvedBy : '') : '',
+                    pi === 0 ? (incSig && !signatures[rec.approvedBy] ? apprText : '') : '',
                     pi === 0 ? formatDate(rec.nextDate, mode) : '',
                     pi === 0 ? noteTxt : ''
                   ];
@@ -589,7 +688,7 @@
                     p.fault ? '-' : formatNum(p.diff),
                     p.result || '',
                     pi === 0 ? (incSig && !signatures[rec.confirmedBy] ? rec.confirmedBy : '') : '',
-                    pi === 0 ? (incSig && !signatures[rec.approvedBy] ? rec.approvedBy : '') : '',
+                    pi === 0 ? (incSig && !signatures[rec.approvedBy] ? apprText : '') : '',
                     pi === 0 ? formatDate(rec.nextDate, mode) : '',
                     pi === 0 ? noteTxt : ''
                   ];
@@ -602,7 +701,7 @@
                     formatNum(p.std), formatNum(p.meas), formatNum(p.diff),
                     p.result || '',
                     pi === 0 ? (incSig && !signatures[rec.confirmedBy] ? rec.confirmedBy : '') : '',
-                    pi === 0 ? (incSig && !signatures[rec.approvedBy] ? rec.approvedBy : '') : '',
+                    pi === 0 ? (incSig && !signatures[rec.approvedBy] ? apprText : '') : '',
                     pi === 0 ? formatDate(rec.nextDate, mode) : '',
                     pi === 0 ? noteTxt : ''
                   ];
@@ -631,28 +730,47 @@
                 });
               }
 
-              // 嵌入電子簽章圖
+              // 嵌入電子簽章圖（主管章可自動帶核准日期）
               if (incSig && signatures) {
                 if (rec.confirmedBy && signatures[rec.confirmedBy]) {
-                  addSigImageToSheet(wb, ws, signatures[rec.confirmedBy], confCol - 1, startR - 1);
+                  addSigImageToSheet(wb, ws, signatures[rec.confirmedBy], confCol - 1, startR - 1, { width: 58, height: 22 });
                 }
                 if (rec.approvedBy && signatures[rec.approvedBy]) {
-                  addSigImageToSheet(wb, ws, signatures[rec.approvedBy], apprCol - 1, startR - 1);
+                  const apprImg = await getDatedSigImg(rec.approvedBy, apprDateIso);
+                  addSigImageToSheet(wb, ws, apprImg, apprCol - 1, startR - 1, { width: 64, height: showSupDate ? 32 : 24 });
                 }
               }
-            });
+            }
           }
 
+          // 履歷表左下角主管簽名 ＋ 右下角表單編號
+          const latestApproved = recs.slice().reverse().find(r => r.approvedBy);
+          const pageSupName = (latestApproved && latestApproved.approvedBy) || defaultSupName;
+          const pageSupDate = (latestApproved && (latestApproved.approvedAt || latestApproved.date)) || printDateIso;
+          const pageSupImg = await getDatedSigImg(pageSupName, pageSupDate);
+          const pageSupDateStr = (showSupDate && pageSupDate) ? formatStampDate(pageSupDate, mode) : '';
+          const footRow = ws.getRow(rPtr);
+          footRow.height = 30;
+          footRow.getCell(1).value = '主管：';
+          footRow.getCell(1).font = { name: 'Microsoft JhengHei', size: 9.5, bold: true };
+          footRow.getCell(1).alignment = { horizontal: 'right', vertical: 'middle' };
+          if (incSig && pageSupName && !pageSupImg) {
+            footRow.getCell(2).value = pageSupName + (pageSupDateStr ? ' (' + pageSupDateStr + ')' : '');
+            footRow.getCell(2).font = { name: 'Microsoft JhengHei', size: 9.5, bold: true, color: { argb: 'FFB91C1C' } };
+            footRow.getCell(2).alignment = { horizontal: 'left', vertical: 'middle' };
+          } else if (pageSupImg) {
+            addSigImageToSheet(wb, ws, pageSupImg, 1, rPtr - 1, { width: 70, height: 34 });
+          }
           ws.getCell(`${lastColLet}${rPtr}`).value = pm.docCodeResume;
           ws.getCell(`${lastColLet}${rPtr}`).font = { name: 'Microsoft JhengHei', size: 9 };
-          ws.getCell(`${lastColLet}${rPtr}`).alignment = { horizontal: 'right' };
+          ws.getCell(`${lastColLet}${rPtr}`).alignment = { horizontal: 'right', vertical: 'middle' };
           rPtr += 2;
-        });
+        }
 
         ws.columns = isScale
           ? [{ width: 6 }, { width: 11 }, { width: 12 }, { width: 11 }, { width: 10 }, { width: 10 }, { width: 10 }, { width: 9 }, { width: 9 }, { width: 11 }, { width: 11 }, { width: 12 }, { width: 20 }]
           : [{ width: 6 }, { width: 11 }, { width: 12 }, { width: 13 }, { width: 10 }, { width: 10 }, { width: 9 }, { width: 9 }, { width: 11 }, { width: 11 }, { width: 12 }, { width: 20 }];
-      });
+      }
     }
 
     if (wb.worksheets.length === 0) {
