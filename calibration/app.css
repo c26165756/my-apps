@@ -46,7 +46,8 @@ body {
   color: #0f172a;
   font-size: 0.8125rem;
   font-weight: 600;
-  padding: 0.5rem 0.75rem;
+  padding: 0.45rem 0.65rem;
+  min-height: 2.25rem;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
@@ -62,21 +63,22 @@ body {
   font-size: 0.6875rem;
   font-weight: 700;
   color: #64748b;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.2rem;
 }
 
 .header-blur {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid #e2e8f0;
 }
 
 .sticky-bar-blur {
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.97);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-top: 1px solid #e2e8f0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @keyframes fadeUp {

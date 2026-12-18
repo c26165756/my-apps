@@ -21,6 +21,7 @@
 const TZ = 'Asia/Taipei';
 const SPREADSHEET_ID = ''; // 綁定於公司試算表時留空即可自動使用 ActiveSpreadsheet
 const REPORT_FOLDER_NAME = '儀器外校報告PDF';
+const ARCHIVE_FOLDER_NAME = '儀器校正_歷史封存';
 
 const SHEET_INSTRUMENTS = '儀器設備主檔';
 const SHEET_CALIBRATIONS = '校正紀錄';
@@ -32,14 +33,14 @@ const INST_HEADERS = [
   '量測範圍', '廠牌及型號', '購置日期', '允收文字', '允收值1',
   '允收值2', '含邊界允收', '使用地點', '使用單位', '校驗週期',
   '週期月數', '最小單位', '使用狀況', '驗證範圍', '標準件',
-  '標籤尺寸', '含QR', '預設標準值JSON', '預設單位JSON', '曾用編號JSON', '備註'
+  '標籤尺寸', '含QR', '預設標準值JSON', '預設單位JSON', '曾用編號JSON', '備註', '廠區'
 ];
 
 const CAL_HEADERS = [
   '紀錄ID', '永久ID', '儀器編號', '表單樣式', '校正日期',
   '下次校正日期', '校驗者JSON', '是否外校', '使用標準件JSON', '量測明細JSON',
   '判定結果', '報告編號', '外校報告連結', '備註', '確認者',
-  '確認時間', '主管', '核准時間', '是否複校'
+  '確認時間', '主管', '核准時間', '是否複校', '廠區'
 ];
 
 const AUDIT_HEADERS = [
@@ -48,7 +49,7 @@ const AUDIT_HEADERS = [
 
 const SETTING_HEADERS = ['設定鍵', '設定值'];
 
-const PROP_DATA_VER = 'CALIBRATION_V1_DATA_VER';
+const PROP_DATA_VER = 'CALIBRATION_V2_DATA_VER';
 
 // ==================== 試算表初始化與工具 ====================
 
@@ -75,6 +76,15 @@ function ensureSheet_(ss, name, headers) {
       .setBackground('#0f172a')
       .setFontColor('#ffffff');
     sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < headers.length) {
+    // 自動補齊 v2.0 新增欄位標題（如「廠區」），完全保留舊資料
+    const missingStart = sh.getLastColumn() + 1;
+    const missingHeaders = headers.slice(missingStart - 1);
+    sh.getRange(1, missingStart, 1, missingHeaders.length)
+      .setValues([missingHeaders])
+      .setFontWeight('bold')
+      .setBackground('#0f172a')
+      .setFontColor('#ffffff');
   }
   return sh;
 }
@@ -89,14 +99,24 @@ function initSpreadsheetSheets() {
   ensureSheet_(ss, SHEET_AUDIT, AUDIT_HEADERS);
   ensureSheet_(ss, SHEET_SETTINGS, SETTING_HEADERS);
   getOrCreateReportFolder_();
+  getOrCreateArchiveFolder_('');
   bumpVersion_();
-  Logger.log('初始化完成！工作表與雲端外校報告資料夾皆已就緒。');
+  Logger.log('初始化完成！工作表、外校報告資料夾與歷史封存資料夾皆已就緒。');
 }
 
 function getOrCreateReportFolder_() {
   const iter = DriveApp.getFoldersByName(REPORT_FOLDER_NAME);
   if (iter.hasNext()) return iter.next();
   return DriveApp.createFolder(REPORT_FOLDER_NAME);
+}
+
+function getOrCreateArchiveFolder_(folderId) {
+  if (folderId) {
+    try { return DriveApp.getFolderById(String(folderId).trim()); } catch (_) {}
+  }
+  const iter = DriveApp.getFoldersByName(ARCHIVE_FOLDER_NAME);
+  if (iter.hasNext()) return iter.next();
+  return DriveApp.createFolder(ARCHIVE_FOLDER_NAME);
 }
 
 function getDataVersion_() {
@@ -213,6 +233,8 @@ function dispatchApi_(action, payload) {
       return saveSettings(payload);
     case 'importSeedData':
       return importSeedData(payload);
+    case 'archiveOldRecords':
+      return archiveOldRecords(payload);
     case 'testLineWorks':
       return testLineWorks(payload);
     default:
@@ -222,44 +244,55 @@ function dispatchApi_(action, payload) {
 
 // ==================== 讀取完整資料包 ====================
 
+function inferPlant_(val, uid) {
+  const s = String(val || '').trim();
+  if (s === '香山' || s === '注春') return s;
+  return String(uid || '').indexOf('XS-') === 0 ? '香山' : '注春';
+}
+
 function readInstruments_(ss) {
   const sh = ensureSheet_(ss, SHEET_INSTRUMENTS, INST_HEADERS);
   const lastRow = sh.getLastRow();
   if (lastRow <= 1) return [];
   const vals = sh.getRange(2, 1, lastRow - 1, INST_HEADERS.length).getValues();
-  return vals.filter(r => String(r[0] || '').trim() !== '').map(r => ({
-    uid: String(r[0] || '').trim(),
-    code: String(r[1] || '').trim(),
-    name: String(r[2] || '').trim(),
-    masterGroup: String(r[3] || 'instrument').trim(),
-    formType: String(r[4] || 'other').trim(),
-    range: String(r[5] || '').trim(),
-    brandModel: String(r[6] || '').trim(),
-    purchaseDate: formatDateCell_(r[7]),
-    toleranceText: String(r[8] || '').trim(),
-    toleranceValue: r[9] === '' ? null : Number(r[9]),
-    toleranceValue2: r[10] === '' ? null : Number(r[10]),
-    toleranceInclusive: toBool_(r[11]),
-    location: String(r[12] || '').trim(),
-    department: String(r[13] || '').trim(),
-    cycle: String(r[14] || '免校').trim(),
-    cycleMonths: Number(r[15] || 0),
-    minUnit: String(r[16] || '').trim(),
-    status: String(r[17] || '使用中').trim(),
-    scope: String(r[18] || '驗證範圍內').trim(),
-    isStandard: toBool_(r[19]),
-    labelSize: String(r[20] || '50x30').trim(),
-    useQr: toBool_(r[21]),
-    stdValues: safeJsonParse_(r[22], []),
-    stdUnits: safeJsonParse_(r[23], []),
-    previousCodes: safeJsonParse_(r[24], []),
-    note: String(r[25] || '').trim()
-  }));
+  return vals.filter(r => String(r[0] || '').trim() !== '').map(r => {
+    const uid = String(r[0] || '').trim();
+    return {
+      uid: uid,
+      code: String(r[1] || '').trim(),
+      name: String(r[2] || '').trim(),
+      masterGroup: String(r[3] || 'instrument').trim(),
+      formType: String(r[4] || 'other').trim(),
+      range: String(r[5] || '').trim(),
+      brandModel: String(r[6] || '').trim(),
+      purchaseDate: formatDateCell_(r[7]),
+      toleranceText: String(r[8] || '').trim(),
+      toleranceValue: r[9] === '' ? null : Number(r[9]),
+      toleranceValue2: r[10] === '' ? null : Number(r[10]),
+      toleranceInclusive: toBool_(r[11]),
+      location: String(r[12] || '').trim(),
+      department: String(r[13] || '').trim(),
+      cycle: String(r[14] || '免校').trim(),
+      cycleMonths: Number(r[15] || 0),
+      minUnit: String(r[16] || '').trim(),
+      status: String(r[17] || '使用中').trim(),
+      scope: String(r[18] || '驗證範圍內').trim(),
+      isStandard: toBool_(r[19]),
+      labelSize: String(r[20] || '50x30').trim(),
+      useQr: toBool_(r[21]),
+      stdValues: safeJsonParse_(r[22], []),
+      stdUnits: safeJsonParse_(r[23], []),
+      previousCodes: safeJsonParse_(r[24], []),
+      note: String(r[25] || '').trim(),
+      plant: inferPlant_(r[26], uid)
+    };
+  });
 }
 
 function instrumentToRow_(inst) {
+  const uid = String(inst.uid || '');
   return [
-    String(inst.uid || ''),
+    uid,
     String(inst.code || ''),
     String(inst.name || ''),
     String(inst.masterGroup || 'instrument'),
@@ -284,7 +317,8 @@ function instrumentToRow_(inst) {
     JSON.stringify(Array.isArray(inst.stdValues) ? inst.stdValues : []),
     JSON.stringify(Array.isArray(inst.stdUnits) ? inst.stdUnits : []),
     JSON.stringify(Array.isArray(inst.previousCodes) ? inst.previousCodes : []),
-    String(inst.note || '')
+    String(inst.note || ''),
+    inferPlant_(inst.plant, uid)
   ];
 }
 
@@ -293,33 +327,38 @@ function readCalibrations_(ss) {
   const lastRow = sh.getLastRow();
   if (lastRow <= 1) return [];
   const vals = sh.getRange(2, 1, lastRow - 1, CAL_HEADERS.length).getValues();
-  return vals.filter(r => String(r[0] || '').trim() !== '').map(r => ({
-    id: String(r[0] || '').trim(),
-    uid: String(r[1] || '').trim(),
-    code: String(r[2] || '').trim(),
-    formType: String(r[3] || '').trim(),
-    date: formatDateCell_(r[4]),
-    nextDate: formatDateCell_(r[5]),
-    calibrators: safeJsonParse_(r[6], []),
-    isExternal: toBool_(r[7]),
-    stdRefs: safeJsonParse_(r[8], []),
-    points: safeJsonParse_(r[9], []),
-    result: String(r[10] || '').trim(),
-    reportNo: String(r[11] || '').trim(),
-    reportUrl: String(r[12] || '').trim(),
-    note: String(r[13] || '').trim(),
-    confirmedBy: String(r[14] || '').trim(),
-    confirmedAt: String(r[15] || '').trim(),
-    approvedBy: String(r[16] || '').trim(),
-    approvedAt: String(r[17] || '').trim(),
-    isRetest: toBool_(r[18])
-  }));
+  return vals.filter(r => String(r[0] || '').trim() !== '').map(r => {
+    const uid = String(r[1] || '').trim();
+    return {
+      id: String(r[0] || '').trim(),
+      uid: uid,
+      code: String(r[2] || '').trim(),
+      formType: String(r[3] || '').trim(),
+      date: formatDateCell_(r[4]),
+      nextDate: formatDateCell_(r[5]),
+      calibrators: safeJsonParse_(r[6], []),
+      isExternal: toBool_(r[7]),
+      stdRefs: safeJsonParse_(r[8], []),
+      points: safeJsonParse_(r[9], []),
+      result: String(r[10] || '').trim(),
+      reportNo: String(r[11] || '').trim(),
+      reportUrl: String(r[12] || '').trim(),
+      note: String(r[13] || '').trim(),
+      confirmedBy: String(r[14] || '').trim(),
+      confirmedAt: String(r[15] || '').trim(),
+      approvedBy: String(r[16] || '').trim(),
+      approvedAt: String(r[17] || '').trim(),
+      isRetest: toBool_(r[18]),
+      plant: inferPlant_(r[19], uid)
+    };
+  });
 }
 
 function calibrationToRow_(cal) {
+  const uid = String(cal.uid || '');
   return [
     String(cal.id || ''),
-    String(cal.uid || ''),
+    uid,
     String(cal.code || ''),
     String(cal.formType || ''),
     String(cal.date || ''),
@@ -336,7 +375,8 @@ function calibrationToRow_(cal) {
     String(cal.confirmedAt || ''),
     String(cal.approvedBy || ''),
     String(cal.approvedAt || ''),
-    Boolean(cal.isRetest)
+    Boolean(cal.isRetest),
+    inferPlant_(cal.plant, uid)
   ];
 }
 
@@ -396,13 +436,19 @@ function readSettingsMap_(ss) {
     remindDays: 30,
     stdRemindDays: 45
   });
+  const maintenance = safeJsonParse_(map.maintenance, {
+    retentionDays: 1825,
+    archiveFolderId: '',
+    lastArchiveAt: '',
+    lastArchiveFolderUrl: ''
+  });
   const signatures = {};
   Object.keys(map).forEach(k => {
     if (k.indexOf('sig:') === 0) {
       signatures[k.slice(4)] = map[k];
     }
   });
-  return { staff, staffProfiles, lineWorks, signatures };
+  return { staff, staffProfiles, lineWorks, maintenance, signatures };
 }
 
 function upsertSettingKey_(ss, key, valueStr) {
@@ -433,7 +479,8 @@ function getBundle() {
     settings: {
       staff: cfg.staff,
       staffProfiles: cfg.staffProfiles,
-      lineWorks: cfg.lineWorks
+      lineWorks: cfg.lineWorks,
+      maintenance: cfg.maintenance
     },
     signatures: cfg.signatures
   };
@@ -461,18 +508,21 @@ function saveInstrument(payload) {
     if (!inst || !inst.code) throw new Error('缺少儀器編號');
     const operator = String(payload.operator || '現場人員');
 
+    const plant = inferPlant_(inst.plant, inst.uid);
+    inst.plant = plant;
     const isNew = !inst.uid;
     if (isNew) {
-      inst.uid = (inst.masterGroup === 'equipment' ? 'EQP-' : 'INS-') + Date.now().toString().slice(-6);
+      const pfx = (plant === '香山' ? 'XS-' : '') + (inst.masterGroup === 'equipment' ? 'EQP-' : 'INS-');
+      inst.uid = pfx + Date.now().toString().slice(-6);
     }
     const rowVals = instrumentToRow_(inst);
     const rowIdx = findRowIndexByCol1_(sh, inst.uid);
     if (rowIdx > 0) {
       sh.getRange(rowIdx, 1, 1, INST_HEADERS.length).setValues([rowVals]);
-      appendAuditLog_(ss, inst.uid, inst.code, '修改資料', operator, payload.reason || ('更新基本資料（' + inst.name + '）'));
+      appendAuditLog_(ss, inst.uid, inst.code, '修改資料', operator, payload.reason || ('[' + plant + '] 更新基本資料（' + inst.name + '）'));
     } else {
       sh.appendRow(rowVals);
-      appendAuditLog_(ss, inst.uid, inst.code, '新增儀器', operator, '新增 ' + inst.name + '（' + (inst.location || '未設地點') + '，週期：' + inst.cycle + '）');
+      appendAuditLog_(ss, inst.uid, inst.code, '新增儀器', operator, '[' + plant + '] 新增 ' + inst.name + '（' + (inst.location || '未設地點') + '，週期：' + inst.cycle + '）');
     }
     return { instrument: inst, version: bumpVersion_() };
   } finally {
@@ -496,10 +546,11 @@ function changeInstrumentCode(payload) {
     if (rowIdx < 0) throw new Error('找不到該儀器：' + uid);
 
     const instruments = readInstruments_(ss);
-    if (instruments.some(x => x.code === newCode && x.uid !== uid)) {
-      throw new Error('新編號已存在：' + newCode);
-    }
     const inst = instruments.find(x => x.uid === uid);
+    const targetPlant = inferPlant_(inst && inst.plant, uid);
+    if (instruments.some(x => x.code === newCode && x.uid !== uid && inferPlant_(x.plant, x.uid) === targetPlant)) {
+      throw new Error('同廠區內新編號已存在：' + newCode);
+    }
     const oldCode = inst.code;
     if (!Array.isArray(inst.previousCodes)) inst.previousCodes = [];
     if (oldCode && inst.previousCodes.indexOf(oldCode) === -1) {
@@ -762,11 +813,17 @@ function saveSettings(payload) {
   if (payload.lineWorks && typeof payload.lineWorks === 'object') {
     upsertSettingKey_(ss, 'lineWorks', JSON.stringify(payload.lineWorks));
   }
+  if (payload.maintenance && typeof payload.maintenance === 'object') {
+    const prev = readSettingsMap_(ss).maintenance || {};
+    const merged = Object.assign({}, prev, payload.maintenance);
+    merged.retentionDays = Math.max(180, Number(merged.retentionDays || 1825));
+    upsertSettingKey_(ss, 'maintenance', JSON.stringify(merged));
+  }
   return { version: bumpVersion_() };
 }
 
 /**
- * 冪等匯入初始資料（從網頁端點一下即可把全部 96 台儀器與 224 筆歷史紀錄寫入公司試算表）
+ * 冪等匯入初始資料（從網頁端點一下即可把缺少的儀器與歷史紀錄寫入公司試算表，絕不覆蓋既有紀錄）
  */
 function importSeedData(payload) {
   const lock = LockService.getScriptLock();
@@ -820,6 +877,187 @@ function importSeedData(payload) {
   }
 }
 
+// ==================== 歷史資料封存（預設保留 5 年 / 1825 天） ====================
+
+function shiftDateISO_(isoDate, deltaDays) {
+  const parts = String(isoDate).split('-').map(Number);
+  const d = new Date(parts[0], (parts[1] || 1) - 1, (parts[2] || 1) + Number(deltaDays || 0));
+  return Utilities.formatDate(d, TZ, 'yyyy-MM-dd');
+}
+
+function appendRowsToArchiveSheet_(folder, fileName, headers, rows) {
+  if (!rows || !rows.length) return null;
+  const existing = folder.getFilesByName(fileName);
+  let archiveSS;
+  if (existing.hasNext()) {
+    archiveSS = SpreadsheetApp.openById(existing.next().getId());
+  } else {
+    archiveSS = SpreadsheetApp.create(fileName);
+    try {
+      DriveApp.getFileById(archiveSS.getId()).moveTo(folder);
+    } catch (_) {}
+  }
+  const archSh = archiveSS.getSheets()[0];
+  if (archSh.getLastRow() === 0) {
+    archSh.getRange(1, 1, 1, headers.length).setValues([headers]);
+    archSh.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#0f172a').setFontColor('#ffffff');
+    archSh.setFrozenRows(1);
+  }
+  archSh.getRange(archSh.getLastRow() + 1, 1, rows.length, headers.length).setValues(rows);
+  SpreadsheetApp.flush();
+  return archiveSS.getUrl();
+}
+
+/**
+ * 封存超過保留天數的歷史校正紀錄與異動日誌至專屬雲端資料夾（先備份確認成功再從主表移除）：
+ * 防呆保護：
+ * 1. 每台「非報廢」儀器永遠保留最新 1 筆校正紀錄於主表，不中斷到期計算。
+ * 2. 未完成「確認者＋主管」雙簽核之紀錄不封存。
+ * 3. 儀器設備主檔永久保留，外校 PDF 連結完整保留於封存檔內。
+ */
+function archiveOldRecords(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const ss = getSpreadsheet_();
+    const cfg = readSettingsMap_(ss);
+    const maint = cfg.maintenance || {};
+    const retentionDays = Math.max(180, Number((payload && payload.retentionDays) || maint.retentionDays || 1825));
+    const folderId = String((payload && payload.archiveFolderId) !== undefined ? payload.archiveFolderId : (maint.archiveFolderId || '')).trim();
+    const cutoffISO = shiftDateISO_(getTodayISO_(), -retentionDays);
+
+    const targetFolder = getOrCreateArchiveFolder_(folderId);
+    const folderUrl = targetFolder.getUrl();
+    const folderName = targetFolder.getName();
+
+    // 1. 找出每台非報廢儀器的最新 1 筆校正紀錄 ID（強制保護不封存）
+    const instruments = readInstruments_(ss);
+    const activeUidSet = {};
+    instruments.forEach(inst => {
+      if (inst.status !== '報廢') activeUidSet[inst.uid] = true;
+    });
+
+    const calSh = ensureSheet_(ss, SHEET_CALIBRATIONS, CAL_HEADERS);
+    const calLast = calSh.getLastRow();
+    const calByYear = {};
+    const calRowsToDelete = [];
+    let skippedUnsigned = 0;
+    let skippedLatest = 0;
+
+    if (calLast > 1) {
+      const vals = calSh.getRange(2, 1, calLast - 1, CAL_HEADERS.length).getValues();
+      const latestIdByUid = {};
+      const latestDateByUid = {};
+      vals.forEach(r => {
+        const id = String(r[0] || '').trim();
+        const uid = String(r[1] || '').trim();
+        const dISO = formatDateCell_(r[4]);
+        if (!id || !uid || !dISO) return;
+        if (!latestDateByUid[uid] || dISO >= latestDateByUid[uid]) {
+          latestDateByUid[uid] = dISO;
+          latestIdByUid[uid] = id;
+        }
+      });
+
+      for (let i = 0; i < vals.length; i++) {
+        const r = vals[i];
+        const id = String(r[0] || '').trim();
+        const uid = String(r[1] || '').trim();
+        const dISO = formatDateCell_(r[4]);
+        if (!id || !dISO || dISO >= cutoffISO) continue;
+        if (activeUidSet[uid] && latestIdByUid[uid] === id) {
+          skippedLatest++;
+          continue;
+        }
+        const confirmedBy = String(r[14] || '').trim();
+        const approvedBy = String(r[16] || '').trim();
+        if (!confirmedBy || !approvedBy) {
+          skippedUnsigned++;
+          continue;
+        }
+        const yr = dISO.slice(0, 4);
+        if (!calByYear[yr]) calByYear[yr] = [];
+        calByYear[yr].push(r);
+        calRowsToDelete.push(i + 2);
+      }
+    }
+
+    // 寫入年度封存試算表（校正紀錄）
+    Object.keys(calByYear).forEach(yr => {
+      appendRowsToArchiveSheet_(targetFolder, '儀器校正紀錄_封存_' + yr, CAL_HEADERS, calByYear[yr]);
+    });
+    for (let i = calRowsToDelete.length - 1; i >= 0; i--) {
+      calSh.deleteRow(calRowsToDelete[i]);
+    }
+    if (calRowsToDelete.length) SpreadsheetApp.flush();
+
+    // 2. 封存超過保留天數的舊異動日誌
+    const auditSh = ensureSheet_(ss, SHEET_AUDIT, AUDIT_HEADERS);
+    const auditLast = auditSh.getLastRow();
+    const logByYear = {};
+    const logRowsToDelete = [];
+    if (auditLast > 1) {
+      const lVals = auditSh.getRange(2, 1, auditLast - 1, AUDIT_HEADERS.length).getValues();
+      for (let i = 0; i < lVals.length; i++) {
+        const ts = String(lVals[i][1] || '').trim();
+        const dISO = ts.slice(0, 10);
+        if (dISO && /^\d{4}-\d{2}-\d{2}$/.test(dISO) && dISO < cutoffISO) {
+          const yr = dISO.slice(0, 4);
+          if (!logByYear[yr]) logByYear[yr] = [];
+          logByYear[yr].push(lVals[i]);
+          logRowsToDelete.push(i + 2);
+        }
+      }
+    }
+    Object.keys(logByYear).forEach(yr => {
+      appendRowsToArchiveSheet_(targetFolder, '儀器異動日誌_封存_' + yr, AUDIT_HEADERS, logByYear[yr]);
+    });
+    for (let i = logRowsToDelete.length - 1; i >= 0; i--) {
+      auditSh.deleteRow(logRowsToDelete[i]);
+    }
+    if (logRowsToDelete.length) SpreadsheetApp.flush();
+
+    const updatedMaint = Object.assign({}, maint, {
+      retentionDays: retentionDays,
+      archiveFolderId: folderId || targetFolder.getId(),
+      lastArchiveAt: getNowISO_(),
+      lastArchiveFolderUrl: folderUrl
+    });
+    upsertSettingKey_(ss, 'maintenance', JSON.stringify(updatedMaint));
+
+    if (calRowsToDelete.length || logRowsToDelete.length) {
+      appendAuditLog_(ss, 'SYSTEM', 'ARCHIVE', '歷史封存', String((payload && payload.operator) || '系統'),
+        '封存 ' + cutoffISO + ' 以前紀錄：校正 ' + calRowsToDelete.length + ' 筆、日誌 ' + logRowsToDelete.length + ' 筆至「' + folderName + '」');
+    }
+
+    return {
+      archivedCalibrations: calRowsToDelete.length,
+      archivedLogs: logRowsToDelete.length,
+      skippedUnsigned: skippedUnsigned,
+      skippedLatest: skippedLatest,
+      cutoffDate: cutoffISO,
+      folderName: folderName,
+      folderUrl: folderUrl,
+      maintenance: updatedMaint,
+      version: bumpVersion_()
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function setupMaintenanceTriggers() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'archiveOldRecords') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('archiveOldRecords')
+    .timeBased()
+    .onMonthDay(1)
+    .atHour(3)
+    .create();
+  Logger.log('已建立每月 1 日凌晨 03:00 自動歷史封存排程！');
+}
+
 // ==================== LINE WORKS 自動到期提醒（預留架構） ====================
 
 function sendLineWorksMessage_(webhookUrl, text) {
@@ -871,24 +1109,25 @@ function sendDueReminderToLineWorks() {
 
   instruments.forEach(inst => {
     if (inst.status !== '使用中' || inst.cycle === '免校' || !inst.cycleMonths) return;
+    const tag = '[' + (inst.plant || '注春') + '] ';
     const latest = latestByUid[inst.uid];
     if (!latest || !latest.nextDate) {
-      overdue.push(inst.code + '（' + inst.name + '，尚無紀錄）');
+      overdue.push(tag + inst.code + '（' + inst.name + '，尚無紀錄）');
       return;
     }
     const dueDate = new Date(latest.nextDate + 'T00:00:00+08:00');
     const diffDays = Math.ceil((dueDate.getTime() - today.getTime()) / 86400000);
     if (diffDays < 0) {
-      overdue.push(inst.code + ' ' + inst.name + '（逾期 ' + Math.abs(diffDays) + ' 天）');
+      overdue.push(tag + inst.code + ' ' + inst.name + '（逾期 ' + Math.abs(diffDays) + ' 天）');
     } else if (inst.isStandard && diffDays <= stdRemindDays) {
-      stdSoon.push('⭐[標準件外校] ' + inst.code + ' ' + inst.name + '（' + latest.nextDate + ' 到期）');
+      stdSoon.push('⭐[標準件外校] ' + tag + inst.code + ' ' + inst.name + '（' + latest.nextDate + ' 到期）');
     } else if (diffDays <= remindDays) {
-      dueSoon.push(inst.code + ' ' + inst.name + '（' + latest.nextDate + '）');
+      dueSoon.push(tag + inst.code + ' ' + inst.name + '（' + latest.nextDate + '）');
     }
   });
 
   if (!overdue.length && !stdSoon.length && !dueSoon.length) return;
-  const lines = ['📋【注春儀器校正到期週報】' + getTodayISO_()];
+  const lines = ['📋【注春／香山 儀器校正到期週報】' + getTodayISO_()];
   if (stdSoon.length) lines.push('\n🔴 標準件即將到期（請提早送外校）：\n' + stdSoon.join('\n'));
   if (overdue.length) lines.push('\n⚠️ 已逾期未校（' + overdue.length + ' 台）：\n' + overdue.slice(0, 15).join('\n'));
   if (dueSoon.length) lines.push('\n🟡 ' + remindDays + ' 天內到期（' + dueSoon.length + ' 台）：\n' + dueSoon.slice(0, 15).join('\n'));

@@ -1,7 +1,7 @@
-// Auto-generated from P-006_量規儀器一覽表+履歷表.xlsx
+// Auto-generated from P-006_量規儀器一覽表+履歷表.xlsx & P-006_量規儀器_-_香山.xlsx
 window.CALIBRATION_SEED = {
-  "generatedAt": "2026-12-15",
-  "sourceFile": "P-006_量規儀器一覽表+履歷表.xlsx",
+  "generatedAt": "2026-12-18",
+  "sourceFile": "P-006_量規儀器一覽表+履歷表.xlsx + P-006_量規儀器_-_香山.xlsx",
   "instruments": [
     {
       "uid": "INS-001",
@@ -37,7 +37,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-002",
@@ -73,7 +74,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-003",
@@ -109,7 +111,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-004",
@@ -145,7 +148,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-005",
@@ -181,7 +185,8 @@ window.CALIBRATION_SEED = {
         "kg"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-006",
@@ -217,7 +222,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-007",
@@ -253,7 +259,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-008",
@@ -289,7 +296,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-009",
@@ -325,7 +333,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-010",
@@ -361,7 +370,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-011",
@@ -397,7 +407,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-012",
@@ -433,7 +444,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-013",
@@ -469,7 +481,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": "轉儀器編號2F-P-E-54"
+      "note": "轉儀器編號2F-P-E-54",
+      "plant": "注春"
     },
     {
       "uid": "INS-014",
@@ -505,7 +518,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-015",
@@ -541,7 +555,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-016",
@@ -577,7 +592,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": "備品"
+      "note": "備品",
+      "plant": "注春"
     },
     {
       "uid": "INS-017",
@@ -613,7 +629,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": "備品"
+      "note": "備品",
+      "plant": "注春"
     },
     {
       "uid": "INS-018",
@@ -649,7 +666,8 @@ window.CALIBRATION_SEED = {
         "g"
       ],
       "previousCodes": [],
-      "note": "備品"
+      "note": "備品",
+      "plant": "注春"
     },
     {
       "uid": "INS-019",
@@ -691,7 +709,8 @@ window.CALIBRATION_SEED = {
         "kg"
       ],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-020",
@@ -735,7 +754,8 @@ window.CALIBRATION_SEED = {
       "previousCodes": [
         "1F-P-E-21"
       ],
-      "note": "儀器編號1F-P-E-21轉"
+      "note": "儀器編號1F-P-E-21轉",
+      "plant": "注春"
     },
     {
       "uid": "INS-021",
@@ -763,7 +783,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-022",
@@ -791,7 +812,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "113/7/5報廢"
+      "note": "113/7/5報廢",
+      "plant": "注春"
     },
     {
       "uid": "INS-023",
@@ -819,7 +841,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "報廢"
+      "note": "報廢",
+      "plant": "注春"
     },
     {
       "uid": "INS-024",
@@ -847,7 +870,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-025",
@@ -875,7 +899,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-026",
@@ -903,7 +928,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "轉儀器編號1F-P-T-25"
+      "note": "轉儀器編號1F-P-T-25",
+      "plant": "注春"
     },
     {
       "uid": "INS-027",
@@ -931,7 +957,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "標準件"
+      "note": "標準件",
+      "plant": "注春"
     },
     {
       "uid": "INS-028",
@@ -959,7 +986,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-029",
@@ -987,7 +1015,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "115/8/31報廢"
+      "note": "115/8/31報廢",
+      "plant": "注春"
     },
     {
       "uid": "INS-030",
@@ -1015,7 +1044,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-031",
@@ -1043,7 +1073,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-032",
@@ -1071,7 +1102,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-033",
@@ -1099,7 +1131,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "備品"
+      "note": "備品",
+      "plant": "注春"
     },
     {
       "uid": "INS-034",
@@ -1127,7 +1160,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "備品"
+      "note": "備品",
+      "plant": "注春"
     },
     {
       "uid": "INS-035",
@@ -1155,7 +1189,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "備品"
+      "note": "備品",
+      "plant": "注春"
     },
     {
       "uid": "INS-036",
@@ -1183,7 +1218,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "備品"
+      "note": "備品",
+      "plant": "注春"
     },
     {
       "uid": "INS-037",
@@ -1211,7 +1247,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-038",
@@ -1239,7 +1276,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "轉儀器編號1F-Q-T-01"
+      "note": "轉儀器編號1F-Q-T-01",
+      "plant": "注春"
     },
     {
       "uid": "INS-039",
@@ -1269,7 +1307,8 @@ window.CALIBRATION_SEED = {
       "previousCodes": [
         "1F-Q-ST-01"
       ],
-      "note": "儀器編號1F-Q-ST-01轉"
+      "note": "儀器編號1F-Q-ST-01轉",
+      "plant": "注春"
     },
     {
       "uid": "INS-040",
@@ -1297,7 +1336,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-041",
@@ -1325,7 +1365,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-042",
@@ -1353,7 +1394,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-043",
@@ -1381,7 +1423,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-044",
@@ -1409,7 +1452,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "轉1F-Q-ST-02"
+      "note": "轉1F-Q-ST-02",
+      "plant": "注春"
     },
     {
       "uid": "INS-045",
@@ -1437,7 +1481,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "標準件"
+      "note": "標準件",
+      "plant": "注春"
     },
     {
       "uid": "INS-046",
@@ -1467,7 +1512,8 @@ window.CALIBRATION_SEED = {
       "previousCodes": [
         "1F-P-T-18"
       ],
-      "note": "儀器編號1F-P-T-18轉"
+      "note": "儀器編號1F-P-T-18轉",
+      "plant": "注春"
     },
     {
       "uid": "INS-047",
@@ -1495,7 +1541,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "標準件"
+      "note": "標準件",
+      "plant": "注春"
     },
     {
       "uid": "INS-048",
@@ -1523,7 +1570,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-049",
@@ -1551,7 +1599,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-050",
@@ -1579,7 +1628,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-051",
@@ -1607,7 +1657,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-052",
@@ -1635,7 +1686,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-053",
@@ -1663,7 +1715,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": "標準件"
+      "note": "標準件",
+      "plant": "注春"
     },
     {
       "uid": "INS-054",
@@ -1691,7 +1744,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-055",
@@ -1719,7 +1773,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-056",
@@ -1747,7 +1802,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-057",
@@ -1775,7 +1831,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-058",
@@ -1803,7 +1860,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-059",
@@ -1831,7 +1889,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-060",
@@ -1859,7 +1918,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-061",
@@ -1887,7 +1947,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-062",
@@ -1915,7 +1976,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-063",
@@ -1943,7 +2005,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-064",
@@ -1971,7 +2034,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-065",
@@ -1999,7 +2063,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "INS-066",
@@ -2027,7 +2092,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-067",
@@ -2055,7 +2121,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-068",
@@ -2083,7 +2150,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-069",
@@ -2111,7 +2179,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-070",
@@ -2139,7 +2208,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-071",
@@ -2167,7 +2237,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-072",
@@ -2195,7 +2266,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-073",
@@ -2223,7 +2295,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-074",
@@ -2251,7 +2324,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-075",
@@ -2279,7 +2353,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-076",
@@ -2307,7 +2382,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-077",
@@ -2335,7 +2411,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-078",
@@ -2363,7 +2440,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-079",
@@ -2391,7 +2469,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-080",
@@ -2419,7 +2498,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-081",
@@ -2447,7 +2527,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-082",
@@ -2475,7 +2556,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-083",
@@ -2503,7 +2585,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-084",
@@ -2531,7 +2614,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-085",
@@ -2559,7 +2643,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-086",
@@ -2587,7 +2672,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-087",
@@ -2615,7 +2701,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-088",
@@ -2643,7 +2730,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-089",
@@ -2671,7 +2759,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-090",
@@ -2699,7 +2788,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-091",
@@ -2727,7 +2817,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-092",
@@ -2755,7 +2846,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-093",
@@ -2783,7 +2875,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-094",
@@ -2811,7 +2904,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-095",
@@ -2839,7 +2933,8 @@ window.CALIBRATION_SEED = {
       "stdValues": [],
       "stdUnits": [],
       "previousCodes": [],
-      "note": ""
+      "note": "",
+      "plant": "注春"
     },
     {
       "uid": "EQP-096",
@@ -2856,6 +2951,1140 @@ window.CALIBRATION_SEED = {
       "toleranceInclusive": true,
       "location": "留樣區",
       "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": "",
+      "plant": "注春"
+    },
+    {
+      "uid": "EQP-097",
+      "plant": "注春",
+      "code": "食材區-冷藏-B",
+      "name": "冷藏庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "0~10℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "米血區",
+      "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "非驗證範圍(米血)",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": "原香山表移入(米血區)"
+    },
+    {
+      "uid": "EQP-098",
+      "plant": "注春",
+      "code": "半成品區-冷藏-A",
+      "name": "冷藏庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "0~10℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "米血區",
+      "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "非驗證範圍(米血)",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": "原香山表移入(米血區)"
+    },
+    {
+      "uid": "EQP-099",
+      "plant": "注春",
+      "code": "半成品區-冷藏-B",
+      "name": "冷藏庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "0~10℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "米血區",
+      "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "非驗證範圍(米血)",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": "原香山表移入(米血區)"
+    },
+    {
+      "uid": "XS-INS-001",
+      "plant": "香山",
+      "code": "2F-P-E-05",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.1g~3000g",
+      "brandModel": "MP-101",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "茶葉焙茶區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        100,
+        200,
+        300
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-INS-002",
+      "plant": "香山",
+      "code": "2F-P-E-24",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "100g~30kg",
+      "brandModel": "EXCELL AWH＋",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±20g",
+      "toleranceValue": 20.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "茶葉包裝區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "2g",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        100,
+        300,
+        5000
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-INS-003",
+      "plant": "香山",
+      "code": "2F-P-E-50",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.1g~3kg",
+      "brandModel": "TANITA KD-196",
+      "purchaseDate": "",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "茶葉包裝區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-INS-004",
+      "plant": "香山",
+      "code": "2F-P-E-51",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "40g~30kg",
+      "brandModel": "英展(EXCELL)AWH3",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±20g",
+      "toleranceValue": 20.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "2g",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200,
+        5,
+        10,
+        15
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g",
+        "kg",
+        "kg",
+        "kg"
+      ],
+      "previousCodes": [
+        "1F-P-E-11"
+      ],
+      "note": "儀器編號1F-P-E-11轉"
+    },
+    {
+      "uid": "XS-INS-005",
+      "plant": "香山",
+      "code": "2F-P-E-53",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "40g~30kg",
+      "brandModel": "A501",
+      "purchaseDate": "114/6/2",
+      "toleranceText": "±20g",
+      "toleranceValue": 20.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "茶葉包裝區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200,
+        5,
+        10,
+        15
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g",
+        "kg",
+        "kg",
+        "kg"
+      ],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-INS-006",
+      "plant": "香山",
+      "code": "2F-P-T-02",
+      "name": "紅外線溫度計",
+      "masterGroup": "instrument",
+      "formType": "thermometer",
+      "range": "表-55~250℃\n中-55~330℃",
+      "brandModel": "TECPEL D-175",
+      "purchaseDate": "105/7/12",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "季",
+      "cycleMonths": 3,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "30x20",
+      "useQr": false,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-INS-007",
+      "plant": "香山",
+      "code": "2F-P-T-08",
+      "name": "溫濕度計",
+      "masterGroup": "instrument",
+      "formType": "hygrometer",
+      "range": "溫度-5~50℃\n濕度20~95%",
+      "brandModel": "TT-558",
+      "purchaseDate": "114/3/12",
+      "toleranceText": "溫度±2℃\n濕度±5%",
+      "toleranceValue": 2.0,
+      "toleranceValue2": 5.0,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "季",
+      "cycleMonths": 3,
+      "minUnit": "溫度0.1℃\n濕度1%",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "30x20",
+      "useQr": false,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [
+        "1F-P-T-18"
+      ],
+      "note": "儀器編號1F-P-T-18轉"
+    },
+    {
+      "uid": "XS-INS-008",
+      "plant": "香山",
+      "code": "2F-P-T-09",
+      "name": "溫濕度計",
+      "masterGroup": "instrument",
+      "formType": "hygrometer",
+      "range": "溫度-5~50℃\n濕度20~95%",
+      "brandModel": "TT-558",
+      "purchaseDate": "114/8/21",
+      "toleranceText": "溫度±2℃\n濕度±5%",
+      "toleranceValue": 2.0,
+      "toleranceValue2": 5.0,
+      "toleranceInclusive": false,
+      "location": "茶葉區",
+      "department": "香山",
+      "cycle": "季",
+      "cycleMonths": 3,
+      "minUnit": "溫度0.1℃\n濕度1%",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "30x20",
+      "useQr": false,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-INS-009",
+      "plant": "香山",
+      "code": "2F-P-E-1150527-1",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/5/27",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-INS-010",
+      "plant": "香山",
+      "code": "2F-P-E-1150527-2",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/5/27",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-INS-011",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-1",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-012",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-2",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-013",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-3",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-014",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-4",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-015",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-5",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-016",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-6",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-017",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-7",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-018",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-8",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-019",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-9",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-020",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-10",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-021",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-11",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-022",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-12",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-INS-023",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-13",
+      "name": "電子秤",
+      "masterGroup": "instrument",
+      "formType": "scale",
+      "range": "0.5g~3kg",
+      "brandModel": "I-2000",
+      "purchaseDate": "115/06/16",
+      "toleranceText": "±1g",
+      "toleranceValue": 1.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": false,
+      "location": "烘焙區",
+      "department": "香山",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1g",
+      "status": "暫停使用",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [
+        50,
+        100,
+        200
+      ],
+      "stdUnits": [
+        "g",
+        "g",
+        "g"
+      ],
+      "previousCodes": [],
+      "note": "備機"
+    },
+    {
+      "uid": "XS-EQP-001",
+      "plant": "香山",
+      "code": "食材區-冷藏-A",
+      "name": "冷藏庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "0~10℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "烘焙區",
+      "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-EQP-002",
+      "plant": "香山",
+      "code": "食材區-冷凍",
+      "name": "冷凍庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "-12~-18℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "食材區",
+      "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-EQP-003",
+      "plant": "香山",
+      "code": "半成品區-冷凍-A",
+      "name": "冷凍庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "-12~-18℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "烘焙區",
+      "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-EQP-004",
+      "plant": "香山",
+      "code": "半成品區-冷凍-B",
+      "name": "冷凍庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "-12~-18℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "烘焙區",
+      "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-EQP-005",
+      "plant": "香山",
+      "code": "成品區-冷凍",
+      "name": "冷凍庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "-12~-18℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "烘焙區",
+      "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-EQP-006",
+      "plant": "香山",
+      "code": "成品留樣區-冷凍",
+      "name": "冷凍庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "-12~-18℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "成品區",
+      "department": "生產部",
+      "cycle": "半年",
+      "cycleMonths": 6,
+      "minUnit": "0.1℃",
+      "status": "使用中",
+      "scope": "驗證範圍內",
+      "isStandard": false,
+      "labelSize": "50x30",
+      "useQr": true,
+      "stdValues": [],
+      "stdUnits": [],
+      "previousCodes": [],
+      "note": ""
+    },
+    {
+      "uid": "XS-EQP-007",
+      "plant": "香山",
+      "code": "茶葉區-冷藏",
+      "name": "冷藏庫",
+      "masterGroup": "equipment",
+      "formType": "cold_room",
+      "range": "0~10℃",
+      "brandModel": "",
+      "purchaseDate": "計畫前已購入",
+      "toleranceText": "±2℃",
+      "toleranceValue": 2.0,
+      "toleranceValue2": null,
+      "toleranceInclusive": true,
+      "location": "茶葉區",
+      "department": "茶葉部",
       "cycle": "半年",
       "cycleMonths": 6,
       "minUnit": "0.1℃",
@@ -2932,7 +4161,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-002",
@@ -2995,7 +4225,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-003",
@@ -3058,7 +4289,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-004",
@@ -3121,7 +4353,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-005",
@@ -3184,7 +4417,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-006",
@@ -3247,7 +4481,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-007",
@@ -3310,7 +4545,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-008",
@@ -3373,7 +4609,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-009",
@@ -3436,7 +4673,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-010",
@@ -3499,7 +4737,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-011",
@@ -3562,7 +4801,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-012",
@@ -3625,7 +4865,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-013",
@@ -3688,7 +4929,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-014",
@@ -3751,7 +4993,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-015",
@@ -3847,7 +5090,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-016",
@@ -3943,7 +5187,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-017",
@@ -4006,7 +5251,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-018",
@@ -4069,7 +5315,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-019",
@@ -4132,7 +5379,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-020",
@@ -4195,7 +5443,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-021",
@@ -4258,7 +5507,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-022",
@@ -4321,7 +5571,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-023",
@@ -4384,7 +5635,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-024",
@@ -4447,7 +5699,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-025",
@@ -4510,7 +5763,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-026",
@@ -4573,7 +5827,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-027",
@@ -4636,7 +5891,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-028",
@@ -4699,7 +5955,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-029",
@@ -4762,7 +6019,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-030",
@@ -4825,7 +6083,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260108-031",
@@ -4876,7 +6135,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260110-032",
@@ -4918,7 +6178,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-033",
@@ -4972,7 +6233,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-034",
@@ -5026,7 +6288,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-035",
@@ -5080,7 +6343,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-036",
@@ -5134,7 +6398,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-037",
@@ -5188,7 +6453,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-038",
@@ -5242,7 +6508,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-039",
@@ -5296,7 +6563,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-040",
@@ -5350,7 +6618,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-041",
@@ -5404,7 +6673,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-042",
@@ -5458,7 +6728,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-043",
@@ -5512,7 +6783,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-044",
@@ -5566,7 +6838,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-045",
@@ -5620,7 +6893,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-046",
@@ -5674,7 +6948,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260514-047",
@@ -5725,7 +7000,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-048",
@@ -5779,7 +7055,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-049",
@@ -5833,7 +7110,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-050",
@@ -5887,7 +7165,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-051",
@@ -5941,7 +7220,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-052",
@@ -5995,7 +7275,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-053",
@@ -6049,7 +7330,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-054",
@@ -6103,7 +7385,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-055",
@@ -6157,7 +7440,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-056",
@@ -6211,7 +7495,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-057",
@@ -6265,7 +7550,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-058",
@@ -6319,7 +7605,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-059",
@@ -6373,7 +7660,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-060",
@@ -6427,7 +7715,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-061",
@@ -6481,7 +7770,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260108-062",
@@ -6541,7 +7831,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-063",
@@ -6577,7 +7868,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-064",
@@ -6613,7 +7905,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-065",
@@ -6649,7 +7942,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-066",
@@ -6685,7 +7979,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-067",
@@ -6721,7 +8016,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-068",
@@ -6757,7 +8053,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-069",
@@ -6793,7 +8090,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-070",
@@ -6829,7 +8127,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-071",
@@ -6865,7 +8164,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-072",
@@ -6901,7 +8201,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-073",
@@ -6937,7 +8238,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-074",
@@ -6973,7 +8275,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-075",
@@ -7009,7 +8312,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-076",
@@ -7045,7 +8349,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-077",
@@ -7081,7 +8386,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-078",
@@ -7117,7 +8423,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-079",
@@ -7153,7 +8460,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-080",
@@ -7189,7 +8497,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-081",
@@ -7225,7 +8534,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-082",
@@ -7261,7 +8571,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-083",
@@ -7297,7 +8608,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-084",
@@ -7333,7 +8645,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-085",
@@ -7369,7 +8682,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-086",
@@ -7405,7 +8719,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-087",
@@ -7441,7 +8756,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-088",
@@ -7477,7 +8793,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-089",
@@ -7513,7 +8830,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-090",
@@ -7549,7 +8867,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-091",
@@ -7585,7 +8904,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-092",
@@ -7621,7 +8941,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-093",
@@ -7657,7 +8978,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-094",
@@ -7693,7 +9015,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-095",
@@ -7729,7 +9052,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-096",
@@ -7765,7 +9089,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-097",
@@ -7801,7 +9126,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-098",
@@ -7837,7 +9163,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-099",
@@ -7873,7 +9200,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-100",
@@ -7909,7 +9237,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-101",
@@ -7945,7 +9274,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-102",
@@ -7981,7 +9311,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260107-103",
@@ -8045,7 +9376,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-104",
@@ -8082,7 +9414,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-105",
@@ -8129,7 +9462,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-106",
@@ -8176,7 +9510,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-107",
@@ -8223,7 +9558,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-108",
@@ -8270,7 +9606,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-109",
@@ -8317,7 +9654,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-110",
@@ -8364,7 +9702,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-111",
@@ -8411,7 +9750,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-112",
@@ -8458,7 +9798,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-113",
@@ -8505,7 +9846,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-114",
@@ -8552,7 +9894,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-115",
@@ -8589,7 +9932,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-116",
@@ -8636,7 +9980,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-117",
@@ -8683,7 +10028,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-118",
@@ -8730,7 +10076,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-119",
@@ -8777,7 +10124,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-120",
@@ -8824,7 +10172,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-121",
@@ -8871,7 +10220,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-122",
@@ -8918,7 +10268,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-123",
@@ -8965,7 +10316,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-124",
@@ -9012,7 +10364,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260504-125",
@@ -9059,7 +10412,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-126",
@@ -9096,7 +10450,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-127",
@@ -9143,7 +10498,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-128",
@@ -9190,7 +10546,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-129",
@@ -9237,7 +10594,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-130",
@@ -9284,7 +10642,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-131",
@@ -9331,7 +10690,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-132",
@@ -9378,7 +10738,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-133",
@@ -9425,7 +10786,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-134",
@@ -9472,7 +10834,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-135",
@@ -9519,7 +10882,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-136",
@@ -9566,7 +10930,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-137",
@@ -9613,7 +10978,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-138",
@@ -9660,7 +11026,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-139",
@@ -9707,7 +11074,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-140",
@@ -9754,7 +11122,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-141",
@@ -9801,7 +11170,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-142",
@@ -9848,7 +11218,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-143",
@@ -9895,7 +11266,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-144",
@@ -9942,7 +11314,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-145",
@@ -9989,7 +11362,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-146",
@@ -10036,7 +11410,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260109-147",
@@ -10069,7 +11444,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260109-148",
@@ -10102,7 +11478,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260109-149",
@@ -10135,7 +11512,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260109-150",
@@ -10168,7 +11546,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260109-151",
@@ -10201,7 +11580,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260109-152",
@@ -10234,7 +11614,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-153",
@@ -10308,7 +11689,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-154",
@@ -10382,7 +11764,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-155",
@@ -10456,7 +11839,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-156",
@@ -10531,7 +11915,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-157",
@@ -10606,7 +11991,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-158",
@@ -10681,7 +12067,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-159",
@@ -10755,7 +12142,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-160",
@@ -10829,7 +12217,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260210-161",
@@ -10903,7 +12292,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260518-162",
@@ -10978,7 +12368,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260518-163",
@@ -11053,7 +12444,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260518-164",
@@ -11128,7 +12520,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260518-165",
@@ -11203,7 +12596,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260518-166",
@@ -11278,7 +12672,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260518-167",
@@ -11353,7 +12748,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260518-168",
@@ -11428,7 +12824,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260518-169",
@@ -11503,7 +12900,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260518-170",
@@ -11578,7 +12976,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-171",
@@ -11653,7 +13052,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-172",
@@ -11728,7 +13128,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-173",
@@ -11803,7 +13204,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-174",
@@ -11878,7 +13280,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-175",
@@ -11953,7 +13356,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-176",
@@ -12028,7 +13432,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-177",
@@ -12103,7 +13508,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-178",
@@ -12178,7 +13584,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260831-179",
@@ -12253,7 +13660,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-180",
@@ -12328,7 +13736,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-181",
@@ -12403,7 +13812,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-182",
@@ -12478,7 +13888,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-183",
@@ -12553,7 +13964,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-184",
@@ -12628,7 +14040,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-185",
@@ -12703,7 +14116,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-186",
@@ -12778,7 +14192,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-187",
@@ -12853,7 +14268,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261109-188",
@@ -12928,7 +14344,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-189",
@@ -12964,7 +14381,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-190",
@@ -13000,7 +14418,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-191",
@@ -13036,7 +14455,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-192",
@@ -13072,7 +14492,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-193",
@@ -13108,7 +14529,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-194",
@@ -13144,7 +14566,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-195",
@@ -13180,7 +14603,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-196",
@@ -13216,7 +14640,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-197",
@@ -13252,7 +14677,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-198",
@@ -13288,7 +14714,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-199",
@@ -13324,7 +14751,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-200",
@@ -13360,7 +14788,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-201",
@@ -13396,7 +14825,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-202",
@@ -13432,7 +14862,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-203",
@@ -13468,7 +14899,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-204",
@@ -13504,7 +14936,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-205",
@@ -13540,7 +14973,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20260615-206",
@@ -13576,7 +15010,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-207",
@@ -13612,7 +15047,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-208",
@@ -13648,7 +15084,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-209",
@@ -13684,7 +15121,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-210",
@@ -13720,7 +15158,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-211",
@@ -13756,7 +15195,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-212",
@@ -13792,7 +15232,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-213",
@@ -13828,7 +15269,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-214",
@@ -13864,7 +15306,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-215",
@@ -13900,7 +15343,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-216",
@@ -13936,7 +15380,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-217",
@@ -13972,7 +15417,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-218",
@@ -14008,7 +15454,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-219",
@@ -14044,7 +15491,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-220",
@@ -14080,7 +15528,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-221",
@@ -14116,7 +15565,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-222",
@@ -14152,7 +15602,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-223",
@@ -14188,7 +15639,8 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
-      "isRetest": false
+      "isRetest": false,
+      "plant": "注春"
     },
     {
       "id": "CAL-20261207-224",
@@ -14224,6 +15676,1765 @@ window.CALIBRATION_SEED = {
       "confirmedAt": "",
       "approvedBy": "",
       "approvedAt": "",
+      "isRetest": false,
+      "plant": "注春"
+    },
+    {
+      "id": "CAL-XS-001",
+      "uid": "XS-INS-001",
+      "plant": "香山",
+      "code": "2F-P-E-05",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 100,
+          "unit": "g",
+          "m1": 99.9,
+          "m2": 99.9,
+          "m3": 99.9,
+          "diff": -0.1,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 200,
+          "unit": "g",
+          "m1": 199.8,
+          "m2": 199.8,
+          "m3": 199.8,
+          "diff": -0.2,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 300,
+          "unit": "g",
+          "m1": 299.6,
+          "m2": 299.7,
+          "m3": 299.7,
+          "diff": -0.33333,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-002",
+      "uid": "XS-INS-002",
+      "plant": "香山",
+      "code": "2F-P-E-24",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 300,
+          "unit": "g",
+          "m1": 300.0,
+          "m2": 300.0,
+          "m3": 300.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 5000,
+          "unit": "g",
+          "m1": 4998.0,
+          "m2": 4998.0,
+          "m3": 4998.0,
+          "diff": -2.0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-003",
+      "uid": "XS-INS-009",
+      "plant": "香山",
+      "code": "2F-P-E-1150527-1",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.1,
+          "m3": 50.1,
+          "diff": 0.06667,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-004",
+      "uid": "XS-INS-010",
+      "plant": "香山",
+      "code": "2F-P-E-1150527-2",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.1,
+          "m2": 50.1,
+          "m3": 50.0,
+          "diff": 0.06667,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-005",
+      "uid": "XS-INS-011",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-1",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.1,
+          "m2": 50.1,
+          "m3": 50.1,
+          "diff": 0.1,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-006",
+      "uid": "XS-INS-012",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-2",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.0,
+          "m3": 50.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-007",
+      "uid": "XS-INS-013",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-3",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.0,
+          "m3": 50.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-008",
+      "uid": "XS-INS-014",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-4",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.0,
+          "m3": 50.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-009",
+      "uid": "XS-INS-015",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-5",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.2,
+          "m2": 50.2,
+          "m3": 50.2,
+          "diff": 0.2,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-010",
+      "uid": "XS-INS-016",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-6",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.0,
+          "m3": 50.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-011",
+      "uid": "XS-INS-017",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-7",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.3,
+          "m2": 50.3,
+          "m3": 50.3,
+          "diff": 0.3,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-012",
+      "uid": "XS-INS-018",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-8",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 49.9,
+          "m2": 49.9,
+          "m3": 49.9,
+          "diff": -0.1,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-013",
+      "uid": "XS-INS-019",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-9",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 49.9,
+          "m2": 49.9,
+          "m3": 49.9,
+          "diff": -0.1,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-014",
+      "uid": "XS-INS-020",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-10",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.0,
+          "m3": 50.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-015",
+      "uid": "XS-INS-021",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-11",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.2,
+          "m3": 50.2,
+          "diff": 0.13333,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-016",
+      "uid": "XS-INS-022",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-12",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.1,
+          "m2": 50.0,
+          "m3": 50.1,
+          "diff": 0.06667,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-017",
+      "uid": "XS-INS-023",
+      "plant": "香山",
+      "code": "2F-P-E-1150616-13",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 49.6,
+          "m2": 49.6,
+          "m3": 49.8,
+          "diff": -0.33333,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-018",
+      "uid": "XS-INS-003",
+      "plant": "香山",
+      "code": "2F-P-E-50",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.0,
+          "m3": 50.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-019",
+      "uid": "XS-INS-004",
+      "plant": "香山",
+      "code": "2F-P-E-51",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.0,
+          "m3": 50.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第4點",
+          "std": 5,
+          "unit": "kg",
+          "m1": 4.996,
+          "m2": 4.996,
+          "m3": 4.996,
+          "diff": -0.004,
+          "result": "合格"
+        },
+        {
+          "label": "第5點",
+          "std": 10,
+          "unit": "kg",
+          "m1": 9.99,
+          "m2": 9.99,
+          "m3": 9.992,
+          "diff": -0.00933,
+          "result": "合格"
+        },
+        {
+          "label": "第6點",
+          "std": 15,
+          "unit": "kg",
+          "m1": 14.986,
+          "m2": 14.986,
+          "m3": 14.986,
+          "diff": -0.014,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-020",
+      "uid": "XS-INS-005",
+      "plant": "香山",
+      "code": "2F-P-E-53",
+      "formType": "scale",
+      "date": "2026-06-15",
+      "nextDate": "2026-12-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "第1點",
+          "std": 50,
+          "unit": "g",
+          "m1": 50.0,
+          "m2": 50.0,
+          "m3": 50.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第2點",
+          "std": 100,
+          "unit": "g",
+          "m1": 100.0,
+          "m2": 100.0,
+          "m3": 100.0,
+          "diff": 0,
+          "result": "合格"
+        },
+        {
+          "label": "第3點",
+          "std": 200,
+          "unit": "g",
+          "m1": 200.0,
+          "m2": 200.0,
+          "m3": 200.0,
+          "diff": 0,
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-021",
+      "uid": "XS-INS-006",
+      "plant": "香山",
+      "code": "2F-P-T-02",
+      "formType": "thermometer",
+      "date": "2026-02-10",
+      "nextDate": "2026-05-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "高溫點",
+          "std": 81.6,
+          "meas": 81.6,
+          "diff": 0,
+          "unit": "℃",
+          "result": "合格"
+        },
+        {
+          "label": "中溫點",
+          "std": 7.6,
+          "meas": 8.0,
+          "diff": 0.4,
+          "unit": "℃",
+          "result": "合格"
+        },
+        {
+          "label": "低溫點",
+          "std": -21.0,
+          "meas": -20.0,
+          "diff": 1.0,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-022",
+      "uid": "XS-INS-006",
+      "plant": "香山",
+      "code": "2F-P-T-02",
+      "formType": "thermometer",
+      "date": "2026-05-04",
+      "nextDate": "2026-08-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "高溫點",
+          "std": 68.2,
+          "meas": 68.6,
+          "diff": 0.4,
+          "unit": "℃",
+          "result": "合格"
+        },
+        {
+          "label": "中溫點",
+          "std": 10.0,
+          "meas": 9.8,
+          "diff": -0.2,
+          "unit": "℃",
+          "result": "合格"
+        },
+        {
+          "label": "低溫點",
+          "std": -20.0,
+          "meas": -19.0,
+          "diff": 1.0,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-023",
+      "uid": "XS-INS-008",
+      "plant": "香山",
+      "code": "2F-P-T-09",
+      "formType": "hygrometer",
+      "date": "2026-02-10",
+      "nextDate": "2026-05-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "溫度",
+          "std": 16.2,
+          "meas": 16.4,
+          "diff": 0.2,
+          "unit": "℃",
+          "result": "合格"
+        },
+        {
+          "label": "濕度",
+          "std": 47.0,
+          "meas": 51.0,
+          "diff": 4.0,
+          "unit": "%RH",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-024",
+      "uid": "XS-INS-007",
+      "plant": "香山",
+      "code": "2F-P-T-08",
+      "formType": "hygrometer",
+      "date": "2026-02-10",
+      "nextDate": "2026-05-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "溫度",
+          "std": 17.1,
+          "meas": 17.7,
+          "diff": 0.6,
+          "unit": "℃",
+          "result": "合格"
+        },
+        {
+          "label": "濕度",
+          "std": 47.0,
+          "meas": 50.0,
+          "diff": 3.0,
+          "unit": "%RH",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-025",
+      "uid": "XS-INS-008",
+      "plant": "香山",
+      "code": "2F-P-T-09",
+      "formType": "hygrometer",
+      "date": "2026-05-04",
+      "nextDate": "2026-08-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "溫度",
+          "std": 20.3,
+          "meas": 20.6,
+          "diff": 0.3,
+          "unit": "℃",
+          "result": "合格"
+        },
+        {
+          "label": "濕度",
+          "std": 57.0,
+          "meas": 53.0,
+          "diff": -4.0,
+          "unit": "%RH",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-026",
+      "uid": "XS-INS-007",
+      "plant": "香山",
+      "code": "2F-P-T-08",
+      "formType": "hygrometer",
+      "date": "2026-05-04",
+      "nextDate": "2026-08-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "溫度",
+          "std": 20.4,
+          "meas": 20.7,
+          "diff": 0.3,
+          "unit": "℃",
+          "result": "合格"
+        },
+        {
+          "label": "濕度",
+          "std": 59.0,
+          "meas": 61.0,
+          "diff": 2.0,
+          "unit": "%RH",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-027",
+      "uid": "XS-EQP-005",
+      "plant": "香山",
+      "code": "成品區-冷凍",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": -20.4,
+          "meas": -22.0,
+          "diff": -1.6,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-028",
+      "uid": "XS-EQP-001",
+      "plant": "香山",
+      "code": "食材區-冷藏-A",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": -3.4,
+          "meas": -3.0,
+          "diff": 0.4,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-029",
+      "uid": "EQP-097",
+      "plant": "注春",
+      "code": "食材區-冷藏-B",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": 5.0,
+          "meas": 4.5,
+          "diff": -0.5,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-030",
+      "uid": "XS-EQP-002",
+      "plant": "香山",
+      "code": "食材區-冷凍",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": -18.8,
+          "meas": -18.0,
+          "diff": 0.8,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-031",
+      "uid": "XS-EQP-003",
+      "plant": "香山",
+      "code": "半成品區-冷凍-A",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": -15.1,
+          "meas": -20.0,
+          "diff": -4.9,
+          "unit": "℃",
+          "result": "不合格"
+        }
+      ],
+      "result": "不合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-032",
+      "uid": "XS-EQP-004",
+      "plant": "香山",
+      "code": "半成品區-冷凍-B",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": -19.3,
+          "meas": -19.0,
+          "diff": 0.3,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-033",
+      "uid": "EQP-098",
+      "plant": "注春",
+      "code": "半成品區-冷藏-A",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": 4.0,
+          "meas": 3.0,
+          "diff": -1.0,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-034",
+      "uid": "EQP-099",
+      "plant": "注春",
+      "code": "半成品區-冷藏-B",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": 6.5,
+          "meas": 6.3,
+          "diff": -0.2,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-035",
+      "uid": "XS-EQP-006",
+      "plant": "香山",
+      "code": "成品留樣區-冷凍",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": -18.0,
+          "meas": -18.0,
+          "diff": 0,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
+      "isRetest": false
+    },
+    {
+      "id": "CAL-XS-036",
+      "uid": "XS-EQP-007",
+      "plant": "香山",
+      "code": "茶葉區-冷藏",
+      "formType": "cold_room",
+      "date": "2026-07-13",
+      "nextDate": "2027-01-28",
+      "calibrators": [
+        "黃鈺婷",
+        "蔡昕岑"
+      ],
+      "isExternal": false,
+      "stdRefs": [],
+      "points": [
+        {
+          "label": "庫溫面板比對",
+          "std": 2.7,
+          "meas": 2.2,
+          "diff": -0.5,
+          "unit": "℃",
+          "result": "合格"
+        }
+      ],
+      "result": "合格",
+      "reportNo": "",
+      "reportUrl": "",
+      "note": "",
+      "confirmedBy": "",
+      "confirmedAt": "",
+      "approvedBy": "",
+      "approvedAt": "",
       "isRetest": false
     }
   ],
@@ -14246,10 +17457,25 @@ window.CALIBRATION_SEED = {
     "亞諾士"
   ],
   "defaultStaffProfiles": [
-    { "name": "黃鈺婷", "role": "校驗/確認" },
-    { "name": "蔡昕岑", "role": "校驗/確認" },
-    { "name": "羅懷恩", "role": "檢查員" },
-    { "name": "田裕僑", "role": "主管" },
-    { "name": "亞諾士", "role": "外校機構" }
+    {
+      "name": "黃鈺婷",
+      "role": "校驗/確認"
+    },
+    {
+      "name": "蔡昕岑",
+      "role": "校驗/確認"
+    },
+    {
+      "name": "羅懷恩",
+      "role": "檢查員"
+    },
+    {
+      "name": "田裕僑",
+      "role": "主管"
+    },
+    {
+      "name": "亞諾士",
+      "role": "外校機構"
+    }
   ]
 };

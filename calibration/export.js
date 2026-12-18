@@ -59,10 +59,26 @@
     return Object.is(r, -0) ? '0' : String(r);
   }
 
+  function getPlantMeta(plant) {
+    const cfg = window.CALIBRATION_CONFIG || {};
+    const p = plant === '香山' ? '香山' : '注春';
+    if (cfg.plants && cfg.plants[p]) return cfg.plants[p];
+    if (p === '香山') {
+      return { name: '香山', companyName: '香山有限公司', docCodeList: 'P-006-02-C', docCodeResume: 'P-006-03-C' };
+    }
+    return {
+      name: '注春',
+      companyName: cfg.companyName || '注春股份有限公司',
+      docCodeList: cfg.docCodeList || 'P-006-02-B',
+      docCodeResume: cfg.docCodeResume || 'P-006-03-B'
+    };
+  }
+
   function buildQrUrl(inst) {
     const cfg = window.CALIBRATION_CONFIG || {};
     const base = cfg.publicBaseUrl || (location.origin + location.pathname);
-    return base.replace(/index\.html$/, '') + '?id=' + encodeURIComponent(inst.code);
+    const plantParam = inst.plant === '香山' ? '&plant=' + encodeURIComponent('香山') : '';
+    return base.replace(/index\.html$/, '') + '?id=' + encodeURIComponent(inst.code) + plantParam;
   }
 
   function renderSigHtml(name, signatures, includeSignatures) {
@@ -277,22 +293,22 @@
   }
 
   function renderResumePageHtml(inst, records, signatures, opts) {
-    const cfg = window.CALIBRATION_CONFIG || {};
+    const pm = getPlantMeta((opts && opts.plant) || inst.plant);
     return `
       <section class="paper-sheet">
-        <div class="paper-title-co">${esc(cfg.companyName || '注春股份有限公司')}</div>
+        <div class="paper-title-co">${esc(pm.companyName)}</div>
         <div class="paper-title-doc">量規儀器履歷表</div>
         ${renderMetaBlockHtml(inst)}
         ${renderResumeTableHtml(inst, records, signatures, opts)}
         <div class="paper-footer">
           <span>分類：${esc(FORM_LABELS[inst.formType] || inst.formType)}｜驗證範圍：${esc(inst.scope || '驗證範圍內')}</span>
-          <span>${esc(cfg.docCodeResume || 'P-006-03-B')}</span>
+          <span>${esc(pm.docCodeResume)}</span>
         </div>
       </section>`;
   }
 
   function renderMasterListHtml(group, instruments, latestMap, opts) {
-    const cfg = window.CALIBRATION_CONFIG || {};
+    const pm = getPlantMeta((opts && opts.plant) || (instruments[0] && instruments[0].plant));
     const mode = opts.dateMode || 'roc';
     const title = group === 'equipment' ? '生產設備一覽表' : '量規儀器一覽表';
     const codeHeader = group === 'equipment' ? '生產設備編號' : '儀器編號';
@@ -323,7 +339,7 @@
     });
     return `
       <section class="paper-sheet">
-        <div class="paper-title-co">${esc(cfg.companyName || '注春股份有限公司')}</div>
+        <div class="paper-title-co">${esc(pm.companyName)}</div>
         <div class="paper-title-doc">${title}</div>
         <table class="paper-table">
           <thead>
@@ -338,7 +354,7 @@
         </table>
         <div class="paper-footer">
           <span>主管：_____________________</span>
-          <span>共 ${instruments.length} 台｜${esc(cfg.docCodeList || 'P-006-02-B')}</span>
+          <span>共 ${instruments.length} 台｜${esc(pm.docCodeList)}</span>
         </div>
       </section>`;
   }
@@ -384,19 +400,19 @@
   async function exportAuditXlsx(params) {
     if (!window.ExcelJS) throw new Error('ExcelJS 套件尚未載入完成，請稍候再試');
     const { instruments, calibrationsByUid, latestMap, signatures, opts } = params;
-    const cfg = window.CALIBRATION_CONFIG || {};
+    const pm = getPlantMeta((opts && opts.plant) || (instruments[0] && instruments[0].plant));
     const mode = opts.dateMode || 'roc';
     const incSig = opts.includeSignatures !== false;
 
     const wb = new window.ExcelJS.Workbook();
-    wb.creator = cfg.companyName || '注春股份有限公司';
+    wb.creator = pm.companyName;
     wb.created = new Date();
 
     const addMasterSheet = (title, list) => {
       if (!list.length) return;
       const ws = wb.addWorksheet(title);
       ws.mergeCells('A1:P1');
-      ws.getCell('A1').value = cfg.companyName || '注春股份有限公司';
+      ws.getCell('A1').value = pm.companyName;
       ws.getCell('A1').font = { name: 'Microsoft JhengHei', size: 14, bold: true };
       ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
 
@@ -414,7 +430,7 @@
       const hRow = ws.addRow(headers);
       hRow.eachCell(cell => {
         cell.font = { name: 'Microsoft JhengHei', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: pm.name === '香山' ? 'FFB45309' : 'FF0F766E' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
         applyThinBorder(cell);
       });
@@ -443,7 +459,7 @@
         });
       });
 
-      const foot = ws.addRow(['主管：', '', '', '', '', '', '', '', '', '', '', '', '', '', '', cfg.docCodeList || 'P-006-02-B']);
+      const foot = ws.addRow(['主管：', '', '', '', '', '', '', '', '', '', '', '', '', '', '', pm.docCodeList]);
       foot.getCell(1).font = { name: 'Microsoft JhengHei', size: 10, bold: true };
       foot.getCell(16).alignment = { horizontal: 'right' };
 
@@ -474,7 +490,7 @@
         list.forEach(inst => {
           const recs = (calibrationsByUid[inst.uid] || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
           ws.mergeCells(`A${rPtr}:${lastColLet}${rPtr}`);
-          ws.getCell(`A${rPtr}`).value = cfg.companyName || '注春股份有限公司';
+          ws.getCell(`A${rPtr}`).value = pm.companyName;
           ws.getCell(`A${rPtr}`).font = { name: 'Microsoft JhengHei', size: 13, bold: true };
           ws.getCell(`A${rPtr}`).alignment = { horizontal: 'center' };
           rPtr++;
@@ -627,7 +643,7 @@
             });
           }
 
-          ws.getCell(`${lastColLet}${rPtr}`).value = cfg.docCodeResume || 'P-006-03-B';
+          ws.getCell(`${lastColLet}${rPtr}`).value = pm.docCodeResume;
           ws.getCell(`${lastColLet}${rPtr}`).font = { name: 'Microsoft JhengHei', size: 9 };
           ws.getCell(`${lastColLet}${rPtr}`).alignment = { horizontal: 'right' };
           rPtr += 2;
@@ -644,13 +660,14 @@
     }
     const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const scopeTag = opts.scopeTag ? ('_' + opts.scopeTag) : '';
-    await downloadWorkbook(wb, `P-006_量規儀器校正報表${scopeTag}_${todayStr}.xlsx`);
+    await downloadWorkbook(wb, `P-006_${pm.name}_量規儀器校正報表${scopeTag}_${todayStr}.xlsx`);
   }
 
   // ==================== 精臣雲（NIIMBOT）批次標籤 XLSX 匯出 ====================
 
   async function exportNiimbotXlsx(instruments, latestMap, opts) {
     if (!window.ExcelJS) throw new Error('ExcelJS 套件尚未載入完成，請稍候再試');
+    const pm = getPlantMeta((opts && opts.plant) || (instruments[0] && instruments[0].plant));
     const mode = opts.dateMode || 'roc';
     const sizeFilter = opts.sizeFilter || 'both'; // '50x30' | '30x20' | 'both'
 
@@ -691,7 +708,7 @@
       const hRow = ws.addRow(headers);
       hRow.eachCell(cell => {
         cell.font = { name: 'Microsoft JhengHei', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: pm.name === '香山' ? 'FFB45309' : 'FF0F766E' } };
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
         applyThinBorder(cell);
       });
@@ -705,7 +722,7 @@
       });
       ws.columns = [
         { width: 12 }, { width: 24 }, { width: 18 }, { width: 14 }, { width: 14 }, { width: 16 }, { width: 14 },
-        ...(includeQrCol ? [{ width: 44 }] : [])
+        ...(includeQrCol ? [{ width: 48 }] : [])
       ];
     };
 
@@ -720,11 +737,12 @@
     }
     const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const suffix = sizeFilter === '50x30' ? '_大標籤50x30mm' : (sizeFilter === '30x20' ? '_小標籤30x20mm' : '_大小標籤合輯');
-    await downloadWorkbook(wb, `精臣雲批次標籤${suffix}_${todayStr}.xlsx`);
+    await downloadWorkbook(wb, `精臣雲批次標籤_${pm.name}${suffix}_${todayStr}.xlsx`);
   }
 
   window.CALIBRATION_EXPORT = {
     FORM_LABELS,
+    getPlantMeta,
     formatDate,
     formatPurchaseDate,
     formatNum,
