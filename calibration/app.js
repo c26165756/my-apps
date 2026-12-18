@@ -567,6 +567,40 @@
     } else render();
   }
 
+  function parseWeightGrams(name) {
+    const m = String(name || '').match(/(\d+(?:\.\d+)?)\s*(kg|g)/i);
+    if (!m) return 0;
+    const v = Number(m[1]);
+    return m[2].toLowerCase() === 'kg' ? v * 1000 : v;
+  }
+
+  /** 依磅秤各測點標準值（如 50g/100g/300g/5000g/15kg）自動拆解所需的標準砝碼組合 */
+  function inferScaleWeightRefs(points) {
+    const weights = getSharedStandardInstruments()
+      .filter(s => s.formType === 'weight')
+      .map(s => ({ code: s.code, grams: parseWeightGrams(s.name) }))
+      .filter(w => w.grams > 0)
+      .sort((a, b) => b.grams - a.grams);
+    if (!weights.length) return [];
+    const used = new Set();
+    (points || []).forEach(p => {
+      const val = parseNum(p.std);
+      if (!val || val <= 0) return;
+      let rem = p.unit === 'kg' ? val * 1000 : val;
+      for (const w of weights) {
+        if (rem >= w.grams - 0.001) {
+          used.add(w.code);
+          rem -= w.grams;
+        }
+      }
+    });
+    const ordered = getSharedStandardInstruments()
+      .filter(s => s.formType === 'weight' && used.has(s.code))
+      .map(s => s.code);
+    if (ordered.length) return ordered;
+    return getSharedStandardInstruments().filter(s => s.formType === 'weight').slice(0, 3).map(s => s.code);
+  }
+
   // ==================== 校正草稿建立器（支援新增 & 編輯既有紀錄） ====================
   function createDraftForInstrument(inst, isRetest = false, existingRec = null) {
     const ft = inst.formType;
@@ -585,6 +619,7 @@
           p.kind = (String(p.unit || '').includes('RH') || String(p.label || '').includes('濕')) ? 'rh' : 'temp';
         }
       });
+      const existRefs = Array.isArray(existingRec.stdRefs) ? existingRec.stdRefs.filter(Boolean) : [];
       return {
         editingCalId: existingRec.id,
         uid: inst.uid,
@@ -596,8 +631,7 @@
         calibrators: Array.isArray(existingRec.calibrators) && existingRec.calibrators.length ? existingRec.calibrators.slice() : [state.teamPrimary],
         externalLab: (existingRec.calibrators && existingRec.calibrators[0]) || getExternalLabs()[0] || '亞諾士',
         isExternal: Boolean(existingRec.isExternal || isStd),
-        stdRefPrimary: (existingRec.stdRefs && existingRec.stdRefs[0]) || '',
-        stdRefs: Array.isArray(existingRec.stdRefs) ? existingRec.stdRefs.slice() : [],
+        stdRefs: existRefs,
         points: pts,
         result: existingRec.result || '',
         reportNo: existingRec.reportNo || '',
@@ -683,6 +717,12 @@
       ? [getExternalLabs()[0] || '亞諾士']
       : [state.teamPrimary, state.teamSecondary].filter(Boolean);
 
+    const initStdRefs = isStd
+      ? []
+      : ((ft === 'scale' || ft === 'scale_mixue')
+          ? inferScaleWeightRefs(points)
+          : (defRef ? [defRef] : []));
+
     return {
       editingCalId: '',
       uid: inst.uid,
@@ -694,8 +734,7 @@
       calibrators: activeCalibrators.length ? [...new Set(activeCalibrators)] : [state.currentUser],
       externalLab: getExternalLabs()[0] || '亞諾士',
       isExternal: isStd,
-      stdRefPrimary: defRef,
-      stdRefs: defRef ? [defRef] : [],
+      stdRefs: initStdRefs,
       points,
       result: '',
       reportNo: '',
@@ -1148,7 +1187,7 @@
             <div class="flex items-center justify-between pb-1.5 border-b border-slate-100 text-[11px]">
               <span class="font-bold text-slate-500">${esc(titleText || '可勾選多項')}</span>
               <div class="flex items-center gap-2">
-                <button type="button" onclick="CAL_APP.clearMultiCheck('${key}')" class="text-teal-700 font-bold hover:underline">全部</button>
+                <button type="button" onclick="CAL_APP.clearMultiCheck('${key}')" class="text-teal-700 font-bold hover:underline">${key === 'draftStdRefs' ? '清除' : '全部'}</button>
                 <button type="button" onclick="CAL_APP.toggleDropdown('')" class="text-slate-500 font-bold">完成</button>
               </div>
             </div>
@@ -1173,7 +1212,7 @@
     const patrolList = getPatrolList(latestMap);
     const generalInstCount = plantInsts.filter(i => !i.isStandard && i.masterGroup === 'instrument' && i.status === '使用中' && i.cycle !== '免校').length;
     const generalEqpCount = plantInsts.filter(i => !i.isStandard && i.masterGroup === 'equipment' && i.status === '使用中' && i.cycle !== '免校').length;
-    const stdCount = plantInsts.filter(i => i.isStandard && i.status !== '報廢').length;
+    const stdCount = plantInsts.filter(i => i.isStandard && i.status !== '報廢' && i.status !== '已轉號').length;
 
     const groupItems = plantInsts.filter(i => !i.isStandard && i.masterGroup === state.patrolMasterGroup);
     const locOptions = getAllLocations(groupItems).map(l => ({ value: l, label: l }));
@@ -1302,9 +1341,38 @@
     const canReuseStd = ['thermometer', 'brix_salt', 'hygrometer'].includes(d.formType) && Boolean(state.batchStdMemory[d.formType]);
 
     const prevRec = isEditing ? null : (latestMap[inst.uid] || null);
-    const selectedStdInst = !isStdMode && d.stdRefPrimary ? stdInstruments.find(s => s.code === d.stdRefPrimary) : null;
-    const selectedStdDue = selectedStdInst ? getInstrumentDueInfo(selectedStdInst, latestMap) : null;
-    const stdExpiredWarn = selectedStdDue && (selectedStdDue.state === 'overdue' || selectedStdDue.state === 'soon');
+    const isScaleForm = d.formType === 'scale' || d.formType === 'scale_mixue';
+    const selectedStdCodes = Array.isArray(d.stdRefs) ? d.stdRefs.filter(Boolean) : [];
+    const selectedStdEntries = !isStdMode
+      ? selectedStdCodes.map(code => {
+          const s = stdInstruments.find(x => x.code === code);
+          return s ? { inst: s, due: getInstrumentDueInfo(s, latestMap) } : null;
+        }).filter(Boolean)
+      : [];
+    const stdOverdueEntries = selectedStdEntries.filter(x => x.due.state === 'overdue');
+    const stdSoonEntries = selectedStdEntries.filter(x => x.due.state === 'soon');
+    const earliestStdDate = selectedStdEntries.map(x => x.due.nextDate).filter(Boolean).sort()[0] || '';
+    const minSoonDays = stdSoonEntries.length ? Math.min(...stdSoonEntries.map(x => x.due.daysLeft ?? 999)) : null;
+
+    const weightStds = stdInstruments.filter(s => s.formType === 'weight');
+    const defStdCode = (FORM_MAP[d.formType] && FORM_MAP[d.formType].defaultStdRef) || '';
+    const sortedStdDropItems = stdInstruments.slice().sort((a, b) => {
+      if (a.code === defStdCode) return -1;
+      if (b.code === defStdCode) return 1;
+      return (a.code || '').localeCompare(b.code || '');
+    }).map(s => {
+      const sDue = getInstrumentDueInfo(s, latestMap);
+      const flag = sDue.state === 'overdue' ? ' [已過期]' : (sDue.state === 'soon' ? ` [${sDue.daysLeft}天到期]` : '');
+      return { value: s.code, label: `${s.code}｜${s.name}${flag}` };
+    });
+
+    const stdStatusHtml = stdOverdueEntries.length
+      ? `<span class="text-rose-700 font-bold">⚠️ 已逾期：${esc(stdOverdueEntries.map(x => x.inst.code).join('、'))}</span>`
+      : stdSoonEntries.length
+        ? `<span class="text-rose-700 font-bold">⚠️ 即將到期：${esc(stdSoonEntries.map(x => x.inst.code).join('、'))}（${minSoonDays} 天內到期）</span>`
+        : selectedStdEntries.length
+          ? `<span class="text-emerald-700 font-semibold">✓ 已選 ${selectedStdEntries.length} 件效期正常${earliestStdDate ? `（最早到期 ${fmtROC(earliestStdDate)}）` : ''}</span>`
+          : '<span class="text-slate-400">未指定比對標準件</span>';
 
     const resBadge = !d.result
       ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">待輸入</span>'
@@ -1402,25 +1470,36 @@
             </div>
             <input type="file" accept=".pdf,image/*" onchange="CAL_APP.handleReportFileSelect(this)" class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-purple-700 file:text-white" />
             ${state.pendingUploadFile ? `<div class="text-xs text-purple-800 font-bold">已選取：${esc(state.pendingUploadFile.name)} (${Math.round(state.pendingUploadFile.size / 1024)} KB)</div>` : ''}
+          </div>` : (isScaleForm ? `
+          <div class="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <label class="ui-label mb-0">本次比對標準砝碼（${isXS ? '共用注春標準件・' : ''}可複選・已選 ${selectedStdCodes.length} 顆）</label>
+              <button type="button" onclick="CAL_APP.autoMatchScaleStdRefs()" class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-teal-800 shrink-0">⚡ 依測點自動勾選</button>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${weightStds.map(s => {
+                const on = selectedStdCodes.includes(s.code);
+                const sDue = getInstrumentDueInfo(s, latestMap);
+                const warnDot = (sDue.state === 'overdue' || sDue.state === 'soon')
+                  ? `<span class="w-1.5 h-1.5 rounded-full ${on ? 'bg-amber-300' : 'bg-rose-500'} shrink-0"></span>` : '';
+                const massLabel = String(s.name || '').replace(/^砝碼/, '');
+                return `
+                  <button type="button" onclick="CAL_APP.toggleDraftStdRef('${esc(s.code)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition ${on ? (isXS ? 'bg-amber-600 text-white border-amber-600 shadow-xs' : 'bg-teal-700 text-white border-teal-700 shadow-xs') : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">
+                    <span>${on ? '✓' : '＋'}</span>
+                    <span class="tabular-nums">${esc(s.code)}</span>
+                    <span class="text-[11px] ${on ? 'opacity-90' : 'text-slate-500'}">${esc(massLabel)}</span>
+                    ${warnDot}
+                  </button>`;
+              }).join('')}
+            </div>
+            <div class="text-[11px]">${stdStatusHtml}</div>
           </div>` : `
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
             <div>
-              <label class="ui-label">本次比對標準件（${isXS ? '共用注春標準件 ' : ''}ISO 追溯）</label>
-              <select onchange="CAL_APP.setDraftStdRef(this.value)" class="ui-select">
-                <option value="">無 / 不指定</option>
-                ${stdInstruments.map(s => {
-                  const sDue = getInstrumentDueInfo(s, latestMap);
-                  const flag = sDue.state === 'overdue' ? ' [已過期]' : (sDue.state === 'soon' ? ` [${sDue.daysLeft}天到期]` : '');
-                  return `<option value="${esc(s.code)}" ${d.stdRefPrimary === s.code ? 'selected' : ''}>${esc(s.code)}｜${esc(s.name)}${flag}</option>`;
-                }).join('')}
-              </select>
+              ${renderMultiCheckDropdown('draftStdRefs', sortedStdDropItems, selectedStdCodes, `本次比對標準件（${isXS ? '共用注春標準件 ' : ''}ISO 追溯，可複選）`, '無 / 不指定', '可勾選 1 件或以上標準件')}
             </div>
-            <div class="text-[11px] pb-1">
-              ${stdExpiredWarn
-                ? `<span class="text-rose-700 font-bold">⚠️ ${esc(selectedStdInst.code)}（${esc(selectedStdDue.label)}）</span>`
-                : (selectedStdInst ? `<span class="text-emerald-700 font-semibold">✓ 效期正常（到期 ${fmtROC(selectedStdDue.nextDate)}）</span>` : '')}
-            </div>
-          </div>`}
+            <div class="text-[11px] pb-1">${stdStatusHtml}</div>
+          </div>`)}
 
         <!-- 量測數據區塊 -->
         <div class="space-y-2 pt-0.5">
@@ -2262,7 +2341,7 @@
                 ${(r.points || []).map(p => `${esc(p.label)}: ${p.fault ? '故障' : `差 ${EXP.formatNum(p.diff)} (${esc(p.result)})`}`).join(' ｜ ')}
               </div>
               <div class="text-[11px] text-slate-400">
-                確認：${esc(r.confirmedBy || '未簽')}｜主管：${esc(r.approvedBy || '未簽')}${r.reportNo ? '｜報告：' + esc(r.reportNo) : ''}${r.note ? '｜' + esc(r.note) : ''}
+                ${Array.isArray(r.stdRefs) && r.stdRefs.length ? `標準件：${esc(r.stdRefs.join('、'))}｜` : ''}確認：${esc(r.confirmedBy || '未簽')}｜主管：${esc(r.approvedBy || '未簽')}${r.reportNo ? '｜報告：' + esc(r.reportNo) : ''}${r.note ? '｜' + esc(r.note) : ''}
               </div>
             </div>`).join('') : '<div class="text-xs text-slate-400 text-center py-6">尚無紀錄</div>'}
         </div>`;
@@ -2749,6 +2828,10 @@
       render();
     },
     toggleMultiCheck(key, val) {
+      if (key === 'draftStdRefs') {
+        this.toggleDraftStdRef(val);
+        return;
+      }
       const mapKey = {
         patrolLoc: 'patrolLocations',
         patrolCat: 'patrolCategories',
@@ -2766,6 +2849,12 @@
       render();
     },
     clearMultiCheck(key) {
+      if (key === 'draftStdRefs') {
+        if (state.calDraft) state.calDraft.stdRefs = [];
+        state.openDropdown = '';
+        render();
+        return;
+      }
       const mapKey = {
         patrolLoc: 'patrolLocations',
         patrolCat: 'patrolCategories',
@@ -2872,11 +2961,26 @@
       state.calDraft.calibrators = [name];
       render();
     },
-    setDraftStdRef(code) {
-      if (!state.calDraft) return;
-      state.calDraft.stdRefPrimary = code;
-      state.calDraft.stdRefs = code ? [code] : [];
+    toggleDraftStdRef(code) {
+      if (!state.calDraft || !code) return;
+      const cur = Array.isArray(state.calDraft.stdRefs) ? state.calDraft.stdRefs.slice() : [];
+      const idx = cur.indexOf(code);
+      if (idx >= 0) cur.splice(idx, 1);
+      else cur.push(code);
+      const order = getSharedStandardInstruments().map(s => s.code);
+      cur.sort((a, b) => {
+        const ia = order.indexOf(a), ib = order.indexOf(b);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+      });
+      state.calDraft.stdRefs = cur;
       render();
+    },
+    autoMatchScaleStdRefs() {
+      if (!state.calDraft) return;
+      const inferred = inferScaleWeightRefs(state.calDraft.points);
+      state.calDraft.stdRefs = inferred;
+      render();
+      showToast(`已依測點自動勾選 ${inferred.length} 顆砝碼（${inferred.join('、')}）`);
     },
     updateDraftField(field, val) {
       if (!state.calDraft) return;
@@ -3065,7 +3169,7 @@
         code: d.code, formType: d.formType, date: d.date, nextDate: d.nextDate,
         calibrators: d.isExternal ? [d.externalLab || '亞諾士'] : (isEditing ? d.calibrators : [...new Set([state.teamPrimary, state.teamSecondary].filter(Boolean))]),
         isExternal: Boolean(d.isExternal),
-        stdRefs: d.stdRefPrimary ? [d.stdRefPrimary] : [],
+        stdRefs: Array.isArray(d.stdRefs) ? d.stdRefs.filter(Boolean) : [],
         points: cleanPoints,
         result: d.result, reportNo: d.reportNo || '', reportUrl: d.reportUrl || '',
         note: finalNote,
