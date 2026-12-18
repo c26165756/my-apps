@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calibration-v2.0-cache-20261218';
+const CACHE_NAME = 'calibration-v2.1-cache-20261218';
 const PRECACHE_URLS = [
   './',
   './index.html',

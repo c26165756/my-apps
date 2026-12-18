@@ -680,7 +680,7 @@
       return list.map(inst => {
         const lat = latestMap[inst.uid];
         let title = '校正合格';
-        if (inst.status === '暫停使用' || inst.status === '報廢') {
+        if (inst.status === '暫停使用' || inst.status === '報廢' || inst.status === '已轉號') {
           title = inst.status;
         } else if (lat && (lat.result === '不合格' || lat.result === '故障')) {
           title = lat.result === '故障' ? '故障停用' : '校正不合格';

@@ -179,7 +179,20 @@
 
   /** 香山內校共用注春的標準件做 ISO 追溯 */
   function getSharedStandardInstruments() {
-    return state.instruments.filter(i => i.isStandard && i.status !== '報廢');
+    return state.instruments.filter(i => i.isStandard && i.status !== '報廢' && i.status !== '已轉號');
+  }
+
+  /** 偵測尚未改為「已轉號」的舊編號（例如備註為「轉儀器編號1F-Q-T-01」、「轉1F-Q-ST-02」） */
+  function getLegacyTransferredInstruments(plant) {
+    const list = plant ? getPlantInstruments(plant) : state.instruments;
+    return list.filter(i => (i.status === '使用中' || i.status === '暫停使用') && /^轉/.test(String(i.note || '').trim()));
+  }
+
+  function statusBadgeClass(status) {
+    if (status === '使用中') return 'bg-emerald-50 text-emerald-700';
+    if (status === '已轉號') return 'bg-indigo-50 text-indigo-700';
+    if (status === '報廢') return 'bg-slate-100 text-slate-500';
+    return 'bg-orange-50 text-orange-700';
   }
 
   function getMissingSeedStats() {
@@ -204,9 +217,19 @@
     return Object.is(r, -0) ? 0 : r;
   }
 
+  function normalizeNumStr(v) {
+    return String(v == null ? '' : v)
+      .replace(/[－−–—]/g, '-')
+      .replace(/[．。]/g, '.')
+      .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFF10 + 48))
+      .trim();
+  }
+
   function parseNum(v) {
     if (v === '' || v === null || v === undefined) return null;
-    const n = Number(v);
+    const s = normalizeNumStr(v);
+    if (!s || s === '-' || s === '.' || s === '-.') return null;
+    const n = Number(s);
     return Number.isFinite(n) ? n : null;
   }
 
@@ -750,7 +773,7 @@
   function getPatrolList(latestMap) {
     const plantInsts = getPlantInstruments();
     let list = plantInsts.filter(i => {
-      if (state.calMode === 'standard') return Boolean(i.isStandard) && i.status !== '報廢';
+      if (state.calMode === 'standard') return Boolean(i.isStandard) && i.status !== '報廢' && i.status !== '已轉號';
       return !i.isStandard && i.masterGroup === state.patrolMasterGroup;
     });
 
@@ -796,6 +819,7 @@
     const pendingConfirm = plantCals.filter(c => !c.confirmedBy).length;
     const pendingApprove = plantCals.filter(c => c.confirmedBy && !c.approvedBy).length;
     const missingSeed = (state.mode === 'cloud' && window.CALIBRATION_SEED) ? getMissingSeedStats() : { insts: [], cals: [] };
+    const legacyTransferred = getLegacyTransferredInstruments();
 
     mount.innerHTML = `
       <div class="min-h-screen pb-24">
@@ -803,6 +827,7 @@
         ${state.offlineQueue.length ? renderOfflineBanner() : ''}
         ${state.authError ? renderAuthBanner() : ''}
         ${(state.mode === 'cloud' && (missingSeed.insts.length > 0 || missingSeed.cals.length > 0)) ? renderMissingSeedBanner(missingSeed) : ''}
+        ${legacyTransferred.length ? renderLegacyTransferredBanner(legacyTransferred) : ''}
         <main class="max-w-5xl mx-auto px-2.5 sm:px-5 pt-3 space-y-3">
           ${state.activeTab === 'dashboard' ? renderDashboard(latestMap, stdAlerts, pendingConfirm, pendingApprove) : ''}
           ${state.activeTab === 'calibrate' ? renderCalibrateTab(latestMap) : ''}
@@ -896,6 +921,17 @@
         <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 flex-wrap">
           <span class="font-bold">✨ 偵測到新資料尚未匯入雲端：${miss.insts.length} 台設備（含香山＋移入米血區凍庫）、${miss.cals.length} 筆紀錄</span>
           <button onclick="CAL_APP.pushSeedToCloud()" class="px-3 py-1.5 rounded-xl bg-white text-indigo-800 font-extrabold shrink-0">🚀 一鍵補匯入（不覆蓋舊資料）</button>
+        </div>
+      </div>`;
+  }
+
+  function renderLegacyTransferredBanner(list) {
+    const codes = list.map(i => i.code).join('、');
+    return `
+      <div class="bg-violet-700 text-white px-3 sm:px-4 py-2 text-xs">
+        <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 flex-wrap">
+          <span class="font-bold">🔀 偵測到 ${list.length} 筆已轉號舊編號仍在待校清單中（${esc(codes)}）</span>
+          <button onclick="CAL_APP.fixLegacyTransferredCodes()" class="px-3 py-1.5 rounded-xl bg-white text-violet-800 font-extrabold shrink-0">✅ 一鍵改為「已轉號」${state.mode === 'cloud' ? '並同步雲端' : ''}</button>
         </div>
       </div>`;
   }
@@ -1453,6 +1489,11 @@
       if (pp.meas !== undefined && pp.meas !== '') return `上次(${fmtROC(prevRec.date)}): ${EXP.formatNum(pp.meas)} (差 ${EXP.formatNum(pp.diff)})`;
       return '';
     };
+    const renderSignedNumInput = (idx, field, val, placeholder) => `
+      <div class="flex items-stretch gap-1 min-w-0">
+        <button type="button" onmousedown="event.preventDefault()" onclick="CAL_APP.togglePointSign(${idx}, '${field}')" title="切換正負號" class="px-2 min-w-[32px] rounded-xl bg-sky-100 hover:bg-sky-200 active:bg-sky-300 text-sky-900 border border-sky-200 font-black text-sm shrink-0 select-none">±</button>
+        <input id="ptInp-${idx}-${field}" type="text" inputmode="decimal" autocomplete="off" value="${esc(val)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, '${field}', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="${placeholder}" class="ui-input tabular-nums min-w-0 flex-1 px-2" />
+      </div>`;
 
     if (d.formType === 'scale' || d.formType === 'scale_mixue') {
       return `
@@ -1465,7 +1506,7 @@
                 <div class="flex items-center justify-between gap-1.5 flex-wrap">
                   <div class="flex items-center gap-1.5">
                     <span class="text-xs font-bold text-slate-700">${esc(p.label)}</span>
-                    <input type="number" step="any" value="${esc(p.std)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" class="w-16 sm:w-20 border border-slate-300 rounded-lg px-1.5 py-1 text-xs font-bold text-right bg-white tabular-nums" />
+                    <input id="ptInp-${idx}-std" type="text" inputmode="decimal" autocomplete="off" value="${esc(p.std)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" class="w-16 sm:w-20 border border-slate-300 rounded-lg px-1.5 py-1 text-xs font-bold text-right bg-white tabular-nums" />
                     <select onchange="CAL_APP.updatePoint(${idx}, 'unit', this.value)" class="border border-slate-300 rounded-lg px-1 py-1 text-xs font-bold bg-white">
                       <option value="g" ${p.unit === 'g' ? 'selected' : ''}>g</option>
                       <option value="kg" ${p.unit === 'kg' ? 'selected' : ''}>kg</option>
@@ -1480,9 +1521,9 @@
                   </div>
                 </div>
                 <div class="grid grid-cols-3 gap-1.5">
-                  <input type="number" step="any" value="${esc(p.m1)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'm1', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="1.測定值" class="ui-input text-center tabular-nums" />
-                  <input type="number" step="any" value="${esc(p.m2)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'm2', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="2.測定值" class="ui-input text-center tabular-nums" />
-                  <input type="number" step="any" value="${esc(p.m3)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'm3', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="3.測定值" class="ui-input text-center tabular-nums" />
+                  <input id="ptInp-${idx}-m1" type="text" inputmode="decimal" autocomplete="off" value="${esc(p.m1)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'm1', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="1.測定值" class="ui-input text-center tabular-nums" />
+                  <input id="ptInp-${idx}-m2" type="text" inputmode="decimal" autocomplete="off" value="${esc(p.m2)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'm2', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="2.測定值" class="ui-input text-center tabular-nums" />
+                  <input id="ptInp-${idx}-m3" type="text" inputmode="decimal" autocomplete="off" value="${esc(p.m3)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'm3', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="3.測定值" class="ui-input text-center tabular-nums" />
                 </div>
                 ${hint ? `<div class="text-[10px] text-slate-400 tabular-nums">${esc(hint)}</div>` : ''}
               </div>`;
@@ -1524,8 +1565,8 @@
                         <span id="ptRes-${idx}" class="px-2 py-0.5 rounded-full text-[10px] ${rCls}">${p.diff !== null ? '差 ' + EXP.formatNum(p.diff) + '℃｜' : ''}${p.result || '-'}</span>
                       </div>
                       <div class="grid grid-cols-2 gap-1.5">
-                        <input type="number" step="any" value="${esc(p.std)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="標準值(℃)" class="ui-input tabular-nums" />
-                        <input type="number" step="any" value="${esc(p.meas)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'meas', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="測定值(℃)" class="ui-input tabular-nums" />
+                        ${renderSignedNumInput(idx, 'std', p.std, '標準值(℃)')}
+                        ${renderSignedNumInput(idx, 'meas', p.meas, '測定值(℃)')}
                       </div>
                       ${hint ? `<div class="text-[10px] text-slate-400 tabular-nums">${esc(hint)}</div>` : ''}
                     </div>`;
@@ -1541,6 +1582,7 @@
         ${d.points.map((p, idx) => {
           const rCls = p.result === '不合格' ? 'bg-rose-100 text-rose-700' : (p.result === '合格' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-400');
           const hint = fmtPrevHint(prevPts[idx]);
+          const isTemp = d.formType === 'cold_room' || d.formType === 'thermometer' || p.kind === 'temp' || /℃|°C/i.test(String(p.unit || ''));
           return `
             <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
@@ -1560,8 +1602,13 @@
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-1.5">
-                <input type="number" step="any" value="${esc(p.std)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="標準值(${esc(p.unit)})" class="ui-input tabular-nums" />
-                <input type="number" step="any" value="${esc(p.meas)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'meas', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="${measPh}(${esc(p.unit)})" class="ui-input tabular-nums" />
+                ${isTemp ? `
+                  ${renderSignedNumInput(idx, 'std', p.std, `標準值(${esc(p.unit)})`)}
+                  ${renderSignedNumInput(idx, 'meas', p.meas, `${measPh}(${esc(p.unit)})`)}
+                ` : `
+                  <input id="ptInp-${idx}-std" type="text" inputmode="decimal" autocomplete="off" value="${esc(p.std)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'std', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="標準值(${esc(p.unit)})" class="ui-input tabular-nums" />
+                  <input id="ptInp-${idx}-meas" type="text" inputmode="decimal" autocomplete="off" value="${esc(p.meas)}" onfocus="this.select()" oninput="CAL_APP.updatePoint(${idx}, 'meas', this.value)" onchange="CAL_APP.refreshDraftUI()" placeholder="${measPh}(${esc(p.unit)})" class="ui-input tabular-nums" />
+                `}
               </div>
               ${hint ? `<div class="text-[10px] text-slate-400 tabular-nums">${esc(hint)}</div>` : ''}
             </div>`;
@@ -1621,6 +1668,7 @@
               <option value="ALL">全部狀態</option>
               <option value="使用中" ${state.instStatusFilter === '使用中' ? 'selected' : ''}>使用中</option>
               <option value="暫停使用" ${state.instStatusFilter === '暫停使用' ? 'selected' : ''}>暫停使用／備機</option>
+              <option value="已轉號" ${state.instStatusFilter === '已轉號' ? 'selected' : ''}>已轉號</option>
               <option value="報廢" ${state.instStatusFilter === '報廢' ? 'selected' : ''}>報廢</option>
               <option value="免校" ${state.instStatusFilter === '免校' ? 'selected' : ''}>免校</option>
             </select>
@@ -1657,25 +1705,29 @@
             ${filtered.map(inst => {
               const lat = latestMap[inst.uid];
               const due = getInstrumentDueInfo(inst, latestMap);
-              const stCls = inst.status === '使用中' ? 'bg-emerald-50 text-emerald-700' : (inst.status === '報廢' ? 'bg-slate-100 text-slate-500' : 'bg-orange-50 text-orange-700');
+              const stCls = statusBadgeClass(inst.status);
+              const isRetired = inst.status === '已轉號' || inst.status === '報廢';
               const checked = Boolean(state.selectedInstUids[inst.uid]);
               return `
-                <div class="py-2.5 flex items-start gap-2.5 ${checked ? 'bg-teal-50/40 -mx-2 px-2 rounded-lg' : ''}" onclick="CAL_APP.openDetail('${inst.uid}')">
+                <div class="py-2.5 flex items-start gap-2.5 ${checked ? 'bg-teal-50/40 -mx-2 px-2 rounded-lg' : ''} ${isRetired ? 'opacity-75' : ''}" onclick="CAL_APP.openDetail('${inst.uid}')">
                   <input type="checkbox" ${checked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="CAL_APP.toggleInstCheck('${inst.uid}', this.checked)" class="w-4 h-4 mt-1 accent-teal-700 shrink-0" />
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="font-extrabold text-sm text-slate-900">${inst.isStandard ? '⭐ ' : ''}${esc(inst.code)}</span>
+                      <span class="font-extrabold text-sm ${isRetired ? 'text-slate-500 line-through' : 'text-slate-900'}">${inst.isStandard ? '⭐ ' : ''}${esc(inst.code)}</span>
                       <span class="text-xs font-semibold text-slate-600 truncate">${esc(inst.name)}</span>
                       <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${stCls}">${esc(inst.status)}</span>
                     </div>
                     <div class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
                       <span>${esc(inst.location || '-')}</span><span>·</span><span>${esc(inst.cycle)}</span>
+                      ${inst.status === '已轉號' && inst.note ? `<span class="text-indigo-700 font-bold">·${esc(inst.note)}</span>` : ''}
                       ${inst.scope !== '驗證範圍內' ? '<span class="text-amber-700 font-bold">·米血</span>' : ''}
                       ${lat ? `<span>·上次 ${fmtROC(lat.date)}</span>` : ''}
                       ${due.nextDate ? `<span class="${due.state === 'overdue' ? 'text-rose-600 font-bold' : ''}">·到期 ${fmtROC(due.nextDate)}</span>` : ''}
                     </div>
                   </div>
-                  <button onclick="event.stopPropagation(); CAL_APP.startCalibrate('${inst.uid}')" class="px-2.5 py-1.5 rounded-lg ${brandBtn} text-white text-[11px] font-bold shrink-0">校正</button>
+                  ${isRetired
+                    ? `<button onclick="event.stopPropagation(); CAL_APP.openDetail('${inst.uid}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-500 text-[11px] font-bold shrink-0">履歷</button>`
+                    : `<button onclick="event.stopPropagation(); CAL_APP.startCalibrate('${inst.uid}')" class="px-2.5 py-1.5 rounded-lg ${brandBtn} text-white text-[11px] font-bold shrink-0">校正</button>`}
                 </div>`;
             }).join('') || '<div class="py-8 text-center text-xs text-slate-400">查無符合條件的設備</div>'}
           </div>
@@ -1698,20 +1750,21 @@
                 ${filtered.map(inst => {
                   const lat = latestMap[inst.uid];
                   const due = getInstrumentDueInfo(inst, latestMap);
-                  const stCls = inst.status === '使用中' ? 'bg-emerald-50 text-emerald-700' : (inst.status === '報廢' ? 'bg-slate-100 text-slate-500' : 'bg-orange-50 text-orange-700');
+                  const stCls = statusBadgeClass(inst.status);
+                  const isRetired = inst.status === '已轉號' || inst.status === '報廢';
                   const checked = Boolean(state.selectedInstUids[inst.uid]);
                   return `
-                    <tr class="hover:bg-slate-50 cursor-pointer ${checked ? 'bg-teal-50/40' : ''}" onclick="CAL_APP.openDetail('${inst.uid}')">
+                    <tr class="hover:bg-slate-50 cursor-pointer ${checked ? 'bg-teal-50/40' : ''} ${isRetired ? 'opacity-75' : ''}" onclick="CAL_APP.openDetail('${inst.uid}')">
                       <td class="py-2.5 px-2" onclick="event.stopPropagation()">
                         <input type="checkbox" ${checked ? 'checked' : ''} onchange="CAL_APP.toggleInstCheck('${inst.uid}', this.checked)" class="w-4 h-4 accent-teal-700" />
                       </td>
                       <td class="py-2.5 px-2">
-                        <div class="font-bold text-slate-900">${inst.isStandard ? '⭐ ' : ''}${esc(inst.code)}</div>
+                        <div class="font-bold ${isRetired ? 'text-slate-500 line-through' : 'text-slate-900'}">${inst.isStandard ? '⭐ ' : ''}${esc(inst.code)}</div>
                         <div class="text-[10px] text-slate-400">${inst.labelSize === '30x20' ? '30×20' : '50×30'}${inst.scope !== '驗證範圍內' ? '・米血' : ''}</div>
                       </td>
                       <td class="py-2.5 px-2">
                         <div class="font-semibold text-slate-800">${esc(inst.name)}</div>
-                        <div class="text-[11px] text-slate-400">${esc(inst.toleranceText || '-')}</div>
+                        <div class="text-[11px] ${inst.status === '已轉號' && inst.note ? 'text-indigo-700 font-bold' : 'text-slate-400'}">${esc(inst.status === '已轉號' && inst.note ? inst.note : (inst.toleranceText || '-'))}</div>
                       </td>
                       <td class="py-2.5 px-2">
                         <div class="text-slate-700">${esc(inst.location || '-')}</div>
@@ -1723,7 +1776,9 @@
                         ${due.nextDate ? `<div class="text-[11px] ${due.state === 'overdue' ? 'text-rose-600 font-bold' : 'text-slate-400'}">${fmtROC(due.nextDate)}</div>` : ''}
                       </td>
                       <td class="py-2.5 px-2 text-right" onclick="event.stopPropagation()">
-                        <button onclick="CAL_APP.startCalibrate('${inst.uid}')" class="px-2.5 py-1 rounded-lg ${brandBtn} text-white text-[11px] font-bold">校正</button>
+                        ${isRetired
+                          ? `<button onclick="CAL_APP.openDetail('${inst.uid}')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-500 text-[11px] font-bold">履歷</button>`
+                          : `<button onclick="CAL_APP.startCalibrate('${inst.uid}')" class="px-2.5 py-1 rounded-lg ${brandBtn} text-white text-[11px] font-bold">校正</button>`}
                       </td>
                     </tr>`;
                 }).join('')}
@@ -2159,7 +2214,7 @@
             <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${normPlant(inst) === '香山' ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800'}">${esc(normPlant(inst))}</span>
             <h3 class="text-base sm:text-lg font-black text-slate-900">${inst.isStandard ? '⭐ ' : ''}${esc(inst.code)}</h3>
             <span class="text-xs sm:text-sm font-bold text-slate-600">${esc(inst.name)}</span>
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${inst.status === '使用中' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'}">${esc(inst.status)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${statusBadgeClass(inst.status)}">${esc(inst.status)}</span>
           </div>
           ${inst.previousCodes && inst.previousCodes.length ? `<div class="text-[11px] font-bold text-indigo-700 mt-0.5">曾用編號：${esc(inst.previousCodes.join(' → '))}</div>` : ''}
         </div>`;
@@ -2183,10 +2238,10 @@
         </div>
 
         <div class="flex items-center gap-1.5 flex-wrap py-3 border-b border-slate-200">
-          <button onclick="CAL_APP.closeModal(); CAL_APP.startCalibrate('${inst.uid}')" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-extrabold">📝 ${inst.status === '暫停使用' ? '維修複校' : '新增校正'}</button>
+          ${(inst.status === '已轉號' || inst.status === '報廢') ? '' : `<button onclick="CAL_APP.closeModal(); CAL_APP.startCalibrate('${inst.uid}')" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-extrabold">📝 ${inst.status === '暫停使用' ? '維修複校' : '新增校正'}</button>`}
           <button onclick="CAL_APP.openEditInstrumentModal('${inst.uid}')" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold">編輯</button>
           <button onclick="CAL_APP.openChangeCodeModal('${inst.uid}')" class="px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-800 text-xs font-bold">變更編號</button>
-          <button onclick="CAL_APP.openStatusModal('${inst.uid}')" class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs font-bold">暫停/報廢</button>
+          <button onclick="CAL_APP.openStatusModal('${inst.uid}')" class="px-3 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs font-bold">變更狀態</button>
           <button onclick="CAL_APP.printSingleResume('${inst.uid}')" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold">🖨️ PDF</button>
         </div>
 
@@ -2384,10 +2439,11 @@
             <select id="stNext" class="ui-select">
               <option value="使用中" ${inst.status === '使用中' ? 'selected' : ''}>使用中</option>
               <option value="暫停使用" ${inst.status === '暫停使用' ? 'selected' : ''}>暫停使用</option>
+              <option value="已轉號" ${inst.status === '已轉號' ? 'selected' : ''}>已轉號</option>
               <option value="報廢" ${inst.status === '報廢' ? 'selected' : ''}>報廢</option>
             </select>
           </div>
-          <div><label class="ui-label">異動原因 *</label><input id="stReason" required class="ui-input" placeholder="例：報廢／送修／恢復" /></div>
+          <div><label class="ui-label">異動原因 *</label><input id="stReason" required class="ui-input" placeholder="例：已轉編號／報廢／送修／恢復" /></div>
         </form>`;
       footerHtml = `
         <button type="button" onclick="CAL_APP.closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold">取消</button>
@@ -2419,6 +2475,7 @@
                 <option value="">（不變更）</option>
                 <option value="使用中">使用中</option>
                 <option value="暫停使用">暫停使用</option>
+                <option value="已轉號">已轉號</option>
                 <option value="報廢">報廢</option>
               </select>
             </div>
@@ -2832,7 +2889,13 @@
     },
     updatePoint(idx, field, val) {
       if (!state.calDraft || !state.calDraft.points[idx]) return;
-      state.calDraft.points[idx][field] = val;
+      const isNumField = ['std', 'meas', 'm1', 'm2', 'm3'].includes(field);
+      const nextVal = isNumField ? normalizeNumStr(val) : val;
+      state.calDraft.points[idx][field] = nextVal;
+      if (isNumField && nextVal !== String(val)) {
+        const inp = document.getElementById(`ptInp-${idx}-${field}`);
+        if (inp) inp.value = nextVal;
+      }
       if (field === 'unit' && (state.calDraft.formType === 'scale_mixue' || state.calDraft.formType === 'scale')) {
         const inst = state.instruments.find(i => i.uid === state.calDraft.uid);
         const baseTol = (inst && inst.toleranceValue) || 20;
@@ -2864,6 +2927,29 @@
             : state.calDraft.coolerCanContinue
               ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">⚠️ 單側故障</span>'
               : `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700">❌ ${esc(r)}</span>`;
+      }
+    },
+    togglePointSign(idx, field) {
+      const d = state.calDraft;
+      if (!d || !d.points[idx]) return;
+      const prevResult = d.result;
+      const prevCoolerCan = d.coolerCanContinue;
+      const cur = normalizeNumStr(d.points[idx][field]);
+      let next = '';
+      if (!cur) next = '-';
+      else if (cur === '-') next = '';
+      else if (cur.startsWith('-')) next = cur.slice(1);
+      else next = '-' + cur;
+      const inp = document.getElementById(`ptInp-${idx}-${field}`);
+      if (inp) inp.value = next;
+      this.updatePoint(idx, field, next);
+      if (prevResult !== d.result || prevCoolerCan !== d.coolerCanContinue) {
+        render();
+      }
+      const elAfter = document.getElementById(`ptInp-${idx}-${field}`);
+      if (elAfter) {
+        elAfter.focus();
+        try { const len = elAfter.value.length; elAfter.setSelectionRange(len, len); } catch (_) {}
       }
     },
     refreshDraftUI() { recalcDraft(); render(); },
@@ -2962,6 +3048,16 @@
         }
       }
 
+      const cleanPoints = JSON.parse(JSON.stringify(d.points)).map(p => {
+        ['std', 'meas', 'm1', 'm2', 'm3'].forEach(k => {
+          if (p[k] !== undefined) {
+            const n = parseNum(p[k]);
+            p[k] = n !== null ? n : '';
+          }
+        });
+        return p;
+      });
+
       const calObj = {
         id: isEditing ? d.editingCalId : ('CAL-' + d.date.replace(/-/g, '') + '-' + Date.now().toString().slice(-4)),
         uid: d.uid,
@@ -2970,7 +3066,7 @@
         calibrators: d.isExternal ? [d.externalLab || '亞諾士'] : (isEditing ? d.calibrators : [...new Set([state.teamPrimary, state.teamSecondary].filter(Boolean))]),
         isExternal: Boolean(d.isExternal),
         stdRefs: d.stdRefPrimary ? [d.stdRefPrimary] : [],
-        points: JSON.parse(JSON.stringify(d.points)),
+        points: cleanPoints,
         result: d.result, reportNo: d.reportNo || '', reportUrl: d.reportUrl || '',
         note: finalNote,
         confirmedBy: isEditing ? (d.confirmedBy || '') : '',
@@ -3147,6 +3243,51 @@
       state.selectedInstUids = {};
       render();
       showToast(`✅ 已同時更新 ${updatedList.length} 台設備！`);
+    },
+    async fixLegacyTransferredCodes() {
+      const targets = getLegacyTransferredInstruments();
+      if (!targets.length) { showToast('目前沒有尚未整理的舊轉號設備'); return; }
+      const updatedMap = new Map();
+      const oldCodes = [];
+      targets.forEach(inst => {
+        inst.status = '已轉號';
+        oldCodes.push(inst.code);
+        updatedMap.set(inst.uid, inst);
+        const m = String(inst.note || '').trim().match(/^轉(?:儀器編號)?\s*([A-Za-z0-9-]+)/);
+        if (m && m[1]) {
+          const newInst = state.instruments.find(x => x.code === m[1] && x.uid !== inst.uid);
+          if (newInst) {
+            newInst.previousCodes = Array.isArray(newInst.previousCodes) ? newInst.previousCodes : [];
+            if (!newInst.previousCodes.includes(inst.code)) {
+              newInst.previousCodes.push(inst.code);
+              updatedMap.set(newInst.uid, newInst);
+            }
+          }
+        }
+      });
+      const updatedList = [...updatedMap.values()];
+      const summary = `舊轉號整理：${oldCodes.join('、')} → 已轉號`;
+      state.auditLogs.unshift({
+        id: 'LOG-' + Date.now(), timestamp: new Date().toISOString(),
+        uid: 'BATCH', code: `${targets.length}筆舊編號`,
+        action: '批次轉號整理', operator: state.currentUser, detail: summary
+      });
+      if (state.calDraft && targets.some(t => t.uid === state.calDraft.uid)) {
+        state.selectedUid = '';
+        state.calDraft = null;
+      }
+      persistLocalDb();
+      if (state.mode === 'cloud' && state.gasUrl) {
+        try {
+          await gasRequest('batchUpdateInstruments', { instruments: updatedList, operator: state.currentUser, summary }, 'POST');
+        } catch (_) {
+          for (const item of updatedList) {
+            try { await gasRequest('saveInstrument', { instrument: item, operator: state.currentUser, reason: summary }, 'POST'); } catch (__) {}
+          }
+        }
+      }
+      render();
+      showToast(`✅ 已將 ${oldCodes.join('、')} 改為「已轉號」，不會再跳出校正提醒！`);
     },
     openDetail(uid) { state.modal = { type: 'detail', uid }; render(); },
     closeModal() { state.modal = null; render(); },

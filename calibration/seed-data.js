@@ -465,7 +465,7 @@ window.CALIBRATION_SEED = {
       "cycle": "半年",
       "cycleMonths": 6,
       "minUnit": "1g",
-      "status": "暫停使用",
+      "status": "已轉號",
       "scope": "驗證範圍內",
       "isStandard": false,
       "labelSize": "50x30",
@@ -920,7 +920,7 @@ window.CALIBRATION_SEED = {
       "cycle": "年",
       "cycleMonths": 12,
       "minUnit": "溫度0.1℃\n濕度1%",
-      "status": "暫停使用",
+      "status": "已轉號",
       "scope": "驗證範圍內",
       "isStandard": false,
       "labelSize": "30x20",
@@ -1268,7 +1268,7 @@ window.CALIBRATION_SEED = {
       "cycle": "季",
       "cycleMonths": 3,
       "minUnit": "0.1℃",
-      "status": "使用中",
+      "status": "已轉號",
       "scope": "驗證範圍內",
       "isStandard": false,
       "labelSize": "30x20",
@@ -1444,7 +1444,7 @@ window.CALIBRATION_SEED = {
       "cycle": "季",
       "cycleMonths": 3,
       "minUnit": "0.1℃",
-      "status": "使用中",
+      "status": "已轉號",
       "scope": "驗證範圍內",
       "isStandard": false,
       "labelSize": "30x20",
@@ -1480,8 +1480,10 @@ window.CALIBRATION_SEED = {
       "useQr": false,
       "stdValues": [],
       "stdUnits": [],
-      "previousCodes": [],
-      "note": "標準件",
+      "previousCodes": [
+        "1F-Q-T-07"
+      ],
+      "note": "標準件（1F-Q-T-07轉）",
       "plant": "注春"
     },
     {
