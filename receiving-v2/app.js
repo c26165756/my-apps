@@ -260,8 +260,17 @@
 
   // 彈窗狀態
   let qpEditingItems = [];
-  let addProdSourceSide = ''; // '' | 'prep' | 'qc'
+  let addProdSourceSide = ''; // '' | 'prep' | 'qc' | 'manager'
   let addProdCompany = '注春';
+  let addProdEditMode = false;
+  let addProdOrigName = '';
+  let addProdOrigVendor = '';
+  let addProdOrigCompany = '';
+  let addProdRowNum = 0;
+  let masterMgrTab = 'products'; // 'products' | 'vendors'
+  let masterMgrCompany = 'ALL';
+  let masterMgrVendorFilter = null;
+  let renameVendorTarget = '';
   let changeReqTargetId = '';
   let changeReqType = 'edit';
 
@@ -1233,13 +1242,21 @@
               <div class="flex items-center justify-between">
                 <div>
                   <h2 class="text-sm font-extrabold text-slate-900">主檔與快選管理</h2>
-                  <p class="text-[11px] text-slate-400">目前啟用主檔 <span id="masterCountText" class="font-bold text-slate-700 tabular-nums">0</span> 項</p>
+                  <p class="text-[11px] text-slate-400">目前啟用主檔 <span id="masterCountText" class="font-bold text-slate-700 tabular-nums">0</span> 項 · <span id="vendorCountText" class="font-bold text-slate-700 tabular-nums">0</span> 家廠商</p>
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="APP.openAddProductModal('')"
+                <button type="button" onclick="APP.openMasterManagerModal('products')"
                   class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs transition">
-                  ➕ 新增產品／新廠商
+                  📋 查詢／修改主檔
+                </button>
+                <button type="button" onclick="APP.openAddProductModal('')"
+                  class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
+                  ➕ 新增產品／廠商
+                </button>
+                <button type="button" onclick="APP.openMasterManagerModal('vendors')"
+                  class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+                  🏢 廠商名稱管理
                 </button>
                 <button type="button" onclick="APP.openQuickPickModal()"
                   class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
@@ -1385,7 +1402,7 @@
       </div>
 
       <!-- Toast & 圖片燈箱 -->
-      <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] bg-slate-900/95 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-bold text-center leading-relaxed"></div>
+      <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-[70] max-w-[92vw] bg-slate-900/95 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-bold text-center leading-relaxed"></div>
       <div id="imgModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4">
         <img id="modalImg" src="" class="max-w-full max-h-[85vh] rounded-2xl shadow-2xl" alt="放大照片" />
       </div>
@@ -1434,13 +1451,13 @@
         </div>
       </div>
 
-      <!-- 新增產品／新廠商主檔彈窗 -->
-      <div id="addProductModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-2 sm:p-4">
+      <!-- 新增／修改產品與廠商主檔彈窗 -->
+      <div id="addProductModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-end sm:items-center justify-center p-2 sm:p-4">
         <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden animate-fade">
           <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
             <div>
-              <h3 class="text-sm font-extrabold">➕ 新增產品／新廠商至主檔</h3>
-              <p class="text-[11px] text-slate-300">存檔直接寫入《產品主檔》，立即生效免開試算表</p>
+              <h3 id="ap_modalTitle" class="text-sm font-extrabold">➕ 新增產品／新廠商至主檔</h3>
+              <p id="ap_modalSub" class="text-[11px] text-slate-300">存檔直接寫入《產品主檔》，立即生效免開試算表</p>
             </div>
             <button type="button" onclick="APP.closeAddProductModal()" class="text-white/80 hover:text-white text-lg font-bold px-2">✕</button>
           </div>
@@ -1460,7 +1477,7 @@
                 <span id="ap_newVendorBadge" class="hidden text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">🆕 新廠商</span>
               </div>
               <input type="text" id="ap_vendor" list="existingVendorsList" placeholder="選取既有廠商，或直接輸入新廠商名稱..."
-                oninput="APP.onAddProdVendorInput()"
+                oninput="APP.onAddProdVendorInput(); APP.onAddProdFieldChange()"
                 class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition" />
               <datalist id="existingVendorsList"></datalist>
             </div>
@@ -1468,7 +1485,9 @@
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">產品名稱 <span class="text-rose-500">*</span></label>
               <input type="text" id="ap_name" placeholder="請輸入正式品名"
+                oninput="APP.onAddProdFieldChange()"
                 class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none transition" />
+              <p id="ap_renameHint" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5 leading-relaxed">💡 改名會自動將原品名保留於「舊品名對照」以維持歷史效期與溫度紀錄，並自動更新《來貨排程V2》中的品名。</p>
             </div>
 
             <div class="grid grid-cols-2 gap-2.5">
@@ -1497,14 +1516,111 @@
             </label>
 
             <div>
-              <label class="block text-xs font-bold text-slate-700 mb-1">備註／別名 <span class="text-slate-400 font-normal">選填</span></label>
+              <label class="block text-xs font-bold text-slate-700 mb-1">舊品名對照／搜尋別名 <span class="text-slate-400 font-normal">選填（逗號分隔）</span></label>
+              <input type="text" id="ap_alias" placeholder="例如：原簡稱、常見別名（方便搜尋與對照歷史效期）"
+                class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2 text-xs font-medium outline-none transition" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">備註 <span class="text-slate-400 font-normal">選填</span></label>
               <input type="text" id="ap_note" placeholder="選填說明"
                 class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2 text-xs font-medium outline-none transition" />
             </div>
+
+            <label id="ap_syncRecordsWrap" class="hidden flex items-start gap-2 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2.5 cursor-pointer">
+              <input type="checkbox" id="ap_syncRecords" class="w-4 h-4 mt-0.5 accent-sky-600 shrink-0" />
+              <div>
+                <div class="text-xs font-bold text-sky-950">同步更正《V2驗收紀錄》中的舊品名／廠商／公司</div>
+                <div class="text-[11px] text-sky-800/80">勾選後會將歷史與當日驗收紀錄一併修正錯字（電子表單同步更新）</div>
+              </div>
+            </label>
+          </div>
+          <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+            <button type="button" id="ap_disableBtn" onclick="APP.disableEditingProductMaster()"
+              class="hidden px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+              🚫 停用
+            </button>
+            <div class="flex items-center gap-2 ml-auto">
+              <button type="button" onclick="APP.closeAddProductModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700">取消</button>
+              <button type="button" id="ap_saveBtn" onclick="APP.submitAddProductMaster()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition">💾 寫入產品主檔</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 產品與廠商主檔管理彈窗 -->
+      <div id="masterManagerModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 h-[88vh] sm:h-[82vh] flex flex-col overflow-hidden animate-fade">
+          <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold">📋 產品與廠商主檔管理</h3>
+              <p id="mmSummaryText" class="text-[11px] text-slate-300 truncate"></p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="APP.refreshMasterData()" title="重新讀取主檔" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold transition">↻</button>
+              <button type="button" onclick="APP.openAddProductModal('manager')" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-extrabold transition">➕ 新增</button>
+              <button type="button" onclick="APP.closeMasterManagerModal()" class="text-white/80 hover:text-white text-lg font-bold px-1.5">✕</button>
+            </div>
+          </div>
+
+          <div class="p-3 border-b border-slate-200 space-y-2.5 bg-white shrink-0">
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 text-xs font-bold">
+              <button type="button" id="mmTab-products" onclick="APP.setMasterManagerTab('products')" class="py-1.5 rounded-lg transition">📦 產品主檔 (<span id="mmProdTabCount" class="tabular-nums">0</span>)</button>
+              <button type="button" id="mmTab-vendors" onclick="APP.setMasterManagerTab('vendors')" class="py-1.5 rounded-lg transition">🏢 廠商管理 (<span id="mmVendorTabCount" class="tabular-nums">0</span>)</button>
+            </div>
+
+            <div class="relative flex items-center">
+              <input type="text" id="mmSearchInput" oninput="APP.renderMasterManagerList()" placeholder="搜尋品名、廠商、規格、別名..."
+                class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl pl-3 pr-8 py-2 text-xs font-bold outline-none transition" />
+              <button type="button" id="mmSearchClearBtn" onclick="APP.clearMasterSearch()" class="hidden absolute right-2 text-slate-400 hover:text-slate-700 text-xs font-bold px-1">✕</button>
+            </div>
+
+            <div id="mmCompanyFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" onclick="APP.setMasterManagerCompany('ALL')" data-comp="ALL" class="mm-comp-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition">全部</button>
+              <button type="button" onclick="APP.setMasterManagerCompany('注春')" data-comp="注春" class="mm-comp-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition">注春</button>
+              <button type="button" onclick="APP.setMasterManagerCompany('春水堂')" data-comp="春水堂" class="mm-comp-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition">春水堂</button>
+              <button type="button" onclick="APP.setMasterManagerCompany('香山')" data-comp="香山" class="mm-comp-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition">香山</button>
+            </div>
+
+            <div id="mmVendorFilterBanner" class="hidden bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 flex items-center justify-between text-xs text-amber-950">
+              <span>目前篩選廠商：<strong id="mmVendorFilterLabel"></strong></span>
+              <button type="button" onclick="APP.clearMasterVendorFilter()" class="text-[11px] font-bold bg-white border border-amber-300 px-2 py-0.5 rounded-lg hover:bg-amber-100">✕ 清除</button>
+            </div>
+          </div>
+
+          <div id="mmListContainer" class="flex-1 overflow-y-auto p-3 space-y-2 bg-slate-50/50"></div>
+        </div>
+      </div>
+
+      <!-- 批次修改廠商名稱彈窗 -->
+      <div id="renameVendorModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-end sm:items-center justify-center p-2 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-fade">
+          <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-extrabold">🏢 批次修改廠商名稱</h3>
+              <p class="text-[11px] text-slate-300">將一次把該廠商名下所有產品同步更新為新名稱</p>
+            </div>
+            <button type="button" onclick="APP.closeRenameVendorModal()" class="text-white/80 hover:text-white text-lg font-bold px-2">✕</button>
+          </div>
+          <div class="p-4 space-y-3">
+            <div id="rv_origInfo" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700"></div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">修改為新廠商名稱 <span class="text-rose-500">*</span></label>
+              <input type="text" id="rv_newVendor" oninput="APP.onRenameVendorInput()" placeholder="請輸入正確的廠商簡稱"
+                class="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-slate-800 rounded-xl px-3 py-2.5 text-sm font-bold outline-none transition" />
+              <p id="rv_mergeHint" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5">ℹ️ 「主檔」已有同名廠商，儲存後將把這些產品一併合併歸入該廠商。</p>
+            </div>
+            <label class="flex items-start gap-2 bg-sky-50 border border-sky-200 rounded-xl px-3 py-2.5 cursor-pointer">
+              <input type="checkbox" id="rv_syncRecords" checked class="w-4 h-4 mt-0.5 accent-sky-600 shrink-0" />
+              <div>
+                <div class="text-xs font-bold text-sky-950">同時更正《V2驗收紀錄》中的舊廠商名稱</div>
+                <div class="text-[11px] text-sky-800/80">讓電子表單與歷史紀錄一併修正錯字，不影響簽名與數量</div>
+              </div>
+            </label>
           </div>
           <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
-            <button type="button" onclick="APP.closeAddProductModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700">取消</button>
-            <button type="button" id="ap_saveBtn" onclick="APP.submitAddProductMaster()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition">💾 寫入產品主檔</button>
+            <button type="button" onclick="APP.closeRenameVendorModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700">取消</button>
+            <button type="button" id="rv_saveBtn" onclick="APP.submitRenameVendorMaster()" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition">💾 確認批次修改</button>
           </div>
         </div>
       </div>
@@ -1708,6 +1824,13 @@
     setSyncIndicator('ok');
   }
 
+  function updateMasterCountBadges() {
+    const mc = document.getElementById('masterCountText');
+    if (mc) mc.textContent = String((BOOT.products || []).length);
+    const vc = document.getElementById('vendorCountText');
+    if (vc) vc.textContent = String(getUniqueVendors().length);
+  }
+
   function applyBootstrapToDom() {
     document.getElementById('datePicker').value = currentDate;
     if (!document.getElementById('pdfStartDate').value) {
@@ -1718,8 +1841,7 @@
     }
     document.getElementById('maintSchedDays').textContent = (BOOT.maintenance && BOOT.maintenance.scheduleRetentionDays) || 30;
     document.getElementById('maintRecDays').textContent = (BOOT.maintenance && BOOT.maintenance.recordRetentionDays) || 730;
-    const mc = document.getElementById('masterCountText');
-    if (mc) mc.textContent = String((BOOT.products || []).length);
+    updateMasterCountBadges();
     renderQuickPickChips('prep');
     renderQuickPickChips('qc');
     selectNewCompany('prep', prepNewCompany);
@@ -2609,7 +2731,11 @@
       compBadge.innerHTML = getCompanyBadgeHtml(info.company);
       unregBox.classList.add('hidden');
       unitHint.classList.add('hidden');
-      metaEl.textContent = `廠商：${info.vendor || '-'}${info.spec ? ' ｜ 規格：' + info.spec : ''}`;
+      metaEl.innerHTML = `<div class="flex items-center justify-between gap-2">
+        <span class="truncate">廠商：${DOMAIN.escapeHtml(info.vendor || '-')}${info.spec ? ' ｜ 規格：' + DOMAIN.escapeHtml(info.spec) : ''}</span>
+        <button type="button" data-name="${DOMAIN.escapeAttr(info.name)}" onclick="APP.openEditProductModal(this.dataset.name,'prep')"
+          class="shrink-0 text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-100 px-2 py-0.5 rounded-lg transition">✏️ 改主檔</button>
+      </div>`;
       metaEl.classList.remove('hidden');
       setUnitValue('prep', weigherOpen ? '斤' : (info.unit || '件'));
       if (unitBtn) unitBtn.className = 'w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl px-2 py-2.5 text-sm font-bold text-slate-800 flex items-center justify-center gap-1 transition';
@@ -3409,7 +3535,11 @@
     if (master) {
       compBadge.innerHTML = getCompanyBadgeHtml(master.company);
       unregBox.classList.add('hidden');
-      metaEl.textContent = `廠商：${master.vendor || '-'}${master.spec ? ' ｜ 規格：' + master.spec : ''} ｜ 單位：${master.unit || '件'}`;
+      metaEl.innerHTML = `<div class="flex items-center justify-between gap-2">
+        <span class="truncate">廠商：${DOMAIN.escapeHtml(master.vendor || '-')}${master.spec ? ' ｜ 規格：' + DOMAIN.escapeHtml(master.spec) : ''} ｜ 單位：${DOMAIN.escapeHtml(master.unit || '件')}</span>
+        <button type="button" data-name="${DOMAIN.escapeAttr(master.name)}" onclick="APP.openEditProductModal(this.dataset.name,'qc')"
+          class="shrink-0 text-[11px] font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-100 px-2 py-0.5 rounded-lg transition">✏️ 改主檔</button>
+      </div>`;
       metaEl.classList.remove('hidden');
     } else {
       compBadge.innerHTML = getCompanyBadgeHtml(qcNewCompany);
@@ -3903,7 +4033,7 @@
     showToast('✏️ 已帶入該筆紀錄，修改後按「儲存勘誤」即完成處理');
   }
 
-  // ==================== 新增產品／新廠商彈窗 ====================
+  // ==================== 新增／修改／查詢產品與廠商主檔彈窗 ====================
   function getUniqueVendors() {
     const set = new Set();
     (BOOT.products || []).forEach(p => { if (p.vendor) set.add(p.vendor.trim()); });
@@ -3916,29 +4046,98 @@
     dl.innerHTML = getUniqueVendors().map(v => `<option value="${DOMAIN.escapeAttr(v)}"></option>`).join('');
   }
 
-  function openAddProductModal(sourceSide) {
-    addProdSourceSide = sourceSide || '';
+  function applyMasterProductsUpdate(products) {
+    if (Array.isArray(products)) {
+      BOOT.products = products;
+    }
+    saveLocalCache();
     refreshVendorDatalist();
+    updateMasterCountBadges();
+    const mm = document.getElementById('masterManagerModal');
+    if (mm && !mm.classList.contains('hidden')) {
+      renderMasterManagerList();
+    }
+  }
+
+  function openAddProductModal(sourceSide, presetVendor, presetName) {
+    addProdSourceSide = sourceSide || '';
+    addProdEditMode = false;
+    addProdOrigName = '';
+    addProdOrigVendor = '';
+    addProdOrigCompany = '';
+    addProdRowNum = 0;
+    refreshVendorDatalist();
+
     const isPrep = sourceSide === 'prep';
     const isQc = sourceSide === 'qc';
     const preName = isPrep
       ? document.getElementById('p_product').value.trim()
-      : (isQc ? document.getElementById('q_product').value.trim() : '');
+      : (isQc ? document.getElementById('q_product').value.trim() : (presetName ? String(presetName).trim() : ''));
     const preUnit = isPrep
       ? (document.getElementById('p_unit').value.trim() || '件')
       : (isQc ? (document.getElementById('q_unit').value.trim() || '件') : '箱');
-    const preComp = isPrep ? prepNewCompany : (isQc ? qcNewCompany : '注春');
+    const preComp = isPrep ? prepNewCompany : (isQc ? qcNewCompany : (masterMgrCompany !== 'ALL' ? masterMgrCompany : '注春'));
+
+    document.getElementById('ap_modalTitle').textContent = '➕ 新增產品／新廠商至主檔';
+    document.getElementById('ap_modalSub').textContent = '存檔直接寫入《產品主檔》，立即生效免開試算表';
+    document.getElementById('ap_saveBtn').textContent = '💾 寫入產品主檔';
+    document.getElementById('ap_disableBtn').classList.add('hidden');
+    document.getElementById('ap_renameHint').classList.add('hidden');
+    document.getElementById('ap_syncRecordsWrap').classList.add('hidden');
+    document.getElementById('ap_syncRecords').checked = false;
 
     selectAddProdCompany(preComp);
-    document.getElementById('ap_vendor').value = '';
+    document.getElementById('ap_vendor').value = presetVendor ? String(presetVendor).trim() : '';
     document.getElementById('ap_name').value = preName;
     document.getElementById('ap_spec').value = '';
     document.getElementById('ap_unit').value = preUnit;
     document.getElementById('ap_isWeigh').checked = (preUnit === '斤' && weigherOpen);
+    document.getElementById('ap_alias').value = '';
     document.getElementById('ap_note').value = '';
-    document.getElementById('ap_newVendorBadge').classList.add('hidden');
+    onAddProdVendorInput();
     document.getElementById('addProductModal').classList.remove('hidden');
-    setTimeout(() => document.getElementById('ap_vendor').focus(), 80);
+    setTimeout(() => {
+      const vEl = document.getElementById('ap_vendor');
+      const nEl = document.getElementById('ap_name');
+      if (vEl && vEl.value.trim() && nEl) nEl.focus();
+      else if (vEl) vEl.focus();
+    }, 80);
+  }
+
+  function openEditProductModal(productName, sourceSide) {
+    const p = findMasterProduct(productName);
+    if (!p) {
+      showToast('主檔中找不到該品項，請先點 ↻ 重新讀取');
+      return;
+    }
+    addProdSourceSide = sourceSide || '';
+    addProdEditMode = true;
+    addProdOrigName = p.name;
+    addProdOrigVendor = p.vendor || '';
+    addProdOrigCompany = p.company || '注春';
+    addProdRowNum = Number(p.rowNum || 0);
+    refreshVendorDatalist();
+
+    document.getElementById('ap_modalTitle').textContent = '✏️ 修改產品／廠商主檔';
+    document.getElementById('ap_modalSub').textContent = '修改後立即更新《產品主檔》，免開試算表';
+    document.getElementById('ap_saveBtn').textContent = '💾 儲存修改';
+    document.getElementById('ap_disableBtn').classList.remove('hidden');
+    document.getElementById('ap_renameHint').classList.add('hidden');
+    document.getElementById('ap_syncRecordsWrap').classList.add('hidden');
+    document.getElementById('ap_syncRecords').checked = false;
+
+    selectAddProdCompany(p.company || '注春');
+    document.getElementById('ap_vendor').value = p.vendor || '';
+    document.getElementById('ap_name').value = p.name || '';
+    document.getElementById('ap_spec').value = p.spec || '';
+    document.getElementById('ap_unit').value = p.unit || '箱';
+    document.getElementById('ap_isWeigh').checked = Boolean(p.isWeigh);
+    document.getElementById('ap_alias').value = p.alias || '';
+    document.getElementById('ap_note').value = p.note || '';
+    onAddProdVendorInput();
+    onAddProdFieldChange();
+    document.getElementById('addProductModal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('ap_name').focus(), 80);
   }
 
   function closeAddProductModal() {
@@ -3953,6 +4152,7 @@
         ? 'ap-comp-btn py-2 rounded-xl text-xs font-extrabold border-2 border-slate-900 bg-slate-900 text-white transition'
         : 'ap-comp-btn py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 transition';
     });
+    onAddProdFieldChange();
   }
 
   function onAddProdVendorInput() {
@@ -3963,53 +4163,451 @@
     badge.classList.toggle('hidden', exists);
   }
 
+  function onAddProdFieldChange() {
+    const renameHint = document.getElementById('ap_renameHint');
+    const syncWrap = document.getElementById('ap_syncRecordsWrap');
+    if (!addProdEditMode) {
+      if (renameHint) renameHint.classList.add('hidden');
+      if (syncWrap) syncWrap.classList.add('hidden');
+      return;
+    }
+    const vendor = document.getElementById('ap_vendor').value.trim();
+    const name = document.getElementById('ap_name').value.trim();
+    const nameChanged = Boolean(name && name !== addProdOrigName);
+    const coreChanged = nameChanged || vendor !== addProdOrigVendor || addProdCompany !== addProdOrigCompany;
+    if (renameHint) renameHint.classList.toggle('hidden', !nameChanged);
+    if (syncWrap) syncWrap.classList.toggle('hidden', !coreChanged);
+  }
+
   async function submitAddProductMaster() {
     const vendor = document.getElementById('ap_vendor').value.trim();
     const name = document.getElementById('ap_name').value.trim();
     const spec = document.getElementById('ap_spec').value.trim();
     const unit = document.getElementById('ap_unit').value.trim();
     const isWeigh = document.getElementById('ap_isWeigh').checked;
+    const alias = document.getElementById('ap_alias').value.trim();
     const note = document.getElementById('ap_note').value.trim();
+    const syncRecords = Boolean(addProdEditMode && document.getElementById('ap_syncRecords').checked);
 
     if (!vendor) { showToast('請輸入或選擇廠商簡稱'); return; }
     if (!name) { showToast('請輸入產品名稱'); return; }
     if (!unit) { showToast('請輸入計量單位'); return; }
 
     const btn = document.getElementById('ap_saveBtn');
+    const disBtn = document.getElementById('ap_disableBtn');
+    const wasEdit = addProdEditMode;
+    const origName = addProdOrigName;
     btn.disabled = true;
-    btn.textContent = '寫入中...';
+    if (disBtn) disBtn.disabled = true;
+    btn.textContent = wasEdit ? '儲存中...' : '寫入中...';
     try {
-      const res = await API.post('addProductMaster', {
-        company: addProdCompany,
-        vendor,
-        name,
-        spec,
-        unit,
-        isWeigh,
-        note
-      });
-      if (res.product) {
-        BOOT.products = (BOOT.products || []).concat([res.product]);
-        saveLocalCache();
-        refreshVendorDatalist();
-        const mc = document.getElementById('masterCountText');
-        if (mc) mc.textContent = String(BOOT.products.length);
+      let res;
+      if (wasEdit) {
+        res = await API.post('updateProductMaster', {
+          rowNum: addProdRowNum,
+          origName: origName,
+          company: addProdCompany,
+          vendor,
+          name,
+          spec,
+          unit,
+          isWeigh,
+          alias,
+          note,
+          syncRecords
+        });
+        if (HISTORY_MAP && origName && name !== origName && HISTORY_MAP[origName] && !HISTORY_MAP[name]) {
+          HISTORY_MAP[name] = HISTORY_MAP[origName];
+        }
+        if (Array.isArray(res.products)) {
+          applyMasterProductsUpdate(res.products);
+        } else if (res.product) {
+          applyMasterProductsUpdate((BOOT.products || []).map(p => (p.name === origName ? res.product : p)));
+        }
+        closeAddProductModal();
+        const extras = [
+          res.updatedScheduleCount ? `排程 ${res.updatedScheduleCount} 筆` : '',
+          res.updatedRecordCount ? `紀錄 ${res.updatedRecordCount} 筆` : ''
+        ].filter(Boolean);
+        showToast(extras.length ? `✅ 已修改「${name}」（同步 ${extras.join('、')}）` : `✅ 已儲存「${name}」主檔修改！`);
+      } else {
+        res = await API.post('addProductMaster', {
+          company: addProdCompany,
+          vendor,
+          name,
+          spec,
+          unit,
+          isWeigh,
+          alias,
+          note
+        });
+        if (Array.isArray(res.products)) {
+          applyMasterProductsUpdate(res.products);
+        } else if (res.product) {
+          applyMasterProductsUpdate((BOOT.products || []).concat([res.product]));
+        }
+        closeAddProductModal();
+        showToast(`✅ 已建檔「${name}」（${vendor}），立即可用！`);
       }
-      closeAddProductModal();
-      showToast(`✅ 已建檔「${name}」（${vendor}），立即可用！`);
 
-      if (addProdSourceSide === 'prep') {
-        document.getElementById('p_product').value = name;
+      const pInput = document.getElementById('p_product');
+      const qInput = document.getElementById('q_product');
+      if (addProdSourceSide === 'prep' || (wasEdit && pInput && pInput.value.trim() === origName)) {
+        if (pInput) pInput.value = name;
         applyPrepProductMeta(name, null);
-      } else if (addProdSourceSide === 'qc') {
-        document.getElementById('q_product').value = name;
+      }
+      if (addProdSourceSide === 'qc' || (wasEdit && qInput && qInput.value.trim() === origName)) {
+        if (qInput) qInput.value = name;
         applyQcProductMeta(name);
       }
+      if (wasEdit && (res.updatedScheduleCount > 0 || res.updatedRecordCount > 0)) {
+        await loadDaily({ force: true, nocache: true });
+      }
     } catch (err) {
-      showToast('建檔失敗：' + err.message);
+      showToast((wasEdit ? '修改失敗：' : '建檔失敗：') + err.message);
     } finally {
       btn.disabled = false;
-      btn.textContent = '💾 寫入產品主檔';
+      if (disBtn) disBtn.disabled = false;
+      btn.textContent = addProdEditMode ? '💾 儲存修改' : '💾 寫入產品主檔';
+    }
+  }
+
+  async function disableEditingProductMaster() {
+    if (!addProdEditMode || !addProdOrigName) return;
+    const targetName = addProdOrigName;
+    const ok = confirm(
+      `確定要停用「${targetName}」嗎？\n\n` +
+      `・停用後不會再出現於主檔搜尋與下拉選單\n` +
+      `・既有驗收紀錄完整保留，日後可隨時在試算表改回「啟用」`
+    );
+    if (!ok) return;
+
+    const btn = document.getElementById('ap_saveBtn');
+    const disBtn = document.getElementById('ap_disableBtn');
+    btn.disabled = true;
+    disBtn.disabled = true;
+    disBtn.textContent = '停用中...';
+    try {
+      const res = await API.post('updateProductMaster', {
+        rowNum: addProdRowNum,
+        origName: targetName,
+        disable: true
+      });
+      if (Array.isArray(res.products)) {
+        applyMasterProductsUpdate(res.products);
+      } else {
+        applyMasterProductsUpdate((BOOT.products || []).filter(p => p.name !== targetName));
+      }
+      closeAddProductModal();
+      showToast(`🚫 已停用「${targetName}」`);
+
+      const pInput = document.getElementById('p_product');
+      const qInput = document.getElementById('q_product');
+      if (pInput && pInput.value.trim() === targetName) applyPrepProductMeta(targetName, null);
+      if (qInput && qInput.value.trim() === targetName) applyQcProductMeta(targetName);
+    } catch (err) {
+      showToast('停用失敗：' + err.message);
+    } finally {
+      btn.disabled = false;
+      disBtn.disabled = false;
+      disBtn.textContent = '🚫 停用';
+    }
+  }
+
+  // ==================== 主檔查詢與管理彈窗 ====================
+  function openMasterManagerModal(tab) {
+    masterMgrTab = tab === 'vendors' ? 'vendors' : 'products';
+    masterMgrVendorFilter = null;
+    const inp = document.getElementById('mmSearchInput');
+    if (inp) inp.value = '';
+    setMasterManagerTab(masterMgrTab);
+    document.getElementById('masterManagerModal').classList.remove('hidden');
+  }
+
+  function closeMasterManagerModal() {
+    document.getElementById('masterManagerModal').classList.add('hidden');
+  }
+
+  function setMasterManagerTab(tab) {
+    masterMgrTab = tab === 'vendors' ? 'vendors' : 'products';
+    const pBtn = document.getElementById('mmTab-products');
+    const vBtn = document.getElementById('mmTab-vendors');
+    if (pBtn) {
+      pBtn.className = masterMgrTab === 'products'
+        ? 'py-1.5 rounded-lg bg-white text-slate-900 shadow-xs font-extrabold transition'
+        : 'py-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition';
+    }
+    if (vBtn) {
+      vBtn.className = masterMgrTab === 'vendors'
+        ? 'py-1.5 rounded-lg bg-white text-slate-900 shadow-xs font-extrabold transition'
+        : 'py-1.5 rounded-lg text-slate-500 hover:text-slate-800 transition';
+    }
+    const compBar = document.getElementById('mmCompanyFilterBar');
+    if (compBar) compBar.classList.toggle('hidden', masterMgrTab !== 'products');
+    const inp = document.getElementById('mmSearchInput');
+    if (inp) {
+      inp.placeholder = masterMgrTab === 'products'
+        ? '搜尋品名、廠商、規格、別名...'
+        : '搜尋廠商名稱或旗下產品...';
+    }
+    renderMasterManagerList();
+  }
+
+  function setMasterManagerCompany(comp) {
+    masterMgrCompany = comp || 'ALL';
+    renderMasterManagerList();
+  }
+
+  function clearMasterSearch() {
+    const inp = document.getElementById('mmSearchInput');
+    if (inp) { inp.value = ''; inp.focus(); }
+    renderMasterManagerList();
+  }
+
+  function clearMasterVendorFilter() {
+    masterMgrVendorFilter = null;
+    renderMasterManagerList();
+  }
+
+  function filterMasterByVendor(vendor) {
+    masterMgrVendorFilter = String(vendor ?? '');
+    masterMgrCompany = 'ALL';
+    const inp = document.getElementById('mmSearchInput');
+    if (inp) inp.value = '';
+    setMasterManagerTab('products');
+  }
+
+  function openAddProductForVendor(vendor) {
+    const clean = String(vendor || '').trim();
+    const match = clean ? (BOOT.products || []).find(p => (p.vendor || '').trim() === clean) : null;
+    openAddProductModal('manager', clean);
+    if (match && match.company) selectAddProdCompany(match.company);
+  }
+
+  async function refreshMasterData() {
+    showToast('🔄 重新讀取主檔中...');
+    try {
+      const res = await API.get('getBootstrapData', {}, 18000, 1);
+      if (Array.isArray(res.products)) {
+        applyMasterProductsUpdate(res.products);
+        showToast(`✅ 主檔已同步（共 ${res.products.length} 項）`);
+      }
+    } catch (err) {
+      showToast('讀取失敗：' + err.message);
+    }
+  }
+
+  function renderMasterManagerList() {
+    const products = BOOT.products || [];
+    const vendorsList = getUniqueVendors();
+
+    const pCntEl = document.getElementById('mmProdTabCount');
+    const vCntEl = document.getElementById('mmVendorTabCount');
+    const sumEl = document.getElementById('mmSummaryText');
+    if (pCntEl) pCntEl.textContent = String(products.length);
+    if (vCntEl) vCntEl.textContent = String(vendorsList.length);
+    if (sumEl) sumEl.textContent = `啟用產品 ${products.length} 項 · 廠商 ${vendorsList.length} 家（點擊即可修改）`;
+
+    const searchEl = document.getElementById('mmSearchInput');
+    const kw = searchEl ? searchEl.value.trim() : '';
+    const low = kw.toLowerCase();
+    const clearBtn = document.getElementById('mmSearchClearBtn');
+    if (clearBtn) clearBtn.classList.toggle('hidden', !kw);
+
+    document.querySelectorAll('.mm-comp-btn').forEach(b => {
+      const active = b.dataset.comp === masterMgrCompany;
+      b.className = active
+        ? 'mm-comp-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold border border-slate-900 bg-slate-900 text-white transition'
+        : 'mm-comp-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition';
+    });
+
+    const vfBanner = document.getElementById('mmVendorFilterBanner');
+    const vfLabel = document.getElementById('mmVendorFilterLabel');
+    if (vfBanner) {
+      const showVf = masterMgrTab === 'products' && masterMgrVendorFilter !== null;
+      vfBanner.classList.toggle('hidden', !showVf);
+      if (showVf && vfLabel) vfLabel.textContent = masterMgrVendorFilter || '（未填廠商）';
+    }
+
+    const container = document.getElementById('mmListContainer');
+    if (!container) return;
+
+    if (masterMgrTab === 'products') {
+      const filtered = products.filter(p => {
+        if (masterMgrCompany !== 'ALL' && p.company !== masterMgrCompany) return false;
+        if (masterMgrVendorFilter !== null && (p.vendor || '').trim() !== masterMgrVendorFilter) return false;
+        if (!low) return true;
+        return [p.name, p.vendor, p.company, p.spec, p.unit, p.alias, p.note]
+          .some(v => v && String(v).toLowerCase().includes(low));
+      }).sort((a, b) => {
+        const vc = String(a.vendor || '').localeCompare(String(b.vendor || ''), 'zh-Hant');
+        if (vc !== 0) return vc;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant');
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 space-y-2.5">
+          <div class="text-xs font-bold text-slate-400">找不到符合條件的產品</div>
+          ${kw ? `<button type="button" data-kw="${DOMAIN.escapeAttr(kw)}" data-vendor="${DOMAIN.escapeAttr(masterMgrVendorFilter || '')}" onclick="APP.openAddProductModal('manager', this.dataset.vendor, this.dataset.kw)"
+            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">➕ 立即新增「${DOMAIN.escapeHtml(kw)}」</button>` : ''}
+        </div>`;
+        return;
+      }
+
+      container.innerHTML = `<div class="text-[11px] font-bold text-slate-400 px-1 pb-0.5">顯示 ${filtered.length} / ${products.length} 項</div>` +
+        filtered.map(p => `
+          <div class="bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-2.5 flex items-center justify-between gap-2 transition">
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${getCompanyBadgeHtml(p.company)}
+                <span class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">${p.isWeigh ? '⚖️ ' : ''}${DOMAIN.escapeHtml(p.name)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 truncate">
+                廠商：<strong class="text-slate-700">${DOMAIN.escapeHtml(p.vendor || '未填')}</strong>${p.spec ? ' · ' + DOMAIN.escapeHtml(p.spec) : ''} · 單位：${DOMAIN.escapeHtml(p.unit || '-')}
+              </div>
+              ${(p.alias || p.note) ? `<div class="text-[10px] text-slate-400 truncate">${p.alias ? '別名：' + DOMAIN.escapeHtml(p.alias) : ''}${p.alias && p.note ? ' ｜ ' : ''}${p.note ? '備註：' + DOMAIN.escapeHtml(p.note) : ''}</div>` : ''}
+            </div>
+            <button type="button" data-name="${DOMAIN.escapeAttr(p.name)}" onclick="APP.openEditProductModal(this.dataset.name,'manager')"
+              class="shrink-0 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+              ✏️ 修改
+            </button>
+          </div>
+        `).join('');
+      return;
+    }
+
+    // 廠商管理頁籤
+    const vendorMap = {};
+    products.forEach(p => {
+      const vKey = String(p.vendor || '').trim();
+      if (!vendorMap[vKey]) {
+        vendorMap[vKey] = { vendor: vKey, companies: new Set(), items: [] };
+      }
+      if (p.company) vendorMap[vKey].companies.add(p.company);
+      vendorMap[vKey].items.push(p);
+    });
+
+    const groups = Object.values(vendorMap).filter(g => {
+      if (!low) return true;
+      const vText = (g.vendor || '未填廠商').toLowerCase();
+      if (vText.includes(low)) return true;
+      return g.items.some(p =>
+        String(p.name || '').toLowerCase().includes(low) ||
+        String(p.company || '').toLowerCase().includes(low)
+      );
+    }).sort((a, b) => {
+      if (!a.vendor && b.vendor) return 1;
+      if (a.vendor && !b.vendor) return -1;
+      return a.vendor.localeCompare(b.vendor, 'zh-Hant');
+    });
+
+    if (groups.length === 0) {
+      container.innerHTML = `<div class="text-center py-8 space-y-2.5">
+        <div class="text-xs font-bold text-slate-400">找不到符合條件的廠商</div>
+        ${kw ? `<button type="button" data-vendor="${DOMAIN.escapeAttr(kw)}" onclick="APP.openAddProductModal('manager', this.dataset.vendor)"
+          class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">➕ 以新廠商「${DOMAIN.escapeHtml(kw)}」新增產品</button>` : ''}
+      </div>`;
+      return;
+    }
+
+    container.innerHTML = `<div class="text-[11px] font-bold text-slate-400 px-1 pb-0.5">共 ${groups.length} 家廠商（可整間改名或加新品項）</div>` +
+      groups.map(g => {
+        const compBadges = Array.from(g.companies).map(c => getCompanyBadgeHtml(c)).join('');
+        const previewNames = g.items.slice(0, 4).map(p => DOMAIN.escapeHtml(p.name)).join('、') + (g.items.length > 4 ? `… 等 ${g.items.length} 項` : '');
+        const vLabel = g.vendor ? DOMAIN.escapeHtml(g.vendor) : '（未填廠商）';
+        return `<div class="bg-white border border-slate-200/90 rounded-xl p-3 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-extrabold text-sm text-slate-900">${vLabel}</span>
+                ${compBadges}
+                <span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full tabular-nums">${g.items.length} 項</span>
+              </div>
+              <div class="text-[11px] text-slate-500 line-clamp-1">${previewNames}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 pt-0.5">
+            <button type="button" data-vendor="${DOMAIN.escapeAttr(g.vendor)}" onclick="APP.filterMasterByVendor(this.dataset.vendor)"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">查看品項</button>
+            <button type="button" data-vendor="${DOMAIN.escapeAttr(g.vendor)}" onclick="APP.openAddProductForVendor(this.dataset.vendor)"
+              class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition">➕ 加品項</button>
+            ${g.vendor ? `<button type="button" data-vendor="${DOMAIN.escapeAttr(g.vendor)}" onclick="APP.openRenameVendorModal(this.dataset.vendor)"
+              class="ml-auto px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition">✏️ 改名</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+  }
+
+  // ==================== 批次修改廠商名稱彈窗 ====================
+  function openRenameVendorModal(vendor) {
+    const clean = String(vendor || '').trim();
+    if (!clean) return;
+    renameVendorTarget = clean;
+    const cnt = (BOOT.products || []).filter(p => (p.vendor || '').trim() === clean).length;
+    document.getElementById('rv_origInfo').textContent = `原廠商簡稱：${clean}（目前涵蓋 ${cnt} 項啟用產品主檔）`;
+    document.getElementById('rv_newVendor').value = clean;
+    document.getElementById('rv_syncRecords').checked = true;
+    document.getElementById('rv_mergeHint').classList.add('hidden');
+    document.getElementById('renameVendorModal').classList.remove('hidden');
+    setTimeout(() => {
+      const el = document.getElementById('rv_newVendor');
+      if (el) { el.focus(); el.select(); }
+    }, 80);
+  }
+
+  function closeRenameVendorModal() {
+    document.getElementById('renameVendorModal').classList.add('hidden');
+  }
+
+  function onRenameVendorInput() {
+    const val = document.getElementById('rv_newVendor').value.trim();
+    const hint = document.getElementById('rv_mergeHint');
+    if (!hint) return;
+    const show = Boolean(val && val !== renameVendorTarget && getUniqueVendors().includes(val));
+    hint.classList.toggle('hidden', !show);
+  }
+
+  async function submitRenameVendorMaster() {
+    const oldVendor = renameVendorTarget;
+    const newVendor = document.getElementById('rv_newVendor').value.trim();
+    const syncRecords = document.getElementById('rv_syncRecords').checked;
+
+    if (!oldVendor) return;
+    if (!newVendor) { showToast('請輸入新的廠商名稱'); return; }
+    if (newVendor === oldVendor) { showToast('新廠商名稱與原本相同，無需修改'); return; }
+
+    const btn = document.getElementById('rv_saveBtn');
+    btn.disabled = true;
+    btn.textContent = '批次更新中...';
+    try {
+      const hadSched = (DAILY.schedule || []).concat(DAILY.upcomingSchedule || [], DAILY.overdueSchedule || []).some(s => s.vendor === oldVendor);
+      const res = await API.post('renameVendorMaster', {
+        oldVendor,
+        newVendor,
+        syncRecords
+      });
+      if (masterMgrVendorFilter === oldVendor) masterMgrVendorFilter = newVendor;
+      if (Array.isArray(res.products)) {
+        applyMasterProductsUpdate(res.products);
+      } else {
+        applyMasterProductsUpdate((BOOT.products || []).map(p => (p.vendor === oldVendor ? Object.assign({}, p, { vendor: newVendor }) : p)));
+      }
+      closeRenameVendorModal();
+      const extraRec = res.updatedRecordCount ? `、驗收紀錄 ${res.updatedRecordCount} 筆` : '';
+      showToast(`✅ 已將廠商「${oldVendor}」改為「${newVendor}」（主檔 ${res.updatedMasterCount || 0} 項${extraRec}）`);
+
+      const pVal = document.getElementById('p_product') && document.getElementById('p_product').value.trim();
+      const qVal = document.getElementById('q_product') && document.getElementById('q_product').value.trim();
+      if (pVal) applyPrepProductMeta(pVal, null);
+      if (qVal) applyQcProductMeta(qVal);
+      if (res.updatedRecordCount > 0 || hadSched) {
+        await loadDaily({ force: true, nocache: true });
+      }
+    } catch (err) {
+      showToast('修改失敗：' + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '💾 確認批次修改';
     }
   }
 
@@ -4638,10 +5236,27 @@
     submitQcInspection,
     resetQcForm,
     openAddProductModal,
+    openEditProductModal,
     closeAddProductModal,
     selectAddProdCompany,
     onAddProdVendorInput,
+    onAddProdFieldChange,
     submitAddProductMaster,
+    disableEditingProductMaster,
+    openMasterManagerModal,
+    closeMasterManagerModal,
+    setMasterManagerTab,
+    setMasterManagerCompany,
+    clearMasterSearch,
+    clearMasterVendorFilter,
+    filterMasterByVendor,
+    openAddProductForVendor,
+    refreshMasterData,
+    renderMasterManagerList,
+    openRenameVendorModal,
+    closeRenameVendorModal,
+    onRenameVendorInput,
+    submitRenameVendorMaster,
     openQuickPickModal,
     closeQuickPickModal,
     renderQuickPickCandidates,

@@ -322,6 +322,8 @@ function dispatchApi_(action, payload) {
     case 'saveQuickPicks': return saveQuickPicks(payload);
     case 'updateProductWeighFlag': return updateProductWeighFlag(payload);
     case 'addProductMaster': return addProductMaster(payload);
+    case 'updateProductMaster': return updateProductMaster(payload);
+    case 'renameVendorMaster': return renameVendorMaster(payload);
     case 'getReportRecords': return getReportRecords(payload);
     case 'cleanupOldSchedule': return cleanupOldSchedule();
     case 'archiveOldRecords': return archiveOldRecords();
@@ -461,6 +463,7 @@ function readProducts_(ss) {
     const status = String(r[6] || '').trim();
     if (!name || status !== '啟用') continue;
     list.push({
+      rowNum: i + 2,
       company: String(r[0] || '').trim(),
       vendor: String(r[1] || '').trim(),
       name: name,
@@ -1752,6 +1755,7 @@ function addProductMaster(payload) {
 
     return {
       product: {
+        rowNum: nextRow,
         company: company,
         vendor: vendor,
         name: name,
@@ -1760,7 +1764,261 @@ function addProductMaster(payload) {
         isWeigh: isWeigh,
         alias: alias,
         note: note
+      },
+      products: readProducts_(ss)
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+/**
+ * 修改或停用《產品主檔》既有品項（並可自動保留舊品名對照、連動更新排程與選擇性同步紀錄）
+ */
+function updateProductMaster(payload) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    const origName = String((payload && payload.origName) || '').trim();
+    const rowNum = Number((payload && payload.rowNum) || 0);
+    const disable = Boolean(payload && payload.disable);
+    const syncRecords = Boolean(payload && payload.syncRecords);
+
+    if (!origName) throw new Error('缺少原品名資訊');
+
+    const ss = getSpreadsheet_();
+    const sheet = ss.getSheetByName(SHEET_MASTER);
+    if (!sheet) throw new Error('找不到「產品主檔」工作表');
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) {
+      throw new Error('《產品主檔》找不到啟用中的品項「' + origName + '」，請先重新整理同步主檔');
+    }
+
+    const vals = sheet.getRange(2, 1, lastRow - 1, 9).getValues();
+    let targetRow = -1;
+    if (rowNum >= 2 && rowNum <= lastRow) {
+      const candidate = vals[rowNum - 2];
+      if (candidate && String(candidate[2] || '').trim() === origName && String(candidate[6] || '').trim() === '啟用') {
+        targetRow = rowNum;
       }
+    }
+    if (targetRow === -1) {
+      for (let i = 0; i < vals.length; i++) {
+        if (String(vals[i][2] || '').trim() === origName && String(vals[i][6] || '').trim() === '啟用') {
+          targetRow = i + 2;
+          break;
+        }
+      }
+    }
+    if (targetRow === -1) {
+      throw new Error('《產品主檔》找不到啟用中的品項「' + origName + '」，請先重新整理同步主檔');
+    }
+
+    const origCompany = String(vals[targetRow - 2][0] || '').trim();
+    const origVendor = String(vals[targetRow - 2][1] || '').trim();
+
+    if (disable) {
+      sheet.getRange(targetRow, 7).setValue('停用');
+      SpreadsheetApp.flush();
+      invalidateCaches_({ bootCore: true, histMap: true });
+      return {
+        disabled: true,
+        origName: origName,
+        products: readProducts_(ss)
+      };
+    }
+
+    const company = String((payload && payload.company) || '').trim();
+    const vendor = String((payload && payload.vendor) || '').trim();
+    const name = String((payload && payload.name) || '').trim();
+    const spec = String((payload && payload.spec) || '').trim();
+    const unit = String((payload && payload.unit) || '').trim();
+    const isWeigh = Boolean(payload && payload.isWeigh);
+    const aliasRaw = String((payload && payload.alias) || '').trim();
+    const note = String((payload && payload.note) || '').trim();
+
+    if (!company) throw new Error('請選擇歸屬公司');
+    if (!vendor) throw new Error('請輸入或選擇廠商簡稱');
+    if (!name) throw new Error('請輸入產品名稱');
+    if (!unit) throw new Error('請輸入計量單位');
+
+    if (name !== origName) {
+      for (let i = 0; i < vals.length; i++) {
+        if ((i + 2) === targetRow) continue;
+        const existingName = String(vals[i][2] || '').trim();
+        const status = String(vals[i][6] || '').trim();
+        if (existingName === name && status === '啟用') {
+          throw new Error('《產品主檔》已有同名品項「' + name + '」，請勿重複');
+        }
+      }
+    }
+
+    let finalAlias = aliasRaw;
+    if (name !== origName) {
+      const aliasParts = aliasRaw
+        ? aliasRaw.split(/[,，、;；]+/).map(function (s) { return String(s || '').trim(); }).filter(function (s) { return s && s !== name; })
+        : [];
+      const seenAlias = {};
+      const deduped = [];
+      aliasParts.forEach(function (a) {
+        if (!seenAlias[a]) {
+          seenAlias[a] = true;
+          deduped.push(a);
+        }
+      });
+      if (!seenAlias[origName]) {
+        deduped.push(origName);
+      }
+      finalAlias = deduped.join(', ');
+    }
+
+    sheet.getRange(targetRow, 1, 1, 9).setValues([[
+      company, vendor, name, spec, unit, isWeigh ? '是' : '否', '啟用', finalAlias, note
+    ]]);
+
+    const affectedDates = [];
+    let updatedScheduleCount = 0;
+    let updatedRecordCount = 0;
+
+    if (name !== origName) {
+      const schedSheet = ss.getSheetByName(SHEET_SCHEDULE);
+      if (schedSheet && schedSheet.getLastRow() >= 2) {
+        const sVals = schedSheet.getRange(2, 1, schedSheet.getLastRow() - 1, 2).getValues();
+        for (let i = 0; i < sVals.length; i++) {
+          if (String(sVals[i][1] || '').trim() === origName) {
+            schedSheet.getRange(i + 2, 2).setValue(name);
+            updatedScheduleCount += 1;
+            const dIso = formatDateISO_(sVals[i][0]);
+            if (dIso) affectedDates.push(dIso);
+          }
+        }
+      }
+    }
+
+    if (syncRecords && (name !== origName || vendor !== origVendor || company !== origCompany)) {
+      const v2Sheet = ss.getSheetByName(SHEET_V2_RECORDS);
+      if (v2Sheet && v2Sheet.getLastRow() >= 2) {
+        const v2Last = v2Sheet.getLastRow();
+        const rVals = v2Sheet.getRange(2, 1, v2Last - 1, 5).getValues();
+        const cde = [];
+        for (let i = 0; i < rVals.length; i++) {
+          const r = rVals[i];
+          if (String(r[4] || '').trim() === origName) {
+            cde.push([company, vendor, name]);
+            updatedRecordCount += 1;
+            const dIso = formatDateISO_(r[1]);
+            if (dIso) affectedDates.push(dIso);
+          } else {
+            cde.push([r[2], r[3], r[4]]);
+          }
+        }
+        if (updatedRecordCount > 0) {
+          v2Sheet.getRange(2, 3, cde.length, 3).setValues(cde);
+        }
+      }
+    }
+
+    SpreadsheetApp.flush();
+    invalidateCaches_({ bootCore: true, histMap: true, dates: affectedDates });
+
+    return {
+      product: {
+        rowNum: targetRow,
+        company: company,
+        vendor: vendor,
+        name: name,
+        spec: spec,
+        unit: unit,
+        isWeigh: isWeigh,
+        alias: finalAlias,
+        note: note
+      },
+      origName: origName,
+      updatedScheduleCount: updatedScheduleCount,
+      updatedRecordCount: updatedRecordCount,
+      products: readProducts_(ss)
+    };
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
+}
+
+/**
+ * 批次修改《產品主檔》中的廠商簡稱（並可選擇性同步更正《V2驗收紀錄》中的舊廠商名稱）
+ */
+function renameVendorMaster(payload) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    const oldVendor = String((payload && payload.oldVendor) || '').trim();
+    const newVendor = String((payload && payload.newVendor) || '').trim();
+    const syncRecords = (payload && payload.syncRecords !== undefined) ? Boolean(payload.syncRecords) : true;
+
+    if (!oldVendor) throw new Error('請指定原廠商名稱');
+    if (!newVendor) throw new Error('請輸入新的廠商名稱');
+    if (oldVendor === newVendor) throw new Error('新的廠商名稱與原本相同，無需修改');
+
+    const ss = getSpreadsheet_();
+    const sheet = ss.getSheetByName(SHEET_MASTER);
+    if (!sheet || sheet.getLastRow() < 2) {
+      throw new Error('《產品主檔》找不到啟用中的廠商「' + oldVendor + '」');
+    }
+
+    const lastRow = sheet.getLastRow();
+    const vals = sheet.getRange(2, 1, lastRow - 1, 7).getValues();
+    const colB = [];
+    let updatedMasterCount = 0;
+    for (let i = 0; i < vals.length; i++) {
+      const status = String(vals[i][6] || '').trim();
+      const v = String(vals[i][1] || '').trim();
+      if (status === '啟用' && v === oldVendor) {
+        colB.push([newVendor]);
+        updatedMasterCount += 1;
+      } else {
+        colB.push([vals[i][1]]);
+      }
+    }
+
+    if (updatedMasterCount === 0) {
+      throw new Error('《產品主檔》找不到啟用中的廠商「' + oldVendor + '」');
+    }
+
+    sheet.getRange(2, 2, colB.length, 1).setValues(colB);
+
+    let updatedRecordCount = 0;
+    const affectedDates = [];
+    if (syncRecords) {
+      const v2Sheet = ss.getSheetByName(SHEET_V2_RECORDS);
+      if (v2Sheet && v2Sheet.getLastRow() >= 2) {
+        const v2Last = v2Sheet.getLastRow();
+        const rVals = v2Sheet.getRange(2, 2, v2Last - 1, 3).getValues();
+        const colD = [];
+        for (let i = 0; i < rVals.length; i++) {
+          const r = rVals[i];
+          if (String(r[2] || '').trim() === oldVendor) {
+            colD.push([newVendor]);
+            updatedRecordCount += 1;
+            const dIso = formatDateISO_(r[0]);
+            if (dIso) affectedDates.push(dIso);
+          } else {
+            colD.push([r[2]]);
+          }
+        }
+        if (updatedRecordCount > 0) {
+          v2Sheet.getRange(2, 4, colD.length, 1).setValues(colD);
+        }
+      }
+    }
+
+    SpreadsheetApp.flush();
+    invalidateCaches_({ bootCore: true, histMap: true, dates: affectedDates });
+
+    return {
+      oldVendor: oldVendor,
+      newVendor: newVendor,
+      updatedMasterCount: updatedMasterCount,
+      updatedRecordCount: updatedRecordCount,
+      products: readProducts_(ss)
     };
   } finally {
     try { lock.releaseLock(); } catch (_) {}
