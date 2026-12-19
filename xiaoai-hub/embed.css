@@ -134,16 +134,21 @@ html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] .xiaoai-top-bar {
 }
 
 /* --------------------------------------------------------------------------
-   2. twjp-map (台日制縣地圖 -> 桌寵旅途地圖功能)
-   - Keep bottom-right #xiaoai-widget untouched (unless explicit ?hidePet=1)
-   - Hide redundant website brand title & PWA install instructions in ?embed=app
+   2. twjp-map (台日制縣地圖 -> 桌寵／總控台旅途地圖功能)
+   - Keep bottom-right #xiaoai-widget (bubble auto-hides after speaking)
+   - Hide redundant website brand title, PWA install guide & duplicate theme button in app/hub embed modes
    -------------------------------------------------------------------------- */
 html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #brand-title,
-html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] .xiaoai-pwa-guide {
+html[data-xiaoai-embed="hub"][data-xiaoai-app="twjp-map"] #brand-title,
+html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] .xiaoai-pwa-guide,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="twjp-map"] .xiaoai-pwa-guide,
+html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #btn-theme,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="twjp-map"] #btn-theme {
   display: none !important;
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #top-bar > div:first-child {
+html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #top-bar > div:first-child,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="twjp-map"] #top-bar > div:first-child {
   padding-top: 6px;
   padding-bottom: 6px;
 }

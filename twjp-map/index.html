@@ -116,65 +116,82 @@
 
   <!-- ==================== 頂部緊湊導覽列 ==================== -->
   <header id="top-bar" class="sticky top-0 z-30 backdrop-blur-md transition-colors duration-300 border-b border-black/10 bg-white/90">
-    <div class="max-w-6xl mx-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-      <!-- 品牌標題與國家切換 -->
-      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
-        <span class="text-sm sm:text-lg font-black tracking-tight cursor-pointer select-none" id="brand-title">昕 × 小愛・台日制縣地圖</span>
+    <div class="max-w-6xl mx-auto px-2 sm:px-4 py-1.5 sm:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+      <!-- 第一列（手機）：國家切換 + 存圖/同步；桌面：左側標題與國家切換 -->
+      <div class="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-sm sm:text-base font-black tracking-tight cursor-pointer select-none whitespace-nowrap" id="brand-title">昕 × 小愛・台日制縣地圖</span>
 
-        <!-- 國家切換膠囊 -->
-        <div class="inline-flex p-0.5 rounded-xl bg-slate-900/10 border border-black/10" role="tablist" aria-label="切換國家">
-          <button type="button" data-country="japan"
-            class="country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap">
-            🇯🇵 日本 47
+          <!-- 國家切換膠囊 -->
+          <div class="inline-flex p-0.5 rounded-xl bg-slate-900/10 border border-black/10 shrink-0" role="tablist" aria-label="切換國家">
+            <button type="button" data-country="japan"
+              class="country-btn px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition whitespace-nowrap">
+              🇯🇵 日本 47
+            </button>
+            <button type="button" data-country="taiwan"
+              class="country-btn px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-xs font-bold transition whitespace-nowrap">
+              🇹🇼 台灣 22
+            </button>
+          </div>
+        </div>
+
+        <!-- 輔助按鈕（手機靠右與國家切換同列；桌面跟主工具同列） -->
+        <div class="flex sm:hidden items-center gap-1 shrink-0">
+          <button id="btn-export-png-mobile" type="button" title="匯出地圖紀念圖"
+            class="tool-btn px-2 py-1 rounded-lg text-[11px] font-bold border transition active:scale-95 whitespace-nowrap">
+            📸 存圖
           </button>
-          <button type="button" data-country="taiwan"
-            class="country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap">
-            🇹🇼 台灣 22
+          <button id="btn-open-sync-mobile" type="button" title="試算表同步與設定"
+            class="tool-btn inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition active:scale-95 whitespace-nowrap">
+            <span id="sync-dot-mobile" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span>同步</span>
           </button>
         </div>
       </div>
 
-      <!-- 工具按鈕群 -->
-      <div class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar py-0.5 max-w-full">
-        <button id="btn-brush" type="button"
-          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
-          🖌️ 快刷
-        </button>
+      <!-- 主工具列（手機 5 等分不裁切；桌面單行完整顯示） -->
+      <div class="flex items-center gap-1 sm:gap-1.5 w-full sm:w-auto sm:justify-end">
+        <div id="twjp-primary-tools" class="flex items-center gap-1 sm:gap-1.5">
+          <button id="btn-brush" type="button"
+            class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap">
+            🖌️ 快刷
+          </button>
 
-        <button id="btn-footprints" type="button"
-          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
-          📖 旅途護照
-        </button>
+          <button id="btn-footprints" type="button"
+            class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap">
+            📖 <span class="hidden sm:inline">旅途</span>護照
+          </button>
 
-        <button id="btn-stats" type="button"
-          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
-          📊 統計
-        </button>
+          <button id="btn-stats" type="button"
+            class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap">
+            📊 統計
+          </button>
 
-        <button id="btn-achievements" type="button"
-          class="tool-btn inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap relative">
-          <span>🏆 成就牆</span>
-          <span id="ach-nav-count" class="px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums bg-amber-400/25 text-amber-800">0/18</span>
-          <span id="ach-nav-dot" class="hidden w-2 h-2 rounded-full bg-amber-400 animate-ping absolute -top-0.5 -right-0.5"></span>
-        </button>
+          <button id="btn-achievements" type="button"
+            class="tool-btn inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap relative">
+            <span>🏆<span class="hidden sm:inline"> 成就</span></span>
+            <span id="ach-nav-count" class="px-1 py-0.5 rounded-full text-[10px] font-black tabular-nums bg-amber-400/25 text-amber-800">0/18</span>
+            <span id="ach-nav-dot" class="hidden w-2 h-2 rounded-full bg-amber-400 animate-ping absolute -top-0.5 -right-0.5"></span>
+          </button>
 
-        <button id="btn-radar" type="button"
-          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
-          📡 雷達
-        </button>
+          <button id="btn-radar" type="button"
+            class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap">
+            📡 雷達
+          </button>
+        </div>
 
         <button id="btn-export-png" type="button"
-          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="hidden sm:inline-flex tool-btn px-2.5 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 whitespace-nowrap">
           📸 存圖
         </button>
 
         <button id="btn-theme" type="button"
-          class="tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="hidden sm:inline-flex tool-btn px-2.5 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 whitespace-nowrap">
           ☀️ 晴空經典
         </button>
 
         <button id="btn-open-sync" type="button"
-          class="tool-btn inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap">
+          class="hidden sm:inline-flex tool-btn items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 whitespace-nowrap">
           <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
           <span>☁️ 同步</span>
         </button>
@@ -194,10 +211,10 @@
     </div>
   </header>
 
-  <!-- ==================== 旅程倒數膠囊列 (Countdown Pill Bar) ==================== -->
-  <div class="relative z-20 w-full max-w-6xl mx-auto px-2.5 sm:px-6 pt-1.5 sm:pt-3 flex justify-center">
+  <!-- ==================== 整合旅程倒數膠囊列（有基地／地圖倒數時才顯示） ==================== -->
+  <div id="countdown-pill-wrap" class="hidden relative z-20 w-full max-w-6xl mx-auto px-2.5 sm:px-6 pt-1.5 sm:pt-2.5 flex justify-center">
     <button id="countdown-pill" type="button"
-      class="group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1 sm:py-2 rounded-full text-[11px] sm:text-sm font-bold shadow-sm border transition-all duration-200 active:scale-[0.98] max-w-full">
+      class="group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-bold shadow-sm border transition-all duration-200 active:scale-[0.98] max-w-full">
       <span id="countdown-pill-icon" class="text-sm sm:text-base shrink-0">⏳</span>
       <span id="countdown-pill-text" class="truncate">載入旅程倒數中...</span>
       <span id="countdown-pill-count" class="shrink-0 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full opacity-90">▸</span>
@@ -221,7 +238,7 @@
   </div>
 
   <!-- ==================== 主地圖海洋畫布 ==================== -->
-  <main id="main-canvas" class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-0.5 sm:px-6 pt-1 sm:pt-4 pb-24 sm:pb-16 flex flex-col items-center">
+  <main id="main-canvas" class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-0.5 sm:px-6 pt-1 sm:pt-3 pb-20 sm:pb-12 flex flex-col items-center">
 
     <div id="map-wrapper" class="relative w-full flex flex-col">
 
@@ -278,7 +295,7 @@
 
         <!-- 真實地理 SVG 地圖舞台（支援單指自由拖曳與雙指捏合縮放） -->
         <div id="map-stage" class="w-full overflow-hidden rounded-2xl lg:rounded-none flex items-center justify-center lg:pt-2">
-          <svg id="map-svg" class="w-full h-[58vh] min-h-[400px] sm:h-[64vh] lg:h-[75vh] drop-shadow-sm select-none" role="img" aria-label="台日制縣等級互動地圖"></svg>
+          <svg id="map-svg" class="w-full h-[63vh] min-h-[420px] sm:h-[68vh] lg:h-[78vh] drop-shadow-sm select-none" role="img" aria-label="台日制縣等級互動地圖"></svg>
         </div>
       </div>
     </div>
@@ -383,9 +400,10 @@
               <span id="edit-flight-airport" class="text-sky-700">HIJ 廣島</span>
               <span id="edit-flight-rmq" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">台中可直飛</span>
             </div>
+            <div id="edit-flight-price" class="hidden mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300"></div>
             <div class="text-[11px] font-semibold text-slate-500 mt-0.5">直接帶入日旅低價雷達查看近期機票</div>
           </div>
-          <a id="btn-edit-open-flight" href="../flight/" target="_blank" rel="noopener"
+          <a id="btn-edit-open-flight" href="../flight/"
             class="shrink-0 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shadow-sm active:scale-95 transition whitespace-nowrap">
             查機票 ↗
           </a>
@@ -468,85 +486,102 @@
     </div>
   </div>
 
-  <!-- ==================== 旅程倒數管理彈窗（含綁定縣市） ==================== -->
+  <!-- ==================== 旅程倒數管理彈窗（整合秘密基地＋綁定縣市一鍵點亮） ==================== -->
   <div id="countdown-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-slate-950/55 backdrop-blur-sm p-0 sm:p-4" role="dialog" aria-modal="true">
     <div class="modal-safe-bottom w-full sm:max-w-xl max-h-[90vh] bg-white text-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-modal">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
         <div>
-          <h2 class="text-lg sm:text-xl font-black text-slate-900">⏳ 旅程倒數管理</h2>
-          <p class="text-xs font-semibold text-slate-500 mt-0.5">綁定目的地縣市後，出發回來可一鍵全部點亮足跡！</p>
+          <h2 class="text-lg sm:text-xl font-black text-slate-900">⏳ 旅程倒數（整合秘密基地）</h2>
+          <p class="text-xs font-semibold text-slate-500 mt-0.5">自動讀取秘密基地倒數；綁定地圖縣市後，回來可一鍵點亮足跡！</p>
         </div>
         <button id="btn-close-cd" type="button" aria-label="關閉旅程倒數"
-          class="w-9 h-9 rounded-full border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center text-lg font-bold transition">
+          class="w-9 h-9 rounded-full border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center text-lg font-bold transition shrink-0">
           ×
         </button>
       </div>
 
       <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
-        <!-- 倒數卡片列表 -->
+        <!-- 秘密基地統一管理捷徑 -->
+        <div class="rounded-2xl bg-gradient-to-r from-pink-50 via-white to-sky-50 border border-pink-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-slate-700 leading-snug">
+            👻 倒數日程統一由「<strong>秘密基地</strong>」管理，這裡會自動同步顯示。
+          </div>
+          <button id="btn-cd-open-base" type="button"
+            class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold whitespace-nowrap active:scale-95 transition">
+            前往基地 ↗
+          </button>
+        </div>
+
+        <!-- 整合倒數卡片列表（基地倒數 + 地圖已綁定縣市倒數） -->
         <div id="cd-list" class="space-y-2.5"></div>
 
-        <!-- 新增 / 編輯倒數表單 -->
-        <form id="cd-form" class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 id="cd-form-title" class="text-sm font-black text-slate-800">➕ 新增旅程倒數</h3>
-            <button id="btn-cd-cancel-edit" type="button"
-              class="hidden text-xs font-bold text-slate-500 hover:text-slate-800 px-2 py-0.5 rounded-lg hover:bg-slate-200/70">
-              取消編輯
+        <!-- 折疊式：綁定縣市 / 新增地圖專屬倒數表單 -->
+        <details id="cd-form-details" class="rounded-2xl bg-slate-50 border border-slate-200 overflow-hidden">
+          <summary class="px-4 py-3 text-xs sm:text-sm font-black text-slate-800 cursor-pointer hover:bg-slate-100/70 select-none flex items-center justify-between">
+            <span id="cd-form-title">🗺️ 綁定地圖縣市／新增地圖專屬倒數</span>
+            <span class="text-[11px] font-bold text-slate-400">點此展開 ▾</span>
+          </summary>
+
+          <form id="cd-form" class="p-4 pt-2 border-t border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-end">
+              <button id="btn-cd-cancel-edit" type="button"
+                class="hidden text-xs font-bold text-slate-500 hover:text-slate-800 px-2 py-0.5 rounded-lg hover:bg-slate-200/70">
+                取消編輯
+              </button>
+            </div>
+
+            <input id="cd-edit-id" type="hidden" value="" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="cd-input-title" class="block text-[11px] font-extrabold text-slate-600 mb-1">活動名稱 *</label>
+                <input id="cd-input-title" type="text" required placeholder="例：西日本山陽山陰獨旅"
+                  class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+              </div>
+              <div>
+                <label for="cd-input-date" class="block text-[11px] font-extrabold text-slate-600 mb-1">目標日期 *</label>
+                <input id="cd-input-date" type="date" required
+                  class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+              </div>
+            </div>
+
+            <div>
+              <span class="block text-[11px] font-extrabold text-slate-600 mb-1">圖示快選</span>
+              <div id="cd-emoji-picker" class="flex flex-wrap gap-1.5"></div>
+              <input id="cd-input-icon" type="hidden" value="✈️" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="cd-input-category" class="block text-[11px] font-extrabold text-slate-600 mb-1">類別</label>
+                <input id="cd-input-category" type="text" placeholder="例：日本旅遊、台灣出遊、演唱會"
+                  class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+              </div>
+              <div>
+                <label for="cd-input-note" class="block text-[11px] font-extrabold text-slate-600 mb-1">備註</label>
+                <input id="cd-input-note" type="text" placeholder="例：想吃的美食或行程亮點"
+                  class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+              </div>
+            </div>
+
+            <!-- 綁定目的地縣市 -->
+            <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="cd-place-search" class="text-[11px] font-extrabold text-slate-600">🗺️ 綁定目的地縣市（選填・可多選）</label>
+                <button id="btn-cd-clear-places" type="button" class="hidden text-[11px] font-bold text-rose-500 hover:underline">清空</button>
+              </div>
+              <div id="cd-selected-places" class="flex flex-wrap gap-1.5"></div>
+              <input id="cd-place-search" type="search" placeholder="搜尋縣市名稱或分區（例：廣島、岡山、南投、星標）"
+                class="w-full px-3 py-1.5 rounded-lg text-xs bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400" />
+              <div id="cd-place-suggestions" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pt-0.5"></div>
+            </div>
+
+            <button id="btn-cd-submit" type="submit"
+              class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold shadow-sm active:scale-[0.99] transition">
+              儲存綁定倒數
             </button>
-          </div>
-
-          <input id="cd-edit-id" type="hidden" value="" />
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label for="cd-input-title" class="block text-[11px] font-extrabold text-slate-600 mb-1">活動名稱 *</label>
-              <input id="cd-input-title" type="text" required placeholder="例：西日本山陽山陰獨旅"
-                class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400" />
-            </div>
-            <div>
-              <label for="cd-input-date" class="block text-[11px] font-extrabold text-slate-600 mb-1">目標日期 *</label>
-              <input id="cd-input-date" type="date" required
-                class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400" />
-            </div>
-          </div>
-
-          <div>
-            <span class="block text-[11px] font-extrabold text-slate-600 mb-1">圖示快選</span>
-            <div id="cd-emoji-picker" class="flex flex-wrap gap-1.5"></div>
-            <input id="cd-input-icon" type="hidden" value="✈️" />
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label for="cd-input-category" class="block text-[11px] font-extrabold text-slate-600 mb-1">類別</label>
-              <input id="cd-input-category" type="text" placeholder="例：日本旅遊、台灣出遊、演唱會"
-                class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400" />
-            </div>
-            <div>
-              <label for="cd-input-note" class="block text-[11px] font-extrabold text-slate-600 mb-1">備註</label>
-              <input id="cd-input-note" type="text" placeholder="例：想吃的美食或行程亮點"
-                class="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-400" />
-            </div>
-          </div>
-
-          <!-- 綁定目的地縣市 -->
-          <div class="rounded-xl bg-white border border-slate-200 p-3 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <label for="cd-place-search" class="text-[11px] font-extrabold text-slate-600">🗺️ 綁定目的地縣市（選填・可多選）</label>
-              <button id="btn-cd-clear-places" type="button" class="hidden text-[11px] font-bold text-rose-500 hover:underline">清空</button>
-            </div>
-            <div id="cd-selected-places" class="flex flex-wrap gap-1.5"></div>
-            <input id="cd-place-search" type="search" placeholder="搜尋縣市名稱或分區（例：廣島、岡山、南投、星標）"
-              class="w-full px-3 py-1.5 rounded-lg text-xs bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400" />
-            <div id="cd-place-suggestions" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pt-0.5"></div>
-          </div>
-
-          <button id="btn-cd-submit" type="submit"
-            class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold shadow-sm active:scale-[0.99] transition">
-            儲存倒數活動
-          </button>
-        </form>
+          </form>
+        </details>
       </div>
     </div>
   </div>
@@ -620,10 +655,16 @@
           <h2 class="text-lg sm:text-xl font-black text-slate-900">📖 昕 × 小愛・旅途護照</h2>
           <p id="fp-summary" class="text-xs font-semibold text-slate-500 mt-0.5">載入中...</p>
         </div>
-        <button id="btn-close-fp" type="button" aria-label="關閉旅途護照"
-          class="w-9 h-9 rounded-full border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center text-lg font-bold transition">
-          ×
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-fp-open-cd" type="button"
+            class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-xs font-extrabold transition active:scale-95">
+            ⏳ 旅程倒數
+          </button>
+          <button id="btn-close-fp" type="button" aria-label="關閉旅途護照"
+            class="w-9 h-9 rounded-full border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center text-lg font-bold transition">
+            ×
+          </button>
+        </div>
       </div>
 
       <!-- 主分頁（時間軸 / 全部足跡 / 夢想星標）＋ 國家篩選 -->
@@ -832,6 +873,20 @@
       </div>
 
       <div class="p-4 bg-white space-y-2">
+        <div id="radar-flight-wrap" class="hidden rounded-2xl bg-gradient-to-r from-sky-50 via-indigo-50/70 to-cyan-50 border border-sky-200 p-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0 text-left">
+            <div class="text-xs font-black text-slate-800 flex items-center gap-1 flex-wrap">
+              <span>✈️</span>
+              <span id="radar-flight-airport" class="text-sky-700">HIJ 廣島</span>
+              <span id="radar-flight-rmq" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">台中直飛</span>
+            </div>
+            <div id="radar-flight-price" class="text-[11px] font-bold text-amber-800 mt-0.5">帶入日旅低價雷達即時查價</div>
+          </div>
+          <a id="btn-radar-open-flight" href="../flight/"
+            class="shrink-0 px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shadow-sm active:scale-95 transition whitespace-nowrap">
+            查這站機票 ↗
+          </a>
+        </div>
         <button id="btn-radar-wish" type="button"
           class="w-full py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-sm shadow-sm active:scale-[0.98] transition">
           ⭐ 加入夢想星標

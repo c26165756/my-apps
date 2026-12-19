@@ -756,14 +756,166 @@
     return `✨ Lv.${totalScore} 初生星光旅人`;
   }
 
+  function normalizeYmdDate(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (s.includes('T')) {
+      const parsed = new Date(s);
+      if (!Number.isNaN(parsed.getTime())) {
+        return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(
+          parsed.getDate()
+        ).padStart(2, '0')}`;
+      }
+    }
+    const m = s.slice(0, 10).match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (!m) return '';
+    return `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}`;
+  }
+
   function calcDaysDiff(dateStr) {
-    if (!dateStr) return null;
-    const m = String(dateStr).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    const clean = normalizeYmdDate(dateStr);
+    if (!clean) return null;
+    const m = clean.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
     if (!m) return null;
     const target = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     return Math.round((target.getTime() - today.getTime()) / 86400000);
+  }
+
+  function openCrossApp(targetAppId, queryString = '') {
+    if (window.XiaoaiEmbed && typeof window.XiaoaiEmbed.openApp === 'function') {
+      window.XiaoaiEmbed.openApp(targetAppId, queryString);
+      return;
+    }
+    const q = String(queryString || '').replace(/^\?/, '');
+    window.location.href = q ? `../${targetAppId}/?${q}` : `../${targetAppId}/`;
+  }
+
+  function getBaseCountdowns() {
+    const items = [];
+    const seen = new Set();
+    try {
+      const rawBase = localStorage.getItem('xiaoai_secret_base_data_v2');
+      if (rawBase) {
+        const parsed = JSON.parse(rawBase);
+        const list = Array.isArray(parsed && parsed.Countdowns)
+          ? parsed.Countdowns
+          : Array.isArray(parsed && parsed.countdowns)
+            ? parsed.countdowns
+            : [];
+        list.forEach((c, idx) => {
+          if (!c) return;
+          const title = String(c.title || '').trim();
+          const date = normalizeYmdDate(c.target_date || c.date);
+          if (!title || !date) return;
+          const sig = `${title}|${date}`;
+          if (seen.has(sig)) return;
+          seen.add(sig);
+          items.push({
+            id: `base_${c.id || idx}`,
+            source: 'base',
+            title,
+            date,
+            icon: String(c.icon || '📅').trim() || '📅',
+            category: '秘密基地',
+            note: String(c.note || '').trim(),
+            places: []
+          });
+        });
+      }
+    } catch (_) {}
+
+    if (items.length === 0) {
+      try {
+        const rawBrief = localStorage.getItem('xiaoai_suite_brief_v1');
+        const brief = rawBrief ? JSON.parse(rawBrief) : null;
+        const nc = brief && brief.xiaoai && (brief.xiaoai.nextCountdown || brief.xiaoai.nextTrip);
+        if (nc && nc.title && (nc.targetDate || nc.target_date || nc.date)) {
+          const date = normalizeYmdDate(nc.targetDate || nc.target_date || nc.date);
+          if (date) {
+            items.push({
+              id: 'base_brief_0',
+              source: 'base',
+              title: String(nc.title).trim(),
+              date,
+              icon: String(nc.icon || '📅').trim() || '📅',
+              category: '秘密基地',
+              note: '',
+              places: []
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
+    return items;
+  }
+
+  function getUnifiedCountdowns() {
+    const mapItems = (countdowns || []).map((c) => ({
+      ...c,
+      date: normalizeYmdDate(c.date) || String(c.date || ''),
+      source: 'map'
+    }));
+    const mapSigs = new Set(mapItems.map((c) => `${String(c.title || '').trim()}|${normalizeYmdDate(c.date)}`));
+    const baseItems = getBaseCountdowns().filter(
+      (b) => !mapSigs.has(`${String(b.title || '').trim()}|${normalizeYmdDate(b.date)}`)
+    );
+    return sortCountdownsList([...mapItems, ...baseItems]);
+  }
+
+  function getCachedFlightMinPrice(airportCode) {
+    const code = String(airportCode || '').trim().toUpperCase();
+    if (!code) return null;
+    try {
+      const raw = localStorage.getItem('flight_radar_cache_v5');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const snaps = Array.isArray(parsed && parsed.snapshots)
+        ? parsed.snapshots
+        : Array.isArray(parsed && parsed.data && parsed.data.snapshots)
+          ? parsed.data.snapshots
+          : [];
+      if (!snaps.length) return null;
+
+      const now = new Date();
+      const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+        now.getDate()
+      ).padStart(2, '0')}`;
+
+      let best = null;
+      snaps.forEach((s) => {
+        if (!s) return;
+        const dest = String(s.dest || '').trim().toUpperCase();
+        if (dest !== code) return;
+        const price = Number(s.price || 0);
+        if (!Number.isFinite(price) || price <= 0) return;
+        const dep = normalizeYmdDate(s.depDate);
+        if (dep && dep < todayYmd) return;
+        if (!best || price < best.price) {
+          best = {
+            price: Math.round(price),
+            origin: String(s.origin || '').toUpperCase(),
+            tripType: String(s.tripType || ''),
+            airline: String(s.airline || ''),
+            depDate: dep
+          };
+        }
+      });
+      return best;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function formatFlightDealShort(deal) {
+    if (!deal || !deal.price) return '';
+    const originMap = { TPE: '桃園', RMQ: '台中', TSA: '松山', KHH: '高雄' };
+    const orig = originMap[deal.origin] || deal.origin || '';
+    const trip = /單程|oneway|ow/i.test(deal.tripType) ? '單程' : '來回';
+    const suffix = orig ? `（${orig}${trip}）` : '';
+    return `🔥 雷達近期最低 NT$${deal.price.toLocaleString()}${suffix}`;
   }
 
   function sortCountdownsList(list) {
@@ -995,13 +1147,16 @@
     document.getElementById('btn-theme').textContent = isStar ? '🌌 小愛星海' : '☀️ 晴空經典';
 
     document.querySelectorAll('.tool-btn').forEach((btn) => {
+      const isDesktopOnly =
+        btn.id === 'btn-export-png' || btn.id === 'btn-theme' || btn.id === 'btn-open-sync';
+      const displayCls = isDesktopOnly ? 'hidden sm:inline-flex' : 'inline-flex';
+      const extraCls = btn.id === 'btn-achievements' ? ' relative' : '';
       if (btn.id === 'btn-brush' && ui.brushMode) {
-        btn.className =
-          'tool-btn px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-amber-400 text-slate-950 border-amber-500 shadow-sm';
+        btn.className = `tool-btn ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap bg-amber-400 text-slate-950 border-amber-500 shadow-sm`;
       } else {
         btn.className = isStar
-          ? 'tool-btn inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-white/10 border-white/15 text-slate-100 hover:bg-white/20'
-          : 'tool-btn inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-sm font-bold border transition active:scale-95 whitespace-nowrap bg-white border-slate-300 text-slate-800 hover:bg-slate-100';
+          ? `tool-btn ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap bg-white/10 border-white/15 text-slate-100 hover:bg-white/20${extraCls}`
+          : `tool-btn ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap bg-white border-slate-300 text-slate-800 hover:bg-slate-100${extraCls}`;
       }
     });
 
@@ -1141,24 +1296,29 @@
   }
 
   function renderCountdownPill() {
+    const wrapEl = document.getElementById('countdown-pill-wrap');
     const iconEl = document.getElementById('countdown-pill-icon');
     const textEl = document.getElementById('countdown-pill-text');
     const countEl = document.getElementById('countdown-pill-count');
 
-    if (!countdowns || countdowns.length === 0) {
-      iconEl.textContent = '⏳';
-      textEl.textContent = '還沒有旅程倒數，點此新增下一趟期待！';
-      countEl.textContent = '＋ 新增';
-      return;
-    }
-
-    const sorted = sortCountdownsList(countdowns);
-    const upcoming = sorted.filter((c) => {
+    const unified = getUnifiedCountdowns();
+    const upcoming = unified.filter((c) => {
       const d = calcDaysDiff(c.date);
       return d !== null && d >= 0;
     });
+    const convertiblePast = unified.filter((c) => {
+      const d = calcDaysDiff(c.date);
+      return d !== null && d < 0 && c.places && c.places.length > 0;
+    });
 
-    const target = upcoming.length > 0 ? upcoming[0] : sorted[0];
+    const activePool = upcoming.length > 0 ? upcoming : convertiblePast;
+    if (activePool.length === 0) {
+      if (wrapEl) wrapEl.classList.add('hidden');
+      return;
+    }
+    if (wrapEl) wrapEl.classList.remove('hidden');
+
+    const target = activePool[0];
     const diff = calcDaysDiff(target.date);
     iconEl.textContent = target.icon || '⏳';
 
@@ -1174,15 +1334,12 @@
     } else if (diff > 0) {
       textEl.textContent = `距離【${target.title}】還有 ${diff} 天${placesHint}`;
     } else if (diff !== null) {
-      textEl.textContent =
-        target.places && target.places.length > 0
-          ? `${target.title} 已結束（可一鍵點亮足跡🎉）`
-          : `${target.title}（${Math.abs(diff)} 天前）`;
+      textEl.textContent = `${target.title} 已結束（可一鍵點亮足跡🎉）`;
     } else {
       textEl.textContent = target.title;
     }
 
-    countEl.textContent = `${countdowns.length} 項 ▸`;
+    countEl.textContent = target.source === 'base' ? `基地同步・${unified.length} 項 ▸` : `${unified.length} 項 ▸`;
   }
 
   function renderMapFilterBanner() {
@@ -2350,6 +2507,7 @@
     const card = document.getElementById('edit-flight-card');
     const airportEl = document.getElementById('edit-flight-airport');
     const rmqEl = document.getElementById('edit-flight-rmq');
+    const priceEl = document.getElementById('edit-flight-price');
     const linkEl = document.getElementById('btn-edit-open-flight');
     if (!card) return;
 
@@ -2361,6 +2519,15 @@
 
     airportEl.textContent = `${ap.code} ${ap.name}`;
     if (rmqEl) rmqEl.classList.toggle('hidden', !ap.rmq);
+    if (priceEl) {
+      const deal = getCachedFlightMinPrice(ap.code);
+      if (deal) {
+        priceEl.textContent = formatFlightDealShort(deal);
+        priceEl.classList.remove('hidden');
+      } else {
+        priceEl.classList.add('hidden');
+      }
+    }
     if (linkEl) linkEl.href = `../flight/?dest=${encodeURIComponent(ap.code)}&tab=live`;
     card.classList.remove('hidden');
   }
@@ -2735,8 +2902,8 @@
 
   function resetCountdownForm() {
     document.getElementById('cd-edit-id').value = '';
-    document.getElementById('cd-form-title').textContent = '➕ 新增旅程倒數';
-    document.getElementById('btn-cd-submit').textContent = '儲存倒數活動';
+    document.getElementById('cd-form-title').textContent = '🗺️ 綁定地圖縣市／新增地圖專屬倒數';
+    document.getElementById('btn-cd-submit').textContent = '儲存綁定倒數';
     document.getElementById('btn-cd-cancel-edit').classList.add('hidden');
     document.getElementById('cd-input-title').value = '';
     document.getElementById('cd-input-date').value = '';
@@ -2746,24 +2913,27 @@
     ui.cdPlaceSearch = '';
     const searchEl = document.getElementById('cd-place-search');
     if (searchEl) searchEl.value = '';
+    const detailsEl = document.getElementById('cd-form-details');
+    if (detailsEl) detailsEl.open = false;
     renderEmojiPicker('✈️');
     renderCountdownPlaceSelector();
   }
 
   function renderCountdownList() {
     const listEl = document.getElementById('cd-list');
-    if (!countdowns || countdowns.length === 0) {
+    const unified = getUnifiedCountdowns();
+    if (!unified || unified.length === 0) {
       listEl.innerHTML =
-        '<div class="text-center py-8 text-sm font-bold text-slate-400">目前還沒有設定任何倒數活動，快在下方新增吧！</div>';
+        '<div class="text-center py-6 text-xs sm:text-sm font-bold text-slate-400">目前還沒有旅程倒數，可點擊上方「前往基地」新增，或展開下方綁定地圖縣市！</div>';
       return;
     }
 
-    const sorted = sortCountdownsList(countdowns);
-    listEl.innerHTML = sorted
+    listEl.innerHTML = unified
       .map((c) => {
+        const isBase = c.source === 'base';
         const diff = calcDaysDiff(c.date);
         let badgeHtml = '';
-        let cardTint = 'bg-white border-slate-200';
+        let cardTint = isBase ? 'bg-pink-50/35 border-pink-200/80' : 'bg-white border-slate-200';
         if (diff === 0) {
           badgeHtml = '<div class="text-sm sm:text-base font-black text-rose-600">🎉 就是今天！</div>';
           cardTint = 'bg-rose-50/60 border-rose-300';
@@ -2791,8 +2961,12 @@
               </div>`
             : '';
 
-        const convertBtnHtml =
-          places.length > 0
+        const actionBtnHtml = isBase
+          ? `<button type="button" data-cd-bind-base="${escapeHTML(c.id)}"
+              class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-black bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 transition active:scale-95">
+              🗺️ 綁定地圖縣市（回來可一鍵點亮）
+            </button>`
+          : places.length > 0
             ? `<button type="button" data-cd-convert="${escapeHTML(c.id)}"
                 class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-black transition active:scale-95 ${
                   diff !== null && diff <= 0
@@ -2802,6 +2976,15 @@
                 🎉 回來了！一鍵點亮足跡
               </button>`
             : '';
+
+        const rightActionsHtml = isBase
+          ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 border border-pink-200">👻 基地同步</span>`
+          : `<div class="flex items-center gap-1">
+              <button type="button" data-cd-edit="${escapeHTML(c.id)}"
+                class="px-2 py-0.5 rounded-lg text-xs font-bold text-sky-700 hover:bg-sky-100 transition">編輯</button>
+              <button type="button" data-cd-del="${escapeHTML(c.id)}"
+                class="px-2 py-0.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-100 transition">刪除</button>
+            </div>`;
 
         return `
           <div class="rounded-2xl border p-3.5 flex items-start justify-between gap-3 ${cardTint}">
@@ -2813,7 +2996,7 @@
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="font-black text-sm sm:text-base text-slate-900 break-words">${escapeHTML(c.title)}</span>
                   ${
-                    c.category
+                    !isBase && c.category
                       ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">${escapeHTML(
                           c.category
                         )}</span>`
@@ -2823,23 +3006,44 @@
                 <div class="text-xs font-bold text-slate-500 tabular-nums">📅 ${escapeHTML(c.date || '未設定日期')}</div>
                 ${c.note ? `<div class="text-xs text-slate-600 break-words">${escapeHTML(c.note)}</div>` : ''}
                 ${placesHtml}
-                ${convertBtnHtml}
+                ${actionBtnHtml}
               </div>
             </div>
 
             <div class="flex flex-col items-end gap-2 shrink-0">
               ${badgeHtml}
-              <div class="flex items-center gap-1">
-                <button type="button" data-cd-edit="${escapeHTML(c.id)}"
-                  class="px-2 py-0.5 rounded-lg text-xs font-bold text-sky-700 hover:bg-sky-100 transition">編輯</button>
-                <button type="button" data-cd-del="${escapeHTML(c.id)}"
-                  class="px-2 py-0.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-100 transition">刪除</button>
-              </div>
+              ${rightActionsHtml}
             </div>
           </div>
         `;
       })
       .join('');
+
+    listEl.querySelectorAll('[data-cd-bind-base]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = unified.find((x) => x.id === btn.dataset.cdBindBase);
+        if (!item) return;
+        document.getElementById('cd-edit-id').value = '';
+        document.getElementById('cd-form-title').textContent = `🗺️ 為「${item.title}」綁定地圖縣市`;
+        document.getElementById('btn-cd-submit').textContent = '儲存縣市綁定';
+        document.getElementById('btn-cd-cancel-edit').classList.remove('hidden');
+        document.getElementById('cd-input-title').value = item.title || '';
+        document.getElementById('cd-input-date').value = item.date || '';
+        document.getElementById('cd-input-category').value = '秘密基地行程';
+        document.getElementById('cd-input-note').value = item.note || '';
+        ui.cdFormPlaces = [];
+        ui.cdPlaceSearch = '';
+        renderEmojiPicker(item.icon || '✈️');
+        renderCountdownPlaceSelector();
+        const detailsEl = document.getElementById('cd-form-details');
+        if (detailsEl) detailsEl.open = true;
+        const placeSearch = document.getElementById('cd-place-search');
+        if (placeSearch) {
+          placeSearch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          placeSearch.focus();
+        }
+      });
+    });
 
     listEl.querySelectorAll('[data-cd-convert]').forEach((btn) => {
       btn.addEventListener('click', () => openConvertCountdownModal(btn.dataset.cdConvert));
@@ -2858,6 +3062,8 @@
         document.getElementById('cd-input-category').value = item.category || '';
         document.getElementById('cd-input-note').value = item.note || '';
         ui.cdFormPlaces = parsePlacesList(item.places);
+        const detailsEl = document.getElementById('cd-form-details');
+        if (detailsEl) detailsEl.open = true;
         renderEmojiPicker(item.icon || '✈️');
         renderCountdownPlaceSelector();
         document.getElementById('cd-input-title').focus();
@@ -3606,10 +3812,12 @@
       .map(({ meta, rec }) => {
         const lv = LEVEL_MAP[rec.level] || LEVEL_MAP[0];
         const ap = JP_PREF_AIRPORTS[meta.code];
+        const deal = ap ? getCachedFlightMinPrice(ap.code) : null;
+        const dealPriceText = deal ? `・NT$${deal.price.toLocaleString()}` : '';
         const flightLinkHtml = ap
-          ? `<a href="../flight/?dest=${encodeURIComponent(ap.code)}&tab=live" target="_blank" rel="noopener"
+          ? `<a href="../flight/?dest=${encodeURIComponent(ap.code)}&tab=live"
               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold shadow-sm active:scale-95 transition whitespace-nowrap">
-              ✈️ ${escapeHTML(ap.code)} ${escapeHTML(ap.name)}${ap.rmq ? '・台中直飛' : ''} 查機票 ↗
+              ✈️ ${escapeHTML(ap.code)} ${escapeHTML(ap.name)}${ap.rmq ? '・台中直飛' : ''}${dealPriceText} ↗
             </a>`
           : '';
 
@@ -4168,6 +4376,27 @@
         'w-full py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-sm shadow-sm active:scale-[0.98] transition';
     }
 
+    const flightWrap = document.getElementById('radar-flight-wrap');
+    if (flightWrap) {
+      const ap = JP_PREF_AIRPORTS[code];
+      if (ap) {
+        const apEl = document.getElementById('radar-flight-airport');
+        const rmqEl = document.getElementById('radar-flight-rmq');
+        const priceEl = document.getElementById('radar-flight-price');
+        const linkEl = document.getElementById('btn-radar-open-flight');
+        if (apEl) apEl.textContent = `${ap.code} ${ap.name}`;
+        if (rmqEl) rmqEl.classList.toggle('hidden', !ap.rmq);
+        const deal = getCachedFlightMinPrice(ap.code);
+        if (priceEl) {
+          priceEl.textContent = deal ? formatFlightDealShort(deal) : '帶入日旅低價雷達即時查價';
+        }
+        if (linkEl) linkEl.href = `../flight/?dest=${encodeURIComponent(ap.code)}&tab=live`;
+        flightWrap.classList.remove('hidden');
+      } else {
+        flightWrap.classList.add('hidden');
+      }
+    }
+
     openModalEl('radar-result-modal');
   }
 
@@ -4303,11 +4532,43 @@
     showToast('🌠 觸發隱藏彩蛋：星炬共鳴！', 'success');
   }
 
-  function setXiaoaiMessage(msg) {
+  let xiaoaiBubbleTimer = null;
+  let xiaoaiBubbleHovered = false;
+
+  function hideXiaoaiBubble() {
+    if (xiaoaiBubbleTimer) {
+      clearTimeout(xiaoaiBubbleTimer);
+      xiaoaiBubbleTimer = null;
+    }
+    const bubble = document.getElementById('xiaoai-bubble');
+    if (bubble) bubble.classList.add('xiaoai-bubble-hidden');
+  }
+
+  function scheduleXiaoaiBubbleAutoHide(durationMs = 4800) {
+    if (xiaoaiBubbleTimer) {
+      clearTimeout(xiaoaiBubbleTimer);
+      xiaoaiBubbleTimer = null;
+    }
+    xiaoaiBubbleTimer = setTimeout(() => {
+      if (xiaoaiBubbleHovered) {
+        scheduleXiaoaiBubbleAutoHide(2200);
+        return;
+      }
+      hideXiaoaiBubble();
+    }, durationMs);
+  }
+
+  function setXiaoaiMessage(msg, durationMs) {
     const bubble = document.getElementById('xiaoai-bubble');
     const text = document.getElementById('xiaoai-text');
+    if (!bubble || !text) return;
     text.textContent = msg;
-    bubble.classList.remove('hidden');
+    bubble.classList.remove('hidden', 'xiaoai-bubble-hidden');
+    const autoMs =
+      typeof durationMs === 'number' && durationMs > 0
+        ? durationMs
+        : Math.min(6800, Math.max(4600, String(msg || '').length * 105));
+    scheduleXiaoaiBubbleAutoHide(autoMs);
   }
 
   function spawnSparkles(x, y) {
@@ -4677,20 +4938,22 @@
 
   function updateSyncBadge(status = 'idle') {
     const dot = document.getElementById('sync-dot');
+    const dotMob = document.getElementById('sync-dot-mobile');
     const lastEl = document.getElementById('sync-last-text');
     const pendingCount = pendingSync.regions.length + (pendingSync.countdowns ? 1 : 0);
 
+    let dotCls = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
     if (status === 'syncing') {
-      dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+      dotCls = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
     } else if (status === 'error') {
-      dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+      dotCls = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
     } else if (pendingCount > 0 && prefs.gasUrl) {
-      dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+      dotCls = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
     } else if (prefs.gasUrl) {
-      dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
-    } else {
-      dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+      dotCls = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
     }
+    if (dot) dot.className = dotCls;
+    if (dotMob) dotMob.className = dotCls;
 
     if (lastEl) {
       const pendSuffix = pendingCount > 0 ? `（尚有 ${pendingCount} 項待同步）` : '';
@@ -5741,7 +6004,56 @@
     });
 
     document.getElementById('btn-close-bubble').addEventListener('click', () => {
-      document.getElementById('xiaoai-bubble').classList.add('hidden');
+      hideXiaoaiBubble();
+    });
+
+    const xiaoaiBubbleEl = document.getElementById('xiaoai-bubble');
+    if (xiaoaiBubbleEl) {
+      xiaoaiBubbleEl.addEventListener('mouseenter', () => {
+        xiaoaiBubbleHovered = true;
+      });
+      xiaoaiBubbleEl.addEventListener('mouseleave', () => {
+        xiaoaiBubbleHovered = false;
+        if (!xiaoaiBubbleEl.classList.contains('xiaoai-bubble-hidden')) {
+          scheduleXiaoaiBubbleAutoHide(2200);
+        }
+      });
+    }
+
+    const expMobBtn = document.getElementById('btn-export-png-mobile');
+    if (expMobBtn) {
+      expMobBtn.addEventListener('click', () => exportMapAsPNG('landscape'));
+    }
+
+    const syncMobBtn = document.getElementById('btn-open-sync-mobile');
+    if (syncMobBtn) {
+      syncMobBtn.addEventListener('click', () => {
+        const deskSyncBtn = document.getElementById('btn-open-sync');
+        if (deskSyncBtn) deskSyncBtn.click();
+      });
+    }
+
+    const cdOpenBaseBtn = document.getElementById('btn-cd-open-base');
+    if (cdOpenBaseBtn) {
+      cdOpenBaseBtn.addEventListener('click', () => {
+        closeCountdownModal();
+        openCrossApp('xiaoai');
+      });
+    }
+
+    const fpOpenCdBtn = document.getElementById('btn-fp-open-cd');
+    if (fpOpenCdBtn) {
+      fpOpenCdBtn.addEventListener('click', () => {
+        closeFootprintsModal();
+        openCountdownModal();
+      });
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (!e || !e.key) return;
+      if (e.key === 'xiaoai_secret_base_data_v2' || e.key === 'xiaoai_suite_brief_v1') {
+        renderCountdownPill();
+      }
     });
 
     // 試算表同步彈窗與 GAS 懶載入
