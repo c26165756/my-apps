@@ -1,4 +1,4 @@
-const CACHE_NAME = 'receiving-qc-shell-v35';
+const CACHE_NAME = 'receiving-qc-shell-v36';
 const SHELL_ASSETS = [
   './',
   './index.html',

@@ -236,6 +236,8 @@
   let prepRelayOrigDate = '';
   let prepMoveMode = ''; // '' | 'early' | 'late'
   let prepMoveOrigDate = '';
+  let prepMoveOptOutProduct = '';
+  let prepMoveCandidateList = [];
   let prepNewCompany = '注春';
   let weigherOpen = false;
   let weighBoxes = [];
@@ -752,10 +754,16 @@
                 <div id="prepRelayNoteInfo" class="text-[11px] text-sky-800"></div>
               </div>
 
-              <!-- 提早／延遲橫幅 -->
-              <div id="prepMoveBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs text-indigo-950">
-                <span id="prepMoveBannerText" class="font-bold"></span>
-                <button type="button" onclick="APP.clearMoveMode()" class="text-[11px] font-bold text-indigo-700 bg-white border border-indigo-200 px-2 py-0.5 rounded-lg shrink-0">取消</button>
+              <!-- 提早／延遲自動偵測橫幅 -->
+              <div id="prepMoveBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 space-y-1.5 text-xs text-indigo-950">
+                <div class="flex items-start justify-between gap-2">
+                  <span id="prepMoveBannerText" class="font-bold leading-snug"></span>
+                  <button type="button" id="prepMoveActionBtn" onclick="APP.toggleAutoMoveOptOut()"
+                    class="text-[11px] font-bold text-indigo-700 bg-white hover:bg-indigo-100/70 border border-indigo-200 px-2 py-0.5 rounded-lg shrink-0 whitespace-nowrap transition">
+                    不對銷
+                  </button>
+                </div>
+                <div id="prepMoveChoices" class="hidden flex flex-wrap gap-1.5 pt-0.5"></div>
               </div>
 
               <!-- 產品名稱 + 單行快選 -->
@@ -1371,10 +1379,6 @@
               class="flex-1 min-w-0 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold py-3 px-2 rounded-xl text-xs sm:text-sm shadow-sm whitespace-nowrap transition">
               ✅ 確認收貨
             </button>
-            <button type="button" id="prepEarlyBtn" onclick="APP.submitPrepReceiving('early')" title="將此品項記於今天並自動對銷未來排程"
-              class="flex-1 min-w-0 bg-amber-400 hover:bg-amber-500 active:scale-[0.99] text-slate-950 font-extrabold py-3 px-2 rounded-xl text-xs sm:text-sm shadow-sm whitespace-nowrap transition">
-              ⏩ 提早來貨
-            </button>
             <button type="button" id="prepNoShowBtn" onclick="APP.submitPrepReceiving('noshow')" title="標記當日未到貨"
               class="flex-1 min-w-0 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-extrabold py-3 px-2 rounded-xl text-xs sm:text-sm shadow-sm whitespace-nowrap transition">
               🚫 未到貨
@@ -1783,6 +1787,10 @@
     lastSyncAt = Date.now();
     saveLocalCache();
     refreshAllViews();
+    const pInp = document.getElementById('p_product');
+    if (pInp && pInp.value.trim() && !prepEditingId) {
+      syncAutoMoveForProduct(pInp.value.trim());
+    }
     setSyncIndicator('ok');
   }
 
@@ -2144,15 +2152,45 @@
       dd.classList.add('hidden');
       return;
     }
+    let schedHintMap = null;
+    if (isPrep) {
+      schedHintMap = {};
+      const todayIso = DOMAIN.getTodayISO();
+      const isFutureView = currentDate > todayIso;
+      (DAILY.schedule || []).forEach(s => {
+        if (!s.product || schedHintMap[s.product]) return;
+        const qtyTag = s.orderQty ? ` ${s.orderQty}${s.unit || ''}` : '';
+        schedHintMap[s.product] = isFutureView
+          ? `<span class="shrink-0 text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded-md tabular-nums">⏩ ${currentDate.slice(5).replace('-', '/')}${DOMAIN.escapeHtml(qtyTag)}</span>`
+          : `<span class="shrink-0 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded-md">今日排程</span>`;
+      });
+      if (!isFutureView) {
+        (DAILY.overdueSchedule || []).forEach(s => {
+          if (!s.product || schedHintMap[s.product]) return;
+          const qtyTag = s.orderQty ? ` ${s.orderQty}${s.unit || ''}` : '';
+          schedHintMap[s.product] = `<span class="shrink-0 text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded-md tabular-nums">📦 ${s.date.slice(5).replace('-', '/')} 逾期${DOMAIN.escapeHtml(qtyTag)}</span>`;
+        });
+        (DAILY.upcomingSchedule || []).forEach(s => {
+          if (!s.product || schedHintMap[s.product]) return;
+          const qtyTag = s.orderQty ? ` ${s.orderQty}${s.unit || ''}` : '';
+          schedHintMap[s.product] = `<span class="shrink-0 text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.5 rounded-md tabular-nums">⏩ ${s.date.slice(5).replace('-', '/')}${DOMAIN.escapeHtml(qtyTag)}</span>`;
+        });
+      }
+    }
+
     dd.innerHTML = list.slice(0, 35).map(p => {
       const esc = DOMAIN.escapeAttr(p.name);
       const fn = isPrep ? `APP.pickPrepScheduleItem('${esc}','')` : `APP.pickQcScheduleItem('${esc}','')`;
+      const schedBadge = (schedHintMap && schedHintMap[p.name]) || '';
       return `<div onclick="${fn}" class="px-3 py-2.5 hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-2 text-xs">
         <div class="min-w-0">
           <div class="font-bold text-slate-800 truncate">${p.isWeigh ? '⚖️ ' : ''}${DOMAIN.escapeHtml(p.name)}</div>
           <div class="text-[10px] text-slate-400 truncate">${DOMAIN.escapeHtml(p.vendor)}${p.spec ? ' · ' + DOMAIN.escapeHtml(p.spec) : ''} · ${DOMAIN.escapeHtml(p.unit)}</div>
         </div>
-        ${getCompanyBadgeHtml(p.company)}
+        <div class="flex items-center gap-1 shrink-0">
+          ${schedBadge}
+          ${getCompanyBadgeHtml(p.company)}
+        </div>
       </div>`;
     }).join('');
     dd.classList.remove('hidden');
@@ -2439,15 +2477,250 @@
     }
   }
 
+  function findPrepMoveCandidates(product) {
+    const clean = String(product || '').trim();
+    if (!clean) return [];
+    const todayIso = DOMAIN.getTodayISO();
+    const isFutureView = currentDate > todayIso;
+
+    // 情境 A：使用者直接把上方日期切到未來某一天來點品項 → 自動記在今天並對銷該未來排程
+    if (isFutureView) {
+      const futureMatch = (DAILY.schedule || []).find(s => s.product === clean);
+      return [{
+        mode: 'early',
+        date: currentDate,
+        orderQty: futureMatch ? futureMatch.orderQty : '',
+        unit: futureMatch ? futureMatch.unit : '',
+        isFutureView: true
+      }];
+    }
+
+    // 情境 B：今天（或檢視日）原本就有此品項排程 → 照常當今日收貨，絕不誤銷未來排程
+    if ((DAILY.schedule || []).some(s => s.product === clean)) {
+      return [];
+    }
+
+    // 情境 C：今日無排程 → 自動比對過去 7 天逾期（優先）與未來 7 天排程
+    const out = [];
+    const seen = new Set();
+    (DAILY.overdueSchedule || []).forEach(s => {
+      if (s.product !== clean || !s.date) return;
+      const key = 'late|' + s.date;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ mode: 'late', date: s.date, orderQty: s.orderQty || '', unit: s.unit || '', isFutureView: false });
+    });
+    (DAILY.upcomingSchedule || []).forEach(s => {
+      if (s.product !== clean || !s.date) return;
+      const key = 'early|' + s.date;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ mode: 'early', date: s.date, orderQty: s.orderQty || '', unit: s.unit || '', isFutureView: false });
+    });
+    return out;
+  }
+
+  function renderPrepMoveUI() {
+    const banner = document.getElementById('prepMoveBanner');
+    const textEl = document.getElementById('prepMoveBannerText');
+    const actBtn = document.getElementById('prepMoveActionBtn');
+    const choicesEl = document.getElementById('prepMoveChoices');
+    const submitBtn = document.getElementById('prepSubmitBtn');
+    if (!banner || !textEl || !actBtn || !choicesEl || !submitBtn) return;
+
+    const currentProd = (document.getElementById('p_product') && document.getElementById('p_product').value.trim()) || '';
+    const isRelayEdit = Boolean(prepEditingId && prepRelayOrigDate);
+    const isNormalEdit = Boolean(prepEditingId && !prepRelayOrigDate);
+
+    if (prepMoveMode && prepMoveOrigDate) {
+      const mmdd = prepMoveOrigDate.slice(5).replace('-', '/');
+      const activeCand = prepMoveCandidateList.find(c => c.mode === prepMoveMode && c.date === prepMoveOrigDate) || null;
+      const isFutureView = Boolean(activeCand && activeCand.isFutureView);
+      const qtyNote = (activeCand && activeCand.orderQty) ? `（預計 ${activeCand.orderQty}${activeCand.unit || ''}）` : '';
+
+      if (prepMoveMode === 'late') {
+        banner.className = 'bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-1.5 text-xs text-amber-950';
+        actBtn.className = 'text-[11px] font-bold text-amber-800 bg-white hover:bg-amber-100/70 border border-amber-300 px-2 py-0.5 rounded-lg shrink-0 whitespace-nowrap transition';
+      } else {
+        banner.className = 'bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2 space-y-1.5 text-xs text-indigo-950';
+        actBtn.className = 'text-[11px] font-bold text-indigo-700 bg-white hover:bg-indigo-100/70 border border-indigo-200 px-2 py-0.5 rounded-lg shrink-0 whitespace-nowrap transition';
+      }
+
+      if (isFutureView) {
+        const todayMmdd = DOMAIN.getTodayISO().slice(5).replace('-', '/');
+        textEl.textContent = `⏩ 目前檢視 ${mmdd} 排程${qtyNote}，送出將自動記於今日 (${todayMmdd}) 並對銷`;
+        actBtn.textContent = `改記原日 ${mmdd}`;
+      } else if (isRelayEdit) {
+        textEl.textContent = prepMoveMode === 'early'
+          ? `⏩ 自動偵測：提早來貨（原訂 ${mmdd} 排程${qtyNote}）送出將自動對銷`
+          : `📦 自動偵測：延遲補到（原訂 ${mmdd} 逾期${qtyNote}）送出將自動銷案`;
+        actBtn.textContent = '不對銷（額外來貨）';
+      } else if (prepMoveMode === 'early') {
+        textEl.textContent = `⏩ 偵測到 ${mmdd} 有排程${qtyNote}，送出將記於今日並自動對銷`;
+        actBtn.textContent = '不對銷（額外來貨）';
+      } else {
+        textEl.textContent = `📦 偵測到 ${mmdd} 逾期排程${qtyNote}，送出將記於今日並自動銷案`;
+        actBtn.textContent = '不對銷（額外來貨）';
+      }
+
+      if (prepMoveCandidateList.length > 1) {
+        choicesEl.innerHTML = prepMoveCandidateList.map(c => {
+          const dLabel = c.date.slice(5).replace('-', '/');
+          const active = c.mode === prepMoveMode && c.date === prepMoveOrigDate;
+          const tag = c.mode === 'late' ? `📦 ${dLabel} 逾期` : `⏩ ${dLabel} 排程`;
+          const qTag = c.orderQty ? ` (${c.orderQty})` : '';
+          return `<button type="button" onclick="APP.selectMoveCandidate('${c.mode}','${DOMAIN.escapeAttr(c.date)}')"
+            class="px-2 py-0.5 rounded-full text-[11px] font-bold border transition ${active
+              ? 'bg-slate-900 text-white border-slate-900'
+              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${tag}${DOMAIN.escapeHtml(qTag)}</button>`;
+        }).join('');
+        choicesEl.classList.remove('hidden');
+      } else {
+        choicesEl.innerHTML = '';
+        choicesEl.classList.add('hidden');
+      }
+
+      banner.classList.remove('hidden');
+
+      if (!isNormalEdit) {
+        if (isRelayEdit) {
+          submitBtn.textContent = prepMoveMode === 'early' ? `⏩ 補收結案（對銷 ${mmdd}）` : `📦 補收結案（補 ${mmdd}）`;
+        } else if (isFutureView) {
+          submitBtn.textContent = `⏩ 確認收貨（記於今日）`;
+        } else {
+          submitBtn.textContent = prepMoveMode === 'early' ? `⏩ 確認收貨（對銷 ${mmdd}）` : `📦 確認收貨（補 ${mmdd}）`;
+        }
+      }
+      return;
+    }
+
+    // 無啟用對銷模式：若使用者剛點過「不對銷」，留一個低調提示條可一鍵改回
+    if (prepMoveOptOutProduct && prepMoveOptOutProduct === currentProd && prepMoveCandidateList.length > 0) {
+      const first = prepMoveCandidateList[0];
+      const mmdd = first.date.slice(5).replace('-', '/');
+      banner.className = 'bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 space-y-1 text-xs text-slate-600';
+      actBtn.className = 'text-[11px] font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 px-2 py-0.5 rounded-lg shrink-0 whitespace-nowrap transition';
+      if (first.isFutureView) {
+        textEl.textContent = `📅 已改為直接記在原排程日 (${mmdd})`;
+        actBtn.textContent = '改回記於今日';
+      } else {
+        textEl.textContent = `ℹ️ 已設為額外來貨（保留 ${mmdd} 原排程不對銷）`;
+        actBtn.textContent = `改回對銷 ${mmdd}`;
+      }
+      choicesEl.innerHTML = '';
+      choicesEl.classList.add('hidden');
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+      choicesEl.innerHTML = '';
+      choicesEl.classList.add('hidden');
+    }
+
+    if (isRelayEdit) {
+      submitBtn.textContent = '✅ 補齊收貨並結案';
+    } else if (isNormalEdit) {
+      submitBtn.textContent = '💾 儲存修改';
+    } else {
+      submitBtn.textContent = '✅ 確認收貨';
+    }
+  }
+
+  function syncAutoMoveForProduct(cleanName) {
+    if (!cleanName) {
+      prepMoveOptOutProduct = '';
+      prepMoveCandidateList = [];
+      clearMoveMode();
+      return null;
+    }
+    if (prepEditingId) {
+      renderPrepMoveUI();
+      return null;
+    }
+    if (prepMoveOptOutProduct && prepMoveOptOutProduct !== cleanName) {
+      prepMoveOptOutProduct = '';
+    }
+
+    const candidates = findPrepMoveCandidates(cleanName);
+    prepMoveCandidateList = candidates;
+
+    if (candidates.length === 0) {
+      prepMoveMode = '';
+      prepMoveOrigDate = '';
+      renderPrepMoveUI();
+      return null;
+    }
+
+    if (prepMoveOptOutProduct === cleanName) {
+      prepMoveMode = '';
+      prepMoveOrigDate = '';
+      renderPrepMoveUI();
+      return null;
+    }
+
+    const kept = candidates.find(c => c.mode === prepMoveMode && c.date === prepMoveOrigDate);
+    const chosen = kept || candidates[0];
+    prepMoveMode = chosen.mode;
+    prepMoveOrigDate = chosen.date;
+    renderPrepMoveUI();
+    return chosen;
+  }
+
+  function selectMoveCandidate(mode, origDate) {
+    const clean = (document.getElementById('p_product') && document.getElementById('p_product').value.trim()) || '';
+    const match = prepMoveCandidateList.find(c => c.mode === mode && c.date === origDate);
+    if (!match) return;
+    prepMoveOptOutProduct = '';
+    prepMoveMode = match.mode;
+    prepMoveOrigDate = match.date;
+    if (match.orderQty) {
+      document.getElementById('p_orderQty').value = match.orderQty;
+      const info = findMasterProduct(clean);
+      if (!info || !info.isWeigh) document.getElementById('p_qty').value = match.orderQty;
+      updatePrepQtyDiffHint();
+    }
+    renderPrepMoveUI();
+  }
+
+  function toggleAutoMoveOptOut() {
+    const clean = (document.getElementById('p_product') && document.getElementById('p_product').value.trim()) || '';
+    if (prepMoveMode) {
+      const prevCand = prepMoveCandidateList.find(c => c.mode === prepMoveMode && c.date === prepMoveOrigDate);
+      prepMoveOptOutProduct = clean;
+      prepMoveMode = '';
+      prepMoveOrigDate = '';
+      if (!prepEditingId && prevCand && !prevCand.isFutureView && prevCand.orderQty) {
+        const oqEl = document.getElementById('p_orderQty');
+        if (oqEl && oqEl.value.trim() === String(prevCand.orderQty).trim()) {
+          oqEl.value = '';
+          updatePrepQtyDiffHint();
+        }
+      }
+      renderPrepMoveUI();
+    } else if (prepMoveCandidateList.length > 0) {
+      const first = prepMoveCandidateList[0];
+      prepMoveOptOutProduct = '';
+      prepMoveMode = first.mode;
+      prepMoveOrigDate = first.date;
+      if (!prepEditingId && first.orderQty) {
+        const oqEl = document.getElementById('p_orderQty');
+        if (oqEl && !oqEl.value.trim()) {
+          oqEl.value = first.orderQty;
+          updatePrepQtyDiffHint();
+        }
+      }
+      renderPrepMoveUI();
+    } else {
+      clearMoveMode();
+    }
+  }
+
   function clearMoveMode() {
     prepMoveMode = '';
     prepMoveOrigDate = '';
-    document.getElementById('prepMoveBanner').classList.add('hidden');
-    if (prepEditingId) {
-      document.getElementById('prepSubmitBtn').textContent = '✅ 補齊收貨並結案';
-    } else {
-      document.getElementById('prepSubmitBtn').textContent = '✅ 確認收貨';
-      document.getElementById('prepEarlyBtn').classList.remove('hidden');
+    prepMoveCandidateList = [];
+    prepMoveOptOutProduct = '';
+    renderPrepMoveUI();
+    if (!prepEditingId) {
       document.getElementById('prepNoShowBtn').classList.remove('hidden');
       document.getElementById('prepCancelEditBtn').classList.add('hidden');
     }
@@ -2455,31 +2728,37 @@
 
   function pickEarlyScheduleItem(origDate, name, orderQty) {
     cancelPrepEdit();
+    prepMoveOptOutProduct = '';
     prepMoveMode = 'early';
     prepMoveOrigDate = origDate;
-    document.getElementById('prepMoveBannerText').textContent = `⏩ 提早來貨：原訂 ${origDate.slice(5).replace('-', '/')}，將記於 ${currentDate.slice(5).replace('-', '/')} 並自動對銷`;
-    document.getElementById('prepMoveBanner').classList.remove('hidden');
-    document.getElementById('prepSubmitBtn').textContent = '⏩ 確認提早來貨';
-    document.getElementById('prepEarlyBtn').classList.add('hidden');
-    document.getElementById('prepNoShowBtn').classList.add('hidden');
-    document.getElementById('prepCancelEditBtn').classList.remove('hidden');
     document.getElementById('p_product').value = name;
     applyPrepProductMeta(name, orderQty);
+    if (prepMoveMode !== 'early' || prepMoveOrigDate !== origDate) {
+      prepMoveMode = 'early';
+      prepMoveOrigDate = origDate;
+      if (!prepMoveCandidateList.some(c => c.mode === 'early' && c.date === origDate)) {
+        prepMoveCandidateList.unshift({ mode: 'early', date: origDate, orderQty: orderQty || '', unit: '', isFutureView: false });
+      }
+      renderPrepMoveUI();
+    }
     document.getElementById('p_qty').focus();
   }
 
   function pickLateScheduleItem(origDate, name, orderQty) {
     cancelPrepEdit();
+    prepMoveOptOutProduct = '';
     prepMoveMode = 'late';
     prepMoveOrigDate = origDate;
-    document.getElementById('prepMoveBannerText').textContent = `📦 延遲補到：原訂 ${origDate.slice(5).replace('-', '/')}，將記於 ${currentDate.slice(5).replace('-', '/')} 並消除逾期`;
-    document.getElementById('prepMoveBanner').classList.remove('hidden');
-    document.getElementById('prepSubmitBtn').textContent = '📦 確認延遲補到貨';
-    document.getElementById('prepEarlyBtn').classList.add('hidden');
-    document.getElementById('prepNoShowBtn').classList.add('hidden');
-    document.getElementById('prepCancelEditBtn').classList.remove('hidden');
     document.getElementById('p_product').value = name;
     applyPrepProductMeta(name, orderQty);
+    if (prepMoveMode !== 'late' || prepMoveOrigDate !== origDate) {
+      prepMoveMode = 'late';
+      prepMoveOrigDate = origDate;
+      if (!prepMoveCandidateList.some(c => c.mode === 'late' && c.date === origDate)) {
+        prepMoveCandidateList.unshift({ mode: 'late', date: origDate, orderQty: orderQty || '', unit: '', isFutureView: false });
+      }
+      renderPrepMoveUI();
+    }
     document.getElementById('p_qty').focus();
   }
 
@@ -2548,24 +2827,19 @@
     const effOrderQty = rec.orderQty || (autoMatch ? autoMatch.orderQty : '');
 
     document.getElementById('prepFormHeader').textContent = `🔵 接力補收貨：${rec.product}`;
-    document.getElementById('prepEarlyBtn').classList.add('hidden');
     document.getElementById('prepNoShowBtn').classList.add('hidden');
     document.getElementById('prepCancelEditBtn').classList.remove('hidden');
 
     if (autoMatch) {
       prepMoveMode = autoMatch.mode;
       prepMoveOrigDate = autoMatch.origDate;
-      const mmdd = autoMatch.origDate.slice(5).replace('-', '/');
-      if (autoMatch.mode === 'early') {
-        document.getElementById('prepMoveBannerText').textContent = `⏩ 自動偵測：提早來貨（原訂 ${mmdd} 排程，預計 ${autoMatch.orderQty || '-'}${autoMatch.unit || ''}）送出將自動對銷`;
-        document.getElementById('prepSubmitBtn').textContent = '⏩ 補收結案並對銷原排程';
-      } else {
-        document.getElementById('prepMoveBannerText').textContent = `📦 自動偵測：延遲補到貨（原訂 ${mmdd} 逾期排程，預計 ${autoMatch.orderQty || '-'}${autoMatch.unit || ''}）送出將自動銷案`;
-        document.getElementById('prepSubmitBtn').textContent = '📦 補收結案並銷除逾期';
-      }
-      document.getElementById('prepMoveBanner').classList.remove('hidden');
-    } else {
-      document.getElementById('prepSubmitBtn').textContent = '✅ 補齊收貨並結案';
+      prepMoveCandidateList = [{
+        mode: autoMatch.mode,
+        date: autoMatch.origDate,
+        orderQty: autoMatch.orderQty || '',
+        unit: autoMatch.unit || '',
+        isFutureView: false
+      }];
     }
 
     document.getElementById('prepRelayQcInfo').textContent = `衛管已先驗：${rec.qcSigner || '-'} (${rec.qcTime || '-'})`;
@@ -2581,6 +2855,7 @@
     loadBatchIntoSide('prep', rec.batch || '');
     document.getElementById('p_note').value = '';
     togglePrepNote(false);
+    renderPrepMoveUI();
     updatePrepQtyDiffHint();
     document.getElementById('p_qty').focus();
   }
@@ -2697,7 +2972,6 @@
   function applyPrepProductMeta(name, orderQty) {
     const clean = String(name || '').trim();
     const info = findMasterProduct(clean);
-    const schedMatch = (DAILY.schedule || []).concat(DAILY.upcomingSchedule || [], DAILY.overdueSchedule || []).find(s => s.product === clean);
     const compBadge = document.getElementById('prepCompanyBadge');
     const metaEl = document.getElementById('p_metaInfo');
     const unregBox = document.getElementById('p_unregisteredBox');
@@ -2707,6 +2981,7 @@
     const lastBatchBtn = document.getElementById('p_lastBatchBtn');
 
     if (!clean) {
+      syncAutoMoveForProduct('');
       compBadge.innerHTML = '';
       metaEl.classList.add('hidden');
       unregBox.classList.add('hidden');
@@ -2720,6 +2995,10 @@
       updateWeighRememberBtn('');
       return;
     }
+
+    const autoMove = syncAutoMoveForProduct(clean);
+    const todaySchedMatch = (DAILY.schedule || []).find(s => s.product === clean);
+    const schedMatch = todaySchedMatch || autoMove || (DAILY.overdueSchedule || []).concat(DAILY.upcomingSchedule || []).find(s => s.product === clean);
 
     const effOrderQty = (orderQty !== null && orderQty !== '') ? orderQty : (schedMatch ? schedMatch.orderQty : '');
     if (!prepEditingId && effOrderQty !== '') {
@@ -3216,10 +3495,9 @@
 
     isPrepSubmitting = true;
     const submitBtn = document.getElementById('prepSubmitBtn');
-    const earlyBtn = document.getElementById('prepEarlyBtn');
     const noShowBtn = document.getElementById('prepNoShowBtn');
     const origText = submitBtn.textContent;
-    submitBtn.disabled = true; earlyBtn.disabled = true; noShowBtn.disabled = true;
+    submitBtn.disabled = true; noShowBtn.disabled = true;
     submitBtn.textContent = '⏳ 上傳中...';
 
     try {
@@ -3235,7 +3513,10 @@
         showToast(`🔒 「${product}」已完成雙簽結案${extra}！`);
       } else if (isEarly || isLate) {
         const tag = isEarly ? '⏩ 提早來貨' : '📦 延遲補到';
-        showToast(`${tag}「${product}」已完成並對銷排程！`);
+        const dStr = (res.cancelledScheduleDate || origSchedDate)
+          ? `並對銷原 ${(res.cancelledScheduleDate || origSchedDate).slice(5).replace('-', '/')} 排程`
+          : '並對銷排程';
+        showToast(`${tag}「${product}」已完成${dStr}！`);
         if (currentDate !== actualDate) {
           currentDate = actualDate;
           document.getElementById('datePicker').value = currentDate;
@@ -3250,7 +3531,7 @@
       submitBtn.textContent = origText;
     } finally {
       isPrepSubmitting = false;
-      submitBtn.disabled = false; earlyBtn.disabled = false; noShowBtn.disabled = false;
+      submitBtn.disabled = false; noShowBtn.disabled = false;
       if (!prepEditingId && !prepMoveMode) submitBtn.textContent = '✅ 確認收貨';
     }
   }
@@ -3263,7 +3544,6 @@
     prepRelayOrigDate = '';
     document.getElementById('prepFormHeader').textContent = `✏️ 修改收貨：${rec.product}`;
     document.getElementById('prepSubmitBtn').textContent = '💾 儲存修改';
-    document.getElementById('prepEarlyBtn').classList.add('hidden');
     document.getElementById('prepNoShowBtn').classList.add('hidden');
     document.getElementById('prepCancelEditBtn').classList.remove('hidden');
     document.getElementById('prepRelayHandoffBox').classList.add('hidden');
@@ -3291,7 +3571,6 @@
     clearMoveMode();
     document.getElementById('prepFormHeader').textContent = '登錄到貨資訊';
     document.getElementById('prepSubmitBtn').textContent = '✅ 確認收貨';
-    document.getElementById('prepEarlyBtn').classList.remove('hidden');
     document.getElementById('prepNoShowBtn').classList.remove('hidden');
     document.getElementById('prepCancelEditBtn').classList.add('hidden');
     document.getElementById('prepRelayHandoffBox').classList.add('hidden');
@@ -5181,6 +5460,8 @@
     onProductInput,
     selectNewCompany,
     clearMoveMode,
+    toggleAutoMoveOptOut,
+    selectMoveCandidate,
     pickEarlyScheduleItem,
     pickLateScheduleItem,
     jumpToOverdueDate,
