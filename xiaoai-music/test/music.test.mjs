@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 import { MUSIC_COMMANDS } from '../src/commands.js';
 import {
   detectSourceType,
   extractDirectStreamInfo,
+  findDownloadedTempFile,
   formatDuration,
   formatFfmpegHeaders,
+  getYtDlpCommonArgs,
   parseSpotifyUrl,
   sourceBadge
 } from '../src/resolver.js';
@@ -84,4 +89,28 @@ test('listGreetingVoices finds Xiaoai .ogg greeting voice files from sibling ../
   assert.ok(voices.length > 0, 'Should detect at least one Xiaoai .ogg voice clip');
   const picked = pickRandomGreetingVoice();
   assert.ok(picked && picked.endsWith('.ogg'));
+});
+
+test('getYtDlpCommonArgs enables Node JS runtime and EJS remote components for YouTube', () => {
+  const args = getYtDlpCommonArgs();
+  const jsIdx = args.indexOf('--js-runtimes');
+  assert.ok(jsIdx >= 0, 'Should pass --js-runtimes');
+  assert.equal(args[jsIdx + 1], `node:${process.execPath}`);
+  assert.ok(args.includes('ejs:github'), 'Should enable ejs:github remote component');
+});
+
+test('findDownloadedTempFile finds completed non-empty audio file and ignores .part files', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'xiaoai-music-test-'));
+  try {
+    fs.writeFileSync(path.join(tmpDir, 'abc.webm.part'), 'partial');
+    assert.equal(findDownloadedTempFile(tmpDir, 'abc'), null);
+
+    fs.writeFileSync(path.join(tmpDir, 'abc.webm'), '');
+    assert.equal(findDownloadedTempFile(tmpDir, 'abc'), null);
+
+    fs.writeFileSync(path.join(tmpDir, 'abc.m4a'), 'audio-bytes');
+    assert.equal(findDownloadedTempFile(tmpDir, 'abc'), path.join(tmpDir, 'abc.m4a'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

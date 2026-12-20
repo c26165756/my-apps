@@ -26,6 +26,7 @@ import {
   findAutoplayNextTrack,
   formatDuration,
   formatFfmpegHeaders,
+  getYtDlpCommonArgs,
   preparePlayableTrack,
   resolveYtDlpPath,
   sourceBadge
@@ -406,7 +407,7 @@ export class GuildMusicPlayer {
       // 模式 C：YouTube / SoundCloud 等串流（yt-dlp → 512KB 輸入緩衝 → FFmpeg）
       const ytDlpBin = resolveYtDlpPath();
       const ytdlp = spawn(ytDlpBin, [
-        '--no-warnings',
+        ...getYtDlpCommonArgs(),
         '--no-playlist',
         '-f', 'bestaudio/best',
         '-o', '-',

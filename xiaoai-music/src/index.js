@@ -14,7 +14,13 @@ import sodium from 'libsodium-wrappers';
 
 import { MUSIC_COMMANDS } from './commands.js';
 import { GuildMusicPlayer, LOOP_LABELS } from './player.js';
-import { formatDuration, resolveQuery, searchYouTubeCandidates, sourceBadge } from './resolver.js';
+import {
+  cleanupStaleTempFiles,
+  formatDuration,
+  resolveQuery,
+  searchYouTubeCandidates,
+  sourceBadge
+} from './resolver.js';
 import { listGreetingVoices } from './voices.js';
 
 const players = new Map();
@@ -361,6 +367,8 @@ async function bootstrap() {
     console.error('👉 請打開 xiaoai-music/.env，將你的「小愛點歌機」Bot Token 貼到 DISCORD_BOT_TOKEN= 後面再啟動。');
     process.exit(2);
   }
+
+  cleanupStaleTempFiles();
 
   // 等待 libsodium-wrappers WASM 初始化完成（Discord 語音加密必要）
   await sodium.ready;

@@ -23,6 +23,20 @@ export function getOptionalCookieArgs() {
   return ['--cookies-from-browser', browser];
 }
 
+/**
+ * 所有 yt-dlp 呼叫共用參數：
+ * 啟用本機 Node.js 作為 YouTube EJS 挑戰解碼引擎（解決 2026 YouTube 官方 MV 403 Forbidden 問題）
+ */
+export function getYtDlpCommonArgs() {
+  return [
+    '--no-warnings',
+    '--encoding', 'utf-8',
+    '--js-runtimes', `node:${process.execPath}`,
+    '--remote-components', 'ejs:github',
+    ...getOptionalCookieArgs()
+  ];
+}
+
 export function formatDuration(seconds) {
   const s = Math.floor(Number(seconds) || 0);
   if (s <= 0) return '直播 / 未知';
@@ -63,9 +77,7 @@ export function runYtDlpJson(args, timeoutMs = 40000) {
   return new Promise((resolve, reject) => {
     const bin = resolveYtDlpPath();
     const fullArgs = [
-      '--no-warnings',
-      '--encoding', 'utf-8',
-      ...getOptionalCookieArgs(),
+      ...getYtDlpCommonArgs(),
       ...args
     ];
     const child = spawn(bin, fullArgs, { windowsHide: true });
@@ -515,28 +527,65 @@ export async function preparePlayableTrack(track) {
   return prepared;
 }
 
-/**
- * 保底方案：若串流直鏈在某個 B站 CDN 節點被 FFmpeg 拒收，改由 yt-dlp 下載短暫音檔到 data/tmp 後再由 FFmpeg 本地播放（100% 必播）
- */
-export function downloadTrackAudioToTemp(track, timeoutMs = 45000) {
+/** 在暫存資料夾尋找剛下載完成的非空音檔（不依賴 --print，避免 simulate 與 Windows 中文路徑編碼問題） */
+export function findDownloadedTempFile(dir, prefix) {
+  if (!fs.existsSync(dir)) return null;
+  const entries = fs.readdirSync(dir);
+  for (const name of entries) {
+    if (!name.startsWith(`${prefix}.`)) continue;
+    if (name.endsWith('.part') || name.endsWith('.ytdl') || name.endsWith('.temp')) continue;
+    const full = path.join(dir, name);
+    try {
+      const stat = fs.statSync(full);
+      if (stat.isFile() && stat.size > 0) return full;
+    } catch {}
+  }
+  return null;
+}
+
+function removeTempFilesWithPrefix(dir, prefix) {
+  if (!fs.existsSync(dir)) return;
+  for (const name of fs.readdirSync(dir)) {
+    if (name.startsWith(`${prefix}.`)) {
+      try { fs.unlinkSync(path.join(dir, name)); } catch {}
+    }
+  }
+}
+
+/** 啟動時清理超過 1 小時的殘留暫存檔 */
+export function cleanupStaleTempFiles(maxAgeMs = 60 * 60 * 1000) {
+  if (!fs.existsSync(TMP_DIR)) return;
+  const now = Date.now();
+  for (const name of fs.readdirSync(TMP_DIR)) {
+    const full = path.join(TMP_DIR, name);
+    try {
+      const stat = fs.statSync(full);
+      if (stat.isFile() && now - stat.mtimeMs > maxAgeMs) {
+        fs.unlinkSync(full);
+      }
+    } catch {}
+  }
+}
+
+function runSingleTempDownload(url, safeId, extraArgs, timeoutMs) {
   return new Promise((resolve, reject) => {
     fs.mkdirSync(TMP_DIR, { recursive: true });
-    const safeId = `${Date.now()}_${String(track.id || 'audio').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24)}`;
+    removeTempFilesWithPrefix(TMP_DIR, safeId);
     const outTemplate = path.join(TMP_DIR, `${safeId}.%(ext)s`);
 
     const bin = resolveYtDlpPath();
     const args = [
-      '--no-warnings',
+      ...getYtDlpCommonArgs(),
       '--no-playlist',
-      ...getOptionalCookieArgs(),
-      '-f', 'bestaudio/best',
+      '--no-simulate',
+      '--no-part',
+      '--force-overwrites',
+      ...extraArgs,
       '-o', outTemplate,
-      '--print', 'after_move:filepath',
-      track.playableUrl || track.url
+      url
     ];
 
     const child = spawn(bin, args, { windowsHide: true });
-    let stdout = '';
     let stderr = '';
 
     const timer = setTimeout(() => {
@@ -544,7 +593,6 @@ export function downloadTrackAudioToTemp(track, timeoutMs = 45000) {
       reject(new Error('備援下載音檔逾時'));
     }, timeoutMs);
 
-    child.stdout.on('data', (c) => { stdout += c.toString('utf8'); });
     child.stderr.on('data', (c) => { stderr += c.toString('utf8'); });
     child.on('error', (err) => {
       clearTimeout(timer);
@@ -552,19 +600,48 @@ export function downloadTrackAudioToTemp(track, timeoutMs = 45000) {
     });
     child.on('close', (code) => {
       clearTimeout(timer);
-      if (code !== 0) {
-        reject(new Error(stderr.trim().split('\n').slice(-2).join(' ') || `yt-dlp exit ${code}`));
+      const filePath = findDownloadedTempFile(TMP_DIR, safeId);
+      if (code === 0 && filePath) {
+        resolve(filePath);
         return;
       }
-      const lines = stdout.trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const filePath = lines[lines.length - 1];
-      if (!filePath || !fs.existsSync(filePath)) {
-        reject(new Error('備援下載完成但找不到暫存音檔'));
-        return;
-      }
-      resolve(filePath);
+      removeTempFilesWithPrefix(TMP_DIR, safeId);
+      const errMsg = stderr.trim().split('\n').slice(-2).join(' ') || `yt-dlp exit ${code}`;
+      reject(new Error(filePath ? errMsg : `下載失敗：${errMsg}`));
     });
   });
+}
+
+/**
+ * 保底方案：
+ * 1. B站 CDN 拒連 FFmpeg 時改由 yt-dlp 下載暫存音檔
+ * 2. YouTube 遇到 SABR / HTTP 403 Forbidden 時自動切換備用 player_client 與自動格式選擇重試
+ */
+export async function downloadTrackAudioToTemp(track, timeoutMs = 45000) {
+  const url = track.playableUrl || track.url;
+  const safeId = `${Date.now()}_${String(track.id || 'audio').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24)}`;
+  const isYoutube = /youtube\.com|youtu\.be/i.test(url) || track.source === 'youtube' || track.source === 'spotify';
+
+  const strategies = isYoutube
+    ? [
+        { label: 'default', args: ['-f', 'bestaudio/best'] },
+        { label: 'android_vr/tv', args: ['--extractor-args', 'youtube:player_client=android_vr,tv,web_safari', '-f', 'bestaudio/best'] },
+        { label: 'android/ios auto', args: ['--extractor-args', 'youtube:player_client=android,ios'] }
+      ]
+    : [
+        { label: 'default', args: ['-f', 'bestaudio/best'] }
+      ];
+
+  let lastError = null;
+  for (const strat of strategies) {
+    try {
+      return await runSingleTempDownload(url, safeId, strat.args, timeoutMs);
+    } catch (err) {
+      lastError = err;
+      console.warn(`[resolver] 備援下載策略 (${strat.label}) 失敗：${err.message}`);
+    }
+  }
+  throw lastError || new Error('所有備援下載策略皆失敗');
 }
 
 /**
