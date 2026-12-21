@@ -2,12 +2,47 @@
   'use strict';
 
   const GAS_URL = window.FLIGHT_GAS_URL || '';
+  const BASE_GAS_URL = 'https://script.google.com/macros/s/AKfycbxqlwaFt1KVRB_b6I-2oxIEiELHcAdsp5nD6C0AvgQR9P9Qo57KWj7PpBpP3-qP1_801A/exec';
+  const CARD_GAS_URL = 'https://script.google.com/macros/s/AKfycbw6DYAh1HISq1WWhMVxX6pYoxYujH7F5vIYd6n4gMSrKMbNJ4vYsFQlYPdAN5kOdISh3w/exec';
 
   const KEY_APP = 'flight_app_key';
   const KEY_CACHE = 'flight_radar_cache_v5';
   const KEY_SETTINGS = 'flight_settings_v5';
   const KEY_RECENT = 'flight_recent_v5';
   const KEY_LIVE_FORM = 'flight_live_form_v5';
+  const KEY_BASE_CACHE = 'xiaoai_secret_base_data_v2';
+  const KEY_BASE_AUTH = 'xiaoai_secret_base_auth_v1';
+  const KEY_MAP_REGIONS = 'xin_xiaoai_keikenchi_data_v4';
+  const KEY_CARD_CACHE = 'card_picker_sheet_cache_v4';
+  const KEY_CARD_FULL = 'card_picker_manual_full_v3';
+  const KEY_CARD_AUTH = 'card_app_secret_key';
+
+  const TWJP_PREF_AIRPORTS = {
+    'jp-01': { code: 'CTS', pref: '北海道' }, 'jp-02': { code: 'AOJ', pref: '青森' },
+    'jp-03': { code: 'HNA', pref: '岩手' },   'jp-04': { code: 'SDJ', pref: '宮城' },
+    'jp-05': { code: 'AXT', pref: '秋田' },   'jp-06': { code: 'SDJ', pref: '山形' },
+    'jp-07': { code: 'FKS', pref: '福島' },   'jp-08': { code: 'NRT', pref: '茨城' },
+    'jp-09': { code: 'NRT', pref: '栃木' },   'jp-10': { code: 'HND', pref: '群馬' },
+    'jp-11': { code: 'NRT', pref: '埼玉' },   'jp-12': { code: 'NRT', pref: '千葉' },
+    'jp-13': { code: 'NRT', pref: '東京' },   'jp-14': { code: 'HND', pref: '神奈川' },
+    'jp-15': { code: 'KIJ', pref: '新潟' },   'jp-16': { code: 'TOY', pref: '富山' },
+    'jp-17': { code: 'KMQ', pref: '石川' },   'jp-18': { code: 'KMQ', pref: '福井' },
+    'jp-19': { code: 'NRT', pref: '山梨' },   'jp-20': { code: 'NGO', pref: '長野' },
+    'jp-21': { code: 'NGO', pref: '岐阜' },   'jp-22': { code: 'NGO', pref: '靜岡' },
+    'jp-23': { code: 'NGO', pref: '愛知' },   'jp-24': { code: 'NGO', pref: '三重' },
+    'jp-25': { code: 'KIX', pref: '滋賀' },   'jp-26': { code: 'KIX', pref: '京都' },
+    'jp-27': { code: 'KIX', pref: '大阪' },   'jp-28': { code: 'UKB', pref: '兵庫' },
+    'jp-29': { code: 'KIX', pref: '奈良' },   'jp-30': { code: 'KIX', pref: '和歌山' },
+    'jp-31': { code: 'YGJ', pref: '鳥取' },   'jp-32': { code: 'YGJ', pref: '島根' },
+    'jp-33': { code: 'OKJ', pref: '岡山' },   'jp-34': { code: 'HIJ', pref: '廣島' },
+    'jp-35': { code: 'FUK', pref: '山口' },   'jp-36': { code: 'TAK', pref: '德島' },
+    'jp-37': { code: 'TAK', pref: '香川' },   'jp-38': { code: 'MYJ', pref: '愛媛' },
+    'jp-39': { code: 'KCZ', pref: '高知' },   'jp-40': { code: 'FUK', pref: '福岡' },
+    'jp-41': { code: 'HSG', pref: '佐賀' },   'jp-42': { code: 'FUK', pref: '長崎' },
+    'jp-43': { code: 'KMJ', pref: '熊本' },   'jp-44': { code: 'OIT', pref: '大分' },
+    'jp-45': { code: 'KMI', pref: '宮崎' },   'jp-46': { code: 'KOJ', pref: '鹿兒島' },
+    'jp-47': { code: 'OKA', pref: '沖繩' }
+  };
 
   const TW_ORIGINS = [
     { code: 'TPE', name: '桃園機場', short: '桃園' },
@@ -74,6 +109,7 @@
 
   const DEFAULT_SETTINGS = {
     cardRate: 6,
+    cardName: '',
     bagMode: 'both',
     bagFeeLeg: 1100,
     includeTransfer: false,
@@ -83,6 +119,7 @@
 
   const state = {
     tab: 'radar',
+    manageSub: 'targets', // 'targets' | 'holidays'
     data: { watchlist: [], targets: [], snapshots: [], holidays: [], meta: null, syncedAt: '' },
     legacyBackend: false,
     legacyBannerDismissed: false,
@@ -105,6 +142,7 @@
       dest: 'all',
       carrier: 'all',
       belowOnly: false,
+      wishOnly: false,
       showExpired: false,
       sort: 'net'
     },
@@ -115,6 +153,7 @@
     targetRegion: 'all',
     targetDraft: {},   // { [code]: { rt, ow, enabled } }
     targetSaving: false,
+    cardSyncing: false,
     engineTestResult: null,
     serpAccountInfo: null
   };
@@ -263,15 +302,17 @@
     saveJson(KEY_LIVE_FORM, state.liveForm);
   }
 
-  function applyTheme() {
+  function applyTheme(forceScene) {
     const th = state.settings.theme || 'auto';
+    const embed = window.XiaoaiEmbed;
+    const isEmbedded = Boolean(embed && embed.isEmbedded);
+    if (isEmbedded && (forceScene || th === 'auto')) {
+      const sceneTheme = embed.scene === 'sunset' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', sceneTheme);
+      return;
+    }
     if (th === 'auto') {
-      if (window.XiaoaiEmbed && window.XiaoaiEmbed.isApp) {
-        const sceneTheme = window.XiaoaiEmbed.scene === 'sunset' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', sceneTheme);
-      } else {
-        document.documentElement.removeAttribute('data-theme');
-      }
+      document.documentElement.removeAttribute('data-theme');
     } else {
       document.documentElement.setAttribute('data-theme', th);
     }
@@ -287,6 +328,309 @@
     toastTimer = setTimeout(function () {
       el.classList.remove('show');
     }, 2800);
+  }
+
+  /* ==================== 跨模組連動（刷哪張 / 台日地圖 / 秘密基地） ==================== */
+
+  function openSuiteApp(appId, query) {
+    if (window.XiaoaiEmbed && typeof window.XiaoaiEmbed.openApp === 'function') {
+      window.XiaoaiEmbed.openApp(appId, query || '');
+      return;
+    }
+    const qs = query ? ('?' + String(query).replace(/^\?/, '')) : '';
+    window.location.href = '../' + encodeURIComponent(appId) + '/' + qs;
+  }
+
+  function normCardKey(name) {
+    return String(name || '').replace(/[\s()（）【】·\-_]/g, '').toLowerCase();
+  }
+
+  function shortenCardName(name) {
+    return String(name || '')
+      .replace(/聯名卡$/, '卡')
+      .replace(/雙幣卡$/, '雙幣')
+      .replace(/現金回饋/, '')
+      .replace(/\s*\(UP選\)/i, ' UP')
+      .trim();
+  }
+
+  function extractKeywordRate(keywords, regex) {
+    const parts = String(keywords || '').split(/[,，、\n]/);
+    for (let i = 0; i < parts.length; i++) {
+      const seg = parts[i].trim();
+      if (!seg) continue;
+      const m = seg.match(/^(.+?)@(\d+(?:\.\d+)?)$/);
+      if (m && regex.test(m[1])) return Number(m[2]);
+    }
+    return 0;
+  }
+
+  function getManualFullCards() {
+    const raw = loadJson(KEY_CARD_FULL, null);
+    if (!raw || !Array.isArray(raw.cards)) return {};
+    const curMonth = todayStr().slice(0, 7);
+    if (raw.month && raw.month !== curMonth) return {};
+    const map = {};
+    raw.cards.forEach(function (k) { map[normCardKey(k)] = true; });
+    return map;
+  }
+
+  function getSyncedCardOptions() {
+    const cache = loadJson(KEY_CARD_CACHE, null);
+    const fullMap = getManualFullCards();
+    const fallback = [
+      { name: '永豐日圓幣倍卡', shortName: '幣倍卡', rate: 6, remaining: null, isFull: false, hint: '預設 6%', priority: 10 },
+      { name: '玉山Unicard (UP選)', shortName: 'Unicard淨', rate: 3, remaining: null, isFull: false, hint: '預設淨 3%', priority: 9 }
+    ];
+    if (!cache || (!Array.isArray(cache.cards) && !Array.isArray(cache.japanCards))) {
+      return { synced: false, updatedAt: '', items: fallback };
+    }
+
+    const byKey = {};
+    const order = [];
+    const jpList = Array.isArray(cache.japanCards) ? cache.japanCards : [];
+    const allList = Array.isArray(cache.cards) ? cache.cards : [];
+
+    // 1. 先建 cards 主表查詢（含剩餘額度、關鍵字專屬回饋率）
+    const cardMetaByKey = {};
+    allList.forEach(function (c) {
+      if (!c || !c.name) return;
+      const st = String(c.cardState || '');
+      if (/停用|已剪|剪卡/.test(st)) return;
+      cardMetaByKey[normCardKey(c.name)] = c;
+    });
+
+    function upsert(entry) {
+      const k = normCardKey(entry.name);
+      if (!k || !(entry.rate > 0)) return;
+      if (byKey[k]) {
+        if (entry.priority > byKey[k].priority) byKey[k].priority = entry.priority;
+        if (entry.remaining != null && byKey[k].remaining == null) byKey[k].remaining = entry.remaining;
+        if (entry.isFull) byKey[k].isFull = true;
+        return;
+      }
+      byKey[k] = entry;
+      order.push(k);
+    }
+
+    // 2. 從主表抓有機票／海外／日本／網購屬性的卡
+    allList.forEach(function (c) {
+      if (!c || !c.name) return;
+      const st = String(c.cardState || '');
+      if (/停用|已剪|評估剪卡/.test(st)) return;
+      const hay = [c.name, c.channels, c.keywords, c.notes, c.fallbackRole].join(' ');
+      const isFlight = /機票|航空|海外旅遊|日本網購|海外消費|雙幣/.test(hay);
+      const isOnline = /網購|日本/.test(hay);
+      if (!isFlight && !isOnline) return;
+
+      const kwFlight = extractKeywordRate(c.keywords, /機票|海外旅遊|日本網購|海外/);
+      const kwOnline = extractKeywordRate(c.keywords, /網購|日本/);
+      let rate = kwFlight || kwOnline || Number(c.rateNum) || 0;
+      // 玉山 Unicard / 熊本熊等若無明確機票@率且屬於海外交易，優先採用淨回饋
+      const jpMatch = jpList.find(function (j) {
+        return normCardKey(j.name).indexOf(normCardKey(c.name)) >= 0 || normCardKey(c.name).indexOf(normCardKey(j.name)) >= 0;
+      });
+      if (!kwFlight && jpMatch && Number(jpMatch.netRate) > 0) {
+        rate = Number(jpMatch.netRate);
+      } else if (!kwFlight && /海外/.test(hay) && rate >= 3 && /Unicard/i.test(c.name)) {
+        rate = Math.max(0, Number((rate - 1.5).toFixed(1)));
+      }
+      const rem = (c.remaining != null && isFinite(Number(c.remaining))) ? Number(c.remaining) : null;
+      const isFull = Boolean(fullMap[normCardKey(c.name)] || /已滿|已達上限/.test(String(c.quotaStatus || '')) || (rem !== null && rem <= 0));
+      upsert({
+        name: c.name,
+        shortName: shortenCardName(c.name),
+        rate: Number(Number(rate).toFixed(1)),
+        remaining: rem,
+        isFull: isFull,
+        hint: rem !== null ? (isFull ? '本月已滿' : ('餘 ' + fmtMoney(rem))) : (c.rateText || ''),
+        priority: (kwFlight > 0 ? 30 : (isFlight ? 20 : 10)) - (isFull ? 15 : 0)
+      });
+    });
+
+    // 3. 補上日本旅日排行卡（japanCards）
+    jpList.forEach(function (j, idx) {
+      if (!j || !j.name) return;
+      const st = String(j.cardState || '');
+      if (/停用|已剪/.test(st)) return;
+      const baseMeta = Object.keys(cardMetaByKey).map(function (k) { return cardMetaByKey[k]; }).find(function (c) {
+        return normCardKey(j.name).indexOf(normCardKey(c.name)) >= 0 || normCardKey(c.name).indexOf(normCardKey(j.name)) >= 0;
+      });
+      const rate = Number(j.netRate) || 0;
+      if (rate <= 0) return;
+      const rem = baseMeta && baseMeta.remaining != null ? Number(baseMeta.remaining) : null;
+      const isFull = Boolean(fullMap[normCardKey(j.name)] || (baseMeta && (fullMap[normCardKey(baseMeta.name)] || /已滿|已達上限/.test(String(baseMeta.quotaStatus || '')) || (rem !== null && rem <= 0))));
+      const isFlightScene = /機票|日航|飯店|日本網購/.test(String(j.scenes || '') + ' ' + String(j.desc || ''));
+      upsert({
+        name: baseMeta ? baseMeta.name : j.name,
+        shortName: shortenCardName(baseMeta ? baseMeta.name : j.name),
+        rate: Number(rate.toFixed(1)),
+        remaining: rem,
+        isFull: isFull,
+        hint: rem !== null ? (isFull ? '本月已滿' : ('餘 ' + fmtMoney(rem))) : (j.netText || j.rateText || ''),
+        priority: (isFlightScene ? 25 : (15 - Math.min(idx, 10))) - (isFull ? 15 : 0)
+      });
+    });
+
+    const items = order.map(function (k) { return byKey[k]; }).sort(function (a, b) {
+      if (a.isFull !== b.isFull) return a.isFull ? 1 : -1;
+      if (b.priority !== a.priority) return b.priority - a.priority;
+      return b.rate - a.rate;
+    });
+
+    return {
+      synced: items.length > 0,
+      updatedAt: cache.syncedAt || cache.sheetUpdatedAt || '',
+      items: items.length ? items : fallback
+    };
+  }
+
+  async function syncCardsFromCardApp() {
+    if (state.cardSyncing) return;
+    const key = String(window.localStorage.getItem(KEY_CARD_AUTH) || '').trim()
+      || getKey()
+      || (window.XiaoaiEmbed && window.XiaoaiEmbed.auth ? window.XiaoaiEmbed.auth.getCandidate() : '');
+    if (!key) {
+      showToast('請先到「刷哪張」解鎖或同步一次卡片資料');
+      return;
+    }
+    state.cardSyncing = true;
+    renderSettingsBody();
+    try {
+      const url = CARD_GAS_URL + '?action=data&key=' + encodeURIComponent(key) + '&t=' + Date.now();
+      const resp = await fetch(url, { method: 'GET', redirect: 'follow' });
+      const parsed = await parseResponseSafe(resp);
+      const data = parsed.isJson ? parsed.data : null;
+      if (data && Array.isArray(data.cards) && data.cards.length) {
+        saveJson(KEY_CARD_CACHE, data);
+        showToast('💳 已從「刷哪張」同步 ' + data.cards.length + ' 張卡片！');
+      } else {
+        showToast((data && data.error) || '無法從「刷哪張」讀取卡片，請先開啟刷哪張同步一次');
+      }
+    } catch (_) {
+      showToast('同步刷哪張失敗，請稍後再試');
+    } finally {
+      state.cardSyncing = false;
+      renderSettingsBody();
+      renderCurrentTab();
+    }
+  }
+
+  function getMapWishDestinations() {
+    const regions = loadJson(KEY_MAP_REGIONS, null);
+    if (!regions || typeof regions !== 'object') return { codes: [], items: [] };
+    const byAirport = {};
+    const order = [];
+    Object.keys(regions).forEach(function (prefCode) {
+      const rec = regions[prefCode];
+      if (!rec || !rec.wish) return;
+      const ap = TWJP_PREF_AIRPORTS[String(prefCode).toLowerCase()];
+      if (!ap || !ap.code) return;
+      if (!byAirport[ap.code]) {
+        byAirport[ap.code] = {
+          code: ap.code,
+          airportName: getAirportName(ap.code),
+          prefs: []
+        };
+        order.push(ap.code);
+      }
+      if (byAirport[ap.code].prefs.indexOf(ap.pref) < 0) {
+        byAirport[ap.code].prefs.push(ap.pref);
+      }
+    });
+    return {
+      codes: order,
+      items: order.map(function (c) { return byAirport[c]; })
+    };
+  }
+
+  async function saveItemToBase(sheet, payload) {
+    const today = todayStr();
+    let localBase = loadJson(KEY_BASE_CACHE, null);
+    if (!localBase || typeof localBase !== 'object') localBase = {};
+    let obj = null;
+    let isUpdate = false;
+
+    if (sheet === 'Countdowns') {
+      const title = String(payload.title || '').trim();
+      const targetDate = parseDateIso(payload.target_date);
+      if (!title || !targetDate) {
+        showToast('缺少日期或標題，無法建立倒數');
+        return false;
+      }
+      if (!Array.isArray(localBase.Countdowns)) localBase.Countdowns = [];
+      const dup = localBase.Countdowns.find(function (c) {
+        return String(c.title || '').trim().toLowerCase() === title.toLowerCase()
+          && String(c.target_date || '').trim().slice(0, 10) === targetDate.slice(0, 10);
+      });
+      if (dup) {
+        dup.note = payload.note || dup.note || '';
+        dup.icon = payload.icon || dup.icon || '✈️';
+        obj = dup;
+        isUpdate = true;
+      } else {
+        obj = {
+          id: 'cd_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+          title: title,
+          target_date: targetDate,
+          icon: payload.icon || '✈️',
+          note: String(payload.note || '')
+        };
+        localBase.Countdowns.push(obj);
+      }
+      saveJson(KEY_BASE_CACHE, localBase);
+    } else if (sheet === 'QuickNotes') {
+      const content = String(payload.content || '').trim();
+      if (!content) return false;
+      if (!Array.isArray(localBase.QuickNotes)) localBase.QuickNotes = [];
+      obj = {
+        id: 'note_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        title: String(payload.title || '機票雷達筆記').trim(),
+        content: content,
+        pinned: false,
+        updated_at: today
+      };
+      localBase.QuickNotes.unshift(obj);
+      saveJson(KEY_BASE_CACHE, localBase);
+    } else {
+      return false;
+    }
+
+    // 同步寫入基地 GAS（共用暗號免重輸）
+    const baseKey = String(window.localStorage.getItem(KEY_BASE_AUTH) || '').trim()
+      || getKey()
+      || (window.XiaoaiEmbed && window.XiaoaiEmbed.auth ? window.XiaoaiEmbed.auth.getCandidate() : '');
+    let cloudOk = false;
+    if (baseKey) {
+      try {
+        const body = isUpdate
+          ? { key: baseKey, action: 'update', sheet: sheet, id: obj.id, data: obj }
+          : { key: baseKey, action: 'add', sheet: sheet, data: obj };
+        const resp = await fetch(BASE_GAS_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body)
+        });
+        const parsed = await parseResponseSafe(resp);
+        cloudOk = Boolean(parsed.isJson && parsed.data && (parsed.data.ok || parsed.data.status === 'success'));
+      } catch (_) {}
+    }
+
+    if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+      window.XiaoaiEmbed.emitAction(sheet === 'Countdowns' ? 'countdown_added' : 'note_saved', {
+        title: obj.title,
+        mood: 'happy',
+        affectionDelta: 1
+      });
+    }
+
+    if (sheet === 'Countdowns') {
+      showToast((isUpdate ? '📅 已更新基地倒數：' : '📅 已加入基地倒數：') + obj.title + (cloudOk ? '（已同步雲端）' : '（已存本機）'));
+    } else {
+      showToast('📌 已存到基地便籤' + (cloudOk ? '（已同步雲端）' : '（已存本機）'));
+    }
+    return true;
   }
 
   /* ==================== 資料正規化 ==================== */
@@ -394,11 +738,14 @@
 
   function costModelSummary() {
     const c = state.settings;
-    const bagText = c.bagMode === 'none' ? '不含行李'
-      : c.bagMode === 'both' ? ('廉航來回行李 +' + fmtMoney(c.bagFeeLeg * 2))
-      : ('廉航單段行李 +' + fmtMoney(c.bagFeeLeg));
-    const txText = c.includeTransfer ? (' · 非台中交通 +' + fmtMoney(c.transferFeeRt)) : '';
-    return '刷卡 ' + c.cardRate + '% 回饋 · ' + bagText + txText;
+    const cardLabel = c.cardName
+      ? (shortenCardName(c.cardName) + ' ' + c.cardRate + '%')
+      : ('刷卡 ' + c.cardRate + '%');
+    const bagText = c.bagMode === 'none' ? '無行李'
+      : c.bagMode === 'both' ? ('行李 +' + fmtMoney(c.bagFeeLeg * 2))
+      : ('單段行李 +' + fmtMoney(c.bagFeeLeg));
+    const txText = c.includeTransfer ? (' · 交通 +' + fmtMoney(c.transferFeeRt)) : '';
+    return cardLabel + ' · ' + bagText + txText;
   }
 
   /* ==================== 連假與旺季指南 ==================== */
@@ -942,13 +1289,21 @@
   /* ==================== 分頁切換 ==================== */
 
   function switchTab(tabName) {
-    if (['radar', 'live', 'holidays', 'targets'].indexOf(tabName) < 0) return;
-    state.tab = tabName;
+    let target = tabName;
+    if (tabName === 'targets') {
+      target = 'manage';
+      state.manageSub = 'targets';
+    } else if (tabName === 'holidays') {
+      target = 'manage';
+      state.manageSub = 'holidays';
+    }
+    if (['radar', 'live', 'manage'].indexOf(target) < 0) return;
+    state.tab = target;
     document.querySelectorAll('.tab-panel').forEach(function (el) {
-      el.classList.toggle('hidden', el.id !== 'tab-' + tabName);
+      el.classList.toggle('hidden', el.id !== 'tab-' + target);
     });
     document.querySelectorAll('.nav-item').forEach(function (el) {
-      el.classList.toggle('active', el.getAttribute('data-tab') === tabName);
+      el.classList.toggle('active', el.getAttribute('data-tab') === target);
     });
     renderCurrentTab();
     renderStickySaveBar();
@@ -958,8 +1313,7 @@
   function renderCurrentTab() {
     if (state.tab === 'radar') renderRadarTab();
     else if (state.tab === 'live') renderLiveTab();
-    else if (state.tab === 'holidays') renderHolidaysTab();
-    else if (state.tab === 'targets') renderTargetsTab();
+    else if (state.tab === 'manage') renderManageTab();
   }
 
   /* ==================== Tab 1: 雷達 ==================== */
@@ -982,20 +1336,23 @@
       if (ts > maxCheckedTs) { maxCheckedTs = ts; maxCheckedStr = s.checkedAt; }
     });
     const daysSinceCheck = maxCheckedTs ? Math.floor((Date.now() - maxCheckedTs) / 86400000) : 99;
-    const ageLabel = !maxCheckedTs ? '尚無資料' : (daysSinceCheck <= 0 ? '今天更新' : (daysSinceCheck + ' 天前'));
+    const ageLabel = !maxCheckedTs ? '尚無' : (daysSinceCheck <= 0 ? '今天' : (daysSinceCheck + '天前'));
     const activeWatchCount = (state.data.watchlist || []).filter(function (w) { return w.status !== '暫停'; }).length;
 
     const kpiHtml = '<div class="kpi-grid">'
-      + '<div class="kpi-tile"><div class="kpi-label">達標航線</div><div class="kpi-val tabular good">' + belowCount + '<span style="font-size:12px;font-weight:700;color:var(--ink-muted)"> / ' + activeGroups.length + '</span></div><div class="kpi-sub">未過期快照組合</div></div>'
-      + '<div class="kpi-tile"><div class="kpi-label">最低來回</div><div class="kpi-val tabular">' + (lowestRt ? fmtMoney(lowestRt.latest.price) : '-') + '</div><div class="kpi-sub">' + (lowestRt ? esc(lowestRt.latest.origin + '→' + lowestRt.latest.dest + ' ' + lowestRt.latest.destName) : '尚無未過期來回') + '</div></div>'
-      + '<div class="kpi-tile"><div class="kpi-label">最後查價</div><div class="kpi-val ' + (daysSinceCheck > 4 ? 'warn' : '') + '" style="font-size:16px">' + esc(ageLabel) + '</div><div class="kpi-sub">' + esc(maxCheckedStr || '尚未紀錄') + '</div></div>'
-      + '<div class="kpi-tile"><div class="kpi-label">重點追蹤</div><div class="kpi-val tabular">' + activeWatchCount + '<span style="font-size:12px;font-weight:700;color:var(--ink-muted)"> 筆</span></div><div class="kpi-sub">' + (state.data.targets || []).filter(function (t) { return t.enabled; }).length + ' 機場監控中</div></div>'
+      + '<div class="kpi-tile"><div class="kpi-label">達標航線</div><div class="kpi-val tabular good">' + belowCount + '<span style="font-size:11px;font-weight:700;color:var(--ink-muted)">/' + activeGroups.length + '</span></div><div class="kpi-sub">未過期組合</div></div>'
+      + '<div class="kpi-tile"><div class="kpi-label">最低來回</div><div class="kpi-val tabular">' + (lowestRt ? fmtMoney(lowestRt.latest.price) : '-') + '</div><div class="kpi-sub">' + (lowestRt ? esc(lowestRt.latest.dest + ' ' + lowestRt.latest.destName) : '尚無來回') + '</div></div>'
+      + '<div class="kpi-tile"><div class="kpi-label">最後查價</div><div class="kpi-val ' + (daysSinceCheck > 4 ? 'warn' : '') + '">' + esc(ageLabel) + '</div><div class="kpi-sub">' + esc(maxCheckedStr ? maxCheckedStr.slice(5, 16) : '尚未紀錄') + '</div></div>'
+      + '<div class="kpi-tile"><div class="kpi-label">重點追蹤</div><div class="kpi-val tabular">' + activeWatchCount + '<span style="font-size:11px;font-weight:700;color:var(--ink-muted)">筆</span></div><div class="kpi-sub">' + (state.data.targets || []).filter(function (t) { return t.enabled; }).length + ' 機場監控</div></div>'
       + '</div>';
 
-    const costBarHtml = '<button type="button" class="cost-bar" data-act="open-settings">'
-      + '<span>💰 實付試算：' + esc(costModelSummary()) + '</span>'
+    const costBarHtml = '<div class="cost-bar-row">'
+      + '<button type="button" class="cost-bar" data-act="open-settings">'
+      + '<span>💳 實付：' + esc(costModelSummary()) + '</span>'
       + '<span class="cost-bar-edit">調整 ▾</span>'
-      + '</button>';
+      + '</button>'
+      + '<button type="button" class="cost-card-shortcut" data-act="open-card-app" title="跳轉刷哪張查看機票與海外回饋">刷哪張 ↗</button>'
+      + '</div>';
 
     const changes = computeLatestChanges(state.data.snapshots);
     let changesHtml = '';
@@ -1038,7 +1395,7 @@
       return html;
     }
 
-    html += '<div class="stack-sm">' + list.map(renderWatchCard).join('') + '</div></div>';
+    html += '<div class="card-grid-2">' + list.map(renderWatchCard).join('') + '</div></div>';
     return html;
   }
 
@@ -1159,11 +1516,18 @@
       + '<button type="button" class="btn btn-primary btn-sm" data-act="watch-live" data-wi="' + idx + '" data-dep="' + esc(dep) + '" data-ret="' + esc(retDate) + '">⚡ 即時查此週</button>'
       + '<button type="button" class="btn btn-sm" data-act="watch-panel" data-wi="' + idx + '" data-panel="' + (openPanel === 'backfill' ? '' : 'backfill') + '">📝 回填</button>'
       + '<button type="button" class="btn btn-sm" data-act="watch-panel" data-wi="' + idx + '" data-panel="' + (openPanel === 'edit' ? '' : 'edit') + '">⚙ 細調</button>'
-      + (urls.gfOutUrl ? '<a class="btn btn-sm" href="' + esc(urls.gfOutUrl) + '" target="_blank" rel="noopener noreferrer">去程</a>' : '')
-      + (urls.gfRetUrl ? '<a class="btn btn-sm" href="' + esc(urls.gfRetUrl) + '" target="_blank" rel="noopener noreferrer">回程</a>' : '')
-      + '<a class="btn btn-sm" href="' + esc(urls.gfUrl) + '" target="_blank" rel="noopener noreferrer">GF ↗</a>'
-      + '<a class="btn btn-sm" href="' + esc(urls.skyUrl) + '" target="_blank" rel="noopener noreferrer">Sky ↗</a>'
       + '</div>'
+      + '<div class="watch-actions-links">'
+      + '<div class="ext-link-group">'
+      + '<a class="ext-link-pill" href="' + esc(urls.gfUrl) + '" target="_blank" rel="noopener noreferrer">GF ↗</a>'
+      + '<a class="ext-link-pill" href="' + esc(urls.skyUrl) + '" target="_blank" rel="noopener noreferrer">Sky ↗</a>'
+      + (urls.gfOutUrl ? '<a class="ext-link-pill" href="' + esc(urls.gfOutUrl) + '" target="_blank" rel="noopener noreferrer">去程</a>' : '')
+      + (urls.gfRetUrl ? '<a class="ext-link-pill" href="' + esc(urls.gfRetUrl) + '" target="_blank" rel="noopener noreferrer">回程</a>' : '')
+      + '</div>'
+      + '<div class="quick-base-group">'
+      + '<button type="button" class="ext-link-pill" data-act="watch-to-cd" data-wi="' + idx + '" data-dep="' + esc(dep) + '" data-ret="' + esc(retDate) + '" title="加入秘密基地倒數">📅 倒數</button>'
+      + '<button type="button" class="ext-link-pill" data-act="watch-to-note" data-wi="' + idx + '" data-dep="' + esc(dep) + '" data-ret="' + esc(retDate) + '" title="存到秘密基地雲端便籤">📌 便籤</button>'
+      + '</div></div>'
       + subFormHtml
       + '</article>';
   }
@@ -1206,6 +1570,10 @@
   function renderSnapshotSection(groups, expiredCount) {
     const f = state.filters;
     const tMap = getTargetMap();
+    const mapWish = getMapWishDestinations();
+    const wishCodeSet = {};
+    mapWish.codes.forEach(function (c) { wishCodeSet[c] = true; });
+    if (f.wishOnly && !mapWish.codes.length) f.wishOnly = false;
 
     // 動態月份 & 區域選項
     const monthSet = {};
@@ -1233,6 +1601,7 @@
       }
       if (f.carrier !== 'all' && s.carrierType !== f.carrier) return false;
       if (f.belowOnly && !s.belowTarget) return false;
+      if (f.wishOnly && !wishCodeSet[s.dest]) return false;
       return true;
     });
 
@@ -1259,6 +1628,7 @@
       + chipBtn('trip', '來回', '來回', f.trip === '來回')
       + chipBtn('trip', '單程', '單程', f.trip === '單程')
       + chipBtn('belowOnly', 'toggle', '只看達標', f.belowOnly)
+      + (mapWish.codes.length ? chipBtn('wishOnly', 'toggle', '⭐ 地圖想去 (' + mapWish.codes.length + ')', f.wishOnly) : '')
       + chipBtn('origin', f.origin === 'RMQ' ? 'all' : 'RMQ', '台中出發', f.origin === 'RMQ')
       + (expiredCount > 0 ? chipBtn('showExpired', 'toggle', '含過期 (' + expiredCount + ')', f.showExpired) : '')
       + (f.dest !== 'all' ? '<button type="button" class="chip active" data-act="clear-dest">✕ ' + esc(f.dest) + '</button>' : '')
@@ -1304,7 +1674,9 @@
       return html;
     }
 
-    html += '<div class="stack-sm">' + visible.map(renderSnapshotCard).join('') + '</div>';
+    html += '<div class="card-grid-2">' + visible.map(function (g) {
+      return renderSnapshotCard(g, Boolean(wishCodeSet[g.latest.dest]));
+    }).join('') + '</div>';
     if (remain > 0) {
       html += '<div style="margin-top:12px;text-align:center"><button type="button" class="btn btn-soft" data-act="more-snaps">顯示更多（還有 ' + remain + ' 筆）</button></div>';
     }
@@ -1312,7 +1684,7 @@
     return html;
   }
 
-  function renderSnapshotCard(g) {
+  function renderSnapshotCard(g, isMapWish) {
     const s = g.latest;
     const net = g.netObj;
     const urls = buildExternalUrls({
@@ -1337,13 +1709,17 @@
       ? (shortDate(s.depDate) + ' (' + weekdayLabel(s.depDate) + ') 單程')
       : (shortDate(s.depDate) + ' (' + weekdayLabel(s.depDate) + ') → ' + shortDate(s.retDate) + ' (' + weekdayLabel(s.retDate) + ')' + (s.stayDays ? ' · ' + s.stayDays + '天' : ''));
 
+    const destTitle = s.destName || getAirportName(s.dest);
+    const snapAttr = ' data-o="' + esc(s.origin) + '" data-d="' + esc(s.dest) + '" data-dn="' + esc(destTitle) + '" data-t="' + esc(s.tripType) + '" data-dep="' + esc(s.depDate) + '" data-ret="' + esc(s.retDate) + '" data-p="' + esc(s.price) + '" data-al="' + esc(s.airline || '') + '"';
+
     return '<article class="snap-card' + (s.belowTarget ? ' below' : '') + (g.expired ? ' expired' : '') + '">'
       + '<div class="snap-top">'
       + '<div style="min-width:0">'
       + '<div class="snap-route-line">'
       + '<span class="snap-iata mono">' + esc(s.origin + ' → ' + s.dest) + '</span>'
-      + '<span class="snap-city">' + esc(s.destName || getAirportName(s.dest)) + '</span>'
+      + '<span class="snap-city">' + esc(destTitle) + '</span>'
       + '<span class="pill ' + (s.tripType === '單程' ? 'pill-sky' : 'pill-blue') + '">' + esc(s.tripType) + '</span>'
+      + (isMapWish ? '<span class="pill pill-amber">⭐ 想去</span>' : '')
       + (s.belowTarget ? '<span class="pill pill-green">低於目標</span>' : '')
       + (g.isRouteMin && !g.expired ? '<span class="pill pill-blue">航線最低</span>' : '')
       + (g.expired ? '<span class="pill pill-neutral">已過出發日</span>' : '')
@@ -1366,9 +1742,11 @@
       + '<span class="snap-checked">查價：' + esc(s.checkedAt || '-') + '</span>'
       + '</div>'
       + '<div class="row-wrap">'
-      + (!g.expired ? '<button type="button" class="btn btn-soft btn-sm" data-act="recheck-snap" data-o="' + esc(s.origin) + '" data-d="' + esc(s.dest) + '" data-t="' + esc(s.tripType) + '" data-dep="' + esc(s.depDate) + '" data-ret="' + esc(s.retDate) + '">⚡ 重查</button>' : '')
-      + '<a class="btn btn-sm" href="' + esc(urls.gfUrl) + '" target="_blank" rel="noopener noreferrer">GF ↗</a>'
-      + '<a class="btn btn-sm" href="' + esc(urls.skyUrl) + '" target="_blank" rel="noopener noreferrer">Sky ↗</a>'
+      + (!g.expired ? '<button type="button" class="btn btn-soft btn-sm" data-act="recheck-snap"' + snapAttr + '>⚡ 重查</button>' : '')
+      + '<a class="ext-link-pill" href="' + esc(urls.gfUrl) + '" target="_blank" rel="noopener noreferrer">GF ↗</a>'
+      + '<a class="ext-link-pill" href="' + esc(urls.skyUrl) + '" target="_blank" rel="noopener noreferrer">Sky ↗</a>'
+      + (!g.expired ? '<button type="button" class="ext-link-pill" data-act="snap-to-cd"' + snapAttr + ' title="加入秘密基地倒數">📅</button>' : '')
+      + '<button type="button" class="ext-link-pill" data-act="snap-to-note"' + snapAttr + ' title="存到秘密基地雲端便籤">📌</button>'
       + '</div></div></article>';
   }
 
@@ -1390,7 +1768,7 @@
     const isOpenJaw = f.mode === 'openjaw';
     const stayNights = (!isOneWay && f.dep && f.ret) ? daysBetween(f.dep, f.ret) : 0;
 
-    // Presets: 先列重點追蹤，再列常用組合
+    // Presets: 先列重點追蹤、再列台日地圖想去星標、最後列常用組合
     const presets = [];
     (state.data.watchlist || []).forEach(function (w) {
       if (w.status === '暫停') return;
@@ -1406,6 +1784,17 @@
         dep: p ? p.dep : f.dep,
         ret: p ? p.ret : f.ret
       });
+    });
+    const mapWish = getMapWishDestinations();
+    mapWish.items.slice(0, 6).forEach(function (item) {
+      const origin = RMQ_DIRECT_CODES.indexOf(item.code) >= 0 ? 'RMQ' : 'TPE';
+      if (!presets.some(function (x) { return x.mode === 'roundtrip' && x.o1 === origin && x.d1 === item.code; })) {
+        presets.push({
+          label: '⭐ 想去·' + item.prefs.slice(0, 2).join('/') + ' (' + item.code + ')',
+          mode: 'roundtrip',
+          o1: origin, d1: item.code, d2: item.code, o2: origin
+        });
+      }
     });
     [
       { label: '福岡進・岡山回', mode: 'openjaw', o1: 'TPE', d1: 'FUK', d2: 'OKJ', o2: 'TPE' },
@@ -1604,7 +1993,8 @@
       html += '<div style="margin-top:6px;font-size:12px;color:var(--ink-muted)">' + esc(res.note) + '</div>';
     }
 
-    // 開口組合更新到重點追蹤
+    // 開口組合更新到重點追蹤 ＋ 一鍵存基地倒數／便籤
+    html += '<div class="row-wrap" style="margin-top:10px">';
     if (q.mode === 'openjaw' && res.total > 0) {
       const wl = (state.data.watchlist || []);
       const matchIdx = wl.findIndex(function (w) {
@@ -1613,12 +2003,13 @@
         return o.o === q.o1 && o.d === q.d1 && r.o === q.d2 && r.d === q.o2;
       });
       const bestDates = q.dep + ' → ' + q.ret;
-      html += '<div class="row-wrap" style="margin-top:10px">'
-        + (matchIdx >= 0
-          ? '<button type="button" class="btn btn-primary btn-sm" data-act="apply-watch-live" data-wi="' + matchIdx + '" data-price="' + res.total + '" data-dates="' + esc(bestDates) + '" data-detail="' + esc(res.detail) + '">更新到「' + esc(wl[matchIdx].name) + '」</button>'
-          : '<button type="button" class="btn btn-soft btn-sm" data-act="create-watch-from-live" data-price="' + res.total + '" data-dates="' + esc(bestDates) + '" data-detail="' + esc(res.detail) + '">＋ 存成新的重點追蹤</button>')
-        + '</div>';
+      html += (matchIdx >= 0
+        ? '<button type="button" class="btn btn-primary btn-sm" data-act="apply-watch-live" data-wi="' + matchIdx + '" data-price="' + res.total + '" data-dates="' + esc(bestDates) + '" data-detail="' + esc(res.detail) + '">更新到「' + esc(wl[matchIdx].name) + '」</button>'
+        : '<button type="button" class="btn btn-soft btn-sm" data-act="create-watch-from-live" data-price="' + res.total + '" data-dates="' + esc(bestDates) + '" data-detail="' + esc(res.detail) + '">＋ 存成新的重點追蹤</button>');
     }
+    html += '<button type="button" class="btn btn-sm" data-act="live-to-cd">📅 加基地倒數</button>'
+      + '<button type="button" class="btn btn-sm" data-act="live-to-note">📌 存基地便籤</button>'
+      + '</div>';
     html += '</div>';
 
     // 各航段卡片
@@ -1674,11 +2065,29 @@
     return html;
   }
 
-  /* ==================== Tab 3: 連假與旺季 ==================== */
+  /* ==================== Tab 3: 目標價與連假 ==================== */
 
-  function renderHolidaysTab() {
-    const el = document.getElementById('tab-holidays');
+  function renderManageTab() {
+    const el = document.getElementById('tab-manage');
     if (!el) return;
+    const sub = state.manageSub === 'holidays' ? 'holidays' : 'targets';
+    const listLen = getTargetsList().length;
+
+    const switcherHtml = '<div class="segmented">'
+      + '<button type="button" class="seg-btn' + (sub === 'targets' ? ' active' : '') + '" data-act="manage-sub" data-val="targets">🎯 目標價設定 (' + listLen + ')</button>'
+      + '<button type="button" class="seg-btn' + (sub === 'holidays' ? ' active' : '') + '" data-act="manage-sub" data-val="holidays">📅 連假與日本旺季</button>'
+      + '</div>';
+
+    if (sub === 'holidays') {
+      el.innerHTML = '<div class="stack">' + switcherHtml + buildHolidaysHtml() + '</div>';
+    } else {
+      el.innerHTML = '<div class="stack" id="targetsWrap">' + switcherHtml + buildTargetsShellHtml() + '</div>';
+      renderTargetsListOnly();
+    }
+    renderStickySaveBar();
+  }
+
+  function buildHolidaysHtml() {
     const today = todayStr();
     const list = getAllHolidays().filter(function (h) {
       if (state.holidayFilter === 'upcoming') return (h.end || h.start || '9999') >= today;
@@ -1687,8 +2096,7 @@
       return true;
     });
 
-    let html = '<div class="stack">'
-      + '<div class="section-head"><div><h2 class="section-title">連假與日本旺季避雷指南</h2><div class="section-sub">含 2026 年末、2027 台灣連假與日本黃金週／盂蘭盆節</div></div></div>'
+    let html = '<div class="section-head"><div><h2 class="section-title">連假與日本旺季避雷指南</h2><div class="section-sub">含 2026 年末、2027 台灣連假與日本黃金週／盂蘭盆節</div></div></div>'
       + '<div class="chip-row">'
       + holChip('all', '全部')
       + holChip('upcoming', '即將到來')
@@ -1699,7 +2107,7 @@
     if (!list.length) {
       html += '<div class="empty-box">目前篩選條件下沒有符合的檔期。</div>';
     } else {
-      html += '<div class="stack-sm">' + list.map(function (h) {
+      html += '<div class="card-grid-2">' + list.map(function (h) {
         const end = h.end || h.start;
         const past = Boolean(end && end < today);
         const ongoing = Boolean(h.start && end && h.start <= today && today <= end);
@@ -1721,25 +2129,19 @@
           + '</article>';
       }).join('') + '</div>';
     }
-    html += '</div>';
-    el.innerHTML = html;
+    return html;
   }
 
   function holChip(val, label) {
     return '<button type="button" class="chip' + (state.holidayFilter === val ? ' active' : '') + '" data-act="hol-filter" data-val="' + val + '">' + label + '</button>';
   }
 
-  /* ==================== Tab 4: 目標價設定 ==================== */
-
-  function renderTargetsTab() {
-    const el = document.getElementById('tab-targets');
-    if (!el) return;
+  function buildTargetsShellHtml() {
     const list = getTargetsList();
     const regions = [];
     list.forEach(function (t) { if (t.region && regions.indexOf(t.region) < 0) regions.push(t.region); });
 
-    el.innerHTML = '<div class="stack" id="targetsWrap">'
-      + '<div id="targetsToolbar" class="stack-sm">'
+    return '<div id="targetsToolbar" class="stack-sm">'
       + '<div class="section-head"><div><h2 class="section-title">目標價設定 (' + list.length + ' 機場)</h2><div class="section-sub">調整後按下方「儲存變更」批次寫入試算表</div></div></div>'
       + '<input id="targetSearchInput" class="input" type="search" placeholder="搜尋機場代碼 / 名稱 / 航空（例：FUK、熊本、星宇）" value="' + esc(state.targetQuery) + '">'
       + '<div class="chip-row">'
@@ -1754,10 +2156,7 @@
       }).join('')
       + '</div>'
       + '</div>'
-      + '<div id="targetsList" class="stack-sm"></div>'
-      + '</div>';
-
-    renderTargetsListOnly();
+      + '<div id="targetsList" class="card-grid-2"></div>';
   }
 
   function effectiveTarget(t) {
@@ -1864,7 +2263,7 @@
     const bar = document.getElementById('stickySaveBar');
     if (!bar) return;
     const dirtyCodes = Object.keys(state.targetDraft);
-    if (state.tab !== 'targets' || !dirtyCodes.length) {
+    if (state.tab !== 'manage' || state.manageSub !== 'targets' || !dirtyCodes.length) {
       bar.classList.add('hidden');
       bar.innerHTML = '';
       return;
@@ -1897,18 +2296,39 @@
     const cfg = state.settings;
     const meta = state.data.meta || {};
     const keySet = Boolean(getKey());
+    const cardInfo = getSyncedCardOptions();
+    const isEmbedded = Boolean(window.XiaoaiEmbed && window.XiaoaiEmbed.isEmbedded);
 
     let html = '';
 
-    // 1. 成本試算設定
-    html += '<div class="modal-section"><h3 class="modal-sec-title">💰 實付成本模型</h3>'
-      + '<label class="field-label">信用卡回饋比例（套用於票價 + 行李）</label>'
-      + '<div class="chip-wrap" style="margin-bottom:8px">'
-      + [0, 3, 6].map(function (rate) {
-        const lbl = rate === 0 ? '0% 不扣' : (rate === 3 ? '3% Unicard淨' : '6% 幣倍卡');
-        return '<button type="button" class="chip' + (cfg.cardRate === rate ? ' active' : '') + '" data-act="cfg-rate" data-val="' + rate + '">' + lbl + '</button>';
+    // 1. 成本試算設定（連動刷哪張卡片）
+    html += '<div class="modal-section">'
+      + '<div class="row-between" style="margin-bottom:6px"><h3 class="modal-sec-title" style="margin:0">💳 實付成本模型</h3>'
+      + '<div class="row-wrap" style="gap:5px">'
+      + '<button type="button" class="btn btn-soft btn-sm" data-act="sync-card-app"' + (state.cardSyncing ? ' disabled' : '') + '>' + (state.cardSyncing ? '同步中...' : '🔄 同步刷哪張') + '</button>'
+      + '<button type="button" class="btn btn-sm" data-act="open-card-app">刷哪張 ↗</button>'
+      + '</div></div>'
+      + '<div style="font-size:11.5px;color:var(--ink-muted);margin-bottom:8px">'
+      + (cardInfo.synced
+        ? ('已連動「刷哪張」你的持有卡片' + (cardInfo.updatedAt ? (' · 更新 ' + esc(cardInfo.updatedAt)) : '') + '，點選直接套用回饋比例：')
+        : '尚未讀取到「刷哪張」本機快取，點右上角「🔄 同步刷哪張」即可匯入你的持有卡片與剩餘額度。')
+      + '</div>'
+      + '<div class="card-sync-grid">'
+      + '<button type="button" class="card-sync-chip' + (cfg.cardRate === 0 && !cfg.cardName ? ' active' : '') + '" data-act="cfg-card" data-val="0" data-name="">'
+      + '<span>不扣回饋</span><span class="card-chip-rate">0%</span></button>'
+      + cardInfo.items.map(function (c) {
+        const active = cfg.cardName ? (normCardKey(cfg.cardName) === normCardKey(c.name)) : (cfg.cardRate === c.rate && !c.isFull);
+        return '<button type="button" class="card-sync-chip' + (active ? ' active' : '') + (c.isFull ? ' is-full' : '') + '" data-act="cfg-card" data-val="' + esc(c.rate) + '" data-name="' + esc(c.name) + '" title="' + esc(c.name + (c.hint ? ' · ' + c.hint : '')) + '">'
+          + '<span>' + esc(c.shortName) + '</span>'
+          + '<span class="card-chip-rate">' + esc(c.rate) + '%</span>'
+          + (c.isFull ? '<span class="card-chip-badge">已滿</span>' : '')
+          + '</button>';
       }).join('')
+      + '</div>'
+      + '<div class="row-wrap" style="margin-bottom:10px">'
+      + '<span style="font-size:11.5px;color:var(--ink-sub);font-weight:700">自訂回饋 %：</span>'
       + '<input class="input tabular" style="width:88px;padding:5px 8px" type="number" step="0.5" min="0" max="30" value="' + esc(cfg.cardRate) + '" data-act="cfg-input" data-k="cardRate">'
+      + (cfg.cardName ? '<span style="font-size:11.5px;color:var(--primary);font-weight:700">目前套用：' + esc(cfg.cardName) + '</span>' : '')
       + '</div>'
       + '<label class="field-label">廉航托運行李假設</label>'
       + '<div class="segmented" style="margin-bottom:8px">'
@@ -1928,8 +2348,9 @@
 
     // 2. 外觀主題
     html += '<div class="modal-section"><h3 class="modal-sec-title">🎨 外觀主題</h3>'
+      + (isEmbedded ? '<div style="font-size:11.5px;color:var(--ink-muted);margin-bottom:6px">目前為小愛內嵌模式，選「跟隨場景」即可自動同步星空／夕陽配色。</div>' : '')
       + '<div class="segmented">'
-      + segBtn('cfg-theme', 'auto', '跟隨系統', cfg.theme)
+      + segBtn('cfg-theme', 'auto', isEmbedded ? '跟隨場景' : '跟隨系統', cfg.theme)
       + segBtn('cfg-theme', 'light', '淺色', cfg.theme)
       + segBtn('cfg-theme', 'dark', '深色', cfg.theme)
       + '</div></div>';
@@ -2093,6 +2514,7 @@
         if (!btn) return;
         const act = btn.getAttribute('data-act');
         if (act === 'open-settings') { openSettingsModal(); return; }
+        if (act === 'open-card-app') { openSuiteApp('card', ''); return; }
         if (act === 'toggle-new-watch') { state.watchNewOpen = !state.watchNewOpen; renderRadarTab(); return; }
         if (act === 'toggle-filter') { state.filterOpen = !state.filterOpen; renderRadarTab(); return; }
         if (act === 'more-snaps') { state.snapLimit += 30; renderRadarTab(); return; }
@@ -2106,7 +2528,7 @@
         }
         if (act === 'clear-dest') { state.filters.dest = 'all'; renderRadarTab(); return; }
         if (act === 'reset-filters') {
-          state.filters = { trip: 'all', origin: 'all', month: 'all', region: 'all', dest: 'all', carrier: 'all', belowOnly: false, showExpired: false, sort: 'net' };
+          state.filters = { trip: 'all', origin: 'all', month: 'all', region: 'all', dest: 'all', carrier: 'all', belowOnly: false, wishOnly: false, showExpired: false, sort: 'net' };
           state.snapLimit = 30;
           renderRadarTab();
           return;
@@ -2133,6 +2555,66 @@
           const panel = btn.getAttribute('data-panel') || null;
           state.watchOpen[wi] = panel;
           renderRadarTab();
+          return;
+        }
+        if (act === 'watch-to-cd' || act === 'watch-to-note') {
+          const wi = Number(btn.getAttribute('data-wi'));
+          const w = (state.data.watchlist || [])[wi];
+          if (!w) return;
+          const dep = btn.getAttribute('data-dep') || (w.targetMonth + '-01');
+          const retDate = btn.getAttribute('data-ret') || '';
+          const summary = [
+            '航線：去 ' + w.outboundRoute + ' / 回 ' + w.returnRoute,
+            '日期：' + dep + (retDate ? ' → ' + retDate : ''),
+            w.bestPrice > 0 ? ('目前最低：' + fmtMoney(w.bestPrice) + '（目標 ' + fmtMoney(w.targetTotal) + '）') : ('目標價：' + fmtMoney(w.targetTotal)),
+            w.airlineDetail ? ('明細：' + w.airlineDetail) : ''
+          ].filter(Boolean).join('\n');
+          btn.disabled = true;
+          if (act === 'watch-to-cd') {
+            await saveItemToBase('Countdowns', {
+              title: w.name,
+              target_date: dep,
+              icon: '✈️',
+              note: w.outboundRoute + ' · ' + w.returnRoute + (w.bestPrice > 0 ? (' · ' + fmtMoney(w.bestPrice)) : '')
+            });
+          } else {
+            await saveItemToBase('QuickNotes', {
+              title: '✈️ ' + w.name,
+              content: summary
+            });
+          }
+          btn.disabled = false;
+          return;
+        }
+        if (act === 'snap-to-cd' || act === 'snap-to-note') {
+          const o = btn.getAttribute('data-o') || '';
+          const d = btn.getAttribute('data-d') || '';
+          const dn = btn.getAttribute('data-dn') || getAirportName(d);
+          const t = btn.getAttribute('data-t') || '來回';
+          const dep = btn.getAttribute('data-dep') || '';
+          const retDate = btn.getAttribute('data-ret') || '';
+          const price = Number(btn.getAttribute('data-p')) || 0;
+          const al = btn.getAttribute('data-al') || '';
+          btn.disabled = true;
+          if (act === 'snap-to-cd') {
+            await saveItemToBase('Countdowns', {
+              title: dn + '之旅 (' + o + '→' + d + ')',
+              target_date: dep,
+              icon: '✈️',
+              note: [t, dep + (retDate ? ' → ' + retDate : ''), al, price > 0 ? fmtMoney(price) : ''].filter(Boolean).join(' · ')
+            });
+          } else {
+            await saveItemToBase('QuickNotes', {
+              title: '✈️ ' + o + '→' + d + ' ' + dn + (price > 0 ? (' ' + fmtMoney(price)) : ''),
+              content: [
+                '航線：' + o + ' → ' + d + ' (' + dn + ' / ' + t + ')',
+                '日期：' + dep + (retDate ? ' → ' + retDate : ''),
+                al ? ('航空：' + al) : '',
+                price > 0 ? ('票價：' + fmtMoney(price)) : ''
+              ].filter(Boolean).join('\n')
+            });
+          }
+          btn.disabled = false;
           return;
         }
         if (act === 'watch-live') {
@@ -2400,6 +2882,36 @@
           showToast(res.ok ? res.message : res.error);
           if (res.ok) btn.textContent = '已加入追蹤 ✓';
           else btn.disabled = false;
+          return;
+        }
+        if (act === 'live-to-cd' || act === 'live-to-note') {
+          const res = state.liveResult || {};
+          const q = res.query || state.liveForm;
+          const destName = getAirportName(q.d1);
+          const routeStr = q.mode === 'openjaw'
+            ? (q.o1 + '→' + q.d1 + ' / ' + q.d2 + '→' + q.o2)
+            : (q.o1 + (q.mode === 'oneway' ? '→' : '↔') + q.d1);
+          const dateStr = q.mode === 'oneway' ? q.dep : (q.dep + ' → ' + q.ret);
+          btn.disabled = true;
+          if (act === 'live-to-cd') {
+            await saveItemToBase('Countdowns', {
+              title: destName + '之旅 (' + q.o1 + '→' + q.d1 + ')',
+              target_date: q.dep,
+              icon: '✈️',
+              note: [routeStr, dateStr, res.total > 0 ? fmtMoney(res.total) : ''].filter(Boolean).join(' · ')
+            });
+          } else {
+            await saveItemToBase('QuickNotes', {
+              title: '✈️ 即時查價 ' + routeStr + (res.total > 0 ? (' ' + fmtMoney(res.total)) : ''),
+              content: [
+                '航線：' + routeStr + ' (' + destName + ')',
+                '日期：' + dateStr,
+                res.total > 0 ? ('查價結果：' + fmtMoney(res.total)) : '',
+                res.detail ? ('明細：' + res.detail) : ''
+              ].filter(Boolean).join('\n')
+            });
+          }
+          btn.disabled = false;
         }
       });
 
@@ -2432,16 +2944,22 @@
       });
     }
 
-    // Tab 3: 連假委派
-    const holEl = document.getElementById('tab-holidays');
-    if (holEl) {
-      holEl.addEventListener('click', function (e) {
+    // Tab 3: 目標價與連假（合併委派）
+    const manageEl = document.getElementById('tab-manage');
+    if (manageEl) {
+      manageEl.addEventListener('click', function (e) {
         const btn = e.target.closest('[data-act]');
         if (!btn) return;
         const act = btn.getAttribute('data-act');
+        if (act === 'manage-sub') {
+          const v = btn.getAttribute('data-val');
+          state.manageSub = v === 'holidays' ? 'holidays' : 'targets';
+          renderManageTab();
+          return;
+        }
         if (act === 'hol-filter') {
           state.holidayFilter = btn.getAttribute('data-val');
-          renderHolidaysTab();
+          renderManageTab();
           return;
         }
         if (act === 'use-holiday') {
@@ -2457,19 +2975,10 @@
           });
           saveLiveForm();
           switchTab('live');
+          return;
         }
-      });
-    }
-
-    // Tab 4: 目標價委派
-    const tgtEl = document.getElementById('tab-targets');
-    if (tgtEl) {
-      tgtEl.addEventListener('click', function (e) {
-        const btn = e.target.closest('[data-act]');
-        if (!btn) return;
-        const act = btn.getAttribute('data-act');
-        if (act === 'tgt-mode') { state.targetMode = btn.getAttribute('data-val'); renderTargetsTab(); return; }
-        if (act === 'tgt-region') { state.targetRegion = btn.getAttribute('data-val'); renderTargetsTab(); return; }
+        if (act === 'tgt-mode') { state.targetMode = btn.getAttribute('data-val'); renderManageTab(); return; }
+        if (act === 'tgt-region') { state.targetRegion = btn.getAttribute('data-val'); renderManageTab(); return; }
         if (act === 'tgt-toggle') {
           const code = btn.getAttribute('data-code');
           const t = getTargetMap()[code];
@@ -2491,7 +3000,7 @@
           const patch = {};
           patch[field] = next;
           updateTargetDraft(code, patch);
-          const inp = tgtEl.querySelector('input[data-code="' + code + '"][data-field="' + field + '"]');
+          const inp = manageEl.querySelector('input[data-code="' + code + '"][data-field="' + field + '"]');
           if (inp) inp.value = String(next);
           return;
         }
@@ -2500,12 +3009,12 @@
           const val = Number(btn.getAttribute('data-val'));
           if (val <= 0) return;
           updateTargetDraft(code, { rt: val });
-          const inp = tgtEl.querySelector('input[data-code="' + code + '"][data-field="rt"]');
+          const inp = manageEl.querySelector('input[data-code="' + code + '"][data-field="rt"]');
           if (inp) inp.value = String(val);
         }
       });
 
-      tgtEl.addEventListener('input', function (e) {
+      manageEl.addEventListener('input', function (e) {
         if (e.target.id === 'targetSearchInput') {
           state.targetQuery = e.target.value;
           renderTargetsListOnly();
@@ -2549,7 +3058,7 @@
           showToast(res.ok ? res.message : res.error);
           if (res.ok) {
             state.targetDraft = {};
-            renderTargetsTab();
+            renderManageTab();
           }
           renderStickySaveBar();
         }
@@ -2563,11 +3072,29 @@
         const btn = e.target.closest('[data-act]');
         if (!btn) return;
         const act = btn.getAttribute('data-act');
-        if (act === 'cfg-rate') {
-          state.settings.cardRate = Number(btn.getAttribute('data-val'));
+        if (act === 'cfg-card') {
+          state.settings.cardRate = Math.max(0, Math.min(30, Number(btn.getAttribute('data-val')) || 0));
+          state.settings.cardName = String(btn.getAttribute('data-name') || '');
           saveJson(KEY_SETTINGS, state.settings);
           renderSettingsBody();
           renderCurrentTab();
+          return;
+        }
+        if (act === 'cfg-rate') {
+          state.settings.cardRate = Number(btn.getAttribute('data-val'));
+          state.settings.cardName = '';
+          saveJson(KEY_SETTINGS, state.settings);
+          renderSettingsBody();
+          renderCurrentTab();
+          return;
+        }
+        if (act === 'sync-card-app') {
+          syncCardsFromCardApp();
+          return;
+        }
+        if (act === 'open-card-app') {
+          closeSettingsModal();
+          openSuiteApp('card', '');
           return;
         }
         if (act === 'cfg-bagMode') {
@@ -2665,10 +3192,12 @@
         } else if (act === 'cfg-input') {
           const k = t.getAttribute('data-k');
           state.settings[k] = Math.max(0, Number(t.value) || 0);
+          if (k === 'cardRate') state.settings.cardName = '';
         } else {
           return;
         }
         saveJson(KEY_SETTINGS, state.settings);
+        renderSettingsBody();
         renderCurrentTab();
       });
     }
@@ -2679,7 +3208,11 @@
   function boot() {
     applyTheme();
     if (window.XiaoaiEmbed && window.XiaoaiEmbed.onSceneChange) {
-      window.XiaoaiEmbed.onSceneChange(function () { applyTheme(); });
+      window.XiaoaiEmbed.onSceneChange(function () {
+        state.settings.theme = 'auto';
+        saveJson(KEY_SETTINGS, state.settings);
+        applyTheme(true);
+      });
     }
     bindEvents();
 
@@ -2710,7 +3243,7 @@
       renderCurrentTab();
     }
 
-    if (['radar', 'live', 'holidays', 'targets'].indexOf(tabParam) >= 0) {
+    if (['radar', 'live', 'manage', 'holidays', 'targets'].indexOf(tabParam) >= 0) {
       switchTab(tabParam);
     }
     if (hasDestParam) {

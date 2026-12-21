@@ -158,16 +158,20 @@ html[data-xiaoai-hide-pet="1"][data-xiaoai-app="twjp-map"] #xiaoai-widget {
 }
 
 /* --------------------------------------------------------------------------
-   3. flight (日旅低價雷達 -> 桌寵機票雷達功能)
-   - Compact header without redundant site logo/title
+   3. flight (日旅低價雷達 -> 桌寵 / Hub 機票雷達功能)
+   - Compact header without redundant site logo/title in both app & hub modes
+   - Replace fixed bottom-nav with compact sticky top tabs when embedded
    - Align dark starry (observatory) OR warm sunset cream (sunset) palette
    -------------------------------------------------------------------------- */
 html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-icon,
-html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-title {
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-title,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .brand-icon,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .brand-title {
   display: none !important;
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-sub {
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-sub,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .brand-sub {
   margin-top: 0;
   font-size: 11.5px;
   font-weight: 600;
@@ -175,11 +179,37 @@ html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .brand-sub {
 
 html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .header-inner,
 html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .header-inner {
-  padding-top: 8px;
-  padding-bottom: 8px;
+  padding-top: 7px;
+  padding-bottom: 6px;
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-theme="dark"] {
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .bottom-nav,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .bottom-nav {
+  display: none !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .embed-top-tabs,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .embed-top-tabs {
+  display: block !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] body,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] body {
+  padding-bottom: calc(22px + var(--safe-bottom)) !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .sticky-save-bar,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .sticky-save-bar {
+  bottom: calc(12px + var(--safe-bottom)) !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"] .toast,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .toast {
+  bottom: calc(18px + var(--safe-bottom)) !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-theme="dark"],
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"][data-theme="dark"] {
   --bg: #0b0e1e;
   --bg-top: #121631;
   --bg-elev: #151c36;
@@ -191,9 +221,13 @@ html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-theme="dark"] {
   --border-strong: rgba(148, 163, 255, 0.28);
   --primary: #7ce8ff;
   --primary-hover: #a5f0ff;
+  --primary-soft: rgba(124, 232, 255, 0.14);
+  --btn-bg: #2563eb;
+  --btn-bg-hover: #1d4ed8;
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-xiaoai-scene="sunset"][data-theme="light"] {
+html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-xiaoai-scene="sunset"][data-theme="light"],
+html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"][data-xiaoai-scene="sunset"][data-theme="light"] {
   --bg: #fff8f3;
   --bg-top: #fceee7;
   --bg-elev: #ffffff;
@@ -209,6 +243,7 @@ html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-xiaoai-scene="sunse
   --btn-bg: #d96446;
   --btn-bg-hover: #c05136;
 }
+
 
 /* --------------------------------------------------------------------------
    4. card (刷哪張？3 秒快查 -> 桌寵刷卡管家功能)

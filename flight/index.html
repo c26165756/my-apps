@@ -22,12 +22,14 @@
     (function () {
       try {
         var cfg = JSON.parse(window.localStorage.getItem('flight_settings_v5') || '{}');
-        var isAppMode = Boolean(window.XiaoaiEmbed && window.XiaoaiEmbed.isApp);
-        if (cfg && (cfg.theme === 'dark' || cfg.theme === 'light')) {
+        var embed = window.XiaoaiEmbed;
+        var isEmbedded = Boolean(embed && embed.isEmbedded);
+        if (isEmbedded && embed.scene) {
+          document.documentElement.setAttribute('data-theme', embed.scene === 'sunset' ? 'light' : 'dark');
+        } else if (cfg && (cfg.theme === 'dark' || cfg.theme === 'light')) {
           document.documentElement.setAttribute('data-theme', cfg.theme);
-        } else if (isAppMode) {
-          var sceneTheme = (window.XiaoaiEmbed && window.XiaoaiEmbed.scene === 'sunset') ? 'light' : 'dark';
-          document.documentElement.setAttribute('data-theme', sceneTheme);
+        } else if (isEmbedded) {
+          document.documentElement.setAttribute('data-theme', 'dark');
         }
       } catch (_) {}
       try {
@@ -97,6 +99,39 @@
         </button>
       </div>
     </div>
+    <!-- Compact Top Tabs (shown in embedded ?embed=app & ?embed=hub modes instead of bottom nav) -->
+    <nav class="embed-top-tabs" aria-label="內嵌分頁切換">
+      <div class="embed-top-tabs-inner">
+        <button type="button" class="top-tab-btn nav-item active" data-tab="radar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="12" cy="12" r="5"></circle>
+            <path d="M12 12 18 6"></path>
+          </svg>
+          <span>低價雷達</span>
+        </button>
+        <button type="button" class="top-tab-btn nav-item" data-tab="live">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span>即時查價</span>
+        </button>
+        <button type="button" class="top-tab-btn nav-item" data-tab="manage">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="21" x2="4" y2="14"></line>
+            <line x1="4" y1="10" x2="4" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12" y2="3"></line>
+            <line x1="20" y1="21" x2="20" y2="16"></line>
+            <line x1="20" y1="12" x2="20" y2="3"></line>
+            <line x1="1" y1="14" x2="7" y2="14"></line>
+            <line x1="9" y1="8" x2="15" y2="8"></line>
+            <line x1="17" y1="16" x2="23" y2="16"></line>
+          </svg>
+          <span>目標・連假</span>
+        </button>
+      </div>
+    </nav>
   </header>
 
   <!-- Legacy Backend Notice -->
@@ -111,14 +146,13 @@
   <main class="main-wrap">
     <section id="tab-radar" class="tab-panel" aria-label="低價雷達"></section>
     <section id="tab-live" class="tab-panel hidden" aria-label="即時查價"></section>
-    <section id="tab-holidays" class="tab-panel hidden" aria-label="連假與旺季指南"></section>
-    <section id="tab-targets" class="tab-panel hidden" aria-label="目標價設定"></section>
+    <section id="tab-manage" class="tab-panel hidden" aria-label="目標價與連假"></section>
   </main>
 
-  <!-- Sticky Save Bar (Targets Tab) -->
+  <!-- Sticky Save Bar (Targets Sub-Tab) -->
   <div id="stickySaveBar" class="sticky-save-bar hidden"></div>
 
-  <!-- Bottom Navigation -->
+  <!-- Bottom Navigation (Standalone Mode) -->
   <nav class="bottom-nav" aria-label="主導覽列">
     <div class="bottom-nav-inner">
       <button type="button" class="nav-item active" data-tab="radar">
@@ -135,16 +169,7 @@
         </svg>
         <span>即時查</span>
       </button>
-      <button type="button" class="nav-item" data-tab="holidays">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-          <line x1="16" y1="2" x2="16" y2="6"></line>
-          <line x1="8" y1="2" x2="8" y2="6"></line>
-          <line x1="3" y1="10" x2="21" y2="10"></line>
-        </svg>
-        <span>連假</span>
-      </button>
-      <button type="button" class="nav-item" data-tab="targets">
+      <button type="button" class="nav-item" data-tab="manage">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="4" y1="21" x2="4" y2="14"></line>
           <line x1="4" y1="10" x2="4" y2="3"></line>
@@ -156,7 +181,7 @@
           <line x1="9" y1="8" x2="15" y2="8"></line>
           <line x1="17" y1="16" x2="23" y2="16"></line>
         </svg>
-        <span>目標價</span>
+        <span>目標・連假</span>
       </button>
     </div>
   </nav>
