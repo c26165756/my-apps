@@ -305,6 +305,34 @@ function addRow_(ss, sheetName, data) {
   if (!schema) throw new Error('不支援的工作表：' + sheetName);
   var res = ensureSheetWithHeaders_(ss, sheetName, schema);
   var sh = res.sheet;
+
+  // Countdowns 防止重複新增同標題＋同日期或同 ID
+  if (sheetName === 'Countdowns' && data && sh.getLastRow() >= 2) {
+    var existing = readSheetObjects_(ss, 'Countdowns');
+    var newId = String(data.id || '').trim();
+    var newTitle = String(data.title || '').trim().toLowerCase();
+    var newDate = String(data.target_date || '').trim().slice(0, 10);
+    for (var k = 0; k < existing.length; k++) {
+      var ex = existing[k];
+      var exId = String(ex.id || '').trim();
+      var exTitle = String(ex.title || '').trim().toLowerCase();
+      var exDate = String(ex.target_date || '').trim().slice(0, 10);
+      var sameId = newId && exId && newId === exId;
+      var sameEvent = newTitle && newDate && newTitle === exTitle && newDate === exDate;
+      if (sameId || sameEvent) {
+        if (exId) {
+          updateRow_(ss, 'Countdowns', exId, {
+            icon: data.icon || ex.icon || '⏳',
+            title: data.title || ex.title,
+            target_date: data.target_date || ex.target_date,
+            note: data.note !== undefined ? data.note : (ex.note || '')
+          });
+        }
+        return true;
+      }
+    }
+  }
+
   var headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) {
     return String(h || '').trim();
   });
@@ -315,6 +343,39 @@ function addRow_(ss, sheetName, data) {
   });
   sh.appendRow(rowVals);
   return true;
+}
+
+function dedupeCountdowns_(ss) {
+  var sh = ss.getSheetByName('Countdowns');
+  if (!sh || sh.getLastRow() < 3) return 0;
+  var lastRow = sh.getLastRow();
+  var lastCol = sh.getLastColumn();
+  var values = sh.getRange(1, 1, lastRow, lastCol).getValues();
+  var headers = values[0].map(function (h) { return String(h || '').trim(); });
+  var idCol = headers.indexOf('id');
+  var titleCol = headers.indexOf('title');
+  var dateCol = headers.indexOf('target_date');
+  if (titleCol === -1 || dateCol === -1) return 0;
+
+  var seen = {};
+  var toDelete = [];
+  for (var r = 1; r < values.length; r++) {
+    var row = values[r];
+    var id = idCol !== -1 ? String(row[idCol] || '').trim() : '';
+    var title = String(formatCellValue_(row[titleCol], 'title') || '').trim().toLowerCase();
+    var date = String(formatCellValue_(row[dateCol], 'target_date') || '').trim().slice(0, 10);
+    var sig = (title && date) ? (title + '|' + date) : (id ? ('id:' + id) : '');
+    if (!sig) continue;
+    if (seen[sig]) {
+      toDelete.push(r + 1);
+    } else {
+      seen[sig] = true;
+    }
+  }
+  for (var d = toDelete.length - 1; d >= 0; d--) {
+    sh.deleteRow(toDelete[d]);
+  }
+  return toDelete.length;
 }
 
 function updateRow_(ss, sheetName, idVal, patch) {
@@ -340,6 +401,7 @@ function updateRow_(ss, sheetName, idVal, patch) {
   var lastRow = sh.getLastRow();
   var idValues = sh.getRange(2, idCol + 1, lastRow - 1, 1).getValues();
   var target = String(idVal || '').trim();
+  if (!target) return false;
 
   for (var i = 0; i < idValues.length; i++) {
     if (String(idValues[i][0] || '').trim() === target) {
@@ -369,14 +431,16 @@ function deleteRow_(ss, sheetName, idVal) {
   var lastRow = sh.getLastRow();
   var idValues = sh.getRange(2, idCol + 1, lastRow - 1, 1).getValues();
   var target = String(idVal || '').trim();
+  if (!target) return false;
 
+  var deletedAny = false;
   for (var i = idValues.length - 1; i >= 0; i--) {
     if (String(idValues[i][0] || '').trim() === target) {
       sh.deleteRow(i + 2);
-      return true;
+      deletedAny = true;
     }
   }
-  return false;
+  return deletedAny;
 }
 
 function upsertConfig_(ss, key, value, note) {
@@ -423,6 +487,7 @@ function archiveAndRemoveSheet_(ss, sheetName, summaryFn) {
 
 function upgradeSpreadsheet_(ss, opts) {
   var info = ensureV2Sheets_(ss);
+  var dedupedCountdowns = dedupeCountdowns_(ss);
   var cleanedConfigKeys = [];
   var archivedPortals = 0;
   var removedPortalsSheet = false;
@@ -463,6 +528,7 @@ function upgradeSpreadsheet_(ss, opts) {
   return {
     createdSheets: info.createdSheets,
     updatedHeaders: info.updatedHeaders,
+    dedupedCountdowns: dedupedCountdowns,
     cleanedConfigKeys: cleanedConfigKeys,
     archivedPortals: archivedPortals,
     removedPortalsSheet: removedPortalsSheet,
@@ -505,6 +571,7 @@ function callGeminiForXiaoai_(promptText) {
 
 function runMaintenance_(ss) {
   ensureV2Sheets_(ss);
+  dedupeCountdowns_(ss);
   var archivedCountdowns = 0;
   var archivedQuotes = 0;
   var addedQuotes = 0;

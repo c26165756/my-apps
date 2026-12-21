@@ -452,14 +452,40 @@
     if (withVoice) playVoiceClip();
   }
 
+  function normalizeQuoteSlot(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    if (s === 'morning' || s === '早安' || s === '早上' || s === '早晨' || s === '上午') return 'morning';
+    if (s === 'noon' || s === '中午') return 'noon';
+    if (s === 'afternoon' || s === '午安' || s === '下午') return 'afternoon';
+    if (s === 'evening' || s === '晚安' || s === '傍晚' || s === '晚上') return 'evening';
+    if (s === 'night' || s === '深夜' || s === '半夜' || s === '睡前') return 'night';
+    return 'any';
+  }
+
+  function isQuoteAllowedForHour(text, rawSlot, hour) {
+    var slot = normalizeQuoteSlot(rawSlot);
+    var t = String(text || '');
+    if (/(早安|早上好|吃早餐|早餐|清晨|晨間|剛起床|賴床|早晨)/.test(t) && (hour < 5 || hour > 10)) return false;
+    if (/(午安|午餐|午飯|中餐|中午|午休|午睡)/.test(t) && (hour < 11 || hour > 14)) return false;
+    if (/(下午茶|下午好)/.test(t) && (hour < 13 || hour > 17)) return false;
+    if (/(晚餐|下班|傍晚|黃昏|晚上好)/.test(t) && (hour < 17 || hour > 22)) return false;
+    if (/(晚安|深夜|半夜|熬夜|去睡覺|早點睡|早點休息|守夜|蓋好被子|宵夜)/.test(t) && (hour >= 5 && hour < 21)) return false;
+    if (slot === 'morning') return hour >= 5 && hour <= 10;
+    if (slot === 'noon') return hour >= 11 && hour <= 13;
+    if (slot === 'afternoon') return hour >= 11 && hour <= 16;
+    if (slot === 'evening') return hour >= 17 && hour <= 22;
+    if (slot === 'night') return hour >= 23 || hour <= 4;
+    return true;
+  }
+
   function pickQuote() {
-    var slot = getTimeSlot();
+    var hour = new Date().getHours();
     var pool = [];
     if (cloudQuotes.length) {
-      var slotMatched = cloudQuotes.filter(function (q) {
-        return !q.slot || q.slot === 'any' || q.slot === slot;
+      var matched = cloudQuotes.filter(function (q) {
+        return isQuoteAllowedForHour(q.text, q.slot, hour);
       });
-      pool = (slotMatched.length ? slotMatched : cloudQuotes).map(function (q) {
+      pool = matched.map(function (q) {
         return { text: q.text, tag: '雲端語錄' };
       });
     }
@@ -732,14 +758,21 @@
       }
     }
 
-    // 2. Countdowns
+    // 2. Countdowns (deduplicated by title + date)
     if (countdownsEl) {
+      var seenCd = {};
       var upcoming = countdownsRaw
         .map(function (c) {
           var d = daysUntil(c.target_date || c.date);
-          return { item: c, days: d };
+          return { item: c, days: d, ymd: formatDateYmd(c.target_date || c.date) };
         })
-        .filter(function (x) { return x.days !== null && x.days >= 0; })
+        .filter(function (x) {
+          if (x.days === null || x.days < 0) return false;
+          var sig = String((x.item && x.item.title) || '').trim().toLowerCase() + '|' + x.ymd;
+          if (!sig || seenCd[sig]) return false;
+          seenCd[sig] = true;
+          return true;
+        })
         .sort(function (a, b) { return a.days - b.days; })
         .slice(0, 2);
 

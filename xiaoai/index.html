@@ -877,6 +877,31 @@
       saveLocalData();
     }
 
+    function dedupeCountdowns(list) {
+      if (!Array.isArray(list)) return [];
+      const seenKeys = new Map();
+      const out = [];
+      list.forEach((raw) => {
+        if (!raw || typeof raw !== 'object') return;
+        const title = String(raw.title || '').trim();
+        const date = String(raw.target_date || '').trim().slice(0, 10);
+        const id = String(raw.id || '').trim();
+        const sig = (title && date) ? `${title.toLowerCase()}|${date}` : (id ? `id:${id}` : '');
+        if (!sig) return;
+        if (seenKeys.has(sig)) {
+          const prevIdx = seenKeys.get(sig);
+          const prev = out[prevIdx];
+          if ((!prev.note && raw.note) || (!prev.id && id)) {
+            out[prevIdx] = { ...prev, ...raw, id: id || prev.id };
+          }
+          return;
+        }
+        seenKeys.set(sig, out.length);
+        out.push({ ...raw, id: id || ('cd_auto_' + out.length + '_' + Date.now()) });
+      });
+      return out;
+    }
+
     function loadLocalData() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_DATA);
@@ -885,7 +910,7 @@
         return {
           Config: Array.isArray(parsed.Config) ? parsed.Config : DEFAULT_APP_DATA.Config,
           Quotes: Array.isArray(parsed.Quotes) ? parsed.Quotes : DEFAULT_APP_DATA.Quotes,
-          Countdowns: Array.isArray(parsed.Countdowns) ? parsed.Countdowns : [],
+          Countdowns: dedupeCountdowns(parsed.Countdowns),
           QuickNotes: Array.isArray(parsed.QuickNotes) ? parsed.QuickNotes : [],
           TravelCards: Array.isArray(parsed.TravelCards) && parsed.TravelCards.length ? parsed.TravelCards : getDefaultTravelCards(),
           Memory: Array.isArray(parsed.Memory) ? parsed.Memory : [],
@@ -1015,7 +1040,7 @@
       appData = {
         Config: Array.isArray(cloudData.Config) ? cloudData.Config : appData.Config,
         Quotes: Array.isArray(cloudData.Quotes) ? cloudData.Quotes : appData.Quotes,
-        Countdowns: Array.isArray(cloudData.Countdowns) ? cloudData.Countdowns : [],
+        Countdowns: dedupeCountdowns(cloudData.Countdowns),
         QuickNotes: nextQuickNotes,
         TravelCards: nextTravelCards,
         Memory: Array.isArray(cloudData.Memory) ? cloudData.Memory : [],
@@ -2538,10 +2563,10 @@
           <div class="grid grid-cols-2 gap-2">
             <select id="f-slot" class="themed-input rounded-2xl px-3 py-2 text-xs font-bold">
               <option value="any">隨時 (any)</option>
-              <option value="morning">早安 (05-12點)</option>
-              <option value="afternoon">午安 (12-18點)</option>
-              <option value="evening">晚安 (18-23點)</option>
-              <option value="night">深夜 (23-05點)</option>
+              <option value="morning">早安 (05-10點)</option>
+              <option value="afternoon">午安 (11-16點)</option>
+              <option value="evening">晚安 (17-22點)</option>
+              <option value="night">深夜 (23-04點)</option>
             </select>
             <select id="f-mood" class="themed-input rounded-2xl px-3 py-2 text-xs font-bold">
               <option value="happy">開心大笑</option>
@@ -2560,7 +2585,12 @@
       overlay.classList.remove('hidden');
     }
 
+    let isSubmittingAddModal = false;
+
     async function submitAddForm(sheet) {
+      if (isSubmittingAddModal) return;
+      isSubmittingAddModal = true;
+      try {
       const id = 'id_' + Date.now() + '_' + Math.floor(Math.random() * 999);
       let newObj = null;
 
@@ -2568,6 +2598,22 @@
         const title = document.getElementById('f-title')?.value.trim();
         const target_date = document.getElementById('f-date')?.value.trim();
         if (!title || !target_date) { showToast('請填寫事件名稱與日期喔！'); return; }
+        const dup = (appData.Countdowns || []).find(c =>
+          String(c.title || '').trim().toLowerCase() === title.toLowerCase() &&
+          String(c.target_date || '').trim().slice(0, 10) === target_date.slice(0, 10)
+        );
+        if (dup) {
+          dup.icon = document.getElementById('f-icon')?.value.trim() || dup.icon || '⏳';
+          dup.note = document.getElementById('f-note')?.value.trim() || dup.note || '';
+          saveLocalData();
+          closeModal();
+          renderAllViews();
+          showToast('✨ 已有相同日期的倒數，已直接為你更新！');
+          if (isSheetSyncedOnBackend(sheet)) {
+            await postToCloud({ action: 'update', sheet, id: dup.id, data: { icon: dup.icon, title: dup.title, target_date: dup.target_date, note: dup.note } });
+          }
+          return;
+        }
         newObj = { id, title, target_date, icon: document.getElementById('f-icon')?.value.trim() || '⏳', note: document.getElementById('f-note')?.value.trim() || '' };
       } else if (sheet === 'QuickNotes') {
         const content = document.getElementById('f-content')?.value.trim();
@@ -2643,6 +2689,9 @@
       }
       showToast('✨ 新增成功，正在同步試算表！');
       await postToCloud({ action: 'add', sheet, data: newObj });
+      } finally {
+        isSubmittingAddModal = false;
+      }
     }
 
     function openEditModal(sheet, id) {
@@ -3186,18 +3235,54 @@
       showToast(`🎨 已切換為「${THEME_META[next].full}」`);
     }
 
+    function normalizeQuoteSlot(raw) {
+      const s = String(raw || '').trim().toLowerCase();
+      if (s === 'morning' || s === '早安' || s === '早上' || s === '早晨' || s === '上午') return 'morning';
+      if (s === 'noon' || s === '中午') return 'noon';
+      if (s === 'afternoon' || s === '午安' || s === '下午') return 'afternoon';
+      if (s === 'evening' || s === '晚安' || s === '傍晚' || s === '晚上') return 'evening';
+      if (s === 'night' || s === '深夜' || s === '半夜' || s === '睡前') return 'night';
+      return 'any';
+    }
+
+    function isQuoteAllowedForHour(text, rawSlot, hour) {
+      const slot = normalizeQuoteSlot(rawSlot);
+      const t = String(text || '');
+      if (/(早安|早上好|吃早餐|早餐|清晨|晨間|剛起床|賴床|早晨)/.test(t) && (hour < 5 || hour > 10)) return false;
+      if (/(午安|午餐|午飯|中餐|中午|午休|午睡)/.test(t) && (hour < 11 || hour > 14)) return false;
+      if (/(下午茶|下午好)/.test(t) && (hour < 13 || hour > 17)) return false;
+      if (/(晚餐|下班|傍晚|黃昏|晚上好)/.test(t) && (hour < 17 || hour > 22)) return false;
+      if (/(晚安|深夜|半夜|熬夜|去睡覺|早點睡|早點休息|守夜|蓋好被子|宵夜)/.test(t) && (hour >= 5 && hour < 21)) return false;
+      if (slot === 'morning') return hour >= 5 && hour <= 10;
+      if (slot === 'noon') return hour >= 11 && hour <= 13;
+      if (slot === 'afternoon') return hour >= 11 && hour <= 16;
+      if (slot === 'evening') return hour >= 17 && hour <= 22;
+      if (slot === 'night') return hour >= 23 || hour <= 4;
+      return true;
+    }
+
     function publishXiaoaiBrief(emitQuotes = false) {
       if (!window.XiaoaiEmbed || !window.XiaoaiEmbed.brief) return;
 
-      const upcoming = (appData.Countdowns || [])
+      const upcoming = dedupeCountdowns(appData.Countdowns || [])
         .map(c => ({ title: c.title || '', targetDate: c.target_date || '', daysLeft: diffDaysFromToday(c.target_date) }))
         .filter(c => c.title && Number.isFinite(c.daysLeft) && c.daysLeft >= 0)
         .sort((a, b) => a.daysLeft - b.daysLeft);
 
-      // Android SuiteBriefSnapshot expects pure string[] for quotes & memories!
-      const quotes = (appData.Quotes || [])
-        .map(q => String((q && q.text) || q || '').trim())
+      const nowHour = new Date().getHours();
+      const quotesTagged = (appData.Quotes || [])
+        .map(q => {
+          const text = String((q && q.text) || q || '').trim();
+          const slot = normalizeQuoteSlot(q && (q.time_slot || q.slot));
+          return text ? { text, slot } : null;
+        })
         .filter(Boolean)
+        .slice(0, 60);
+
+      // Flat string[] for backward compatibility: only include time-appropriate or neutral quotes!
+      const quotes = quotesTagged
+        .filter(q => isQuoteAllowedForHour(q.text, q.slot, nowHour))
+        .map(q => q.text)
         .slice(0, 60);
 
       const memories = (appData.Memory || [])
@@ -3213,6 +3298,7 @@
         nextCountdown: upcoming[0] || null,
         nextTrip: upcoming[0] || null,
         quotes,
+        quotesTagged,
         memories,
         notesCount,
         travelCardsCount: (appData.TravelCards || []).length,
@@ -3220,8 +3306,8 @@
         pocketCount: pocketOpen
       });
 
-      if (emitQuotes && quotes.length > 0 && window.XiaoaiEmbed.emitAction) {
-        window.XiaoaiEmbed.emitAction('quotes_synced', { count: quotes.length, quotes });
+      if (emitQuotes && quotesTagged.length > 0 && window.XiaoaiEmbed.emitAction) {
+        window.XiaoaiEmbed.emitAction('quotes_synced', { count: quotesTagged.length, quotes, quotesTagged });
       }
     }
 
