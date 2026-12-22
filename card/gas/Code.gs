@@ -1,13 +1,14 @@
 /**
- * 刷哪張？3 秒快查 — 純 JSON API + 站內記帳與自動結算後端 (v5.0)
+ * 刷哪張？3 秒快查 — 純 JSON API + 站內記帳與自動結算後端 (v5.1)
  * =========================================================================
  * 前端託管於 GitHub Pages（card/index.html + app.js + app.css），
  * 本 Apps Script 只需要這「唯一一個 Code.gs 檔案」。
  *
- * 【v5.0 新增功能（自動建立輔助分頁，不動既有帳單明細欄位）】
+ * 【v5.0 / v5.1 新增功能（自動建立輔助分頁，不動既有帳單明細欄位）】
  * - 消費記帳：逐筆記錄消費（支援台幣 / 日幣雙幣、自動區分台幣帳戶與日幣帳戶扣款），自動同步回寫「帳單明細」F 欄
  * - 歷史結算：到了各卡結算日自動彙總上期消費（含台幣帳戶／日幣帳戶分計）歸檔留底，並自動歸零新週期
  * - 結算設定：各銀行結帳日與各卡歸零模式（日曆月 1 號 / 銀行結帳日隔天），可在網頁直接調整
+ * - 固定訂閱管理（v5.1）：支援在網頁新增、修改、刪除「所有卡片」A~F 欄固定訂閱（不影響右側 H~I 欄）
  *
  * 【更新既有部署步驟（保留原本 /exec 網址，不用改 GitHub）】
  * 1. 開啟原本的 Apps Script 專案，將本檔完整貼入 Code.gs 並存檔
@@ -25,7 +26,7 @@ const SHEET_LEDGER = '消費記帳';
 const SHEET_SETTLEMENTS = '歷史結算';
 const SHEET_CYCLE_SETTINGS = '結算設定';
 const TIMEZONE = 'Asia/Taipei';
-const API_VERSION = '5.0';
+const API_VERSION = '5.1';
 
 const DEFAULT_GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
@@ -301,6 +302,10 @@ function doPost(e) {
         return jsonResponse_(handleSaveCycleSettings_(payload));
       case 'run_settlement':
         return jsonResponse_(handleRunSettlement_(payload));
+      case 'save_subscription':
+        return jsonResponse_(handleSaveSubscription_(payload));
+      case 'delete_subscription':
+        return jsonResponse_(handleDeleteSubscription_(payload));
       case 'test_ai':
         return jsonResponse_(handleTestAi_());
       default:
@@ -432,6 +437,7 @@ function getCardData_(knownVersion) {
           const benefit = String(r[4] || '').trim();
           const note = String(r[5] || '').trim();
           subscriptions.push({
+            rowIndex: i + 2,
             item: subItem,
             amountText: amtText,
             monthlyEst: estimateMonthlyTwd_(amtText),
@@ -1394,6 +1400,110 @@ function handleRunSettlement_(payload) {
       message: res.settledCards.length > 0
         ? ('已完成結算歸零：' + res.settledCards.join('、'))
         : '所有卡片目前都在本期週期內，暫無需結算項目',
+      data: fresh
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 新增或修改固定訂閱項目（只操作「所有卡片」左表 A~F 欄，絕對不影響右側 H~I 欄）
+ * payload: { rowIndex (0或空=新增), item, amountText, card, rateText, benefit, note }
+ */
+function handleSaveSubscription_(payload) {
+  const item = String((payload && payload.item) || '').trim();
+  const amountText = String((payload && payload.amountText) || '').trim();
+  const card = String((payload && payload.card) || '').trim();
+  const rateText = String((payload && payload.rateText) || '').trim();
+  const benefit = String((payload && payload.benefit) || '').trim();
+  const note = String((payload && payload.note) || '').trim();
+  const reqRow = parseInt((payload && payload.rowIndex) || 0, 10) || 0;
+
+  if (!item) return { ok: false, error: '請填寫訂閱項目名稱' };
+  if (!amountText) return { ok: false, error: '請填寫金額（例如 $399/月）' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const sh = ss.getSheetByName(SHEET_ALL_CARDS);
+    if (!sh) return { ok: false, error: '找不到工作表「' + SHEET_ALL_CARDS + '」' };
+
+    let targetRow = reqRow;
+    if (targetRow >= 3 && targetRow <= 80) {
+      sh.getRange(targetRow, 1, 1, 6).setValues([[item, amountText, card, rateText, benefit, note]]);
+    } else {
+      // 找左表 A3:A80 第一個空列（只看 A 欄，不動 H~I 欄）
+      const colA = sh.getRange(3, 1, 78, 1).getDisplayValues();
+      targetRow = 0;
+      for (let i = 0; i < colA.length; i++) {
+        if (!String(colA[i][0] || '').trim()) {
+          targetRow = i + 3;
+          break;
+        }
+      }
+      if (!targetRow) return { ok: false, error: '固定訂閱清單已達上限（第 80 列）' };
+      sh.getRange(targetRow, 1, 1, 6).setValues([[item, amountText, card, rateText, benefit, note]]);
+    }
+
+    SpreadsheetApp.flush();
+    const newVer = bumpDataVersion_();
+    const fresh = getCardData_(newVer);
+    writeInitCache_(fresh);
+
+    return {
+      ok: true,
+      rowIndex: targetRow,
+      message: (reqRow >= 3 ? '已更新訂閱：' : '已新增訂閱：') + item,
+      data: fresh
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 刪除固定訂閱項目（只平移並清空「所有卡片」左表 A~F 欄，不使用 deleteRow 保護 H~I 欄）
+ * payload: { rowIndex }
+ */
+function handleDeleteSubscription_(payload) {
+  const reqRow = parseInt((payload && payload.rowIndex) || 0, 10) || 0;
+  if (reqRow < 3 || reqRow > 80) return { ok: false, error: '無效的訂閱列號' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const sh = ss.getSheetByName(SHEET_ALL_CARDS);
+    if (!sh) return { ok: false, error: '找不到工作表「' + SHEET_ALL_CARDS + '」' };
+
+    const leftRows = sh.getRange(3, 1, 78, 6).getValues();
+    const idx = reqRow - 3;
+    const deletedName = String(leftRows[idx][0] || '').trim();
+    if (!deletedName) return { ok: false, error: '找不到該筆訂閱項目（可能已被刪除）' };
+
+    // 只壓實左表 A3:F80，完全不碰 G~I 欄
+    const kept = [];
+    for (let i = 0; i < leftRows.length; i++) {
+      if (i === idx) continue;
+      if (String(leftRows[i][0] || '').trim()) {
+        kept.push(leftRows[i]);
+      }
+    }
+    while (kept.length < leftRows.length) {
+      kept.push(['', '', '', '', '', '']);
+    }
+    sh.getRange(3, 1, leftRows.length, 6).setValues(kept);
+
+    SpreadsheetApp.flush();
+    const newVer = bumpDataVersion_();
+    const fresh = getCardData_(newVer);
+    writeInitCache_(fresh);
+
+    return {
+      ok: true,
+      message: '已刪除訂閱：' + deletedName,
       data: fresh
     };
   } finally {

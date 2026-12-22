@@ -9,6 +9,7 @@
   const STORAGE_KEY_CACHE = 'card_picker_sheet_cache_v4';
   const STORAGE_KEY_JPY_CASH = 'card_picker_jpy_cash_v3';
   const STORAGE_KEY_RECENT = 'card_picker_recent_v4';
+  const STORAGE_KEY_TX_MEM = 'card_tx_memory_v1';
 
   const DEFAULT_DATA = {
     version: '',
@@ -181,11 +182,17 @@
   let quickEditCardName = '';
   let quickEditMode = 'set';
   let txEditingId = '';
+  let txEditingOrigTwd = 0;
+  let txEditingOrigCard = '';
   let txCurrency = 'TWD';
   let txPayAccount = '台幣帳戶';
+  let txLocalMemory = loadTxLocalMemory();
   let v5BannerDismissed = false;
+  let capAlertDismissed = false;
   let cycleDraftBanks = null;
   let cycleDraftCards = null;
+  let subEditingRowIndex = 0;
+  let subEditingType = 'monthly';
 
   /* ==================== 工具函式 ==================== */
 
@@ -449,6 +456,185 @@
     recentSearches = [clean].concat(recentSearches.filter(function (x) { return x !== clean; })).slice(0, 5);
     try { localStorage.setItem(STORAGE_KEY_RECENT, JSON.stringify(recentSearches)); } catch (_) {}
     renderRecentChips();
+  }
+
+  /* ==================== 記帳記憶庫（仿驗收系統 HISTORY_MAP）、重複偵測與滿額提醒 ==================== */
+
+  function normalizeMerchantKey(name) {
+    return String(name || '').trim().toLowerCase().replace(/[\s\-_\/()（）【】\[\]・·]/g, '');
+  }
+
+  function loadTxLocalMemory() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_TX_MEM);
+      const parsed = JSON.parse(raw || '{}');
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveTxLocalMemory() {
+    try {
+      const keys = Object.keys(txLocalMemory);
+      if (keys.length > 80) {
+        keys.sort(function (a, b) {
+          return String((txLocalMemory[b] && txLocalMemory[b].lastDate) || '').localeCompare(String((txLocalMemory[a] && txLocalMemory[a].lastDate) || ''));
+        });
+        const trimmed = {};
+        keys.slice(0, 80).forEach(function (k) { trimmed[k] = txLocalMemory[k]; });
+        txLocalMemory = trimmed;
+      }
+      localStorage.setItem(STORAGE_KEY_TX_MEM, JSON.stringify(txLocalMemory));
+    } catch (_) {}
+  }
+
+  function rememberTxEntry(entry) {
+    const merchant = String((entry && entry.merchant) || '').trim();
+    const key = normalizeMerchantKey(merchant);
+    if (!key || merchant === '一般消費') return;
+    const prev = txLocalMemory[key] || {};
+    txLocalMemory[key] = {
+      merchant: merchant,
+      cardName: String(entry.cardName || prev.cardName || '').trim(),
+      currency: entry.currency === 'JPY' ? 'JPY' : 'TWD',
+      origAmount: Math.round(Number(entry.origAmount || entry.amountTwd || prev.origAmount || 0)),
+      payAccount: entry.payAccount === '日幣帳戶' ? '日幣帳戶' : '台幣帳戶',
+      note: String(entry.note || '').trim(),
+      lastDate: String(entry.date || todayIso()).slice(0, 10),
+      count: (Number(prev.count) || 0) + 1
+    };
+    saveTxLocalMemory();
+  }
+
+  /**
+   * 合併試算表歷史帳本 + 本機記憶庫（跨裝置同步），回傳依最近與常用排序的記憶項目清單
+   */
+  function buildTxMemoryList() {
+    const map = {};
+    // 1. 先讀試算表 ledger（依時間新到舊，保留最新那筆的卡片/金額，同時累加次數）
+    const ledger = Array.isArray(appData.ledger) ? appData.ledger : [];
+    ledger.forEach(function (t) {
+      const m = String(t.merchant || '').trim();
+      const key = normalizeMerchantKey(m);
+      if (!key || m === '一般消費') return;
+      const dt = String(t.date || '').slice(0, 10);
+      if (!map[key]) {
+        map[key] = {
+          key: key,
+          merchant: m,
+          cardName: t.cardName || '',
+          currency: t.currency === 'JPY' ? 'JPY' : 'TWD',
+          origAmount: Math.round(Number(t.currency === 'JPY' ? t.origAmount : t.amountTwd) || 0),
+          payAccount: t.payAccount === '日幣帳戶' ? '日幣帳戶' : '台幣帳戶',
+          note: t.note || '',
+          lastDate: dt,
+          count: 1,
+          source: 'sheet'
+        };
+      } else {
+        map[key].count += 1;
+        if (dt && dt > map[key].lastDate) {
+          map[key].merchant = m;
+          map[key].cardName = t.cardName || map[key].cardName;
+          map[key].currency = t.currency === 'JPY' ? 'JPY' : 'TWD';
+          map[key].origAmount = Math.round(Number(t.currency === 'JPY' ? t.origAmount : t.amountTwd) || 0);
+          map[key].payAccount = t.payAccount === '日幣帳戶' ? '日幣帳戶' : '台幣帳戶';
+          map[key].note = t.note || '';
+          map[key].lastDate = dt;
+        }
+      }
+    });
+
+    // 2. 合併本機記憶（補齊剛記完還沒重刷的項目）
+    Object.keys(txLocalMemory || {}).forEach(function (k) {
+      const loc = txLocalMemory[k];
+      if (!loc || !loc.merchant) return;
+      if (!map[k]) {
+        map[k] = Object.assign({ key: k, source: 'local' }, loc);
+      } else if (loc.lastDate && loc.lastDate >= map[k].lastDate) {
+        map[k].cardName = loc.cardName || map[k].cardName;
+        map[k].currency = loc.currency || map[k].currency;
+        map[k].origAmount = loc.origAmount || map[k].origAmount;
+        map[k].payAccount = loc.payAccount || map[k].payAccount;
+        map[k].note = loc.note != null ? loc.note : map[k].note;
+        map[k].lastDate = loc.lastDate;
+        map[k].count = Math.max(map[k].count, Number(loc.count) || 1);
+      }
+    });
+
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+      const scoreA = (a.count >= 2 ? 1 : 0);
+      const scoreB = (b.count >= 2 ? 1 : 0);
+      if (a.lastDate !== b.lastDate) return String(b.lastDate || '').localeCompare(String(a.lastDate || ''));
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      return (b.count || 0) - (a.count || 0);
+    });
+  }
+
+  /**
+   * 偵測相同項目 + 相同價格的潛在重複記帳
+   */
+  function findDuplicateTxMatches(opts) {
+    const merchant = String((opts && opts.merchant) || '').trim();
+    const normM = normalizeMerchantKey(merchant);
+    const origAmt = Math.round(Number(opts && opts.origAmount) || 0);
+    const amtTwd = Math.round(Number(opts && opts.amountTwd) || 0);
+    const currency = (opts && opts.currency) === 'JPY' ? 'JPY' : 'TWD';
+    const targetDate = String((opts && opts.date) || todayIso()).slice(0, 10);
+    const excludeId = String((opts && opts.excludeId) || '');
+    if (!normM || origAmt <= 0) return [];
+
+    const targetMs = new Date(targetDate + 'T00:00:00').getTime();
+    const ledger = Array.isArray(appData.ledger) ? appData.ledger : [];
+
+    return ledger.filter(function (t) {
+      if (excludeId && t.id === excludeId) return false;
+      if (normalizeMerchantKey(t.merchant) !== normM) return false;
+      const samePrice = (t.currency === currency && Math.round(Number(t.origAmount) || 0) === origAmt)
+        || (amtTwd > 0 && Math.round(Number(t.amountTwd) || 0) === amtTwd);
+      if (!samePrice) return false;
+      if (t.status === '本期') return true;
+      const rowMs = new Date(String(t.date || '').slice(0, 10) + 'T00:00:00').getTime();
+      if (!isNaN(targetMs) && !isNaN(rowMs)) {
+        return Math.abs(targetMs - rowMs) <= 14 * 86400000;
+      }
+      return false;
+    }).slice(0, 3);
+  }
+
+  /**
+   * 頂部「回饋額度已滿」提醒橫幅（掃描所有使用中且已達上限的卡片）
+   */
+  function renderCapAlertStrip() {
+    const el = $('capAlertStrip');
+    if (!el) return;
+    if (capAlertDismissed) {
+      el.classList.add('hidden');
+      return;
+    }
+    const fullCards = (appData.cards || []).filter(function (c) {
+      return isActiveCard(c.cardState) && Number(c.cap) > 0 && Number(c.spent) >= Number(c.cap);
+    });
+    if (!fullCards.length) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.innerHTML = '' +
+      '<div class="cap-alert-head">' +
+        '<span>🚨 本期有 ' + fullCards.length + ' 張卡回饋額度已滿（建議換卡刷）</span>' +
+        '<button type="button" data-dismiss-cap-strip="1" class="modal-close" style="width:24px;height:24px;font-size:11px;" aria-label="暫時隱藏">✕</button>' +
+      '</div>' +
+      '<div class="cap-alert-items">' +
+        fullCards.map(function (c) {
+          const marked = isManuallyFull(c.name);
+          return '<span class="cap-alert-pill tabular">' +
+            '<span>' + esc(c.name) + '（$' + fmtNum(c.spent) + ' / $' + fmtNum(c.cap) + '）</span>' +
+            '<button type="button" data-cap-mark-full="' + esc(c.name) + '">' + (marked ? '✓ 已標記已滿' : '標記已滿') + '</button>' +
+          '</span>';
+        }).join('') +
+      '</div>';
+    el.classList.remove('hidden');
   }
 
   function getExpiryInfo(expiryStr) {
@@ -1497,10 +1683,34 @@
     }).join('');
   }
 
+  function findMatchedCardForSub(subCardText) {
+    const cards = appData.cards || [];
+    const target = normalizeCardKey(subCardText || '');
+    if (!target) return null;
+    return cards.find(function (c) {
+      const ck = normalizeCardKey(c.name);
+      return ck === target || target.indexOf(ck) >= 0 || ck.indexOf(target) >= 0;
+    }) || null;
+  }
+
+  function isSubLoggedThisCycle(s) {
+    const activeLedger = (appData.ledger || []).filter(function (t) { return t.status === '本期'; });
+    const itemTitle = String(s.item || '').split('(')[0].trim();
+    const normItem = normalizeMerchantKey(itemTitle);
+    const matchedCard = findMatchedCardForSub(s.card);
+    return activeLedger.some(function (tx) {
+      const sameTitle = normalizeMerchantKey(tx.merchant).indexOf(normItem) >= 0
+        || normItem.indexOf(normalizeMerchantKey(tx.merchant)) >= 0;
+      if (!sameTitle) return false;
+      if (!matchedCard) return true;
+      return normalizeCardKey(tx.cardName) === normalizeCardKey(matchedCard.name);
+    });
+  }
+
   function renderSubscriptions() {
     const subs = appData.subscriptions || [];
     $('subsHeaderTitle').textContent = '🔁 固定扣款、訂閱與分期（共 ' + subs.length + ' 筆）';
-    $('subscriptionsList').innerHTML = subs.map(function (s) {
+    $('subscriptionsList').innerHTML = subs.map(function (s, idx) {
       const strip = getBankStripClass('', s.card);
       const tag = s.isInstallment
         ? '<span class="badge badge-rose">分期</span>'
@@ -1508,44 +1718,67 @@
       const rateBadge = s.rateText
         ? '<span class="badge badge-gold">' + esc(s.rateText) + '</span>'
         : '';
+      const logged = isSubLoggedThisCycle(s);
+      const loggedBadge = logged
+        ? '<span class="badge badge-emerald">✓ 本期已入帳</span>'
+        : '';
 
       return '' +
         '<div class="sub-item-card ' + strip + '">' +
           '<div class="sub-top">' +
             '<div>' +
-              '<div class="badge-row">' + tag + rateBadge + '</div>' +
+              '<div class="badge-row">' + tag + rateBadge + loggedBadge + '</div>' +
               '<div class="sub-name">' + esc(s.item) + '</div>' +
             '</div>' +
             '<div class="sub-amt tabular">' + esc(s.amountText) + '</div>' +
           '</div>' +
-          '<div class="sub-meta">💳 <strong>' + esc(s.card) + '</strong> · ' + esc(s.benefit) + '</div>' +
+          '<div class="sub-meta">💳 <strong>' + esc(s.card) + '</strong>' + (s.benefit ? (' · ' + esc(s.benefit)) : '') + '</div>' +
           (s.note ? '<div class="sub-note">' + esc(s.note) + '</div>' : '') +
+          '<div class="sub-actions-row">' +
+            '<span style="font-size:10.5px;color:' + (logged ? '#6EE7B7' : '#94A3B8') + ';">' +
+              (logged ? '已計入本期卡費' : '可單獨加入本期卡費') +
+            '</span>' +
+            '<div class="sub-actions-btns">' +
+              '<button type="button" data-sub-add-tx="' + idx + '" class="mini-btn mini-btn-gold">＋ 加入卡費</button>' +
+              '<button type="button" data-sub-edit="' + idx + '" class="mini-btn">✏️ 調整</button>' +
+            '</div>' +
+          '</div>' +
         '</div>';
     }).join('');
+  }
+
+  function addSingleSubToTx(idx) {
+    const subs = appData.subscriptions || [];
+    const s = subs[idx];
+    if (!s) return;
+    const matchedCard = findMatchedCardForSub(s.card);
+    const itemTitle = String(s.item || '').split('(')[0].trim();
+    // 若年繳則嘗試從 amountText 抓數字，月扣/分期直接用 monthlyEst
+    let amt = Math.round(Number(s.monthlyEst) || 0);
+    if (!amt && s.amountText) {
+      const m = String(s.amountText).replace(/,/g, '').match(/\d+/);
+      if (m) amt = parseInt(m[0], 10) || 0;
+    }
+    openTxModal({
+      cardName: matchedCard ? matchedCard.name : '',
+      merchant: itemTitle,
+      amount: amt,
+      currency: 'TWD',
+      note: s.isInstallment ? '固定分期扣款' : (s.isAnnual ? '固定年繳扣款' : '固定月扣')
+    });
   }
 
   async function importMonthlySubscriptions() {
     const subs = (appData.subscriptions || []).filter(function (s) {
       return !s.isAnnual && Number(s.monthlyEst) > 0;
     });
-    const cards = appData.cards || [];
-    const activeLedger = (appData.ledger || []).filter(function (t) { return t.status === '本期'; });
-
     const toAdd = [];
     const today = todayIso();
     subs.forEach(function (s) {
-      const matchedCard = cards.find(function (c) {
-        return normalizeCardKey(c.name) === normalizeCardKey(s.card)
-          || normalizeCardKey(s.card).indexOf(normalizeCardKey(c.name)) >= 0
-          || normalizeCardKey(c.name).indexOf(normalizeCardKey(s.card)) >= 0;
-      });
+      const matchedCard = findMatchedCardForSub(s.card);
       if (!matchedCard) return;
+      if (isSubLoggedThisCycle(s)) return;
       const itemTitle = String(s.item || '').split('(')[0].trim();
-      const alreadyExists = activeLedger.some(function (tx) {
-        return normalizeCardKey(tx.cardName) === normalizeCardKey(matchedCard.name)
-          && String(tx.merchant || '').indexOf(itemTitle) >= 0;
-      });
-      if (alreadyExists) return;
       toAdd.push({
         date: today,
         cardName: matchedCard.name,
@@ -1574,10 +1807,158 @@
         if (res.data) applyFreshData(res.data);
         showToast('✓ 已帶入 ' + res.addedCount + ' 筆固定扣款並更新各卡已刷！');
       } else {
-        showToast((res && res.error) || '寫入失敗（請確認已部署 Code.gs v5.0）');
+        showToast((res && res.error) || '寫入失敗（請確認已部署 Code.gs v5.1）');
       }
     } catch (err) {
       showToast('寫入失敗：' + String(err.message || err));
+    }
+  }
+
+  /* ==================== 新增 / 編輯固定訂閱彈窗 (#subModal) ==================== */
+
+  function populateSubCardSelect(selectedCardText) {
+    const sel = $('subCardSelect');
+    if (!sel) return;
+    const cards = (appData.cards || []).filter(function (c) { return c.cardState !== '已剪卡'; });
+    const matched = findMatchedCardForSub(selectedCardText);
+    const matchedName = matched ? matched.name : '';
+    let html = cards.map(function (c) {
+      const isSel = matchedName ? (c.name === matchedName) : false;
+      return '<option value="' + esc(c.name) + '"' + (isSel ? ' selected' : '') + '>' + esc(c.name + ' (' + c.bank.replace(/銀行/g, '') + ')') + '</option>';
+    }).join('');
+    if (selectedCardText && !matchedName) {
+      html = '<option value="' + esc(selectedCardText) + '" selected>' + esc(selectedCardText) + '</option>' + html;
+    }
+    sel.innerHTML = html;
+  }
+
+  function setSubTypeUI(type, autoUpdateText) {
+    subEditingType = (type === 'installment' || type === 'annual') ? type : 'monthly';
+    $('subTypeMonthly').classList.toggle('active', subEditingType === 'monthly');
+    $('subTypeInstallment').classList.toggle('active', subEditingType === 'installment');
+    $('subTypeAnnual').classList.toggle('active', subEditingType === 'annual');
+    if (autoUpdateText) syncSubAmountText();
+  }
+
+  function syncSubAmountText() {
+    const num = Math.round(parseFloat(($('subAmountNumInput') && $('subAmountNumInput').value) || '0') || 0);
+    if (num <= 0) return;
+    const suffix = subEditingType === 'annual' ? ' 元 / 年' : ' 元 / 月';
+    $('subAmountTextInput').value = fmtNum(num) + suffix;
+  }
+
+  function openSubModal(idx) {
+    const subs = appData.subscriptions || [];
+    const isEdit = typeof idx === 'number' && idx >= 0 && subs[idx];
+    const s = isEdit ? subs[idx] : null;
+    subEditingRowIndex = s ? (Number(s.rowIndex) || 0) : 0;
+
+    $('subModalTitle').textContent = s ? '✏️ 調整固定訂閱項目' : '＋ 新增固定訂閱／分期';
+    $('subSaveBtn').textContent = s ? '✓ 儲存修改至試算表' : '✓ 新增訂閱至試算表';
+    $('subDeleteBtn').classList.toggle('hidden', !subEditingRowIndex);
+
+    $('subItemInput').value = s ? (s.item || '') : '';
+    const initType = s ? (s.isInstallment ? 'installment' : (s.isAnnual ? 'annual' : 'monthly')) : 'monthly';
+    setSubTypeUI(initType, false);
+
+    let initNum = s ? (Number(s.monthlyEst) || 0) : 0;
+    if (!initNum && s && s.amountText) {
+      const m = String(s.amountText).replace(/,/g, '').match(/\d+/);
+      if (m) initNum = parseInt(m[0], 10) || 0;
+    }
+    $('subAmountNumInput').value = initNum > 0 ? String(Math.round(initNum)) : '';
+    $('subAmountTextInput').value = s ? (s.amountText || '') : '';
+    populateSubCardSelect(s ? s.card : '');
+    $('subRateInput').value = s ? (s.rateText || '') : '';
+    $('subBenefitInput').value = s ? (s.benefit || '') : '';
+    $('subNoteInput').value = s ? (s.note || '') : '';
+
+    $('subModal').classList.remove('hidden');
+    setTimeout(function () { $('subItemInput').focus(); }, 60);
+  }
+
+  function closeSubModal() {
+    $('subModal').classList.add('hidden');
+    subEditingRowIndex = 0;
+  }
+
+  async function submitSubModal() {
+    let item = ($('subItemInput').value || '').trim();
+    let amountText = ($('subAmountTextInput').value || '').trim();
+    const amtNum = Math.round(parseFloat($('subAmountNumInput').value) || 0);
+    const card = ($('subCardSelect').value || '').trim();
+    const rateText = ($('subRateInput').value || '').trim();
+    let benefit = ($('subBenefitInput').value || '').trim();
+    const note = ($('subNoteInput').value || '').trim();
+
+    if (!item) {
+      showToast('請輸入訂閱／固定扣款項目名稱');
+      $('subItemInput').focus();
+      return;
+    }
+    if (!amountText && amtNum > 0) {
+      amountText = fmtNum(amtNum) + (subEditingType === 'annual' ? ' 元 / 年' : ' 元 / 月');
+    }
+    if (!amountText) {
+      showToast('請輸入金額數字或金額文字');
+      $('subAmountNumInput').focus();
+      return;
+    }
+    if (subEditingType === 'installment' && item.indexOf('分期') < 0 && benefit.indexOf('分期') < 0) {
+      benefit = benefit ? ('分期 · ' + benefit) : '固定分期扣款';
+    }
+    if (subEditingType === 'annual' && amountText.indexOf('年') < 0) {
+      amountText += ' / 年';
+    }
+
+    const btn = $('subSaveBtn');
+    btn.disabled = true;
+    btn.textContent = '寫入試算表中...';
+    try {
+      const res = await apiPost('save_subscription', {
+        rowIndex: subEditingRowIndex,
+        item: item,
+        amountText: amountText,
+        card: card,
+        rateText: rateText,
+        benefit: benefit,
+        note: note
+      });
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        showToast('✓ ' + (res.message || '已儲存訂閱'));
+        closeSubModal();
+      } else {
+        showToast((res && res.error) || '儲存失敗（請先部署新版 Code.gs v5.1）', 3600);
+      }
+    } catch (err) {
+      showToast('連線失敗：' + String(err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = subEditingRowIndex ? '✓ 儲存修改至試算表' : '✓ 新增訂閱至試算表';
+    }
+  }
+
+  async function deleteSubModal() {
+    if (!subEditingRowIndex) return;
+    if (!window.confirm('確定要從試算表刪除這筆固定訂閱項目？（不會影響右側其他卡片資料）')) return;
+    const btn = $('subDeleteBtn');
+    btn.disabled = true;
+    btn.textContent = '刪除中...';
+    try {
+      const res = await apiPost('delete_subscription', { rowIndex: subEditingRowIndex });
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        showToast('✓ ' + (res.message || '已刪除訂閱'));
+        closeSubModal();
+      } else {
+        showToast((res && res.error) || '刪除失敗（請先部署新版 Code.gs v5.1）', 3600);
+      }
+    } catch (err) {
+      showToast('刪除失敗：' + String(err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '刪除';
     }
   }
 
@@ -1594,7 +1975,7 @@
         if (res.data) applyFreshData(res.data);
         showToast('✓ ' + (res.message || '已儲存結算設定'));
       } else {
-        showToast((res && res.error) || '儲存失敗（請確認已部署 Code.gs v5.0）');
+        showToast((res && res.error) || '儲存失敗（請確認已部署 Code.gs v5.1）');
       }
     } catch (err) {
       showToast('儲存失敗：' + String(err.message || err));
@@ -1619,7 +2000,7 @@
         if (res.data) applyFreshData(res.data);
         showToast('✓ ' + (res.message || '結算檢查完成'), 3600);
       } else {
-        showToast((res && res.error) || '結算失敗（請確認已部署 Code.gs v5.0）');
+        showToast((res && res.error) || '結算失敗（請確認已部署 Code.gs v5.1）');
       }
     } catch (err) {
       showToast('結算失敗：' + String(err.message || err));
@@ -1638,8 +2019,170 @@
     sel.innerHTML = cards.map(function (c) {
       const isSel = targetNorm && (normalizeCardKey(c.name) === targetNorm || normalizeCardKey(c.name).indexOf(targetNorm) >= 0 || targetNorm.indexOf(normalizeCardKey(c.name)) >= 0);
       const tag = isDualJpyCard(c) ? ' [雙幣日圓]' : '';
-      return '<option value="' + esc(c.name) + '"' + (isSel ? ' selected' : '') + '>' + esc(c.name + ' (' + c.bank.replace(/銀行/g, '') + ')' + tag) + '</option>';
+      const fullTag = (Number(c.cap) > 0 && Number(c.spent) >= Number(c.cap)) ? ' [已滿]' : '';
+      return '<option value="' + esc(c.name) + '"' + (isSel ? ' selected' : '') + '>' + esc(c.name + ' (' + c.bank.replace(/銀行/g, '') + ')' + tag + fullTag) + '</option>';
     }).join('');
+  }
+
+  function renderTxQuickAmtRow() {
+    const row = $('txQuickAmtRow');
+    if (!row) return;
+    const steps = txCurrency === 'JPY'
+      ? [{ label: '+1,000', delta: 1000 }, { label: '+5,000', delta: 5000 }, { label: '+1萬', delta: 10000 }]
+      : [{ label: '+100', delta: 100 }, { label: '+500', delta: 500 }, { label: '+1,000', delta: 1000 }];
+    row.innerHTML = steps.map(function (s) {
+      return '<button type="button" class="tx-qamt-btn tabular" data-tx-qamt="' + s.delta + '">' + s.label + '</button>';
+    }).join('') + '<button type="button" class="tx-qamt-btn" data-tx-qamt="0">清除</button>';
+  }
+
+  function renderTxMemoryChips() {
+    const sec = $('txMemorySection');
+    const box = $('txMemoryChips');
+    if (!sec || !box) return;
+    const list = buildTxMemoryList().slice(0, 8);
+    if (!list.length) {
+      sec.classList.add('hidden');
+      return;
+    }
+    box.innerHTML = list.map(function (m) {
+      const amtStr = m.currency === 'JPY' ? ('¥' + fmtNum(m.origAmount)) : ('$' + fmtNum(m.origAmount));
+      const shortCard = String(m.cardName || '').replace(/銀行|聯名卡|現金回饋/g, '').slice(0, 7);
+      return '<button type="button" class="tx-mem-chip" data-tx-mem-key="' + esc(m.key) + '">' +
+        '<span>' + esc(m.merchant) + '</span>' +
+        (m.origAmount > 0 ? ('<span class="mem-amt tabular">' + amtStr + '</span>') : '') +
+        (shortCard ? ('<span class="mem-card">' + esc(shortCard) + '</span>') : '') +
+      '</button>';
+    }).join('');
+    sec.classList.remove('hidden');
+  }
+
+  function hideTxMerchantSuggest() {
+    const box = $('txMerchantSuggest');
+    if (box) box.classList.add('hidden');
+  }
+
+  function renderTxMerchantSuggest(query) {
+    const box = $('txMerchantSuggest');
+    if (!box) return;
+    const q = String(query || '').trim().toLowerCase();
+    const memList = buildTxMemoryList();
+    // 把尚未在記憶裡的固定訂閱也納入搜尋建議
+    const memKeys = new Set(memList.map(function (m) { return m.key; }));
+    const subItems = (appData.subscriptions || []).map(function (s) {
+      const title = String(s.item || '').split('(')[0].trim();
+      const matchedCard = findMatchedCardForSub(s.card);
+      return {
+        key: normalizeMerchantKey(title),
+        merchant: title,
+        cardName: matchedCard ? matchedCard.name : s.card,
+        currency: 'TWD',
+        origAmount: Math.round(Number(s.monthlyEst) || 0),
+        payAccount: '台幣帳戶',
+        note: '固定扣款',
+        count: 0,
+        source: 'sub'
+      };
+    }).filter(function (x) { return x.key && !memKeys.has(x.key); });
+
+    const all = memList.concat(subItems);
+    const matches = all.filter(function (m) {
+      if (!q) return true;
+      return m.merchant.toLowerCase().indexOf(q) >= 0 || (m.cardName || '').toLowerCase().indexOf(q) >= 0;
+    }).slice(0, 6);
+
+    if (!matches.length) {
+      box.classList.add('hidden');
+      return;
+    }
+
+    box.innerHTML = matches.map(function (m) {
+      const amtStr = m.origAmount > 0 ? (m.currency === 'JPY' ? ('¥' + fmtNum(m.origAmount)) : ('NT$ ' + fmtNum(m.origAmount))) : '';
+      const badge = m.source === 'sub' ? '🔁 訂閱' : (m.count > 1 ? ('⚡ ' + m.count + '次') : '⚡ 上次');
+      return '<button type="button" class="tx-suggest-item" data-suggest-mem="' + esc(m.key) + '">' +
+        '<div style="min-width:0;">' +
+          '<div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(m.merchant) + '</div>' +
+          '<div class="tx-suggest-sub">' + esc(m.cardName || '') + (m.note ? (' · ' + esc(m.note)) : '') + '</div>' +
+        '</div>' +
+        '<div style="text-align:right;flex-shrink:0;" class="tabular">' +
+          '<div style="font-size:12px;font-weight:700;color:#FDE68A;">' + esc(amtStr) + '</div>' +
+          '<div style="font-size:10px;color:#94A3B8;">' + badge + '</div>' +
+        '</div>' +
+      '</button>';
+    }).join('');
+    box.classList.remove('hidden');
+  }
+
+  function findMemoryByKey(key) {
+    if (!key) return null;
+    const hit = buildTxMemoryList().find(function (m) { return m.key === key; });
+    if (hit) return hit;
+    const sub = (appData.subscriptions || []).find(function (s) {
+      return normalizeMerchantKey(String(s.item || '').split('(')[0].trim()) === key;
+    });
+    if (!sub) return null;
+    const mc = findMatchedCardForSub(sub.card);
+    return {
+      key: key,
+      merchant: String(sub.item || '').split('(')[0].trim(),
+      cardName: mc ? mc.name : '',
+      currency: 'TWD',
+      origAmount: Math.round(Number(sub.monthlyEst) || 0),
+      payAccount: '台幣帳戶',
+      note: '固定扣款'
+    };
+  }
+
+  function showTxMemoryAppliedBar(html) {
+    const bar = $('txMemoryAppliedBar');
+    if (!bar) return;
+    if (!html) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+    bar.innerHTML = html;
+    bar.classList.remove('hidden');
+  }
+
+  function applyTxMemoryEntry(entry, opts) {
+    if (!entry) return;
+    const o = opts || {};
+    $('txMerchantInput').value = entry.merchant || '';
+    if (entry.cardName) populateTxCardSelect(entry.cardName);
+    setTxCurrencyUI(entry.currency || 'TWD', !entry.payAccount);
+    if (entry.payAccount) setTxPayAccountUI(entry.payAccount);
+    if (entry.origAmount > 0 && (!o.keepAmount || !$('txAmountInput').value)) {
+      $('txAmountInput').value = String(Math.round(entry.origAmount));
+    }
+    if (entry.note && (!o.keepNote || !$('txNoteInput').value)) {
+      $('txNoteInput').value = entry.note;
+    }
+    hideTxMerchantSuggest();
+    const amtLabel = entry.origAmount > 0 ? (entry.currency === 'JPY' ? ('¥' + fmtNum(entry.origAmount)) : ('$' + fmtNum(entry.origAmount))) : '';
+    showTxMemoryAppliedBar(
+      '<span>⚡ 已套用記憶：' + esc(entry.cardName || '預設卡') + (amtLabel ? (' · ' + amtLabel) : '') + '</span>' +
+      '<span style="font-size:10px;opacity:0.85;">金額不同可直接修改</span>'
+    );
+    updateTxModalHints();
+  }
+
+  function checkExactMerchantMemoryOnInput() {
+    const raw = ($('txMerchantInput').value || '').trim();
+    const key = normalizeMerchantKey(raw);
+    if (!key) {
+      showTxMemoryAppliedBar('');
+      return;
+    }
+    const entry = findMemoryByKey(key);
+    if (!entry) {
+      showTxMemoryAppliedBar('');
+      return;
+    }
+    const amtLabel = entry.origAmount > 0 ? (entry.currency === 'JPY' ? ('¥' + fmtNum(entry.origAmount)) : ('$' + fmtNum(entry.origAmount))) : '';
+    showTxMemoryAppliedBar(
+      '<span>💡 記憶命中「' + esc(entry.merchant) + '」：' + esc(entry.cardName || '') + (amtLabel ? (' · ' + amtLabel) : '') + '</span>' +
+      '<button type="button" class="mini-btn mini-btn-gold" style="padding:2px 8px;font-size:10.5px;" data-apply-mem-key="' + esc(entry.key) + '">一鍵套用</button>'
+    );
   }
 
   function setTxCurrencyUI(curr, autoAccount) {
@@ -1647,6 +2190,7 @@
     $('txCurrTwd').classList.toggle('active', txCurrency === 'TWD');
     $('txCurrJpy').classList.toggle('active', txCurrency === 'JPY');
     $('txAmountLabel').textContent = txCurrency === 'JPY' ? '消費金額 (¥ 日幣)' : '消費金額 (NT$ 台幣)';
+    renderTxQuickAmtRow();
 
     if (autoAccount) {
       const cardName = $('txCardSelect') ? $('txCardSelect').value : '';
@@ -1667,6 +2211,79 @@
     updateTxModalHints();
   }
 
+  function renderTxQuotaAlert(card, amountTwd) {
+    const box = $('txQuotaAlert');
+    if (!box) return;
+    if (!card || !(Number(card.cap) > 0)) {
+      box.classList.add('hidden');
+      return;
+    }
+    const cap = Number(card.cap);
+    const currentSpent = Number(card.spent) || 0;
+    const baseSpent = (txEditingId && normalizeCardKey(txEditingOrigCard) === normalizeCardKey(card.name))
+      ? Math.max(0, currentSpent - txEditingOrigTwd)
+      : currentSpent;
+    const projected = baseSpent + Math.max(0, amountTwd);
+    const pct = Math.round((projected / cap) * 100);
+    const barW = Math.min(100, Math.max(0, pct));
+
+    if (projected >= cap) {
+      const over = Math.max(0, projected - cap);
+      const fillColor = '#FB7185';
+      box.className = 'tx-alert-box is-danger tabular';
+      box.innerHTML =
+        '<div><strong>🚨 回饋額度已滿！</strong>' +
+          (amountTwd > 0 ? ('記完這筆累計 <strong>$' + fmtNum(projected) + '</strong>') : ('目前已刷 <strong>$' + fmtNum(currentSpent) + '</strong>')) +
+          ' / 上限 $' + fmtNum(cap) +
+          (over > 0 ? ('（超出 <strong>$' + fmtNum(over) + '</strong>）') : '（已達 100% 上限）') +
+          '，超出部分可能降為基本回饋，建議換卡刷！' +
+        '</div>' +
+        '<div class="tx-quota-bar"><div class="tx-quota-fill" style="width:100%;background:' + fillColor + ';"></div></div>';
+      box.classList.remove('hidden');
+    } else if (pct >= 85) {
+      const rem = Math.max(0, cap - projected);
+      box.className = 'tx-alert-box is-warn tabular';
+      box.innerHTML =
+        '<div><strong>⚠️ 回饋額度即將滿額（' + pct + '%）</strong>：' +
+          '記完這筆累計 $' + fmtNum(projected) + ' / $' + fmtNum(cap) + '，僅剩 <strong>$' + fmtNum(rem) + '</strong>' +
+        '</div>' +
+        '<div class="tx-quota-bar"><div class="tx-quota-fill" style="width:' + barW + '%;background:#F5B942;"></div></div>';
+      box.classList.remove('hidden');
+    } else if (amountTwd > 0) {
+      const rem = Math.max(0, cap - projected);
+      box.className = 'tx-alert-box is-ok tabular';
+      box.innerHTML =
+        '<div>✓ 額度安全：記完這筆累計 $' + fmtNum(projected) + ' / $' + fmtNum(cap) + '（剩餘 $' + fmtNum(rem) + '，' + pct + '%）</div>' +
+        '<div class="tx-quota-bar"><div class="tx-quota-fill" style="width:' + barW + '%;background:#34D399;"></div></div>';
+      box.classList.remove('hidden');
+    } else {
+      box.classList.add('hidden');
+    }
+  }
+
+  function renderTxDuplicateAlert(merchant, origAmount, amountTwd, date) {
+    const box = $('txDuplicateAlert');
+    if (!box) return;
+    const dupes = findDuplicateTxMatches({
+      merchant: merchant,
+      currency: txCurrency,
+      origAmount: origAmount,
+      amountTwd: amountTwd,
+      date: date,
+      excludeId: txEditingId
+    });
+    if (!dupes.length) {
+      box.classList.add('hidden');
+      return;
+    }
+    const rowsHtml = dupes.map(function (d) {
+      const amtStr = d.currency === 'JPY' ? ('¥' + fmtNum(d.origAmount)) : ('NT$ ' + fmtNum(d.amountTwd));
+      return '<div>・' + esc(d.date) + '｜' + esc(d.cardName) + '｜' + esc(d.merchant) + ' <strong>' + amtStr + '</strong></div>';
+    }).join('');
+    box.innerHTML = '<div><strong>⚠️ 提醒：已存在相同項目與金額的紀錄，避免重複輸入！</strong></div>' + rowsHtml;
+    box.classList.remove('hidden');
+  }
+
   function updateTxModalHints() {
     const cardName = $('txCardSelect') ? $('txCardSelect').value : '';
     const card = (appData.cards || []).find(function (c) { return c.name === cardName; });
@@ -1677,24 +2294,34 @@
         + (isDualJpyCard(card) ? ' · 支援日幣帳戶扣款' : '');
     }
     const convEl = $('txConvertHint');
-    const amt = parseFloat(($('txAmountInput') && $('txAmountInput').value) || '0') || 0;
+    const origAmt = Math.round(parseFloat(($('txAmountInput') && $('txAmountInput').value) || '0') || 0);
     const rate = Number(appData.jpyRate) || 4.8683;
+    const amountTwd = txCurrency === 'JPY' ? Math.round(origAmt / rate) : origAmt;
     if (convEl) {
-      if (txCurrency === 'JPY' && amt > 0) {
-        const twd = Math.round(amt / rate);
-        convEl.textContent = '≈ NT$ ' + fmtNum(twd) + '（匯率 ' + rate.toFixed(4) + '，' + (txPayAccount === '日幣帳戶' ? '將計入日幣帳戶應備' : '以台幣帳單請款') + '）';
+      if (txCurrency === 'JPY' && origAmt > 0) {
+        convEl.textContent = '≈ NT$ ' + fmtNum(amountTwd) + '（匯率 ' + rate.toFixed(4) + '，' + (txPayAccount === '日幣帳戶' ? '將計入日幣帳戶應備' : '以台幣帳單請款') + '）';
       } else {
         convEl.textContent = '';
       }
     }
+    renderTxQuotaAlert(card, amountTwd);
+    const merchant = ($('txMerchantInput') && $('txMerchantInput').value || '').trim();
+    const date = ($('txDateInput') && $('txDateInput').value) || todayIso();
+    renderTxDuplicateAlert(merchant, origAmt, amountTwd, date);
   }
 
   function openTxModal(opts) {
     const o = opts || {};
     txEditingId = o.id || '';
+    txEditingOrigTwd = txEditingId ? Math.round(Number(o.origAmountTwd != null ? o.origAmountTwd : o.amount) || 0) : 0;
+    txEditingOrigCard = txEditingId ? String(o.cardName || '') : '';
     $('txModalTitle').textContent = txEditingId ? '✏️ 編輯消費紀錄' : '＋ 快速記一筆消費';
     $('txSaveBtn').textContent = txEditingId ? '✓ 儲存修改並重算試算表' : '✓ 記帳並同步試算表';
     $('txDeleteBtn').classList.toggle('hidden', !txEditingId);
+
+    renderTxMemoryChips();
+    hideTxMerchantSuggest();
+    showTxMemoryAppliedBar('');
 
     populateTxCardSelect(o.cardName || '');
     $('txDateInput').value = o.date || todayIso();
@@ -1708,14 +2335,17 @@
 
     $('txModal').classList.remove('hidden');
     setTimeout(function () {
-      if (!$('txAmountInput').value) $('txAmountInput').focus();
-      else if (!$('txMerchantInput').value) $('txMerchantInput').focus();
+      if (!$('txMerchantInput').value) $('txMerchantInput').focus();
+      else if (!$('txAmountInput').value) $('txAmountInput').focus();
     }, 60);
   }
 
   function closeTxModal() {
     $('txModal').classList.add('hidden');
+    hideTxMerchantSuggest();
     txEditingId = '';
+    txEditingOrigTwd = 0;
+    txEditingOrigCard = '';
   }
 
   async function submitTxModal() {
@@ -1731,6 +2361,32 @@
       showToast('請選擇卡片並輸入大於 0 的消費金額');
       return;
     }
+
+    // 重複輸入雙重確認防呆
+    if (!txEditingId) {
+      const dupes = findDuplicateTxMatches({
+        merchant: merchant,
+        currency: txCurrency,
+        origAmount: origAmount,
+        amountTwd: amountTwd,
+        date: date,
+        excludeId: ''
+      });
+      if (dupes.length > 0) {
+        const d = dupes[0];
+        const amtStr = d.currency === 'JPY' ? ('¥' + fmtNum(d.origAmount)) : ('NT$ ' + fmtNum(d.amountTwd));
+        const okDup = window.confirm(
+          '⚠️ 偵測到重複消費！\n\n' +
+          '帳本中已有相同項目與金額：\n' +
+          '・' + d.date + '｜' + d.cardName + '｜' + d.merchant + ' ' + amtStr + '\n\n' +
+          '確定沒有重複輸入，仍要再記這筆嗎？'
+        );
+        if (!okDup) return;
+      }
+    }
+
+    const prevCard = (appData.cards || []).find(function (c) { return c.name === cardName; });
+    const wasFullBefore = Boolean(prevCard && Number(prevCard.cap) > 0 && Number(prevCard.spent) >= Number(prevCard.cap));
 
     const btn = $('txSaveBtn');
     btn.disabled = true;
@@ -1751,9 +2407,28 @@
       const action = txEditingId ? 'update_tx' : 'add_tx';
       const res = await apiPost(action, payload);
       if (res && res.ok) {
+        rememberTxEntry(payload);
         if (res.data) applyFreshData(res.data);
         const amtLabel = txCurrency === 'JPY' ? ('¥' + fmtNum(origAmount) + '（約 $' + fmtNum(amountTwd) + '）') : ('$' + fmtNum(amountTwd));
-        showToast((txEditingId ? '✓ 已更新記帳：' : '✓ 已記帳並同步試算表：') + cardName + ' ' + amtLabel);
+
+        const updatedCard = (appData.cards || []).find(function (c) { return c.name === cardName; });
+        const isFullNow = Boolean(updatedCard && Number(updatedCard.cap) > 0 && Number(updatedCard.spent) >= Number(updatedCard.cap));
+        if (isFullNow) {
+          capAlertDismissed = false;
+          renderCapAlertStrip();
+          showToast('🚨 已記帳！提醒：「' + cardName + '」本期已刷 $' + fmtNum(updatedCard.spent) + ' 已達回饋上限 $' + fmtNum(updatedCard.cap) + '，下次建議換卡！', 5200);
+          if (!wasFullBefore && window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+            window.XiaoaiEmbed.emitAction('card_cap_full', {
+              cardName: cardName,
+              spent: updatedCard.spent,
+              cap: updatedCard.cap,
+              mood: 'surprised'
+            });
+          }
+        } else {
+          showToast((txEditingId ? '✓ 已更新記帳：' : '✓ 已記帳並同步試算表：') + cardName + ' ' + amtLabel);
+        }
+
         if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
           window.XiaoaiEmbed.emitAction('tx_logged', {
             cardName: cardName,
@@ -1766,7 +2441,7 @@
         }
         closeTxModal();
       } else {
-        showToast((res && res.error) || '記帳失敗（請先部署新版 card/gas/Code.gs v5.0）', 3600);
+        showToast((res && res.error) || '記帳失敗（請先部署新版 card/gas/Code.gs v5.1）', 3600);
       }
     } catch (err) {
       showToast('連線失敗：' + String(err.message || err));
@@ -2434,6 +3109,7 @@
   function renderAllViews() {
     updateSyncMeta();
     updateV5UpgradeBanner();
+    renderCapAlertStrip();
     renderRecentChips();
     renderQuickChips();
     renderPicker();
@@ -2474,6 +3150,19 @@
       $('dismissV5BannerBtn').addEventListener('click', function () {
         v5BannerDismissed = true;
         updateV5UpgradeBanner();
+      });
+    }
+    if ($('capAlertStrip')) {
+      $('capAlertStrip').addEventListener('click', function (e) {
+        if (e.target.closest('[data-dismiss-cap-strip]')) {
+          capAlertDismissed = true;
+          renderCapAlertStrip();
+          return;
+        }
+        const markBtn = e.target.closest('[data-cap-mark-full]');
+        if (markBtn) {
+          toggleManualFull(markBtn.getAttribute('data-cap-mark-full') || '');
+        }
       });
     }
 
@@ -2645,6 +3334,22 @@
     $('billsAddTxBtn').addEventListener('click', function () { openTxModal(); });
     $('billsImportSubsBtn').addEventListener('click', importMonthlySubscriptions);
     $('subsImportBtn').addEventListener('click', importMonthlySubscriptions);
+    if ($('subsAddBtn')) {
+      $('subsAddBtn').addEventListener('click', function () { openSubModal(-1); });
+    }
+    if ($('subscriptionsList')) {
+      $('subscriptionsList').addEventListener('click', function (e) {
+        const addBtn = e.target.closest('[data-sub-add-tx]');
+        if (addBtn) {
+          addSingleSubToTx(parseInt(addBtn.getAttribute('data-sub-add-tx'), 10));
+          return;
+        }
+        const editBtn = e.target.closest('[data-sub-edit]');
+        if (editBtn) {
+          openSubModal(parseInt(editBtn.getAttribute('data-sub-edit'), 10));
+        }
+      });
+    }
     $('billsOpenAiBtn').addEventListener('click', function () { openSpendModal('ai'); });
     $('billsOpenManualBtn').addEventListener('click', function () { openSpendModal('manual'); });
     $('saveCycleSettingsBtn').addEventListener('click', saveCycleSettings);
@@ -2687,6 +3392,7 @@
         merchant: tx.merchant,
         currency: tx.currency,
         amount: tx.currency === 'JPY' ? tx.origAmount : tx.amountTwd,
+        origAmountTwd: tx.amountTwd,
         payAccount: tx.payAccount,
         note: tx.note
       });
@@ -2795,6 +3501,62 @@
     // Quick Add / Edit Transaction Modal (#txModal)
     $('closeTxModalBtn').addEventListener('click', closeTxModal);
     $('txModal').addEventListener('click', function (e) { if (e.target === this) closeTxModal(); });
+    if ($('txMemoryChips')) {
+      $('txMemoryChips').addEventListener('click', function (e) {
+        const chip = e.target.closest('[data-tx-mem-key]');
+        if (!chip) return;
+        const entry = findMemoryByKey(chip.getAttribute('data-tx-mem-key') || '');
+        if (entry) applyTxMemoryEntry(entry);
+      });
+    }
+    $('txMerchantInput').addEventListener('focus', function () {
+      renderTxMerchantSuggest(this.value);
+    });
+    $('txMerchantInput').addEventListener('input', function () {
+      renderTxMerchantSuggest(this.value);
+      checkExactMerchantMemoryOnInput();
+      updateTxModalHints();
+    });
+    $('txMerchantInput').addEventListener('blur', function () {
+      setTimeout(hideTxMerchantSuggest, 160);
+    });
+    if ($('txMerchantSuggest')) {
+      $('txMerchantSuggest').addEventListener('mousedown', function (e) {
+        const item = e.target.closest('[data-suggest-mem]');
+        if (!item) return;
+        e.preventDefault();
+        const entry = findMemoryByKey(item.getAttribute('data-suggest-mem') || '');
+        if (entry) applyTxMemoryEntry(entry);
+      });
+      $('txMerchantSuggest').addEventListener('click', function (e) {
+        const item = e.target.closest('[data-suggest-mem]');
+        if (!item) return;
+        const entry = findMemoryByKey(item.getAttribute('data-suggest-mem') || '');
+        if (entry) applyTxMemoryEntry(entry);
+      });
+    }
+    if ($('txMemoryAppliedBar')) {
+      $('txMemoryAppliedBar').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-apply-mem-key]');
+        if (!btn) return;
+        const entry = findMemoryByKey(btn.getAttribute('data-apply-mem-key') || '');
+        if (entry) applyTxMemoryEntry(entry);
+      });
+    }
+    if ($('txQuickAmtRow')) {
+      $('txQuickAmtRow').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-tx-qamt]');
+        if (!btn) return;
+        const delta = parseInt(btn.getAttribute('data-tx-qamt'), 10) || 0;
+        if (delta === 0) {
+          $('txAmountInput').value = '';
+        } else {
+          const cur = Math.round(parseFloat($('txAmountInput').value) || 0);
+          $('txAmountInput').value = String(cur + delta);
+        }
+        updateTxModalHints();
+      });
+    }
     $('txCardSelect').addEventListener('change', function () {
       const card = (appData.cards || []).find(function (c) { return c.name === $('txCardSelect').value; });
       if (txCurrency === 'JPY' && isDualJpyCard(card)) {
@@ -2812,8 +3574,21 @@
     $('txAcctTwd').addEventListener('click', function () { setTxPayAccountUI('台幣帳戶'); });
     $('txAcctJpy').addEventListener('click', function () { setTxPayAccountUI('日幣帳戶'); });
     $('txAmountInput').addEventListener('input', updateTxModalHints);
+    $('txDateInput').addEventListener('change', updateTxModalHints);
     $('txSaveBtn').addEventListener('click', submitTxModal);
     $('txDeleteBtn').addEventListener('click', deleteTxModal);
+
+    // Add / Edit Subscription Modal (#subModal)
+    if ($('subModal')) {
+      $('closeSubModalBtn').addEventListener('click', closeSubModal);
+      $('subModal').addEventListener('click', function (e) { if (e.target === this) closeSubModal(); });
+      $('subTypeMonthly').addEventListener('click', function () { setSubTypeUI('monthly', true); });
+      $('subTypeInstallment').addEventListener('click', function () { setSubTypeUI('installment', true); });
+      $('subTypeAnnual').addEventListener('click', function () { setSubTypeUI('annual', true); });
+      $('subAmountNumInput').addEventListener('input', syncSubAmountText);
+      $('subSaveBtn').addEventListener('click', submitSubModal);
+      $('subDeleteBtn').addEventListener('click', deleteSubModal);
+    }
 
     // Spend Modal
     $('closeSpendModalBtn').addEventListener('click', closeSpendModal);
