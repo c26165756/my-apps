@@ -1,29 +1,31 @@
 /**
- * 刷哪張？3 秒快查 — 純 JSON API 後端 (v4.0)
+ * 刷哪張？3 秒快查 — 純 JSON API + 站內記帳與自動結算後端 (v5.0)
  * =========================================================================
- * 前端已完全獨立託管於 GitHub Pages（card/index.html + app.js + app.css），
- * 本 Apps Script 只需要這「唯一一個 Code.gs 檔案」，不需再保留 index.html！
+ * 前端託管於 GitHub Pages（card/index.html + app.js + app.css），
+ * 本 Apps Script 只需要這「唯一一個 Code.gs 檔案」。
+ *
+ * 【v5.0 新增功能（自動建立輔助分頁，不動既有帳單明細欄位）】
+ * - 消費記帳：逐筆記錄消費（支援台幣 / 日幣雙幣、自動區分台幣帳戶與日幣帳戶扣款），自動同步回寫「帳單明細」F 欄
+ * - 歷史結算：到了各卡結算日自動彙總上期消費（含台幣帳戶／日幣帳戶分計）歸檔留底，並自動歸零新週期
+ * - 結算設定：各銀行結帳日與各卡歸零模式（日曆月 1 號 / 銀行結帳日隔天），可在網頁直接調整
  *
  * 【更新既有部署步驟（保留原本 /exec 網址，不用改 GitHub）】
- * 1. 開啟原本的 Apps Script 專案，將本檔完整貼入 Code.gs 並存檔（舊的 index.html 可留可刪）
- * 2. 左側「專案設定 → 指令碼屬性」新增以下屬性（不要把金鑰寫死在程式碼裡！）：
- *    - ACCESS_KEY      ：你的專屬暗號（相容舊鍵名 SECRET_KEY）
- *    - GEMINI_API_KEY  ：你的 Google AI Studio API Key（綁在 GCP 抵免額專案即可穩用連網搜尋）
- *    - GEMINI_MODEL    ：（選填）預設 gemini-3.5-flash-lite，若額度/模型異動可自行覆寫
- * 3. 右上「部署 → 管理部署作業 → 點選鉛筆編輯 → 版本選『建立新版本』→ 部署」
- *    ※ 使用「管理部署作業」更新版本，/exec 網址不會改變！
- *
- * 【選配：手動改試算表即時失效快取】
- * 左側「觸發條件 → 新增觸發條件」：
- * - 函式：onSheetEdit
- * - 事件來源：試算表 → 編輯時
+ * 1. 開啟原本的 Apps Script 專案，將本檔完整貼入 Code.gs 並存檔
+ * 2. 右上「部署 → 管理部署作業 → 點選鉛筆編輯 → 版本選『建立新版本』→ 部署」
+ * 3. （建議）執行一次函式 `setupDailySettlementTrigger` 或手動新增時間驅動觸發條件：
+ *    - 函式：runDailySettlement｜每日凌晨 00:00～01:00（台北時間）
+ *    ※ 即使未設觸發器，每次開啟網頁同步時也會自動檢查並補跑到期結算！
  */
 
 const SPREADSHEET_ID = '18dIoPVHQDLXmwOcvCDD5kl4A47rGr_zlNUs-ZCnWMY8';
 const SHEET_CARDS = '帳單明細';
 const SHEET_JAPAN = '日本刷卡建議';
 const SHEET_ALL_CARDS = '所有卡片';
+const SHEET_LEDGER = '消費記帳';
+const SHEET_SETTLEMENTS = '歷史結算';
+const SHEET_CYCLE_SETTINGS = '結算設定';
 const TIMEZONE = 'Asia/Taipei';
+const API_VERSION = '5.0';
 
 const DEFAULT_GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
@@ -31,9 +33,19 @@ const DEFAULT_GEMINI_MODELS = [
   'gemini-3.8-flash'
 ];
 
-const CACHE_KEY_INIT = 'card_app_init_v4';
-const CACHE_KEY_VER = 'card_app_ver_v4';
+const DEFAULT_BANK_CYCLES = [
+  { bank: '永豐銀行', closingDay: 19, dueDay: 5, note: '上月20日～當月19日結帳；5～6日扣繳（含日幣帳戶）' },
+  { bank: '玉山銀行', closingDay: 1, dueDay: 23, note: '每月初結帳（可微調）；23～24日扣繳（含日幣帳戶）' },
+  { bank: '星展銀行', closingDay: 1, dueDay: 24, note: '每月1日前後結帳；24日前後扣繳' },
+  { bank: '中國信託', closingDay: 6, dueDay: 23, note: '約每月6日前後結帳（可微調）；23日扣繳' },
+  { bank: '聯邦銀行', closingDay: 9, dueDay: 24, note: '約每月9～10日結帳（可微調）；24日繳款' }
+];
+
+const CACHE_KEY_INIT = 'card_app_init_v5';
+const CACHE_KEY_VER = 'card_app_ver_v5';
 const PROP_KEY_VER = 'CARD_DATA_VERSION';
+const PROP_LAST_AUTO_SETTLE = 'CARD_LAST_AUTO_SETTLE_DATE';
+const PROP_CARD_CYCLE_PREFIX = 'CARD_CYCLE_KEY_';
 const INIT_CACHE_TTL_SEC = 60;
 const VER_CACHE_TTL_SEC = 300;
 const AI_CACHE_TTL_SEC = 600;
@@ -157,7 +169,7 @@ function onEdit(e) {
 function onSheetEdit(e) {
   try {
     const name = e && e.range ? e.range.getSheet().getName() : '';
-    if (!name || name === SHEET_CARDS || name === SHEET_JAPAN || name === SHEET_ALL_CARDS) {
+    if (!name || name === SHEET_CARDS || name === SHEET_JAPAN || name === SHEET_ALL_CARDS || name === SHEET_LEDGER || name === SHEET_SETTLEMENTS || name === SHEET_CYCLE_SETTINGS) {
       bumpDataVersion_();
     }
   } catch (_) {
@@ -192,6 +204,7 @@ function doGet(e) {
     if (action === 'ping') {
       return jsonResponse_({
         ok: true,
+        apiVersion: API_VERSION,
         version: getDataVersion_(),
         hasApiKey: Boolean(getGeminiApiKey_()),
         models: getGeminiModelCandidates_(),
@@ -202,11 +215,13 @@ function doGet(e) {
     if (action === 'init' || action === 'data') {
       const force = params.force === '1' || params.force === 'true';
       const clientVersion = String(params.clientVersion || '').trim();
+      maybeRunDailySettlement_();
       const serverVersion = getDataVersion_();
 
       if (!force && clientVersion && clientVersion === serverVersion) {
         return jsonResponse_({
           ok: true,
+          apiVersion: API_VERSION,
           notModified: true,
           version: serverVersion,
           syncedAt: Utilities.formatDate(new Date(), TIMEZONE, 'yyyy/MM/dd HH:mm')
@@ -274,6 +289,18 @@ function doPost(e) {
         return jsonResponse_(handleAddKeyword_(payload));
       case 'update_jpy_cash':
         return jsonResponse_(handleUpdateJpyCash_(payload));
+      case 'add_tx':
+        return jsonResponse_(handleAddTx_(payload));
+      case 'add_tx_batch':
+        return jsonResponse_(handleAddTxBatch_(payload));
+      case 'update_tx':
+        return jsonResponse_(handleUpdateTx_(payload));
+      case 'delete_tx':
+        return jsonResponse_(handleDeleteTx_(payload));
+      case 'save_cycle_settings':
+        return jsonResponse_(handleSaveCycleSettings_(payload));
+      case 'run_settlement':
+        return jsonResponse_(handleRunSettlement_(payload));
       case 'test_ai':
         return jsonResponse_(handleTestAi_());
       default:
@@ -439,11 +466,62 @@ function getCardData_(knownVersion) {
     }
   }
 
+  // 4. 讀取結算設定、消費記帳與歷史結算（自動沿用預設值，不破壞舊分頁）
+  const todayIso = todayIso_();
+  const cycleSettings = readCycleSettings_(ss, cards, bankSchedules);
+  const ledgerRows = readLedgerRows_(ss, 160);
+  const settlements = readSettlements_(ss, 50);
+
+  // 統計每張卡在本期中的台幣帳戶／日幣帳戶消費
+  const activeStatsByNorm = {};
+  for (let i = 0; i < ledgerRows.length; i++) {
+    const tx = ledgerRows[i];
+    if (tx.status !== '本期') continue;
+    const nk = normalizeCardKey_(tx.cardName);
+    if (!activeStatsByNorm[nk]) {
+      activeStatsByNorm[nk] = { count: 0, twdTotal: 0, twdAccount: 0, jpyAccount: 0 };
+    }
+    const st = activeStatsByNorm[nk];
+    st.count += 1;
+    st.twdTotal += Number(tx.amountTwd) || 0;
+    if (tx.payAccount === '日幣帳戶') {
+      st.jpyAccount += Number(tx.origAmount) || 0;
+    } else {
+      st.twdAccount += Number(tx.amountTwd) || 0;
+    }
+  }
+
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i];
+    const rule = resolveCardCycleRule_(c, cycleSettings);
+    const cy = getCycleInfoForDate_(todayIso, rule.resetMode, rule.closingDay);
+    const st = activeStatsByNorm[normalizeCardKey_(c.name)] || { count: 0, twdTotal: 0, twdAccount: 0, jpyAccount: 0 };
+    c.closingDay = rule.closingDay;
+    c.dueDay = rule.dueDay;
+    c.resetMode = rule.resetMode;
+    c.cycleKey = cy.cycleKey;
+    c.cycleLabel = cy.label;
+    c.cycleStart = cy.start;
+    c.cycleEnd = cy.end;
+    c.daysToSettle = daysBetweenIso_(todayIso, cy.end);
+    c.isDualJpy = isDualJpyCard_(c);
+    c.currentTxCount = st.count;
+    c.currentJpySpent = Math.round(st.jpyAccount);
+    c.currentTwdAccountSpent = Math.round(st.count > 0 ? st.twdAccount : (c.isDualJpy ? 0 : c.spent));
+  }
+
+  let lastAutoSettleDate = '';
+  try {
+    lastAutoSettleDate = String(PropertiesService.getScriptProperties().getProperty(PROP_LAST_AUTO_SETTLE) || '');
+  } catch (_) {}
+
   return {
     ok: true,
+    apiVersion: API_VERSION,
     version: version,
     syncedAt: nowStr,
     sheetUpdatedAt: sheetUpdatedAt,
+    lastAutoSettleDate: lastAutoSettleDate,
     jpyRate: jpyRate,
     jpyCash: jpyCash,
     hasApiKey: Boolean(getGeminiApiKey_()),
@@ -452,7 +530,10 @@ function getCardData_(knownVersion) {
     japanCards: japanCards,
     subscriptions: subscriptions,
     bankSchedules: bankSchedules,
-    otherCards: otherCards
+    otherCards: otherCards,
+    cycleSettings: cycleSettings,
+    ledger: ledgerRows,
+    settlements: settlements
   };
 }
 
@@ -654,6 +735,863 @@ function handleUpdateJpyCash_(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ==================== v5.0 站內記帳、雙幣帳戶與自動結算引擎 ==================== */
+
+function todayIso_() {
+  return Utilities.formatDate(new Date(), TIMEZONE, 'yyyy-MM-dd');
+}
+
+function nowDateTimeStr_() {
+  return Utilities.formatDate(new Date(), TIMEZONE, 'yyyy/MM/dd HH:mm');
+}
+
+function normalizeIsoDate_(rawVal, dispVal) {
+  if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+    return Utilities.formatDate(rawVal, TIMEZONE, 'yyyy-MM-dd');
+  }
+  const s = String(dispVal || rawVal || '').trim();
+  const m = s.match(/(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+  if (!m) return todayIso_();
+  return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+}
+
+function daysInMonth_(year, month1) {
+  return new Date(Date.UTC(year, month1, 0)).getUTCDate();
+}
+
+function clampDay_(year, month1, day) {
+  const d = Math.max(1, Math.min(31, Math.round(Number(day) || 1)));
+  return Math.min(d, daysInMonth_(year, month1));
+}
+
+function formatUtcIso_(y, m1, d) {
+  return y + '-' + ('0' + m1).slice(-2) + '-' + ('0' + d).slice(-2);
+}
+
+function addDaysIso_(iso, delta) {
+  const parts = String(iso).split('-').map(Number);
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + delta));
+  return formatUtcIso_(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+
+function daysBetweenIso_(startIso, endIso) {
+  const a = String(startIso).split('-').map(Number);
+  const b = String(endIso).split('-').map(Number);
+  const ta = Date.UTC(a[0], a[1] - 1, a[2]);
+  const tb = Date.UTC(b[0], b[1] - 1, b[2]);
+  return Math.round((tb - ta) / 86400000);
+}
+
+function shortMd_(iso) {
+  const p = String(iso || '').split('-');
+  if (p.length < 3) return iso;
+  return Number(p[1]) + '/' + Number(p[2]);
+}
+
+function isDualJpyCard_(card) {
+  if (!card) return false;
+  const hay = [card.name, card.billingCycle, card.notes, card.channels].join(' ');
+  return /雙幣|幣倍|日圓帳戶|外幣帳戶|日幣扣/.test(hay);
+}
+
+function defaultResetModeForCard_(card) {
+  const bc = String((card && card.billingCycle) || '');
+  if (bc.indexOf('日曆月') >= 0) return 'calendar';
+  return 'statement';
+}
+
+function getCycleInfoForDate_(dateIso, resetMode, closingDay) {
+  const clean = normalizeIsoDate_(dateIso, dateIso);
+  const parts = clean.split('-').map(Number);
+  const y = parts[0];
+  const m = parts[1];
+  const d = parts[2];
+
+  if (resetMode === 'calendar') {
+    const start = formatUtcIso_(y, m, 1);
+    const end = formatUtcIso_(y, m, daysInMonth_(y, m));
+    return {
+      cycleKey: y + '-' + ('0' + m).slice(-2) + '@CAL',
+      start: start,
+      end: end,
+      label: y + '/' + ('0' + m).slice(-2) + ' 日曆月'
+    };
+  }
+
+  const cDay = clampDay_(y, m, closingDay || 1);
+  let start = '';
+  let end = '';
+  if (d <= cDay) {
+    end = formatUtcIso_(y, m, cDay);
+    const py = m === 1 ? y - 1 : y;
+    const pm = m === 1 ? 12 : m - 1;
+    const prevClose = formatUtcIso_(py, pm, clampDay_(py, pm, closingDay || 1));
+    start = addDaysIso_(prevClose, 1);
+  } else {
+    const currClose = formatUtcIso_(y, m, cDay);
+    start = addDaysIso_(currClose, 1);
+    const ny = m === 12 ? y + 1 : y;
+    const nm = m === 12 ? 1 : m + 1;
+    end = formatUtcIso_(ny, nm, clampDay_(ny, nm, closingDay || 1));
+  }
+
+  return {
+    cycleKey: end.slice(0, 7) + '@S' + (closingDay || 1),
+    start: start,
+    end: end,
+    label: shortMd_(start) + '～' + shortMd_(end)
+  };
+}
+
+function ensureLedgerSheet_(ss) {
+  let sh = ss.getSheetByName(SHEET_LEDGER);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_LEDGER);
+    sh.getRange(1, 1, 1, 12).setValues([[
+      '紀錄ID', '消費日期', '卡片名稱', '銀行', '商家/項目', '幣別',
+      '原幣金額', '折合台幣', '扣款帳戶', '狀態', '週期標籤', '備註'
+    ]]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function ensureSettlementsSheet_(ss) {
+  let sh = ss.getSheetByName(SHEET_SETTLEMENTS);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_SETTLEMENTS);
+    sh.getRange(1, 1, 1, 10).setValues([[
+      '結算ID', '週期標籤', '卡片名稱', '銀行', '結算模式',
+      '筆數', '台幣總刷(含折合)', '日幣帳戶扣款(¥)', '台幣帳戶扣款(NT$)', '結算時間'
+    ]]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function ensureCycleSettingsSheet_(ss, cards, bankSchedules) {
+  let sh = ss.getSheetByName(SHEET_CYCLE_SETTINGS);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_CYCLE_SETTINGS);
+    sh.getRange(1, 1, 1, 6).setValues([[
+      '類型', '名稱', '結帳日', '扣款日', '歸零模式', '備註'
+    ]]);
+    sh.setFrozenRows(1);
+
+    const rows = [];
+    const seenBank = {};
+    DEFAULT_BANK_CYCLES.forEach(function (b) {
+      seenBank[b.bank] = true;
+      rows.push(['bank', b.bank, b.closingDay, b.dueDay, 'statement', b.note]);
+    });
+    (bankSchedules || []).forEach(function (bs) {
+      if (bs.bank && !seenBank[bs.bank]) {
+        seenBank[bs.bank] = true;
+        rows.push(['bank', bs.bank, 1, bs.dueDay || 15, 'statement', bs.schedule || '']);
+      }
+    });
+    (cards || []).forEach(function (c) {
+      if (!c.name) return;
+      const mode = defaultResetModeForCard_(c);
+      rows.push(['card', c.name, '', '', mode, c.billingCycle || '']);
+    });
+    if (rows.length > 0) {
+      sh.getRange(2, 1, rows.length, 6).setValues(rows);
+    }
+  }
+  return sh;
+}
+
+function readCycleSettings_(ss, cards, bankSchedules) {
+  const sh = ss.getSheetByName(SHEET_CYCLE_SETTINGS);
+  const bankMap = {};
+  const cardMap = {};
+
+  // 先載入內建預設
+  DEFAULT_BANK_CYCLES.forEach(function (b) {
+    bankMap[b.bank] = { bank: b.bank, closingDay: b.closingDay, dueDay: b.dueDay, note: b.note };
+  });
+  (bankSchedules || []).forEach(function (bs) {
+    if (bs.bank && !bankMap[bs.bank]) {
+      bankMap[bs.bank] = { bank: bs.bank, closingDay: 1, dueDay: bs.dueDay || 15, note: bs.schedule || '' };
+    }
+  });
+  (cards || []).forEach(function (c) {
+    if (c.name) {
+      cardMap[normalizeCardKey_(c.name)] = { name: c.name, bank: c.bank, resetMode: defaultResetModeForCard_(c) };
+    }
+  });
+
+  if (sh && sh.getLastRow() >= 2) {
+    const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues();
+    for (let i = 0; i < vals.length; i++) {
+      const type = String(vals[i][0] || '').trim().toLowerCase();
+      const name = String(vals[i][1] || '').trim();
+      if (!name) continue;
+      if (type === 'bank') {
+        const cDay = Math.max(1, Math.min(31, Math.round(Number(vals[i][2]) || 1)));
+        const dDay = Math.max(1, Math.min(31, Math.round(Number(vals[i][3]) || 15)));
+        bankMap[name] = {
+          bank: name,
+          closingDay: cDay,
+          dueDay: dDay,
+          note: String(vals[i][5] || '').trim()
+        };
+      } else if (type === 'card') {
+        const mode = String(vals[i][4] || '').trim() === 'calendar' ? 'calendar' : 'statement';
+        const nk = normalizeCardKey_(name);
+        cardMap[nk] = {
+          name: (cardMap[nk] && cardMap[nk].name) || name,
+          bank: (cardMap[nk] && cardMap[nk].bank) || '',
+          resetMode: mode
+        };
+      }
+    }
+  }
+
+  return {
+    banks: Object.keys(bankMap).map(function (k) { return bankMap[k]; }),
+    cards: Object.keys(cardMap).map(function (k) { return cardMap[k]; })
+  };
+}
+
+function resolveCardCycleRule_(card, cycleSettings) {
+  const banks = (cycleSettings && cycleSettings.banks) || DEFAULT_BANK_CYCLES;
+  const cardRules = (cycleSettings && cycleSettings.cards) || [];
+  const bankShort = String(card.bank || '').replace(/銀行|中國信託/g, function (m) { return m === '中國信託' ? '中信' : ''; });
+  const bMatch = banks.find(function (b) {
+    return b.bank === card.bank || (bankShort && b.bank.indexOf(bankShort) >= 0);
+  });
+  const cMatch = cardRules.find(function (r) {
+    return normalizeCardKey_(r.name) === normalizeCardKey_(card.name);
+  });
+  return {
+    closingDay: bMatch ? Number(bMatch.closingDay) || 1 : 1,
+    dueDay: bMatch ? Number(bMatch.dueDay) || 15 : 15,
+    resetMode: cMatch ? cMatch.resetMode : defaultResetModeForCard_(card)
+  };
+}
+
+function readLedgerRows_(ss, limit) {
+  const sh = ss.getSheetByName(SHEET_LEDGER);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const lastRow = sh.getLastRow();
+  const range = sh.getRange(2, 1, lastRow - 1, 12);
+  const raw = range.getValues();
+  const disp = range.getDisplayValues();
+  const rows = [];
+  for (let i = 0; i < raw.length; i++) {
+    const id = String(disp[i][0] || '').trim();
+    const cardName = String(disp[i][2] || '').trim();
+    if (!id || !cardName) continue;
+    rows.push({
+      rowIndex: i + 2,
+      id: id,
+      date: normalizeIsoDate_(raw[i][1], disp[i][1]),
+      cardName: cardName,
+      bank: String(disp[i][3] || '').trim(),
+      merchant: String(disp[i][4] || '').trim(),
+      currency: String(disp[i][5] || 'TWD').trim().toUpperCase() === 'JPY' ? 'JPY' : 'TWD',
+      origAmount: parseNum_(raw[i][6], disp[i][6]),
+      amountTwd: parseNum_(raw[i][7], disp[i][7]),
+      payAccount: String(disp[i][8] || '台幣帳戶').trim() === '日幣帳戶' ? '日幣帳戶' : '台幣帳戶',
+      status: String(disp[i][9] || '本期').trim() === '已結算' ? '已結算' : '本期',
+      cycleLabel: String(disp[i][10] || '').trim(),
+      note: String(disp[i][11] || '').trim()
+    });
+  }
+  rows.sort(function (a, b) {
+    if (a.status !== b.status) return a.status === '本期' ? -1 : 1;
+    if (a.date !== b.date) return b.date.localeCompare(a.date);
+    return b.rowIndex - a.rowIndex;
+  });
+  return limit ? rows.slice(0, limit) : rows;
+}
+
+function readSettlements_(ss, limit) {
+  const sh = ss.getSheetByName(SHEET_SETTLEMENTS);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const lastRow = sh.getLastRow();
+  const range = sh.getRange(2, 1, lastRow - 1, 10);
+  const raw = range.getValues();
+  const disp = range.getDisplayValues();
+  const list = [];
+  for (let i = raw.length - 1; i >= 0; i--) {
+    const id = String(disp[i][0] || '').trim();
+    const cardName = String(disp[i][2] || '').trim();
+    if (!id || !cardName) continue;
+    list.push({
+      id: id,
+      cycleLabel: String(disp[i][1] || '').trim(),
+      cardName: cardName,
+      bank: String(disp[i][3] || '').trim(),
+      resetMode: String(disp[i][4] || '').trim(),
+      txCount: Math.round(parseNum_(raw[i][5], disp[i][5])),
+      totalTwd: Math.round(parseNum_(raw[i][6], disp[i][6])),
+      jpyAccountTotal: Math.round(parseNum_(raw[i][7], disp[i][7])),
+      twdAccountTotal: Math.round(parseNum_(raw[i][8], disp[i][8])),
+      settledAt: String(disp[i][9] || '').trim()
+    });
+    if (limit && list.length >= limit) break;
+  }
+  return list;
+}
+
+function readSimpleCards_(ss) {
+  const cardSheet = ss.getSheetByName(SHEET_CARDS);
+  if (!cardSheet || cardSheet.getLastRow() < 2) return [];
+  const lastRow = cardSheet.getLastRow();
+  const range = cardSheet.getRange(2, 1, lastRow - 1, 16);
+  const raw = range.getValues();
+  const disp = range.getDisplayValues();
+  const list = [];
+  for (let i = 0; i < disp.length; i++) {
+    const name = String(disp[i][1] || '').trim();
+    if (!name) continue;
+    list.push({
+      rowIndex: i + 2,
+      bank: String(disp[i][0] || '').trim(),
+      name: name,
+      channels: String(disp[i][2] || '').trim(),
+      cap: parseNum_(raw[i][4], disp[i][4]),
+      spent: parseNum_(raw[i][5], disp[i][5]),
+      billingCycle: String(disp[i][8] || '').trim(),
+      notes: String(disp[i][10] || '').trim(),
+      cardState: String(disp[i][11] || '使用中').trim() || '使用中',
+      rateNum: parseNum_(raw[i][12], disp[i][12])
+    });
+  }
+  return list;
+}
+
+function getJpyRateFast_(ss) {
+  try {
+    const jpSheet = ss.getSheetByName(SHEET_JAPAN);
+    if (jpSheet) {
+      const v = parseNum_(jpSheet.getRange('B1').getValue(), jpSheet.getRange('B1').getDisplayValue());
+      if (v > 0) return v;
+    }
+  } catch (_) {}
+  return 4.8683;
+}
+
+/**
+ * 依「消費記帳」中狀態為「本期」的明細，重算指定卡片在「帳單明細」F 欄的已刷金額
+ */
+function recalcCardSpentFromLedger_(ss, targetCardNorms) {
+  const cardSheet = ss.getSheetByName(SHEET_CARDS);
+  if (!cardSheet || cardSheet.getLastRow() < 2) return;
+  const ledgerRows = readLedgerRows_(ss, 0);
+  const sumByNorm = {};
+  for (let i = 0; i < ledgerRows.length; i++) {
+    const tx = ledgerRows[i];
+    if (tx.status !== '本期') continue;
+    const nk = normalizeCardKey_(tx.cardName);
+    sumByNorm[nk] = (sumByNorm[nk] || 0) + (Number(tx.amountTwd) || 0);
+  }
+
+  const lastRow = cardSheet.getLastRow();
+  const names = cardSheet.getRange(2, 2, lastRow - 1, 1).getDisplayValues();
+  const filterSet = Array.isArray(targetCardNorms) && targetCardNorms.length > 0 ? {} : null;
+  if (filterSet) {
+    targetCardNorms.forEach(function (n) { filterSet[n] = true; });
+  }
+
+  for (let i = 0; i < names.length; i++) {
+    const nm = String(names[i][0] || '').trim();
+    if (!nm) continue;
+    const nk = normalizeCardKey_(nm);
+    if (filterSet && !filterSet[nk]) continue;
+    const total = Math.max(0, Math.round(sumByNorm[nk] || 0));
+    cardSheet.getRange(i + 2, 6).setValue(total);
+  }
+}
+
+function buildTxRowValues_(txId, item, card, jpyRate, cycleSettings) {
+  const txDate = normalizeIsoDate_(item.date, item.date);
+  const currency = String(item.currency || 'TWD').trim().toUpperCase() === 'JPY' ? 'JPY' : 'TWD';
+  const origAmt = Math.max(0, Math.round(Number(item.origAmount != null ? item.origAmount : item.amount) || 0));
+  let amountTwd = Math.max(0, Math.round(Number(item.amountTwd) || 0));
+  if (currency === 'JPY') {
+    if (!(amountTwd > 0)) {
+      amountTwd = Math.round(origAmt / (jpyRate || 4.8683));
+    }
+  } else {
+    amountTwd = origAmt;
+  }
+
+  let payAccount = String(item.payAccount || '').trim();
+  if (payAccount !== '日幣帳戶' && payAccount !== '台幣帳戶') {
+    payAccount = (currency === 'JPY' && isDualJpyCard_(card)) ? '日幣帳戶' : '台幣帳戶';
+  }
+
+  const rule = resolveCardCycleRule_(card, cycleSettings);
+  const cy = getCycleInfoForDate_(txDate, rule.resetMode, rule.closingDay);
+  const todayCy = getCycleInfoForDate_(todayIso_(), rule.resetMode, rule.closingDay);
+  const status = txDate < todayCy.start ? '已結算' : '本期';
+
+  return [
+    txId,
+    txDate,
+    card.name,
+    card.bank,
+    String(item.merchant || item.item || '一般消費').trim(),
+    currency,
+    origAmt,
+    amountTwd,
+    payAccount,
+    status,
+    cy.label,
+    String(item.note || '').trim()
+  ];
+}
+
+function handleAddTx_(payload) {
+  const cardName = String(payload.cardName || '').trim();
+  const origAmt = Number(payload.origAmount != null ? payload.origAmount : payload.amount) || 0;
+  if (!cardName || origAmt <= 0) {
+    return { ok: false, error: '請選擇卡片並輸入大於 0 的消費金額' };
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const cards = readSimpleCards_(ss);
+    const card = cards.find(function (c) { return normalizeCardKey_(c.name) === normalizeCardKey_(cardName); });
+    if (!card) return { ok: false, error: '試算表中找不到卡片：' + cardName };
+
+    const cycleSettings = readCycleSettings_(ss, cards, []);
+    const jpyRate = getJpyRateFast_(ss);
+    const sh = ensureLedgerSheet_(ss);
+    const txId = 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const rowVals = buildTxRowValues_(txId, payload, card, jpyRate, cycleSettings);
+    sh.appendRow(rowVals);
+
+    // 記錄此卡已進入目前週期（避免後續重複誤判舊額度）
+    try {
+      const rule = resolveCardCycleRule_(card, cycleSettings);
+      const cy = getCycleInfoForDate_(todayIso_(), rule.resetMode, rule.closingDay);
+      PropertiesService.getScriptProperties().setProperty(PROP_CARD_CYCLE_PREFIX + normalizeCardKey_(card.name), cy.cycleKey);
+    } catch (_) {}
+
+    recalcCardSpentFromLedger_(ss, [normalizeCardKey_(card.name)]);
+    SpreadsheetApp.flush();
+
+    const newVer = bumpDataVersion_();
+    const fresh = getCardData_(newVer);
+    writeInitCache_(fresh);
+
+    return {
+      ok: true,
+      id: txId,
+      cardName: card.name,
+      amountTwd: rowVals[7],
+      payAccount: rowVals[8],
+      data: fresh
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleAddTxBatch_(payload) {
+  const items = Array.isArray(payload.items) ? payload.items : [];
+  if (items.length === 0) return { ok: false, error: '沒有要寫入的記帳項目' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const cards = readSimpleCards_(ss);
+    const cycleSettings = readCycleSettings_(ss, cards, []);
+    const jpyRate = getJpyRateFast_(ss);
+    const sh = ensureLedgerSheet_(ss);
+    const touchedNorms = {};
+    const rowsToAppend = [];
+    const baseTs = Date.now();
+
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i] || {};
+      const card = cards.find(function (c) { return normalizeCardKey_(c.name) === normalizeCardKey_(it.cardName); });
+      const origAmt = Number(it.origAmount != null ? it.origAmount : it.amount) || 0;
+      if (!card || origAmt <= 0) continue;
+      const txId = 'tx_' + (baseTs + i) + '_' + Math.floor(Math.random() * 1000);
+      rowsToAppend.push(buildTxRowValues_(txId, it, card, jpyRate, cycleSettings));
+      touchedNorms[normalizeCardKey_(card.name)] = true;
+    }
+
+    if (rowsToAppend.length === 0) {
+      return { ok: false, error: '找不到對應卡片或金額無效，未寫入任何明細' };
+    }
+
+    sh.getRange(sh.getLastRow() + 1, 1, rowsToAppend.length, 12).setValues(rowsToAppend);
+    recalcCardSpentFromLedger_(ss, Object.keys(touchedNorms));
+    SpreadsheetApp.flush();
+
+    const newVer = bumpDataVersion_();
+    const fresh = getCardData_(newVer);
+    writeInitCache_(fresh);
+
+    return { ok: true, addedCount: rowsToAppend.length, data: fresh };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleUpdateTx_(payload) {
+  const txId = String(payload.id || '').trim();
+  if (!txId) return { ok: false, error: '缺少記帳 ID' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const sh = ss.getSheetByName(SHEET_LEDGER);
+    if (!sh || sh.getLastRow() < 2) return { ok: false, error: '找不到消費記帳資料' };
+
+    const ids = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getDisplayValues();
+    let rowIdx = -1;
+    let oldCardName = '';
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0] || '').trim() === txId) {
+        rowIdx = i + 2;
+        oldCardName = String(ids[i][2] || '').trim();
+        break;
+      }
+    }
+    if (rowIdx < 0) return { ok: false, error: '找不到該筆記帳紀錄' };
+
+    const cards = readSimpleCards_(ss);
+    const card = cards.find(function (c) { return normalizeCardKey_(c.name) === normalizeCardKey_(payload.cardName || oldCardName); });
+    if (!card) return { ok: false, error: '找不到對應卡片' };
+
+    const cycleSettings = readCycleSettings_(ss, cards, []);
+    const jpyRate = getJpyRateFast_(ss);
+    const rowVals = buildTxRowValues_(txId, payload, card, jpyRate, cycleSettings);
+    sh.getRange(rowIdx, 1, 1, 12).setValues([rowVals]);
+
+    const touched = [normalizeCardKey_(card.name)];
+    if (oldCardName && normalizeCardKey_(oldCardName) !== normalizeCardKey_(card.name)) {
+      touched.push(normalizeCardKey_(oldCardName));
+    }
+    recalcCardSpentFromLedger_(ss, touched);
+    SpreadsheetApp.flush();
+
+    const newVer = bumpDataVersion_();
+    const fresh = getCardData_(newVer);
+    writeInitCache_(fresh);
+
+    return { ok: true, id: txId, data: fresh };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleDeleteTx_(payload) {
+  const txId = String(payload.id || '').trim();
+  if (!txId) return { ok: false, error: '缺少記帳 ID' };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const sh = ss.getSheetByName(SHEET_LEDGER);
+    if (!sh || sh.getLastRow() < 2) return { ok: false, error: '找不到消費記帳資料' };
+
+    const ids = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getDisplayValues();
+    let rowIdx = -1;
+    let cardName = '';
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0] || '').trim() === txId) {
+        rowIdx = i + 2;
+        cardName = String(ids[i][2] || '').trim();
+        break;
+      }
+    }
+    if (rowIdx < 0) return { ok: false, error: '找不到該筆記帳紀錄' };
+
+    sh.deleteRow(rowIdx);
+    if (cardName) {
+      recalcCardSpentFromLedger_(ss, [normalizeCardKey_(cardName)]);
+    }
+    SpreadsheetApp.flush();
+
+    const newVer = bumpDataVersion_();
+    const fresh = getCardData_(newVer);
+    writeInitCache_(fresh);
+
+    return { ok: true, deletedId: txId, data: fresh };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleSaveCycleSettings_(payload) {
+  const banks = Array.isArray(payload.banks) ? payload.banks : [];
+  const cardRules = Array.isArray(payload.cards) ? payload.cards : [];
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const cards = readSimpleCards_(ss);
+    const sh = ensureCycleSettingsSheet_(ss, cards, []);
+    if (sh.getLastRow() >= 2) {
+      sh.getRange(2, 1, sh.getLastRow() - 1, 6).clearContent();
+    }
+
+    const rows = [];
+    banks.forEach(function (b) {
+      if (!b || !b.bank) return;
+      const cDay = Math.max(1, Math.min(31, Math.round(Number(b.closingDay) || 1)));
+      const dDay = Math.max(1, Math.min(31, Math.round(Number(b.dueDay) || 15)));
+      rows.push(['bank', String(b.bank).trim(), cDay, dDay, 'statement', String(b.note || '').trim()]);
+    });
+    cardRules.forEach(function (r) {
+      if (!r || !r.name) return;
+      const mode = r.resetMode === 'calendar' ? 'calendar' : 'statement';
+      rows.push(['card', String(r.name).trim(), '', '', mode, '']);
+    });
+    if (rows.length > 0) {
+      sh.getRange(2, 1, rows.length, 6).setValues(rows);
+    }
+
+    // 同步重新檢查是否有卡因結帳日調整而需結算
+    settleExpiredCycles_(ss, {});
+    SpreadsheetApp.flush();
+
+    const newVer = bumpDataVersion_();
+    const fresh = getCardData_(newVer);
+    writeInitCache_(fresh);
+
+    return { ok: true, message: '已儲存各銀行結帳日與卡片歸零設定', data: fresh };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function handleRunSettlement_(payload) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = getSpreadsheet_();
+    const res = settleExpiredCycles_(ss, {
+      forceCardName: String((payload && payload.cardName) || '').trim()
+    });
+    SpreadsheetApp.flush();
+
+    const newVer = bumpDataVersion_();
+    const fresh = getCardData_(newVer);
+    writeInitCache_(fresh);
+
+    return {
+      ok: true,
+      settledCount: res.settledCards.length,
+      settledCards: res.settledCards,
+      message: res.settledCards.length > 0
+        ? ('已完成結算歸零：' + res.settledCards.join('、'))
+        : '所有卡片目前都在本期週期內，暫無需結算項目',
+      data: fresh
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 核心結算邏輯：檢查每張卡是否已跨過結算日，將上期消費歸檔至「歷史結算」並自動歸零新期 F 欄
+ */
+function settleExpiredCycles_(ss, options) {
+  const opts = options || {};
+  const forceNorm = opts.forceCardName ? normalizeCardKey_(opts.forceCardName) : '';
+  const todayIso = todayIso_();
+  const nowStr = nowDateTimeStr_();
+  const props = PropertiesService.getScriptProperties();
+
+  const cards = readSimpleCards_(ss);
+  if (!cards.length) return { settledCards: [] };
+  const cycleSettings = readCycleSettings_(ss, cards, []);
+  const ledgerSh = ss.getSheetByName(SHEET_LEDGER);
+  const ledgerRows = ledgerSh ? readLedgerRows_(ss, 0) : [];
+
+  const settledCards = [];
+  const touchedNorms = {};
+  const settlementAppendRows = [];
+  const ledgerRowsToMarkSettled = []; // { rowIndex, cycleLabel }
+
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i];
+    const nk = normalizeCardKey_(c.name);
+    if (forceNorm && nk !== forceNorm) continue;
+
+    const rule = resolveCardCycleRule_(c, cycleSettings);
+    const currCy = getCycleInfoForDate_(todayIso, rule.resetMode, rule.closingDay);
+    const propKey = PROP_CARD_CYCLE_PREFIX + nk;
+    const lastCycleKey = String(props.getProperty(propKey) || '');
+
+    // 找出此卡在消費記帳中所有「本期」紀錄
+    const activeTx = ledgerRows.filter(function (tx) {
+      return tx.status === '本期' && normalizeCardKey_(tx.cardName) === nk;
+    });
+
+    // 篩出已過期的消費（date < 本期開始日；若手動強制結算單卡則全數結算）
+    const expiredTx = forceNorm
+      ? activeTx
+      : activeTx.filter(function (tx) { return tx.date < currCy.start; });
+
+    if (expiredTx.length > 0) {
+      // 依週期分組歸檔
+      const groups = {};
+      expiredTx.forEach(function (tx) {
+        const txCy = getCycleInfoForDate_(tx.date, rule.resetMode, rule.closingDay);
+        const gk = txCy.cycleKey;
+        if (!groups[gk]) {
+          groups[gk] = { label: txCy.label, count: 0, totalTwd: 0, jpyAmt: 0, twdAcct: 0 };
+        }
+        groups[gk].count += 1;
+        groups[gk].totalTwd += Number(tx.amountTwd) || 0;
+        if (tx.payAccount === '日幣帳戶') groups[gk].jpyAmt += Number(tx.origAmount) || 0;
+        else groups[gk].twdAcct += Number(tx.amountTwd) || 0;
+        ledgerRowsToMarkSettled.push({ rowIndex: tx.rowIndex, cycleLabel: txCy.label });
+      });
+
+      Object.keys(groups).forEach(function (gk) {
+        const g = groups[gk];
+        settlementAppendRows.push([
+          'st_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          g.label,
+          c.name,
+          c.bank,
+          rule.resetMode === 'calendar' ? '日曆月' : ('結帳日 ' + rule.closingDay + ' 號'),
+          g.count,
+          Math.round(g.totalTwd),
+          Math.round(g.jpyAmt),
+          Math.round(g.twdAcct),
+          nowStr
+        ]);
+      });
+
+      touchedNorms[nk] = true;
+      settledCards.push(c.name);
+      props.setProperty(propKey, currCy.cycleKey);
+    } else if (!forceNorm && lastCycleKey && lastCycleKey !== currCy.cycleKey && c.spent > 0 && activeTx.length === 0) {
+      // 舊制手動填寫的 F 欄已刷金額：遇到換期自動歸檔並歸零
+      settlementAppendRows.push([
+        'st_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        lastCycleKey.replace(/@.*/, '') + ' (舊帳自動歸零)',
+        c.name,
+        c.bank,
+        rule.resetMode === 'calendar' ? '日曆月' : ('結帳日 ' + rule.closingDay + ' 號'),
+        0,
+        Math.round(c.spent),
+        0,
+        Math.round(c.spent),
+        nowStr
+      ]);
+      touchedNorms[nk] = true;
+      settledCards.push(c.name);
+      props.setProperty(propKey, currCy.cycleKey);
+    } else if (forceNorm && c.spent > 0 && activeTx.length === 0) {
+      settlementAppendRows.push([
+        'st_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        currCy.label + ' (手動結算)',
+        c.name,
+        c.bank,
+        rule.resetMode === 'calendar' ? '日曆月' : ('結帳日 ' + rule.closingDay + ' 號'),
+        0,
+        Math.round(c.spent),
+        0,
+        Math.round(c.spent),
+        nowStr
+      ]);
+      touchedNorms[nk] = true;
+      settledCards.push(c.name);
+      props.setProperty(propKey, currCy.cycleKey);
+    } else if (!lastCycleKey) {
+      // 首次初始化記錄目前週期基準
+      props.setProperty(propKey, currCy.cycleKey);
+    }
+  }
+
+  if (ledgerSh && ledgerRowsToMarkSettled.length > 0) {
+    ledgerRowsToMarkSettled.forEach(function (item) {
+      ledgerSh.getRange(item.rowIndex, 10, 1, 2).setValues([['已結算', item.cycleLabel]]);
+    });
+  }
+
+  if (settlementAppendRows.length > 0) {
+    const stSh = ensureSettlementsSheet_(ss);
+    stSh.getRange(stSh.getLastRow() + 1, 1, settlementAppendRows.length, 10).setValues(settlementAppendRows);
+  }
+
+  const touchedKeys = Object.keys(touchedNorms);
+  if (touchedKeys.length > 0) {
+    recalcCardSpentFromLedger_(ss, touchedKeys);
+    bumpDataVersion_();
+  }
+
+  return { settledCards: settledCards };
+}
+
+/**
+ * 每次同步時自動補檢：確保即使尚未設時間觸發器，每天首次開啟也會自動執行到期結算
+ */
+function maybeRunDailySettlement_() {
+  try {
+    const today = todayIso_();
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty(PROP_LAST_AUTO_SETTLE) === today) return;
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(5000)) return;
+    try {
+      if (props.getProperty(PROP_LAST_AUTO_SETTLE) === today) return;
+      const ss = getSpreadsheet_();
+      settleExpiredCycles_(ss, {});
+      props.setProperty(PROP_LAST_AUTO_SETTLE, today);
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (_) {}
+}
+
+/**
+ * 排程入口：每天凌晨 00:00～01:00 自動巡檢各銀行結算日並結算歸零
+ */
+function runDailySettlement() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const ss = getSpreadsheet_();
+    const res = settleExpiredCycles_(ss, {});
+    PropertiesService.getScriptProperties().setProperty(PROP_LAST_AUTO_SETTLE, todayIso_());
+    SpreadsheetApp.flush();
+    return res;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * 一鍵建立「每日自動結算」時間驅動觸發器（在 Apps Script 編輯器手動執行一次即可）
+ */
+function setupDailySettlementTrigger() {
+  const triggers = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'runDailySettlement') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+  ScriptApp.newTrigger('runDailySettlement')
+    .timeBased()
+    .everyDays(1)
+    .atHour(0)
+    .nearMinute(30)
+    .inTimezone(TIMEZONE)
+    .create();
+  return '已建立每日 00:30 自動結算觸發器 (runDailySettlement)';
 }
 
 /* ==================== Gemini AI 連網快查 / 權益健檢 / 懶人解析 ==================== */

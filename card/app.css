@@ -1153,3 +1153,310 @@ body {
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; }
+
+/* ==================== Embedded Top Tabs ==================== */
+.embed-top-tabs {
+  display: none;
+  border-top: 1px solid var(--border-subtle);
+}
+.embed-top-tabs-inner {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 6px 12px 8px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.top-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 33px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.top-tab-btn.active {
+  background: linear-gradient(135deg, rgba(245, 185, 66, 0.24), rgba(217, 138, 22, 0.22));
+  border-color: rgba(245, 185, 66, 0.55);
+  color: #FDE68A;
+  box-shadow: 0 3px 10px rgba(245, 185, 66, 0.14);
+}
+
+/* ==================== Upgrade Banner ==================== */
+.upgrade-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 13px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid rgba(245, 185, 66, 0.36);
+  color: #FDE68A;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.upgrade-banner code {
+  background: rgba(0, 0, 0, 0.28);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+
+/* ==================== Bills Sub-Tab Bar ==================== */
+.subtab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  padding: 4px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border-subtle);
+}
+.subtab-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 8px 4px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.subtab-btn.active {
+  background: rgba(245, 185, 66, 0.2);
+  color: #FDE68A;
+  box-shadow: inset 0 0 0 1px rgba(245, 185, 66, 0.42);
+}
+
+/* ==================== Dual Currency Summary & Ledger ==================== */
+.dual-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.dual-summary-tile {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 15px;
+  padding: 12px 13px;
+}
+.dual-summary-tile.is-jpy {
+  border-color: rgba(52, 211, 153, 0.34);
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.11), rgba(18, 27, 38, 0.94));
+}
+.dual-summary-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.dual-summary-val {
+  margin-top: 3px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+}
+.dual-summary-tile.is-jpy .dual-summary-val {
+  color: #6EE7B7;
+}
+.dual-summary-sub {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-sub);
+  line-height: 1.4;
+}
+
+.ledger-quick-actions {
+  display: grid;
+  grid-template-columns: 1.3fr 1.15fr auto auto;
+  gap: 6px;
+}
+@media (max-width: 480px) {
+  .ledger-quick-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.bank-due-card.is-clickable {
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+.bank-due-card.is-clickable:hover {
+  border-color: rgba(245, 185, 66, 0.48);
+}
+.bank-due-card.is-selected {
+  border-color: rgba(245, 185, 66, 0.72);
+  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.35);
+}
+
+.tx-row-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.tx-row-card:hover {
+  border-color: rgba(245, 185, 66, 0.42);
+  background: rgba(25, 36, 51, 0.96);
+}
+.tx-row-card.is-settled {
+  opacity: 0.68;
+}
+.tx-row-left {
+  min-width: 0;
+  flex: 1;
+}
+.tx-row-merchant {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tx-row-meta {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tx-row-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+.tx-row-amt {
+  font-size: 15px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+.tx-row-amt.is-jpy {
+  color: #6EE7B7;
+}
+.tx-row-sub {
+  margin-top: 2px;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+/* ==================== Cycle Settings & Settlements ==================== */
+.cycle-bank-card,
+.cycle-card-item,
+.settlement-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 12px 13px;
+}
+.cycle-inputs-row {
+  margin-top: 9px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cycle-day-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cycle-day-box input {
+  width: 66px;
+  text-align: center;
+  padding: 6px 8px;
+}
+.cycle-card-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cycle-mode-btns {
+  display: inline-flex;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+.cycle-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.cycle-mode-btn.active {
+  background: rgba(245, 185, 66, 0.22);
+  color: #FDE68A;
+}
+
+.empty-ledger {
+  padding: 26px 16px;
+  text-align: center;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+/* ==================== Add/Edit Transaction Modal ==================== */
+.tx-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.tx-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+@media (max-width: 440px) {
+  .tx-row-2 { grid-template-columns: 1fr; }
+}
+
+/* ==================== Responsive Desktop 2-Column Grid ==================== */
+.card-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+@media (min-width: 860px) {
+  .header-inner,
+  .embed-top-tabs-inner,
+  .main-wrap,
+  .bottom-nav-inner {
+    max-width: 1040px;
+  }
+  .card-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+

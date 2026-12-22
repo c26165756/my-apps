@@ -30,9 +30,11 @@
           + '&key=' + encodeURIComponent(key)
           + (clientVersion ? '&clientVersion=' + encodeURIComponent(clientVersion) : '')
           + '&t=' + Date.now();
+        var prefetchP = fetch(url, { method: 'GET', redirect: 'follow' });
+        prefetchP.catch(function () {});
         window.__cardPrefetch = {
           clientVersion: clientVersion,
-          promise: fetch(url, { method: 'GET', redirect: 'follow' })
+          promise: prefetchP
         };
       } catch (_) {}
     })();
@@ -76,10 +78,10 @@
       </div>
 
       <div class="header-actions">
-        <button id="openLazyBtn" type="button" class="hdr-btn" title="懶人更新已刷">
-          <span>✨ 更新已刷</span>
+        <button id="openTxBtn" type="button" class="hdr-btn hdr-btn-gold" title="快速記一筆消費">
+          <span>＋ 記一筆</span>
         </button>
-        <button id="syncBtn" type="button" class="hdr-btn hdr-btn-gold">
+        <button id="syncBtn" type="button" class="hdr-btn">
           <svg id="syncIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
           </svg>
@@ -87,9 +89,31 @@
         </button>
       </div>
     </div>
+    <!-- Compact Top Tabs (shown in embedded ?embed=app & ?embed=hub modes) -->
+    <nav class="embed-top-tabs" aria-label="內嵌分頁切換">
+      <div class="embed-top-tabs-inner">
+        <button type="button" data-tab="picker" class="top-tab-btn nav-btn active">
+          <span>💳 刷哪張</span>
+        </button>
+        <button type="button" data-tab="japan" class="top-tab-btn nav-btn">
+          <span>🇯🇵 日本</span>
+        </button>
+        <button type="button" data-tab="bills" class="top-tab-btn nav-btn">
+          <span>📒 記帳</span>
+        </button>
+        <button type="button" data-tab="all" class="top-tab-btn nav-btn">
+          <span>🗂️ 全卡</span>
+        </button>
+      </div>
+    </nav>
   </header>
 
   <main class="main-wrap">
+    <div id="v5UpgradeBanner" class="upgrade-banner hidden">
+      <span>💡 偵測到後端 GAS 仍為 v4：貼上新版 <code>card/gas/Code.gs</code> v5.0 並建立新版本部署，即可啟用站內記帳寫回與各卡結算日自動歸零！</span>
+      <button id="dismissV5BannerBtn" type="button" class="modal-close" aria-label="關閉">✕</button>
+    </div>
+
     <!-- ==================== TAB 1: PICKER ==================== -->
     <section id="panel-picker" class="stack">
       <div class="panel">
@@ -158,7 +182,7 @@
         </button>
       </div>
 
-      <div id="pickerResults" class="stack-sm"></div>
+      <div id="pickerResults" class="card-grid-2"></div>
     </section>
 
     <!-- ==================== TAB 2: JAPAN TRAVEL ==================== -->
@@ -247,30 +271,92 @@
         <div id="jpAiResultSources" class="ai-sources"></div>
       </div>
 
-      <div id="japanResults" class="stack-sm"></div>
+      <div id="japanResults" class="card-grid-2"></div>
     </section>
 
-    <!-- ==================== TAB 3: BILLS & SUBSCRIPTIONS ==================== -->
+    <!-- ==================== TAB 3: LEDGER, CYCLES & SUBSCRIPTIONS ==================== -->
     <section id="panel-bills" class="stack hidden">
-      <div class="hero-lazy">
-        <div class="hero-lazy-title">✨ 懶人更新本月大概已刷</div>
-        <p class="hero-lazy-desc">不用逐筆記帳！偶爾開網銀瞄一眼，直接貼截圖或打一句話（例：sport 3500、傳說 2800），AI 幫你對好卡片一次寫入試算表。</p>
-        <div class="hero-lazy-btns">
-          <button id="billsOpenAiBtn" type="button" class="btn-ai-online">📷 截圖 / 一句話 AI 解析</button>
-          <button id="billsOpenManualBtn" type="button" class="btn-ask-gemini">✏️ 快速清單批次改</button>
+      <!-- Sub-tab Switcher -->
+      <div class="subtab-bar" role="tablist" aria-label="記帳與帳務功能切換">
+        <button type="button" class="subtab-btn active" data-bills-sub="ledger">📒 本期記帳</button>
+        <button type="button" class="subtab-btn" data-bills-sub="cycles">⚙️ 結算日</button>
+        <button type="button" class="subtab-btn" data-bills-sub="history">📜 歷史結算</button>
+        <button type="button" class="subtab-btn" data-bills-sub="subs">🔁 固定訂閱</button>
+      </div>
+
+      <!-- SUB 1: 本期記帳與雙幣應備 -->
+      <div id="billsPane-ledger" class="stack">
+        <div id="dualCurrencySummary" class="dual-summary-grid"></div>
+
+        <div class="ledger-quick-actions">
+          <button id="billsAddTxBtn" type="button" class="btn-ai-online">＋ 記一筆消費</button>
+          <button id="billsImportSubsBtn" type="button" class="btn-ask-gemini">🔁 帶入固定扣款</button>
+          <button id="billsOpenAiBtn" type="button" class="btn-ghost" title="AI 截圖 / 一句話對帳校正">✨ AI 對帳</button>
+          <button id="billsOpenManualBtn" type="button" class="btn-ghost" title="手動快速修改各卡已刷總額">✏️ 批次改</button>
         </div>
+
+        <div class="result-bar">
+          <div class="result-title">🏦 各銀行結帳、扣款與雙幣應備（點擊篩選明細）</div>
+          <span id="billsTotalMonthly" class="tabular" style="font-size:11px;color:#FDE68A;font-weight:600;"></span>
+        </div>
+        <div id="bankScheduleList" class="card-grid-2"></div>
+
+        <div class="result-bar" style="margin-top:2px;">
+          <div id="ledgerHeaderTitle" class="result-title">🧾 本期消費明細</div>
+          <button id="ledgerClearFilterBtn" type="button" class="link-gold hidden">顯示全部</button>
+        </div>
+        <div id="ledgerFilterChips" class="chip-wrap"></div>
+        <div id="ledgerList" class="stack-sm"></div>
       </div>
 
-      <div class="result-bar">
-        <div class="result-title">🏦 各銀行繳費與扣款時程（依最近扣款日排序）</div>
-        <span id="billsTotalMonthly" class="tabular" style="font-size:11.5px;color:#FDE68A;font-weight:600;"></span>
-      </div>
-      <div id="bankScheduleList" class="stack-sm"></div>
+      <!-- SUB 2: 各銀行結算日與歸零設定 -->
+      <div id="billsPane-cycles" class="stack hidden">
+        <div class="panel">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#FDE68A;">⚙️ 各銀行結帳日與自動結算規則</div>
+              <p style="margin:4px 0 0;font-size:11.5px;color:#94A3B8;line-height:1.55;">
+                到了結算日隔天，系統會自動把上期消費歸檔至試算表「歷史結算」並把當月已刷歸零。<br>
+                每家銀行若實際結帳日有微調，直接改數字按「儲存結算設定」即可！
+              </p>
+            </div>
+            <button id="runSettlementNowBtn" type="button" class="mini-btn mini-btn-gold">⚡ 立即檢查結算</button>
+          </div>
+          <div id="lastAutoSettleHint" style="margin-top:8px;font-size:11px;color:#6EE7B7;"></div>
+        </div>
 
-      <div class="result-bar" style="margin-top:4px;">
-        <div id="subsHeaderTitle" class="result-title">🔁 固定扣款、訂閱與分期</div>
+        <div class="result-bar">
+          <div class="result-title">🏦 銀行帳單結帳日 / 扣款日</div>
+        </div>
+        <div id="cycleBanksList" class="card-grid-2"></div>
+
+        <div class="result-bar">
+          <div class="result-title">💳 各卡額度歸零方式（日曆月 1 號 vs 帳單結帳日）</div>
+        </div>
+        <div id="cycleCardsList" class="card-grid-2"></div>
+
+        <button id="saveCycleSettingsBtn" type="button" class="btn-ai-online" style="width:100%;padding:12px;">
+          ✓ 儲存結算設定至試算表
+        </button>
       </div>
-      <div id="subscriptionsList" class="stack-sm"></div>
+
+      <!-- SUB 3: 歷史結算歸檔 -->
+      <div id="billsPane-history" class="stack hidden">
+        <div class="result-bar">
+          <div class="result-title">📜 歷史結算歸檔紀錄</div>
+          <span id="settlementsCountText" style="font-size:11px;color:#94A3B8;"></span>
+        </div>
+        <div id="settlementsList" class="card-grid-2"></div>
+      </div>
+
+      <!-- SUB 4: 固定扣款與訂閱 -->
+      <div id="billsPane-subs" class="stack hidden">
+        <div class="result-bar">
+          <div id="subsHeaderTitle" class="result-title">🔁 固定扣款、訂閱與分期</div>
+          <button id="subsImportBtn" type="button" class="mini-btn mini-btn-gold">🔁 一鍵帶入本期記帳</button>
+        </div>
+        <div id="subscriptionsList" class="card-grid-2"></div>
+      </div>
     </section>
 
     <!-- ==================== TAB 4: ALL CARDS OVERVIEW ==================== -->
@@ -290,7 +376,7 @@
         </div>
         <div class="stat-card">
           <div id="statTotalSpent" class="stat-num tabular" style="color:#34D399;font-size:14px;line-height:27px;">$0</div>
-          <div class="stat-lbl">試算表已刷</div>
+          <div class="stat-lbl">本期已刷</div>
         </div>
       </div>
 
@@ -298,7 +384,7 @@
         <div id="allFilterChips" class="chip-wrap"></div>
       </div>
 
-      <div id="allCardsList" class="stack-sm"></div>
+      <div id="allCardsList" class="card-grid-2"></div>
 
       <!-- System & AI Settings -->
       <div class="settings-card">
@@ -314,7 +400,7 @@
     </section>
   </main>
 
-  <!-- BOTTOM NAVIGATION -->
+  <!-- BOTTOM NAVIGATION (Standalone Mode) -->
   <nav class="bottom-nav" aria-label="主導覽">
     <div class="bottom-nav-inner">
       <button type="button" id="tabBtn-picker" data-tab="picker" class="nav-btn active">
@@ -338,7 +424,7 @@
           <line x1="16" y1="2" x2="16" y2="6"></line>
           <line x1="3" y1="10" x2="21" y2="10"></line>
         </svg>
-        <span>帳務訂閱</span>
+        <span>記帳帳務</span>
       </button>
       <button type="button" id="tabBtn-all" data-tab="all" class="nav-btn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -352,11 +438,73 @@
     </div>
   </nav>
 
+  <!-- MODAL 0: QUICK ADD / EDIT TRANSACTION (TWD & JPY DUAL CURRENCY) -->
+  <div id="txModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="txModalTitle" class="modal-title">＋ 快速記一筆消費</h2>
+        <button id="closeTxModalBtn" type="button" class="modal-close">✕</button>
+      </div>
+
+      <div class="tx-form">
+        <div>
+          <label for="txCardSelect" class="field-label">刷哪張卡</label>
+          <select id="txCardSelect" class="input-text" style="padding:10px 12px;"></select>
+          <div id="txCardCycleHint" style="margin-top:4px;font-size:11px;color:#94A3B8;"></div>
+        </div>
+
+        <div class="tx-row-2">
+          <div>
+            <label class="field-label">消費幣別</label>
+            <div class="modal-tabs" style="margin-bottom:0;">
+              <button id="txCurrTwd" type="button" class="modal-tab active">NT$ 台幣</button>
+              <button id="txCurrJpy" type="button" class="modal-tab">¥ 日幣</button>
+            </div>
+          </div>
+          <div>
+            <label class="field-label">帳單扣款帳戶</label>
+            <div class="modal-tabs" style="margin-bottom:0;">
+              <button id="txAcctTwd" type="button" class="modal-tab active">台幣帳戶</button>
+              <button id="txAcctJpy" type="button" class="modal-tab">日幣帳戶</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tx-row-2">
+          <div>
+            <label for="txAmountInput" id="txAmountLabel" class="field-label">消費金額 (NT$)</label>
+            <input id="txAmountInput" type="number" inputmode="decimal" class="input-num tabular" style="font-size:18px;padding:10px 12px;" placeholder="輸入金額">
+            <div id="txConvertHint" style="margin-top:4px;font-size:11px;color:#6EE7B7;min-height:16px;"></div>
+          </div>
+          <div>
+            <label for="txDateInput" class="field-label">消費日期</label>
+            <input id="txDateInput" type="date" class="input-text tabular" style="padding:10px 12px;">
+          </div>
+        </div>
+
+        <div>
+          <label for="txMerchantInput" class="field-label">店家 / 消費項目</label>
+          <input id="txMerchantInput" type="text" class="input-text" style="padding:10px 12px;" placeholder="例：7-11、松本清、全家、高鐵、加油...">
+        </div>
+
+        <div>
+          <label for="txNoteInput" class="field-label">備註（選填）</label>
+          <input id="txNoteInput" type="text" class="input-text" style="padding:9px 12px;" placeholder="例：Apple Pay、免稅、日本旅費...">
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button id="txDeleteBtn" type="button" class="btn-ghost hidden" style="padding:11px 14px;color:#FDA4AF;border-color:rgba(251,113,133,0.38);">刪除</button>
+          <button id="txSaveBtn" type="button" class="btn-ai-online" style="flex:1;padding:12px;">✓ 記帳並同步試算表</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 1: LAZY SPEND UPDATE (AI SCREENSHOT / TEXT + BATCH MANUAL) -->
   <div id="spendModal" class="modal-backdrop hidden">
     <div class="modal-sheet">
       <div class="modal-head">
-        <h2 class="modal-title">✨ 懶人更新本月已刷（寫回試算表）</h2>
+        <h2 class="modal-title">✨ 網銀對帳 / 批次更新已刷</h2>
         <button id="closeSpendModalBtn" type="button" class="modal-close">✕</button>
       </div>
 

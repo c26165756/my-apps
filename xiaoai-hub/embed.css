@@ -246,17 +246,21 @@ html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"][data-xiaoai-scene="sunse
 
 
 /* --------------------------------------------------------------------------
-   4. card (刷哪張？3 秒快查 -> 桌寵刷卡管家功能)
-   - Compact header without redundant site logo/title so search box sits right at top
+   4. card (刷哪張？3 秒快查 -> 桌寵 / Hub 刷卡與記帳管家)
+   - Compact header without redundant site logo/title in both app & hub modes
+   - Replace fixed bottom-nav with compact sticky top tabs when embedded
    - Observatory keeps starry dark glow; Sunset uses warm dark-cocoa coral-gold glow
      (preserving dark-mode text contrast across all card/app.css components)
    -------------------------------------------------------------------------- */
 html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-icon,
-html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-title {
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-title,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] .brand-icon,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] .brand-title {
   display: none !important;
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-sub {
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-sub,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] .brand-sub {
   margin-top: 0;
   font-size: 11.5px;
   font-weight: 600;
@@ -264,31 +268,52 @@ html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .brand-sub {
 
 html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .header-inner,
 html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] .header-inner {
-  padding-top: 8px;
-  padding-bottom: 8px;
+  padding-top: 7px;
+  padding-bottom: 6px;
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="card"] body {
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .bottom-nav,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] .bottom-nav {
+  display: none !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .embed-top-tabs,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] .embed-top-tabs {
+  display: block !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] body,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] body {
+  padding-bottom: calc(24px + var(--safe-bottom)) !important;
   background: radial-gradient(circle at 18% 8%, rgba(255, 126, 182, 0.12), transparent 42%),
               radial-gradient(circle at 88% 18%, rgba(124, 232, 255, 0.1), transparent 44%),
               linear-gradient(160deg, #0b0e1e 0%, #10162b 55%, #090d19 100%);
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .app-header {
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .toast,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] .toast {
+  bottom: calc(18px + var(--safe-bottom)) !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"] .app-header,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"] .app-header {
   background: rgba(15, 19, 40, 0.92);
   border-bottom-color: rgba(148, 163, 255, 0.16);
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="card"][data-xiaoai-scene="sunset"] body {
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"][data-xiaoai-scene="sunset"] body,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"][data-xiaoai-scene="sunset"] body {
   background: radial-gradient(circle at 18% 8%, rgba(232, 122, 93, 0.18), transparent 44%),
               radial-gradient(circle at 86% 18%, rgba(245, 185, 66, 0.12), transparent 46%),
               linear-gradient(160deg, #1a1114 0%, #150e12 55%, #0e0a0c 100%);
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="card"][data-xiaoai-scene="sunset"] .app-header {
+html[data-xiaoai-embed="app"][data-xiaoai-app="card"][data-xiaoai-scene="sunset"] .app-header,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="card"][data-xiaoai-scene="sunset"] .app-header {
   background: rgba(26, 17, 20, 0.92);
   border-bottom-color: rgba(232, 122, 93, 0.24);
 }
+
 
 /* Optional ?hideHeader=1 flag for ultra-clean WebView shells */
 html[data-xiaoai-hide-header="1"] header,

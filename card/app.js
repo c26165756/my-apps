@@ -152,8 +152,19 @@
     'spotify', 'netflix', 'disney', 'youtube', 'steam', 'nintendo', 'google play'
   ];
 
+  const DEFAULT_BANK_CYCLES = [
+    { bank: '永豐銀行', closingDay: 19, dueDay: 5, note: '上月20日～當月19日結帳；5～6日扣繳（含日幣帳戶）' },
+    { bank: '玉山銀行', closingDay: 1, dueDay: 23, note: '每月初結帳（可微調）；23～24日扣繳（含日幣帳戶）' },
+    { bank: '星展銀行', closingDay: 1, dueDay: 24, note: '每月1日前後結帳；24日前後扣繳' },
+    { bank: '中國信託', closingDay: 6, dueDay: 23, note: '約每月6日前後結帳（可微調）；23日扣繳' },
+    { bank: '聯邦銀行', closingDay: 9, dueDay: 24, note: '約每月9～10日結帳（可微調）；24日繳款' }
+  ];
+
   let appData = loadInitialData();
   let currentTab = 'picker';
+  let activeBillsSub = 'ledger';
+  let ledgerFilterBank = '';
+  let ledgerFilterStatus = '本期';
   let activeQuick = '';
   let activeJapanScene = 'all';
   let activeAllFilter = 'active';
@@ -169,10 +180,126 @@
   let parsedSpendItems = [];
   let quickEditCardName = '';
   let quickEditMode = 'set';
+  let txEditingId = '';
+  let txCurrency = 'TWD';
+  let txPayAccount = '台幣帳戶';
+  let v5BannerDismissed = false;
+  let cycleDraftBanks = null;
+  let cycleDraftCards = null;
 
   /* ==================== 工具函式 ==================== */
 
   function $(id) { return document.getElementById(id); }
+
+  function todayIso() {
+    const d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  function isDualJpyCard(card) {
+    if (!card) return false;
+    if (typeof card.isDualJpy === 'boolean') return card.isDualJpy;
+    const hay = [card.name, card.billingCycle, card.notes, card.channels].join(' ');
+    return /雙幣|幣倍|日圓帳戶|外幣帳戶|日幣扣/.test(hay);
+  }
+
+  function computeCycleInfoClient(dateIso, resetMode, closingDay) {
+    const clean = String(dateIso || todayIso()).slice(0, 10);
+    const p = clean.split('-').map(Number);
+    const y = p[0] || new Date().getFullYear();
+    const m = p[1] || (new Date().getMonth() + 1);
+    const d = p[2] || new Date().getDate();
+    const daysIn = function (yr, mo) { return new Date(Date.UTC(yr, mo, 0)).getUTCDate(); };
+    const clamp = function (yr, mo, dy) { return Math.min(Math.max(1, Math.min(31, Number(dy) || 1)), daysIn(yr, mo)); };
+    const fmt = function (yr, mo, dy) { return yr + '-' + ('0' + mo).slice(-2) + '-' + ('0' + dy).slice(-2); };
+    const addD = function (iso, delta) {
+      const a = iso.split('-').map(Number);
+      const dt = new Date(Date.UTC(a[0], a[1] - 1, a[2] + delta));
+      return fmt(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+    };
+    const md = function (iso) { const x = iso.split('-'); return Number(x[1]) + '/' + Number(x[2]); };
+
+    let start = '';
+    let end = '';
+    let label = '';
+    if (resetMode === 'calendar') {
+      start = fmt(y, m, 1);
+      end = fmt(y, m, daysIn(y, m));
+      label = y + '/' + ('0' + m).slice(-2) + ' 日曆月';
+    } else {
+      const cDay = clamp(y, m, closingDay || 1);
+      if (d <= cDay) {
+        end = fmt(y, m, cDay);
+        const py = m === 1 ? y - 1 : y;
+        const pm = m === 1 ? 12 : m - 1;
+        start = addD(fmt(py, pm, clamp(py, pm, closingDay || 1)), 1);
+      } else {
+        start = addD(fmt(y, m, cDay), 1);
+        const ny = m === 12 ? y + 1 : y;
+        const nm = m === 12 ? 1 : m + 1;
+        end = fmt(ny, nm, clamp(ny, nm, closingDay || 1));
+      }
+      label = md(start) + '～' + md(end);
+    }
+    const ta = Date.UTC(y, m - 1, d);
+    const eb = end.split('-').map(Number);
+    const tb = Date.UTC(eb[0], eb[1] - 1, eb[2]);
+    return {
+      start: start,
+      end: end,
+      label: label,
+      daysToSettle: Math.max(0, Math.round((tb - ta) / 86400000))
+    };
+  }
+
+  function getCycleSettingsSafe() {
+    const cs = (appData && appData.cycleSettings) || {};
+    const banks = Array.isArray(cs.banks) && cs.banks.length ? cs.banks : DEFAULT_BANK_CYCLES;
+    const cards = Array.isArray(cs.cards) ? cs.cards : [];
+    return { banks: banks, cards: cards };
+  }
+
+  function getCardCycleMeta(card) {
+    if (!card) return { closingDay: 1, dueDay: 15, resetMode: 'calendar', label: '', end: '', daysToSettle: 0 };
+    if (card.cycleLabel && card.cycleEnd != null && card.daysToSettle != null) {
+      return {
+        closingDay: Number(card.closingDay) || 1,
+        dueDay: Number(card.dueDay) || 15,
+        resetMode: card.resetMode === 'calendar' ? 'calendar' : 'statement',
+        label: card.cycleLabel,
+        end: card.cycleEnd,
+        daysToSettle: Number(card.daysToSettle) || 0
+      };
+    }
+    const cs = getCycleSettingsSafe();
+    const bankShort = String(card.bank || '').replace(/銀行|中國信託/g, function (m) { return m === '中國信託' ? '中信' : ''; });
+    const b = cs.banks.find(function (x) { return x.bank === card.bank || (bankShort && x.bank.indexOf(bankShort) >= 0); });
+    const r = cs.cards.find(function (x) { return normalizeCardKey(x.name) === normalizeCardKey(card.name); });
+    const resetMode = r ? r.resetMode : (String(card.billingCycle || '').indexOf('日曆月') >= 0 ? 'calendar' : 'statement');
+    const closingDay = b ? Number(b.closingDay) || 1 : 1;
+    const dueDay = b ? Number(b.dueDay) || 15 : 15;
+    const cy = computeCycleInfoClient(todayIso(), resetMode, closingDay);
+    return {
+      closingDay: closingDay,
+      dueDay: dueDay,
+      resetMode: resetMode,
+      label: cy.label,
+      end: cy.end,
+      daysToSettle: cy.daysToSettle
+    };
+  }
+
+  function isV5BackendReady() {
+    const v = String((appData && appData.apiVersion) || '');
+    return parseFloat(v) >= 5;
+  }
+
+  function updateV5UpgradeBanner() {
+    const el = $('v5UpgradeBanner');
+    if (!el) return;
+    const syncedFromOld = Boolean(appData && appData.syncedAt && !isV5BackendReady());
+    el.classList.toggle('hidden', v5BannerDismissed || !syncedFromOld);
+  }
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -277,11 +404,18 @@
           if (!Array.isArray(parsed.subscriptions)) parsed.subscriptions = DEFAULT_DATA.subscriptions;
           if (!Array.isArray(parsed.bankSchedules)) parsed.bankSchedules = DEFAULT_DATA.bankSchedules;
           if (!Array.isArray(parsed.otherCards)) parsed.otherCards = DEFAULT_DATA.otherCards;
+          if (!Array.isArray(parsed.ledger)) parsed.ledger = [];
+          if (!Array.isArray(parsed.settlements)) parsed.settlements = [];
+          if (!parsed.cycleSettings) parsed.cycleSettings = { banks: DEFAULT_BANK_CYCLES, cards: [] };
           return parsed;
         }
       }
     } catch (_) {}
-    return JSON.parse(JSON.stringify(DEFAULT_DATA));
+    const def = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    def.ledger = [];
+    def.settlements = [];
+    def.cycleSettings = { banks: DEFAULT_BANK_CYCLES, cards: [] };
+    return def;
   }
 
   function saveDataCache(data) {
@@ -474,11 +608,17 @@
 
   function applyFreshData(fresh) {
     if (!fresh || !Array.isArray(fresh.cards)) return;
+    if (!Array.isArray(fresh.ledger)) fresh.ledger = [];
+    if (!Array.isArray(fresh.settlements)) fresh.settlements = [];
+    if (!fresh.cycleSettings) fresh.cycleSettings = { banks: DEFAULT_BANK_CYCLES, cards: [] };
     appData = fresh;
+    cycleDraftBanks = null;
+    cycleDraftCards = null;
     saveDataCache(fresh);
     if (fresh.jpyCash !== undefined && localStorage.getItem(STORAGE_KEY_JPY_CASH) === null) {
       localJpyCash = Number(fresh.jpyCash) || localJpyCash;
     }
+    updateV5UpgradeBanner();
     renderAllViews();
     publishCardBrief();
   }
@@ -852,10 +992,11 @@
 
           '<div class="card-foot">' +
             '<div class="foot-actions">' +
+              '<button type="button" data-action="add-tx-picker" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆</button>' +
               '<button type="button" data-action="edit-spent" data-card="' + esc(c.name) + '" class="mini-btn">改已刷</button>' +
-              '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消本月已滿' : '標記本月已滿') + '</button>' +
+              '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
             '</div>' +
-            '<button type="button" data-action="web-card" data-bank="' + esc(c.bank) + '" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">查權益 ↗</button>' +
+            '<button type="button" data-action="web-card" data-bank="' + esc(c.bank) + '" data-card="' + esc(c.name) + '" class="mini-btn">查權益 ↗</button>' +
           '</div>' +
           (expBadge ? '<div class="expiry-bar">' + expBadge + '<span>' + esc(c.billingCycle) + '</span></div>' : '') +
         '</article>';
@@ -1035,70 +1176,329 @@
           renderJapanStoreTags(c, jpTokens, matchParts) +
           '<div class="card-foot">' +
             '<span style="font-size:11px;color:#94A3B8;">' + esc(c.netText) + '</span>' +
-            '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
+            '<div class="foot-actions">' +
+              '<button type="button" data-action="add-tx-jp" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆</button>' +
+              '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
+            '</div>' +
           '</div>' +
         '</article>';
     }).join('');
   }
 
-  /* ==================== Tab 3: 帳務與固定訂閱 ==================== */
+  /* ==================== Tab 3: 記帳、雙幣應備、結算日與固定訂閱 ==================== */
+
+  function switchBillsSub(sub) {
+    if (['ledger', 'cycles', 'history', 'subs'].indexOf(sub) < 0) return;
+    activeBillsSub = sub;
+    document.querySelectorAll('.subtab-btn[data-bills-sub]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-bills-sub') === sub);
+    });
+    ['ledger', 'cycles', 'history', 'subs'].forEach(function (k) {
+      const pane = $('billsPane-' + k);
+      if (pane) pane.classList.toggle('hidden', k !== sub);
+    });
+    renderBills();
+  }
 
   function renderBills() {
-    const schedules = (appData.bankSchedules || []).slice();
+    renderBillsLedger();
+    renderCycleSettings();
+    renderSettlementsHistory();
+    renderSubscriptions();
+  }
+
+  function renderBillsLedger() {
     const cards = appData.cards || [];
     const subs = appData.subscriptions || [];
+    const ledger = Array.isArray(appData.ledger) ? appData.ledger : [];
+    const cs = getCycleSettingsSafe();
+    const jpyRate = Number(appData.jpyRate) || 4.8683;
 
     const totalMonthlyFixed = subs.reduce(function (acc, s) { return acc + (Number(s.monthlyEst) || 0); }, 0);
-    $('billsTotalMonthly').textContent = '每月固定扣款約 NT$ ' + fmtNum(totalMonthlyFixed);
+    if ($('billsTotalMonthly')) {
+      $('billsTotalMonthly').textContent = '固定月扣約 $' + fmtNum(totalMonthlyFixed);
+    }
 
-    // 依距離下次扣款日排序
-    const enriched = schedules.map(function (b) {
-      const days = daysUntilDue(b.dueDay);
+    // 1. 計算雙幣帳戶本期總額（台幣帳戶 vs 日幣帳戶分開加總）
+    const activeTx = ledger.filter(function (t) { return t.status === '本期'; });
+    let totalTwdAccount = 0;
+    let totalJpyAccount = 0;
+    const jpyByBank = {};
+    const twdByBank = {};
+
+    if (activeTx.length > 0) {
+      activeTx.forEach(function (t) {
+        const bk = t.bank || '其他';
+        if (t.payAccount === '日幣帳戶') {
+          const jpy = Number(t.origAmount) || 0;
+          totalJpyAccount += jpy;
+          jpyByBank[bk] = (jpyByBank[bk] || 0) + jpy;
+        } else {
+          const twd = Number(t.amountTwd) || 0;
+          totalTwdAccount += twd;
+          twdByBank[bk] = (twdByBank[bk] || 0) + twd;
+        }
+      });
+    }
+    // 若某張卡還沒記帳但試算表 F 欄已有舊數字，補入各行參考顯示
+    cards.forEach(function (c) {
+      const hasTx = activeTx.some(function (t) { return normalizeCardKey(t.cardName) === normalizeCardKey(c.name); });
+      if (!hasTx && Number(c.spent) > 0) {
+        const bk = c.bank || '其他';
+        totalTwdAccount += Number(c.spent);
+        twdByBank[bk] = (twdByBank[bk] || 0) + Number(c.spent);
+      }
+    });
+
+    const jpyBreakdownParts = Object.keys(jpyByBank)
+      .filter(function (bk) { return jpyByBank[bk] > 0; })
+      .map(function (bk) {
+        const shortB = bk.replace(/銀行/g, '');
+        return shortB + ' ¥' + fmtNum(jpyByBank[bk]);
+      });
+
+    const dualBox = $('dualCurrencySummary');
+    if (dualBox) {
+      dualBox.innerHTML = '' +
+        '<div class="dual-summary-tile">' +
+          '<div class="dual-summary-lbl">💵 本期台幣帳戶合計</div>' +
+          '<div class="dual-summary-val tabular">NT$ ' + fmtNum(totalTwdAccount) + '</div>' +
+          '<div class="dual-summary-sub">本期已記 ' + activeTx.length + ' 筆 · 固定月扣約 $' + fmtNum(totalMonthlyFixed) + '</div>' +
+        '</div>' +
+        '<div class="dual-summary-tile is-jpy">' +
+          '<div class="dual-summary-lbl">💴 本期日幣帳戶應備（永豐／玉山雙幣）</div>' +
+          '<div class="dual-summary-val tabular">¥' + fmtNum(totalJpyAccount) + '</div>' +
+          '<div class="dual-summary-sub">' +
+            (jpyBreakdownParts.length
+              ? (esc(jpyBreakdownParts.join(' · ')) + '（≈ NT$' + fmtNum(totalJpyAccount / jpyRate) + '）')
+              : '尚無日幣帳戶記帳，記日幣消費時選幣倍/熊本熊即自動計入') +
+          '</div>' +
+        '</div>';
+    }
+
+    // 2. 各銀行結帳、扣款與雙幣卡片
+    const enriched = cs.banks.map(function (b) {
       const bankShort = b.bank.replace(/銀行|中國信託/g, function (m) { return m === '中國信託' ? '中信' : ''; });
       const bankCards = cards.filter(function (c) {
-        return c.bank === b.bank || c.bank.indexOf(bankShort) >= 0;
+        return c.bank === b.bank || (bankShort && c.bank.indexOf(bankShort) >= 0);
       });
-      const bankSpent = bankCards.reduce(function (sum, c) { return sum + (Number(c.spent) || 0); }, 0);
-      const bankSubs = subs.filter(function (s) {
-        return s.card.indexOf(bankShort) >= 0;
-      });
-      const bankFixedMonthly = bankSubs.reduce(function (sum, s) { return sum + (Number(s.monthlyEst) || 0); }, 0);
+      const cy = computeCycleInfoClient(todayIso(), 'statement', b.closingDay);
+      const dueDays = daysUntilDue(b.dueDay);
+      const hasDualJpy = bankCards.some(isDualJpyCard);
+      const bankTwdAcct = Math.round(twdByBank[b.bank] || bankCards.reduce(function (s, c) { return s + (Number(c.currentTwdAccountSpent != null ? c.currentTwdAccountSpent : c.spent) || 0); }, 0));
+      const bankJpyAcct = Math.round(jpyByBank[b.bank] || bankCards.reduce(function (s, c) { return s + (Number(c.currentJpySpent) || 0); }, 0));
+      const bankSubs = subs.filter(function (s) { return bankShort && s.card.indexOf(bankShort) >= 0; });
+      const bankFixedMonthly = bankSubs.reduce(function (s, x) { return s + (Number(x.monthlyEst) || 0); }, 0);
       return {
         bank: b.bank,
-        schedule: b.schedule,
-        days: days,
-        bankCards: bankCards,
-        bankSpent: bankSpent,
-        bankSubs: bankSubs,
+        closingDay: b.closingDay,
+        dueDay: b.dueDay,
+        cycleLabel: cy.label,
+        daysToClose: cy.daysToSettle,
+        dueDays: dueDays,
+        hasDualJpy: hasDualJpy,
+        bankTwdAcct: bankTwdAcct,
+        bankJpyAcct: bankJpyAcct,
         bankFixedMonthly: bankFixedMonthly
       };
     });
 
-    enriched.sort(function (a, b) { return a.days - b.days; });
+    enriched.sort(function (a, b) { return a.daysToClose - b.daysToClose; });
 
     $('bankScheduleList').innerHTML = enriched.map(function (b) {
       const strip = getBankStripClass(b.bank, '');
-      const dueBadgeCls = b.days <= 5 ? 'badge-amber' : 'badge-sky';
-      const dueText = b.days === 0 ? '今天扣款' : ('剩 ' + b.days + ' 天');
-      const subNames = b.bankSubs.map(function (s) { return s.item.split('(')[0].trim(); });
+      const isSelected = ledgerFilterBank === b.bank;
+      const closeBadgeCls = b.daysToClose <= 3 ? 'badge-amber' : 'badge-sky';
+      const closeText = b.daysToClose === 0 ? '今天結帳' : ('剩 ' + b.daysToClose + ' 天結帳');
 
       return '' +
-        '<div class="bank-due-card ' + strip + '">' +
+        '<div class="bank-due-card is-clickable ' + strip + (isSelected ? ' is-selected' : '') + '" data-bank-filter="' + esc(b.bank) + '">' +
           '<div class="bank-due-top">' +
             '<div>' +
               '<span class="bank-due-name">' + esc(b.bank) + '</span>' +
-              '<span style="font-size:11.5px;color:#94A3B8;margin-left:8px;">' + esc(b.schedule) + '</span>' +
+              '<span style="font-size:11px;color:#94A3B8;margin-left:6px;">' + b.closingDay + '號結帳 · ' + b.dueDay + '號扣繳</span>' +
             '</div>' +
-            '<span class="badge ' + dueBadgeCls + ' tabular">' + esc(dueText) + '</span>' +
+            '<span class="badge ' + closeBadgeCls + ' tabular">' + esc(closeText) + '</span>' +
           '</div>' +
           '<div class="bank-due-meta tabular">' +
-            '試算表已刷合計 <strong style="color:#F1F5F9;">$' + fmtNum(b.bankSpent) + '</strong>' +
-            (b.bankFixedMonthly > 0 ? (' · 固定扣款/分期約 <strong style="color:#FDE68A;">$' + fmtNum(b.bankFixedMonthly) + '/月</strong>') : '') +
+            '台幣 <strong style="color:#F1F5F9;">$' + fmtNum(b.bankTwdAcct) + '</strong>' +
+            (b.hasDualJpy ? (' ｜ 日幣帳戶 <strong style="color:#6EE7B7;">¥' + fmtNum(b.bankJpyAcct) + '</strong>') : '') +
+            (b.bankFixedMonthly > 0 ? (' · 固定約 $' + fmtNum(b.bankFixedMonthly)) : '') +
           '</div>' +
-          (subNames.length ? '<div style="font-size:11px;color:#64748B;margin-top:4px;">綁定項目：' + esc(subNames.join('、')) + '</div>' : '') +
+          '<div style="font-size:10.5px;color:#64748B;margin-top:4px;">本期區間：' + esc(b.cycleLabel) + ' · 距扣繳剩 ' + b.dueDays + ' 天</div>' +
         '</div>';
     }).join('');
 
+    // 3. 篩選列與消費明細列表
+    const settledCount = ledger.filter(function (t) { return t.status === '已結算'; }).length;
+    const filterBox = $('ledgerFilterChips');
+    if (filterBox) {
+      filterBox.innerHTML = '' +
+        '<button type="button" data-ledger-status="本期" class="chip-btn ' + (ledgerFilterStatus === '本期' ? 'active' : '') + '">本期明細 (' + activeTx.length + ')</button>' +
+        '<button type="button" data-ledger-status="all" class="chip-btn ' + (ledgerFilterStatus === 'all' ? 'active' : '') + '">全部含已結算 (' + ledger.length + ')</button>' +
+        (ledgerFilterBank ? '<button type="button" data-ledger-clear-bank="1" class="chip-btn active">✕ ' + esc(ledgerFilterBank) + '</button>' : '');
+    }
+
+    const filtered = ledger.filter(function (t) {
+      if (ledgerFilterStatus === '本期' && t.status !== '本期') return false;
+      if (ledgerFilterBank && t.bank !== ledgerFilterBank) return false;
+      return true;
+    });
+
+    const titleEl = $('ledgerHeaderTitle');
+    if (titleEl) {
+      titleEl.textContent = '🧾 ' + (ledgerFilterBank ? (ledgerFilterBank + ' · ') : '') + (ledgerFilterStatus === '本期' ? '本期消費明細' : '全部消費明細') + '（' + filtered.length + ' 筆）';
+    }
+    const clearBtn = $('ledgerClearFilterBtn');
+    if (clearBtn) clearBtn.classList.toggle('hidden', !ledgerFilterBank && ledgerFilterStatus === '本期');
+
+    const listEl = $('ledgerList');
+    if (!listEl) return;
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="empty-ledger">' +
+        (ledger.length === 0
+          ? '目前還沒有站內記帳紀錄！點上方「＋ 記一筆消費」，或在「刷哪張／日本旅遊」卡片點「＋ 記這筆」，就會自動寫入試算表並隨結算日自動歸零。'
+          : ('目前篩選條件下沒有符合的消費明細' + (settledCount > 0 ? '（可切換「全部含已結算」查看歷史紀錄）' : '') + '。')) +
+        '</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(function (t) {
+      const isJpy = t.currency === 'JPY';
+      const isJpyAcct = t.payAccount === '日幣帳戶';
+      const isSettled = t.status === '已結算';
+      return '' +
+        '<div class="tx-row-card' + (isSettled ? ' is-settled' : '') + '" data-edit-tx="' + esc(t.id) + '">' +
+          '<div class="tx-row-left">' +
+            '<div class="tx-row-merchant">' +
+              '<span>' + esc(t.merchant || '一般消費') + '</span>' +
+              (isJpyAcct ? '<span class="badge badge-emerald">日幣扣款</span>' : '') +
+              (isSettled ? '<span class="badge badge-slate">已結算</span>' : '') +
+            '</div>' +
+            '<div class="tx-row-meta">' +
+              '<span class="tabular">' + esc(t.date) + '</span>' +
+              '<span>·</span>' +
+              '<span style="color:#CBD5E1;font-weight:600;">' + esc(t.cardName) + '</span>' +
+              (t.cycleLabel ? ('<span>· ' + esc(t.cycleLabel) + '</span>') : '') +
+              (t.note ? ('<span>· ' + esc(t.note) + '</span>') : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="tx-row-right tabular">' +
+            '<div class="tx-row-amt' + (isJpyAcct ? ' is-jpy' : '') + '">' +
+              (isJpy ? ('¥' + fmtNum(t.origAmount)) : ('NT$ ' + fmtNum(t.amountTwd))) +
+            '</div>' +
+            '<div class="tx-row-sub">' +
+              (isJpy ? ('≈ NT$' + fmtNum(t.amountTwd) + ' · ' + esc(t.payAccount)) : esc(t.payAccount)) +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function renderCycleSettings() {
+    const cs = getCycleSettingsSafe();
+    const cards = (appData.cards || []).filter(function (c) { return isActiveCard(c.cardState); });
+
+    if (!cycleDraftBanks) {
+      cycleDraftBanks = cs.banks.map(function (b) { return Object.assign({}, b); });
+    }
+    if (!cycleDraftCards) {
+      cycleDraftCards = cards.map(function (c) {
+        const meta = getCardCycleMeta(c);
+        return { name: c.name, bank: c.bank, resetMode: meta.resetMode, spent: c.spent };
+      });
+    }
+
+    const hintEl = $('lastAutoSettleHint');
+    if (hintEl) {
+      hintEl.textContent = appData.lastAutoSettleDate
+        ? ('✓ 系統上次自動結算檢查日期：' + appData.lastAutoSettleDate + '（每日凌晨自動巡檢，開頁亦會自動補檢）')
+        : 'ℹ️ 部署新版 Code.gs v5.0 後，每次同步與每日排程都會自動檢查結算日並歸零';
+    }
+
+    const banksEl = $('cycleBanksList');
+    if (banksEl) {
+      banksEl.innerHTML = cycleDraftBanks.map(function (b, idx) {
+        const cy = computeCycleInfoClient(todayIso(), 'statement', b.closingDay);
+        const strip = getBankStripClass(b.bank, '');
+        return '' +
+          '<div class="cycle-bank-card ' + strip + '">' +
+            '<div class="row-between" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<strong style="font-size:14px;color:#FFFFFF;">' + esc(b.bank) + '</strong>' +
+              '<span class="badge badge-sky tabular">本期 ' + esc(cy.label) + '</span>' +
+            '</div>' +
+            (b.note ? '<div style="font-size:11px;color:#94A3B8;margin-top:4px;">' + esc(b.note) + '</div>' : '') +
+            '<div class="cycle-inputs-row">' +
+              '<div>' +
+                '<label class="field-label" style="margin-bottom:4px;">每月結帳日</label>' +
+                '<div class="cycle-day-box"><input type="number" min="1" max="31" class="input-num tabular" data-cycle-bank-idx="' + idx + '" data-cycle-field="closingDay" value="' + esc(b.closingDay) + '"><span style="font-size:12px;color:#CBD5E1;">號結帳</span></div>' +
+              '</div>' +
+              '<div>' +
+                '<label class="field-label" style="margin-bottom:4px;">每月扣繳日</label>' +
+                '<div class="cycle-day-box"><input type="number" min="1" max="31" class="input-num tabular" data-cycle-bank-idx="' + idx + '" data-cycle-field="dueDay" value="' + esc(b.dueDay) + '"><span style="font-size:12px;color:#CBD5E1;">號扣款</span></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    const cardsEl = $('cycleCardsList');
+    if (cardsEl) {
+      cardsEl.innerHTML = cycleDraftCards.map(function (r, idx) {
+        const fullCard = (appData.cards || []).find(function (x) { return normalizeCardKey(x.name) === normalizeCardKey(r.name); });
+        const bankObj = cycleDraftBanks.find(function (b) { return b.bank === r.bank; });
+        const cDay = bankObj ? bankObj.closingDay : 1;
+        const cy = computeCycleInfoClient(todayIso(), r.resetMode, cDay);
+        return '' +
+          '<div class="cycle-card-item">' +
+            '<div style="min-width:0;">' +
+              '<div style="font-size:13px;font-weight:700;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(r.name) + '</div>' +
+              '<div style="font-size:10.5px;color:#94A3B8;margin-top:2px;">' + esc(r.bank) + ' · 本期 ' + esc(cy.label) + '（剩 ' + cy.daysToSettle + ' 天）</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
+              '<div class="cycle-mode-btns">' +
+                '<button type="button" class="cycle-mode-btn' + (r.resetMode === 'calendar' ? ' active' : '') + '" data-cycle-card-idx="' + idx + '" data-mode="calendar">日曆月</button>' +
+                '<button type="button" class="cycle-mode-btn' + (r.resetMode === 'statement' ? ' active' : '') + '" data-cycle-card-idx="' + idx + '" data-mode="statement">結帳日</button>' +
+              '</div>' +
+              (fullCard && Number(fullCard.spent) > 0 ? '<button type="button" class="mini-btn" data-force-settle="' + esc(r.name) + '" title="提前手動結算歸零此卡">結算</button>' : '') +
+            '</div>' +
+          '</div>';
+      }).join('');
+    }
+  }
+
+  function renderSettlementsHistory() {
+    const list = Array.isArray(appData.settlements) ? appData.settlements : [];
+    const cntEl = $('settlementsCountText');
+    if (cntEl) cntEl.textContent = '共 ' + list.length + ' 筆歷史結算';
+    const box = $('settlementsList');
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = '<div class="empty-ledger" style="grid-column:1 / -1;">尚無歷史結算紀錄。每當任何一張卡到達結算日隔天，系統就會自動把該期總額歸檔在這裡！</div>';
+      return;
+    }
+    box.innerHTML = list.map(function (st) {
+      const strip = getBankStripClass(st.bank, st.cardName);
+      return '' +
+        '<div class="settlement-card ' + strip + '">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+            '<div>' +
+              '<div style="font-size:13.5px;font-weight:700;color:#FFFFFF;">' + esc(st.cardName) + '</div>' +
+              '<div style="font-size:11px;color:#94A3B8;margin-top:2px;">' + esc(st.bank) + ' · ' + esc(st.cycleLabel) + '（' + esc(st.resetMode) + '）</div>' +
+            '</div>' +
+            '<span class="badge badge-emerald tabular">' + (st.txCount ? (st.txCount + ' 筆') : '結算') + '</span>' +
+          '</div>' +
+          '<div class="tabular" style="margin-top:8px;font-size:13px;color:#E2E8F0;">' +
+            '台幣帳戶 <strong style="color:#FFFFFF;">NT$ ' + fmtNum(st.twdAccountTotal) + '</strong>' +
+            (st.jpyAccountTotal > 0 ? (' ｜ 日幣帳戶 <strong style="color:#6EE7B7;">¥' + fmtNum(st.jpyAccountTotal) + '</strong>') : '') +
+          '</div>' +
+          '<div style="margin-top:4px;font-size:10.5px;color:#64748B;">結算時間：' + esc(st.settledAt) + ' · 總額折合 NT$' + fmtNum(st.totalTwd) + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  function renderSubscriptions() {
+    const subs = appData.subscriptions || [];
     $('subsHeaderTitle').textContent = '🔁 固定扣款、訂閱與分期（共 ' + subs.length + ' 筆）';
     $('subscriptionsList').innerHTML = subs.map(function (s) {
       const strip = getBankStripClass('', s.card);
@@ -1122,6 +1522,281 @@
           (s.note ? '<div class="sub-note">' + esc(s.note) + '</div>' : '') +
         '</div>';
     }).join('');
+  }
+
+  async function importMonthlySubscriptions() {
+    const subs = (appData.subscriptions || []).filter(function (s) {
+      return !s.isAnnual && Number(s.monthlyEst) > 0;
+    });
+    const cards = appData.cards || [];
+    const activeLedger = (appData.ledger || []).filter(function (t) { return t.status === '本期'; });
+
+    const toAdd = [];
+    const today = todayIso();
+    subs.forEach(function (s) {
+      const matchedCard = cards.find(function (c) {
+        return normalizeCardKey(c.name) === normalizeCardKey(s.card)
+          || normalizeCardKey(s.card).indexOf(normalizeCardKey(c.name)) >= 0
+          || normalizeCardKey(c.name).indexOf(normalizeCardKey(s.card)) >= 0;
+      });
+      if (!matchedCard) return;
+      const itemTitle = String(s.item || '').split('(')[0].trim();
+      const alreadyExists = activeLedger.some(function (tx) {
+        return normalizeCardKey(tx.cardName) === normalizeCardKey(matchedCard.name)
+          && String(tx.merchant || '').indexOf(itemTitle) >= 0;
+      });
+      if (alreadyExists) return;
+      toAdd.push({
+        date: today,
+        cardName: matchedCard.name,
+        merchant: itemTitle,
+        currency: 'TWD',
+        origAmount: Math.round(Number(s.monthlyEst)),
+        amountTwd: Math.round(Number(s.monthlyEst)),
+        payAccount: '台幣帳戶',
+        note: '固定月扣帶入'
+      });
+    });
+
+    if (toAdd.length === 0) {
+      showToast('本期固定月扣／分期都已經記在帳本裡囉 ✓');
+      return;
+    }
+
+    const total = toAdd.reduce(function (acc, x) { return acc + x.amountTwd; }, 0);
+    const preview = toAdd.map(function (x) { return '・' + x.merchant + '（' + x.cardName + '）$' + fmtNum(x.amountTwd); }).join('\n');
+    if (!window.confirm('即將帶入 ' + toAdd.length + ' 筆本月固定扣款（合計 $' + fmtNum(total) + '）：\n\n' + preview + '\n\n確定寫入試算表？')) return;
+
+    showToast('正在寫入固定扣款至試算表...');
+    try {
+      const res = await apiPost('add_tx_batch', { items: toAdd });
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        showToast('✓ 已帶入 ' + res.addedCount + ' 筆固定扣款並更新各卡已刷！');
+      } else {
+        showToast((res && res.error) || '寫入失敗（請確認已部署 Code.gs v5.0）');
+      }
+    } catch (err) {
+      showToast('寫入失敗：' + String(err.message || err));
+    }
+  }
+
+  async function saveCycleSettings() {
+    if (!cycleDraftBanks || !cycleDraftCards) return;
+    const btn = $('saveCycleSettingsBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '儲存中...'; }
+    try {
+      const res = await apiPost('save_cycle_settings', {
+        banks: cycleDraftBanks,
+        cards: cycleDraftCards.map(function (r) { return { name: r.name, resetMode: r.resetMode }; })
+      });
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        showToast('✓ ' + (res.message || '已儲存結算設定'));
+      } else {
+        showToast((res && res.error) || '儲存失敗（請確認已部署 Code.gs v5.0）');
+      }
+    } catch (err) {
+      showToast('儲存失敗：' + String(err.message || err));
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '✓ 儲存結算設定至試算表'; }
+    }
+  }
+
+  async function runManualSettlement(forceCardName) {
+    if (forceCardName) {
+      if (!window.confirm('確定要立刻結算「' + forceCardName + '」本期已刷並歸檔至歷史結算？')) return;
+    }
+    const btn = $('runSettlementNowBtn');
+    if (btn && !forceCardName) { btn.disabled = true; btn.textContent = '結算檢查中...'; }
+    try {
+      const res = await apiPost('run_settlement', { cardName: forceCardName || '' });
+      if (res && res.ok) {
+        if (res.settledCards && res.settledCards.length) {
+          res.settledCards.forEach(function (nm) { manualFullSet.delete(normalizeCardKey(nm)); });
+          saveManualFull();
+        }
+        if (res.data) applyFreshData(res.data);
+        showToast('✓ ' + (res.message || '結算檢查完成'), 3600);
+      } else {
+        showToast((res && res.error) || '結算失敗（請確認已部署 Code.gs v5.0）');
+      }
+    } catch (err) {
+      showToast('結算失敗：' + String(err.message || err));
+    } finally {
+      if (btn && !forceCardName) { btn.disabled = false; btn.textContent = '⚡ 立即檢查結算'; }
+    }
+  }
+
+  /* ==================== 快速記帳 / 編輯消費彈窗 (#txModal) ==================== */
+
+  function populateTxCardSelect(selectedName) {
+    const sel = $('txCardSelect');
+    if (!sel) return;
+    const cards = (appData.cards || []).filter(function (c) { return c.cardState !== '已剪卡'; });
+    const targetNorm = normalizeCardKey(selectedName || '');
+    sel.innerHTML = cards.map(function (c) {
+      const isSel = targetNorm && (normalizeCardKey(c.name) === targetNorm || normalizeCardKey(c.name).indexOf(targetNorm) >= 0 || targetNorm.indexOf(normalizeCardKey(c.name)) >= 0);
+      const tag = isDualJpyCard(c) ? ' [雙幣日圓]' : '';
+      return '<option value="' + esc(c.name) + '"' + (isSel ? ' selected' : '') + '>' + esc(c.name + ' (' + c.bank.replace(/銀行/g, '') + ')' + tag) + '</option>';
+    }).join('');
+  }
+
+  function setTxCurrencyUI(curr, autoAccount) {
+    txCurrency = curr === 'JPY' ? 'JPY' : 'TWD';
+    $('txCurrTwd').classList.toggle('active', txCurrency === 'TWD');
+    $('txCurrJpy').classList.toggle('active', txCurrency === 'JPY');
+    $('txAmountLabel').textContent = txCurrency === 'JPY' ? '消費金額 (¥ 日幣)' : '消費金額 (NT$ 台幣)';
+
+    if (autoAccount) {
+      const cardName = $('txCardSelect') ? $('txCardSelect').value : '';
+      const card = (appData.cards || []).find(function (c) { return c.name === cardName; });
+      if (txCurrency === 'JPY' && isDualJpyCard(card)) {
+        setTxPayAccountUI('日幣帳戶');
+      } else {
+        setTxPayAccountUI('台幣帳戶');
+      }
+    }
+    updateTxModalHints();
+  }
+
+  function setTxPayAccountUI(acct) {
+    txPayAccount = acct === '日幣帳戶' ? '日幣帳戶' : '台幣帳戶';
+    $('txAcctTwd').classList.toggle('active', txPayAccount === '台幣帳戶');
+    $('txAcctJpy').classList.toggle('active', txPayAccount === '日幣帳戶');
+    updateTxModalHints();
+  }
+
+  function updateTxModalHints() {
+    const cardName = $('txCardSelect') ? $('txCardSelect').value : '';
+    const card = (appData.cards || []).find(function (c) { return c.name === cardName; });
+    const cycleHint = $('txCardCycleHint');
+    if (cycleHint && card) {
+      const meta = getCardCycleMeta(card);
+      cycleHint.textContent = '週期：' + meta.label + '（剩 ' + meta.daysToSettle + ' 天結算）· 目前已刷 $' + fmtNum(card.spent) + ' / 上限 $' + fmtNum(card.cap)
+        + (isDualJpyCard(card) ? ' · 支援日幣帳戶扣款' : '');
+    }
+    const convEl = $('txConvertHint');
+    const amt = parseFloat(($('txAmountInput') && $('txAmountInput').value) || '0') || 0;
+    const rate = Number(appData.jpyRate) || 4.8683;
+    if (convEl) {
+      if (txCurrency === 'JPY' && amt > 0) {
+        const twd = Math.round(amt / rate);
+        convEl.textContent = '≈ NT$ ' + fmtNum(twd) + '（匯率 ' + rate.toFixed(4) + '，' + (txPayAccount === '日幣帳戶' ? '將計入日幣帳戶應備' : '以台幣帳單請款') + '）';
+      } else {
+        convEl.textContent = '';
+      }
+    }
+  }
+
+  function openTxModal(opts) {
+    const o = opts || {};
+    txEditingId = o.id || '';
+    $('txModalTitle').textContent = txEditingId ? '✏️ 編輯消費紀錄' : '＋ 快速記一筆消費';
+    $('txSaveBtn').textContent = txEditingId ? '✓ 儲存修改並重算試算表' : '✓ 記帳並同步試算表';
+    $('txDeleteBtn').classList.toggle('hidden', !txEditingId);
+
+    populateTxCardSelect(o.cardName || '');
+    $('txDateInput').value = o.date || todayIso();
+    $('txMerchantInput').value = o.merchant || '';
+    $('txNoteInput').value = o.note || '';
+    $('txAmountInput').value = o.amount > 0 ? String(Math.round(o.amount)) : '';
+
+    const wantCurr = o.currency === 'JPY' ? 'JPY' : 'TWD';
+    setTxCurrencyUI(wantCurr, !o.payAccount);
+    if (o.payAccount) setTxPayAccountUI(o.payAccount);
+
+    $('txModal').classList.remove('hidden');
+    setTimeout(function () {
+      if (!$('txAmountInput').value) $('txAmountInput').focus();
+      else if (!$('txMerchantInput').value) $('txMerchantInput').focus();
+    }, 60);
+  }
+
+  function closeTxModal() {
+    $('txModal').classList.add('hidden');
+    txEditingId = '';
+  }
+
+  async function submitTxModal() {
+    const cardName = ($('txCardSelect').value || '').trim();
+    const origAmount = Math.round(parseFloat($('txAmountInput').value) || 0);
+    const date = $('txDateInput').value || todayIso();
+    const merchant = ($('txMerchantInput').value || '').trim() || '一般消費';
+    const note = ($('txNoteInput').value || '').trim();
+    const rate = Number(appData.jpyRate) || 4.8683;
+    const amountTwd = txCurrency === 'JPY' ? Math.round(origAmount / rate) : origAmount;
+
+    if (!cardName || origAmount <= 0) {
+      showToast('請選擇卡片並輸入大於 0 的消費金額');
+      return;
+    }
+
+    const btn = $('txSaveBtn');
+    btn.disabled = true;
+    btn.textContent = '寫入試算表中...';
+
+    try {
+      const payload = {
+        id: txEditingId,
+        date: date,
+        cardName: cardName,
+        merchant: merchant,
+        currency: txCurrency,
+        origAmount: origAmount,
+        amountTwd: amountTwd,
+        payAccount: txPayAccount,
+        note: note
+      };
+      const action = txEditingId ? 'update_tx' : 'add_tx';
+      const res = await apiPost(action, payload);
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        const amtLabel = txCurrency === 'JPY' ? ('¥' + fmtNum(origAmount) + '（約 $' + fmtNum(amountTwd) + '）') : ('$' + fmtNum(amountTwd));
+        showToast((txEditingId ? '✓ 已更新記帳：' : '✓ 已記帳並同步試算表：') + cardName + ' ' + amtLabel);
+        if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+          window.XiaoaiEmbed.emitAction('tx_logged', {
+            cardName: cardName,
+            merchant: merchant,
+            amountTwd: amountTwd,
+            currency: txCurrency,
+            mood: 'happy',
+            affectionDelta: 1
+          });
+        }
+        closeTxModal();
+      } else {
+        showToast((res && res.error) || '記帳失敗（請先部署新版 card/gas/Code.gs v5.0）', 3600);
+      }
+    } catch (err) {
+      showToast('連線失敗：' + String(err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = txEditingId ? '✓ 儲存修改並重算試算表' : '✓ 記帳並同步試算表';
+    }
+  }
+
+  async function deleteTxModal() {
+    if (!txEditingId) return;
+    if (!window.confirm('確定要刪除這筆消費紀錄？刪除後會自動重算該卡試算表已刷金額。')) return;
+    const btn = $('txDeleteBtn');
+    btn.disabled = true;
+    btn.textContent = '刪除中...';
+    try {
+      const res = await apiPost('delete_tx', { id: txEditingId });
+      if (res && res.ok) {
+        if (res.data) applyFreshData(res.data);
+        showToast('✓ 已刪除紀錄並重算試算表額度');
+        closeTxModal();
+      } else {
+        showToast((res && res.error) || '刪除失敗');
+      }
+    } catch (err) {
+      showToast('刪除失敗：' + String(err.message || err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '刪除';
+    }
   }
 
   /* ==================== Tab 4: 全卡總覽 + 2027 AI 權益健檢 ==================== */
@@ -1188,6 +1863,8 @@
       const expInfo = getExpiryInfo(c.expiry);
       const bankStrip = getBankStripClass(c.bank, c.name);
       const stateCls = c.cardState === '使用中' ? 'badge-emerald' : (c.cardState === '評估剪卡' ? 'badge-amber' : 'badge-slate');
+      const cyMeta = getCardCycleMeta(c);
+      const dualBadge = isDualJpyCard(c) ? '<span class="badge badge-sky">雙幣日圓</span>' : '';
 
       return '' +
         '<div class="card ' + bankStrip + (!isActiveCard(c.cardState) ? ' card-dimmed' : '') + '">' +
@@ -1195,6 +1872,8 @@
             '<div style="min-width:0;">' +
               '<div class="badge-row">' +
                 '<span class="badge ' + stateCls + '">' + esc(c.cardState) + '</span>' +
+                dualBadge +
+                '<span class="badge badge-slate tabular">剩 ' + cyMeta.daysToSettle + ' 天結算</span>' +
                 (expInfo && expInfo.type !== 'ok' ? '<span class="badge ' + (expInfo.type === 'expired' ? 'badge-rose' : 'badge-amber') + '">⚠️ ' + esc(expInfo.text) + '</span>' : '') +
               '</div>' +
               '<div class="card-name-row">' +
@@ -1213,10 +1892,11 @@
           renderQuotaBarHtml(c) +
 
           '<div class="card-foot">' +
-            '<span style="font-size:10.5px;color:#94A3B8;">' + esc(c.billingCycle) + ' · 截止 ' + esc(c.expiry) + '</span>' +
+            '<span style="font-size:10.5px;color:#94A3B8;">' + esc(cyMeta.label) + ' · 截止 ' + esc(c.expiry) + '</span>' +
             '<div class="foot-actions">' +
+              '<button type="button" data-action="add-tx-card" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記帳</button>' +
               '<button type="button" data-action="edit-spent" data-card="' + esc(c.name) + '" class="mini-btn">改已刷</button>' +
-              '<button type="button" data-action="renewal-ai" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-indigo">✨ AI 查 ' + nextYear + ' 權益</button>' +
+              '<button type="button" data-action="renewal-ai" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-indigo">✨ AI ' + nextYear + '</button>' +
               (isActiveCard(c.cardState)
                 ? '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '已滿 ✓' : '標記已滿') + '</button>'
                 : '') +
@@ -1729,10 +2409,14 @@
   /* ==================== 導覽與整體渲染 ==================== */
 
   function switchTab(tab) {
+    if (['picker', 'japan', 'bills', 'all'].indexOf(tab) < 0) return;
     currentTab = tab;
     ['picker', 'japan', 'bills', 'all'].forEach(function (t) {
-      $('panel-' + t).classList.toggle('hidden', t !== tab);
-      $('tabBtn-' + t).classList.toggle('active', t === tab);
+      const panel = $('panel-' + t);
+      if (panel) panel.classList.toggle('hidden', t !== tab);
+    });
+    document.querySelectorAll('.nav-btn[data-tab]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
     });
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -1749,6 +2433,7 @@
 
   function renderAllViews() {
     updateSyncMeta();
+    updateV5UpgradeBanner();
     renderRecentChips();
     renderQuickChips();
     renderPicker();
@@ -1784,10 +2469,16 @@
 
     // Header
     $('syncBtn').addEventListener('click', function () { syncFromSheet({ force: true }); });
-    $('openLazyBtn').addEventListener('click', function () { openSpendModal('ai'); });
+    $('openTxBtn').addEventListener('click', function () { openTxModal(); });
+    if ($('dismissV5BannerBtn')) {
+      $('dismissV5BannerBtn').addEventListener('click', function () {
+        v5BannerDismissed = true;
+        updateV5UpgradeBanner();
+      });
+    }
 
-    // Bottom nav
-    document.querySelectorAll('.nav-btn').forEach(function (btn) {
+    // Top (embed) & Bottom (standalone) nav
+    document.querySelectorAll('.nav-btn[data-tab]').forEach(function (btn) {
       btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
     });
 
@@ -1945,9 +2636,101 @@
     $('jpAiOnlineBtn').addEventListener('click', runAiJapan);
     $('closeJpAiBtn').addEventListener('click', function () { $('jpAiResultCard').classList.add('hidden'); });
 
-    // Bills tab
+    // Bills tab (Ledger, Cycles, History, Subscriptions)
+    document.querySelectorAll('.subtab-btn[data-bills-sub]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchBillsSub(btn.getAttribute('data-bills-sub'));
+      });
+    });
+    $('billsAddTxBtn').addEventListener('click', function () { openTxModal(); });
+    $('billsImportSubsBtn').addEventListener('click', importMonthlySubscriptions);
+    $('subsImportBtn').addEventListener('click', importMonthlySubscriptions);
     $('billsOpenAiBtn').addEventListener('click', function () { openSpendModal('ai'); });
     $('billsOpenManualBtn').addEventListener('click', function () { openSpendModal('manual'); });
+    $('saveCycleSettingsBtn').addEventListener('click', saveCycleSettings);
+    $('runSettlementNowBtn').addEventListener('click', function () { runManualSettlement(''); });
+
+    $('bankScheduleList').addEventListener('click', function (e) {
+      const cardEl = e.target.closest('[data-bank-filter]');
+      if (!cardEl) return;
+      const bank = cardEl.getAttribute('data-bank-filter') || '';
+      ledgerFilterBank = (ledgerFilterBank === bank) ? '' : bank;
+      renderBillsLedger();
+    });
+    $('ledgerFilterChips').addEventListener('click', function (e) {
+      const statusBtn = e.target.closest('[data-ledger-status]');
+      if (statusBtn) {
+        ledgerFilterStatus = statusBtn.getAttribute('data-ledger-status') || '本期';
+        renderBillsLedger();
+        return;
+      }
+      if (e.target.closest('[data-ledger-clear-bank]')) {
+        ledgerFilterBank = '';
+        renderBillsLedger();
+      }
+    });
+    $('ledgerClearFilterBtn').addEventListener('click', function () {
+      ledgerFilterBank = '';
+      ledgerFilterStatus = '本期';
+      renderBillsLedger();
+    });
+    $('ledgerList').addEventListener('click', function (e) {
+      const row = e.target.closest('[data-edit-tx]');
+      if (!row) return;
+      const id = row.getAttribute('data-edit-tx');
+      const tx = (appData.ledger || []).find(function (t) { return t.id === id; });
+      if (!tx) return;
+      openTxModal({
+        id: tx.id,
+        cardName: tx.cardName,
+        date: tx.date,
+        merchant: tx.merchant,
+        currency: tx.currency,
+        amount: tx.currency === 'JPY' ? tx.origAmount : tx.amountTwd,
+        payAccount: tx.payAccount,
+        note: tx.note
+      });
+    });
+    $('cycleBanksList').addEventListener('input', function (e) {
+      const inp = e.target.closest('[data-cycle-bank-idx]');
+      if (!inp || !cycleDraftBanks) return;
+      const idx = parseInt(inp.getAttribute('data-cycle-bank-idx'), 10);
+      const field = inp.getAttribute('data-cycle-field');
+      const v = Math.max(1, Math.min(31, parseInt(inp.value, 10) || 1));
+      if (cycleDraftBanks[idx] && field) {
+        cycleDraftBanks[idx][field] = v;
+        if (field === 'closingDay') {
+          const cardEl = inp.closest('.cycle-bank-card');
+          const badge = cardEl && cardEl.querySelector('.badge-sky');
+          if (badge) {
+            const cy = computeCycleInfoClient(todayIso(), 'statement', v);
+            badge.textContent = '本期 ' + cy.label;
+          }
+        }
+      }
+    });
+    $('cycleBanksList').addEventListener('change', function (e) {
+      if (e.target.closest('[data-cycle-bank-idx]')) {
+        renderCycleSettings();
+      }
+    });
+    $('cycleCardsList').addEventListener('click', function (e) {
+      const modeBtn = e.target.closest('[data-cycle-card-idx]');
+      if (modeBtn && cycleDraftCards) {
+        const idx = parseInt(modeBtn.getAttribute('data-cycle-card-idx'), 10);
+        const mode = modeBtn.getAttribute('data-mode') === 'statement' ? 'statement' : 'calendar';
+        if (cycleDraftCards[idx]) {
+          cycleDraftCards[idx].resetMode = mode;
+          renderCycleSettings();
+        }
+        return;
+      }
+      const settleBtn = e.target.closest('[data-force-settle]');
+      if (settleBtn) {
+        const cardName = settleBtn.getAttribute('data-force-settle') || '';
+        if (cardName) runManualSettlement(cardName);
+      }
+    });
 
     // All Cards tab & settings
     $('allFilterChips').addEventListener('click', function (e) {
@@ -1978,7 +2761,29 @@
       const card = btn.getAttribute('data-card') || '';
       if (action === 'toggle-full') toggleManualFull(card);
       else if (action === 'edit-spent') openQuickEditModal(card);
-      else if (action === 'web-card') openWebSearchCard(btn.getAttribute('data-bank') || '', card);
+      else if (action === 'add-tx-picker') {
+        openTxModal({
+          cardName: card,
+          merchant: ($('searchInput').value || '').trim(),
+          amount: Math.max(0, parseFloat($('amountInput').value) || 0),
+          currency: 'TWD'
+        });
+      } else if (action === 'add-tx-jp') {
+        const rawAmt = Math.max(0, parseFloat($('jpyAmountInput').value) || 0);
+        const effAmt = taxFreeOn ? Math.round(rawAmt / 1.1) : rawAmt;
+        const jpQ = ($('japanSearchInput').value || '').trim();
+        const sceneObj = JAPAN_SCENES.find(function (s) { return s.id === activeJapanScene; });
+        const sceneLabel = (activeJapanScene !== 'all' && sceneObj) ? sceneObj.label.replace(/^[^\u4e00-\u9fffA-Za-z]+/, '') : '';
+        openTxModal({
+          cardName: card,
+          merchant: jpQ || sceneLabel || '日本消費',
+          amount: effAmt,
+          currency: 'JPY',
+          note: taxFreeOn ? '免稅 -10%' : ''
+        });
+      } else if (action === 'add-tx-card') {
+        openTxModal({ cardName: card, currency: 'TWD' });
+      } else if (action === 'web-card') openWebSearchCard(btn.getAttribute('data-bank') || '', card);
       else if (action === 'renewal-ai') runAiRenewal(card);
       else if (action === 'toggle-jp-stores') {
         if (expandedJapanStores.has(card)) expandedJapanStores.delete(card);
@@ -1986,6 +2791,29 @@
         renderJapan();
       }
     });
+
+    // Quick Add / Edit Transaction Modal (#txModal)
+    $('closeTxModalBtn').addEventListener('click', closeTxModal);
+    $('txModal').addEventListener('click', function (e) { if (e.target === this) closeTxModal(); });
+    $('txCardSelect').addEventListener('change', function () {
+      const card = (appData.cards || []).find(function (c) { return c.name === $('txCardSelect').value; });
+      if (txCurrency === 'JPY' && isDualJpyCard(card)) {
+        setTxPayAccountUI('日幣帳戶');
+      } else if (txCurrency === 'TWD') {
+        setTxPayAccountUI('台幣帳戶');
+      } else if (!isDualJpyCard(card)) {
+        setTxPayAccountUI('台幣帳戶');
+      } else {
+        updateTxModalHints();
+      }
+    });
+    $('txCurrTwd').addEventListener('click', function () { setTxCurrencyUI('TWD', true); });
+    $('txCurrJpy').addEventListener('click', function () { setTxCurrencyUI('JPY', true); });
+    $('txAcctTwd').addEventListener('click', function () { setTxPayAccountUI('台幣帳戶'); });
+    $('txAcctJpy').addEventListener('click', function () { setTxPayAccountUI('日幣帳戶'); });
+    $('txAmountInput').addEventListener('input', updateTxModalHints);
+    $('txSaveBtn').addEventListener('click', submitTxModal);
+    $('txDeleteBtn').addEventListener('click', deleteTxModal);
 
     // Spend Modal
     $('closeSpendModalBtn').addEventListener('click', closeSpendModal);
@@ -2049,9 +2877,22 @@
   /* ==================== 啟動 ==================== */
 
   bindEvents();
+  const bootParams = new URLSearchParams(location.search);
+  const bootQ = (bootParams.get('q') || '').trim();
+  if (bootQ && $('searchInput')) {
+    $('searchInput').value = bootQ;
+  }
+  const bootTab = (bootParams.get('tab') || '').trim();
+  if (['picker', 'japan', 'bills', 'all'].indexOf(bootTab) >= 0) {
+    switchTab(bootTab);
+  }
+  const bootSub = (bootParams.get('sub') || '').trim();
+  if (bootTab === 'bills' && ['ledger', 'cycles', 'history', 'subs'].indexOf(bootSub) >= 0) {
+    switchBillsSub(bootSub);
+  }
   renderAllViews();
 
-  const resetReq = new URLSearchParams(location.search).get('reset') === '1';
+  const resetReq = bootParams.get('reset') === '1';
   if (resetReq) {
     clearAuthKey();
     showLockScreen('請輸入新的專屬暗號');
