@@ -83,13 +83,13 @@
   </div>
 
   <!-- ==================== 主應用程式容器 ==================== -->
-  <div id="appRoot" class="hidden pb-6 md:pb-8">
+  <div id="appRoot" class="hidden pb-6 md:pb-6 lg:pb-4">
 
     <!-- 頂部導覽列 -->
     <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
-      <div class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3.5 md:px-5 pt-2.5 md:pt-3 pb-2 flex items-center justify-between gap-2">
+      <div class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3.5 md:px-5 pt-2.5 md:pt-3 lg:pt-2 pb-2 lg:pb-1.5 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2.5 md:gap-3 min-w-0">
-          <div class="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white text-base md:text-lg flex items-center justify-center shadow-sm shadow-teal-700/20 shrink-0">🧪</div>
+          <div class="w-9 h-9 md:w-10 md:h-10 lg:w-9 lg:h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white text-base md:text-lg flex items-center justify-center shadow-sm shadow-teal-700/20 shrink-0">🧪</div>
           <div class="min-w-0">
             <h1 class="text-base md:text-lg font-extrabold text-slate-900 leading-tight tracking-tight truncate">每日糖鹽度快記</h1>
             <p class="text-[11px] md:text-xs text-slate-500 truncate">即時雙向同步試算表</p>
@@ -98,7 +98,7 @@
         <button
           id="headerSyncBtn"
           type="button"
-          class="inline-flex items-center gap-1.5 px-3 md:px-3.5 py-1.5 md:py-2 rounded-full text-xs md:text-sm font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100 active:scale-95 transition cursor-pointer shrink-0 tabular-nums"
+          class="inline-flex items-center gap-1.5 px-3 md:px-3.5 py-1.5 md:py-2 lg:py-1.5 rounded-full text-xs md:text-sm font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100 active:scale-95 transition cursor-pointer shrink-0 tabular-nums"
           title="點選強制重新同步試算表"
         >
           <span id="headerSyncDot" class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-emerald-500"></span>
@@ -107,13 +107,13 @@
       </div>
 
       <!-- 膠囊式分頁切換列（4 精簡分頁） -->
-      <div class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-5 pb-2 md:pb-2.5">
+      <div class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-5 pb-2 md:pb-2.5 lg:pb-2">
         <nav class="grid grid-cols-4 gap-1 md:gap-1.5 p-1 rounded-xl bg-slate-100/90 border border-slate-200/60">
           <button
             id="tabInputBtn"
             type="button"
             data-tab="input"
-            class="tab-btn py-1.5 md:py-2 rounded-lg text-xs md:text-sm font-bold transition text-center"
+            class="tab-btn py-1.5 md:py-2 lg:py-1.5 rounded-lg text-xs md:text-sm font-bold transition text-center"
           >
             快速輸入
           </button>
@@ -121,7 +121,7 @@
             id="tabScheduleBtn"
             type="button"
             data-tab="schedule"
-            class="tab-btn py-1.5 md:py-2 rounded-lg text-xs md:text-sm font-bold transition text-center"
+            class="tab-btn py-1.5 md:py-2 lg:py-1.5 rounded-lg text-xs md:text-sm font-bold transition text-center"
           >
             每日排程
           </button>
@@ -129,7 +129,7 @@
             id="tabHistoryBtn"
             type="button"
             data-tab="history"
-            class="tab-btn py-1.5 md:py-2 rounded-lg text-xs md:text-sm font-bold transition text-center inline-flex items-center justify-center gap-1"
+            class="tab-btn py-1.5 md:py-2 lg:py-1.5 rounded-lg text-xs md:text-sm font-bold transition text-center inline-flex items-center justify-center gap-1"
           >
             <span>紀錄</span>
             <span id="todayCountBadge" class="px-1.5 py-0.2 text-[10px] md:text-xs rounded-full bg-teal-100 text-teal-800 font-extrabold tabular-nums">0</span>
@@ -138,7 +138,7 @@
             id="tabSpecsBtn"
             type="button"
             data-tab="specs"
-            class="tab-btn py-1.5 md:py-2 rounded-lg text-xs md:text-sm font-bold transition text-center"
+            class="tab-btn py-1.5 md:py-2 lg:py-1.5 rounded-lg text-xs md:text-sm font-bold transition text-center"
           >
             規格維護
           </button>
@@ -146,7 +146,7 @@
       </div>
     </header>
 
-    <main class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-5 pt-3 md:pt-4 pb-24 md:pb-8 space-y-2.5 md:space-y-3.5">
+    <main class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-5 pt-3 md:pt-3.5 lg:pt-3 pb-24 md:pb-6 lg:pb-4 space-y-2.5 md:space-y-3 lg:space-y-2.5">
 
       <!-- 離線待補送佇列提示列（弱網送出失敗時自動出現） -->
       <div id="pendingQueueBanner" class="hidden rounded-2xl px-3.5 md:px-4 py-2.5 md:py-3 bg-amber-50 border border-amber-300 shadow-sm flex items-center justify-between gap-2 text-xs md:text-sm">
@@ -159,31 +159,31 @@
         </div>
       </div>
 
-      <!-- ==================== 分頁 1：快速輸入（手機緊湊 / 直式平板放大 / 橫式平板雙欄） ==================== -->
-      <section id="panelInput" class="space-y-2.5 md:space-y-3.5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-4 lg:items-start">
+      <!-- ==================== 分頁 1：快速輸入（手機緊湊 / 直式平板放大 / 橫式平板單屏雙欄） ==================== -->
+      <section id="panelInput" class="space-y-2.5 md:space-y-3 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-3.5 lg:items-start">
 
         <!-- 左欄（手機＆直式平板為上方，橫式平板為左側選品區） -->
-        <div class="space-y-2.5 md:space-y-3.5 lg:col-span-5">
+        <div class="space-y-2.5 md:space-y-3 lg:space-y-2.5 lg:col-span-5">
           <!-- 日期選擇 + 今日總進度條（精簡單卡） -->
-          <div class="card-soft rounded-2xl px-3.5 md:px-4 py-2.5 md:py-3.5 space-y-2 md:space-y-2.5">
+          <div class="card-soft rounded-2xl px-3.5 md:px-4 lg:px-3.5 py-2.5 md:py-3 lg:py-2.5 space-y-2">
             <div class="flex items-center justify-between gap-1.5">
               <div class="flex items-center gap-1.5 md:gap-2 min-w-0">
                 <input
                   id="recordDate"
                   type="date"
-                  class="px-2.5 md:px-3 py-1 md:py-1.5 text-xs sm:text-sm md:text-base font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  class="px-2.5 md:px-3 lg:px-2.5 py-1 md:py-1.5 lg:py-1 text-xs sm:text-sm md:text-base lg:text-sm font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
                 <button
                   id="setTodayBtn"
                   type="button"
-                  class="px-2.5 md:px-3.5 py-1 md:py-1.5 text-xs md:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition shrink-0"
+                  class="px-2.5 md:px-3.5 lg:px-2.5 py-1 md:py-1.5 lg:py-1 text-xs md:text-sm lg:text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition shrink-0"
                 >
                   今天
                 </button>
                 <button
                   id="setTomorrowBtn"
                   type="button"
-                  class="px-2.5 md:px-3.5 py-1 md:py-1.5 text-xs md:text-sm font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 rounded-xl transition shrink-0"
+                  class="px-2.5 md:px-3.5 lg:px-2.5 py-1 md:py-1.5 lg:py-1 text-xs md:text-sm lg:text-xs font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 rounded-xl transition shrink-0"
                 >
                   明天
                 </button>
@@ -191,25 +191,25 @@
               <button
                 id="goScheduleQuickBtn"
                 type="button"
-                class="text-[11px] md:text-xs font-bold text-teal-700 hover:text-teal-900 bg-teal-50/90 px-2.5 md:px-3 py-1 md:py-1.5 rounded-xl border border-teal-200/80 shrink-0 transition"
+                class="text-[11px] md:text-xs font-bold text-teal-700 hover:text-teal-900 bg-teal-50/90 px-2.5 md:px-3 py-1 md:py-1.5 lg:py-1 rounded-xl border border-teal-200/80 shrink-0 transition"
               >
                 排程 ↗
               </button>
             </div>
 
-            <div class="space-y-1 md:space-y-1.5">
+            <div class="space-y-1">
               <div class="flex items-center justify-between text-[11px] md:text-xs tabular-nums">
                 <span id="overallProgressText" class="font-bold text-slate-700">總進度 0 / 0 鍋</span>
                 <span id="overallProgressMeta" class="font-extrabold text-teal-700">0%</span>
               </div>
-              <div class="w-full h-2 md:h-2.5 rounded-full bg-slate-100 overflow-hidden">
+              <div class="w-full h-2 md:h-2.5 lg:h-2 rounded-full bg-slate-100 overflow-hidden">
                 <div id="overallProgressBar" class="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
               </div>
             </div>
           </div>
 
           <!-- 品項快選區 -->
-          <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2 md:space-y-3">
+          <div class="card-soft rounded-2xl p-3 md:p-4 lg:p-3 space-y-2 md:space-y-2.5 lg:space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-1.5 min-w-0">
                 <span class="text-xs md:text-sm font-extrabold text-slate-700 shrink-0">品項 <span class="text-rose-500">*</span></span>
@@ -232,17 +232,17 @@
                 </button>
               </div>
             </div>
-            <div id="productGrid" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-1.5 md:gap-2.5"></div>
+            <div id="productGrid" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-1.5 md:gap-2.5 lg:gap-2"></div>
             <div id="allDoneBanner" class="hidden text-xs md:text-sm font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-center">
               🎉 今日排程品項已全部測完！可取消「未完成」檢視所有品項。
             </div>
           </div>
         </div>
 
-        <!-- 右欄（手機＆直式平板為中段，橫式平板為右側輸入＋送出工作區） -->
-        <div class="space-y-2.5 md:space-y-3.5 lg:col-span-7">
+        <!-- 右欄（手機＆直式平板為中下段，橫式平板為右側輸入＋送出＋該品項各鍋工作區） -->
+        <div class="space-y-2.5 md:space-y-3 lg:space-y-2.5 lg:col-span-7">
           <!-- 參考區間與自動帶入提示（精簡條） -->
-          <div id="specBar" class="bg-gradient-to-r from-teal-50/90 to-emerald-50/70 border border-teal-200/80 rounded-2xl px-3 md:px-4 py-2 md:py-3 flex items-center justify-between gap-2 text-xs md:text-sm shadow-[0_1px_2px_rgba(13,148,136,0.05)]">
+          <div id="specBar" class="bg-gradient-to-r from-teal-50/90 to-emerald-50/70 border border-teal-200/80 rounded-2xl px-3 md:px-4 lg:px-3.5 py-2 md:py-2.5 lg:py-2 flex items-center justify-between gap-2 text-xs md:text-sm shadow-[0_1px_2px_rgba(13,148,136,0.05)]">
             <div class="min-w-0 leading-snug">
               <div class="flex items-center gap-1.5 flex-wrap tabular-nums">
                 <span class="font-extrabold text-teal-900" id="specBarTitle">參考區間</span>
@@ -254,14 +254,14 @@
               <button
                 id="fillLastBtn"
                 type="button"
-                class="hidden px-2.5 md:px-3 py-1 md:py-1.5 rounded-xl bg-white border border-teal-200 text-teal-800 text-[11px] md:text-xs font-bold hover:bg-teal-100/70 transition shadow-2xs"
+                class="hidden px-2.5 md:px-3 py-1 md:py-1.5 lg:py-1 rounded-xl bg-white border border-teal-200 text-teal-800 text-[11px] md:text-xs font-bold hover:bg-teal-100/70 transition shadow-2xs"
               >
                 重帶
               </button>
               <button
                 id="clearInputBtn"
                 type="button"
-                class="hidden px-2 md:px-3 py-1 md:py-1.5 rounded-xl bg-white/80 border border-slate-200 text-slate-600 text-[11px] md:text-xs font-semibold hover:bg-slate-100 transition"
+                class="hidden px-2 md:px-3 py-1 md:py-1.5 lg:py-1 rounded-xl bg-white/80 border border-slate-200 text-slate-600 text-[11px] md:text-xs font-semibold hover:bg-slate-100 transition"
               >
                 清空
               </button>
@@ -269,66 +269,66 @@
           </div>
 
           <!-- 糖度、鹽度輸入區（暖琥珀 / 冷天藍輕量色系區分，防錯欄） -->
-          <div class="grid grid-cols-2 gap-2.5 md:gap-3.5">
+          <div class="grid grid-cols-2 gap-2.5 md:gap-3.5 lg:gap-2.5">
             <!-- 糖度 -->
-            <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2 md:space-y-3 border-t-2 border-t-amber-400/80">
+            <div class="card-soft rounded-2xl p-3 md:p-4 lg:p-3 space-y-2 md:space-y-2.5 lg:space-y-2 border-t-2 border-t-amber-400/80">
               <div class="flex items-center justify-between gap-1">
-                <label for="brixInput" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-800 inline-flex items-center gap-1.5">
+                <label for="brixInput" class="text-xs sm:text-sm md:text-base lg:text-sm font-extrabold text-slate-800 inline-flex items-center gap-1.5">
                   <span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-amber-400"></span>
                   <span>糖度</span>
                 </label>
                 <span id="brixBadge" class="text-[10px] sm:text-xs font-semibold px-1.5 md:px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">待輸入</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2">
-                <button id="brixMinusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base transition shrink-0">-0.5</button>
+                <button id="brixMinusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 lg:w-10 lg:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base lg:text-sm transition shrink-0">-0.5</button>
                 <input
                   id="brixInput"
                   type="number"
                   inputmode="decimal"
                   step="0.5"
                   placeholder="16"
-                  class="w-full h-10 md:h-12 text-center text-lg md:text-2xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 focus:bg-white transition"
+                  class="w-full h-10 md:h-12 lg:h-10 text-center text-lg md:text-2xl lg:text-xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 focus:bg-white transition"
                 />
-                <button id="brixPlusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base transition shrink-0">+0.5</button>
+                <button id="brixPlusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 lg:w-10 lg:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base lg:text-sm transition shrink-0">+0.5</button>
               </div>
               <div id="brixQuickChips" class="flex flex-wrap gap-1 md:gap-1.5 tabular-nums"></div>
             </div>
 
             <!-- 鹽度 -->
-            <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2 md:space-y-3 border-t-2 border-t-sky-400/80">
+            <div class="card-soft rounded-2xl p-3 md:p-4 lg:p-3 space-y-2 md:space-y-2.5 lg:space-y-2 border-t-2 border-t-sky-400/80">
               <div class="flex items-center justify-between gap-1">
-                <label for="saltInput" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-800 inline-flex items-center gap-1.5">
+                <label for="saltInput" class="text-xs sm:text-sm md:text-base lg:text-sm font-extrabold text-slate-800 inline-flex items-center gap-1.5">
                   <span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-sky-400"></span>
                   <span>鹽度</span>
                 </label>
                 <span id="saltBadge" class="text-[10px] sm:text-xs font-semibold px-1.5 md:px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">待輸入</span>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2">
-                <button id="saltMinusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base transition shrink-0">-0.5</button>
+                <button id="saltMinusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 lg:w-10 lg:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base lg:text-sm transition shrink-0">-0.5</button>
                 <input
                   id="saltInput"
                   type="number"
                   inputmode="decimal"
                   step="0.5"
                   placeholder="14"
-                  class="w-full h-10 md:h-12 text-center text-lg md:text-2xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 focus:bg-white transition"
+                  class="w-full h-10 md:h-12 lg:h-10 text-center text-lg md:text-2xl lg:text-xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 focus:bg-white transition"
                 />
-                <button id="saltPlusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base transition shrink-0">+0.5</button>
+                <button id="saltPlusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 lg:w-10 lg:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base lg:text-sm transition shrink-0">+0.5</button>
               </div>
               <div id="saltQuickChips" class="flex flex-wrap gap-1 md:gap-1.5 tabular-nums"></div>
             </div>
           </div>
 
           <!-- 鍋號 + 備註合併精簡卡 -->
-          <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2.5 md:space-y-3">
+          <div class="card-soft rounded-2xl p-3 md:p-4 lg:p-3 space-y-2 md:space-y-2.5 lg:space-y-2">
             <!-- 鍋號橫列 -->
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
-                <label for="potInput" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-800">鍋號 <span class="text-rose-500">*</span></label>
+                <label for="potInput" class="text-xs sm:text-sm md:text-base lg:text-sm font-extrabold text-slate-800">鍋號 <span class="text-rose-500">*</span></label>
                 <div id="potHint" class="text-[11px] md:text-xs text-slate-500 truncate tabular-nums">送出後自動 +1</div>
               </div>
               <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
-                <button id="potMinusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base md:text-lg transition">-1</button>
+                <button id="potMinusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 lg:w-10 lg:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base md:text-lg lg:text-base transition">-1</button>
                 <input
                   id="potInput"
                   type="number"
@@ -336,9 +336,9 @@
                   min="1"
                   step="1"
                   value="1"
-                  class="w-16 md:w-20 h-10 md:h-12 text-center text-lg md:text-2xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 focus:bg-white transition"
+                  class="w-16 md:w-20 lg:w-16 h-10 md:h-12 lg:h-10 text-center text-lg md:text-2xl lg:text-xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 focus:bg-white transition"
                 />
-                <button id="potPlusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base md:text-lg transition">+1</button>
+                <button id="potPlusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 lg:w-10 lg:h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base md:text-lg lg:text-base transition">+1</button>
               </div>
             </div>
             <div id="dupPotWarning" class="hidden text-xs md:text-sm font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
@@ -346,28 +346,28 @@
             </div>
 
             <!-- 備註精簡列（快捷鍵可點選開關） -->
-            <div class="pt-2 md:pt-2.5 border-t border-slate-100 space-y-1.5 md:space-y-2">
+            <div class="pt-2 border-t border-slate-100 space-y-1.5">
               <div class="flex items-center gap-2">
                 <label for="noteInput" class="text-xs md:text-sm font-bold text-slate-500 shrink-0">備註</label>
                 <input
                   id="noteInput"
                   type="text"
                   placeholder="選填（異常或調整時補充）"
-                  class="flex-1 px-2.5 md:px-3 py-1.5 md:py-2 text-xs sm:text-sm md:text-base bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 focus:bg-white transition"
+                  class="flex-1 px-2.5 md:px-3 py-1.5 md:py-2 lg:py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 focus:bg-white transition"
                 />
               </div>
               <div id="quickNoteChips" class="flex flex-wrap gap-1.5 md:gap-2">
-                <button type="button" data-note="複測合格" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">複測合格</button>
-                <button type="button" data-note="補水調整" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">補水調整</button>
-                <button type="button" data-note="補料調整" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">補料調整</button>
-                <button type="button" data-note="再加熱收汁" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">再加熱收汁</button>
+                <button type="button" data-note="複測合格" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 lg:py-1 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">複測合格</button>
+                <button type="button" data-note="補水調整" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 lg:py-1 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">補水調整</button>
+                <button type="button" data-note="補料調整" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 lg:py-1 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">補料調整</button>
+                <button type="button" data-note="再加熱收汁" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 lg:py-1 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">再加熱收汁</button>
               </div>
             </div>
           </div>
 
           <!-- 送出寫入操作列：手機貼底固定免滑動；平板就地緊接在操作區下方好順手按 -->
           <div id="stickySubmitBar" class="fixed bottom-0 inset-x-0 z-30 bg-white/92 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] md:static md:inset-auto md:z-auto md:rounded-2xl md:border md:border-teal-200/80 md:bg-gradient-to-r md:from-white md:to-teal-50/60 md:shadow-sm md:backdrop-blur-none">
-            <div class="max-w-xl md:max-w-none mx-auto px-3.5 md:px-4 py-2.5 md:py-3 flex items-center justify-between gap-3">
+            <div class="max-w-xl md:max-w-none mx-auto px-3.5 md:px-4 py-2.5 md:py-3 lg:py-2.5 flex items-center justify-between gap-3">
               <div class="min-w-0 tabular-nums">
                 <div id="submitPreviewTitle" class="text-xs md:text-sm font-extrabold text-slate-900 truncate">肉燥 #1鍋</div>
                 <div id="submitPreviewValues" class="text-[11px] md:text-xs font-bold text-teal-700 truncate">糖 — / 鹽 —</div>
@@ -375,21 +375,34 @@
               <button
                 id="submitBtn"
                 type="button"
-                class="shrink-0 px-6 md:px-10 py-3 md:py-3.5 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-700 hover:from-teal-700 hover:to-emerald-800 active:scale-[0.97] text-white font-extrabold text-sm md:text-base shadow-lg shadow-teal-700/25 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                class="shrink-0 px-6 md:px-10 py-3 md:py-3.5 lg:py-2.5 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-700 hover:from-teal-700 hover:to-emerald-800 active:scale-[0.97] text-white font-extrabold text-sm md:text-base shadow-lg shadow-teal-700/25 transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span id="submitBtnText">送出寫入</span>
               </button>
             </div>
           </div>
-        </div>
 
-        <!-- 最近送出紀錄速覽（手機 3 筆 / 平板 6 筆，橫拿自動雙欄排列） -->
-        <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2 md:space-y-2.5 lg:col-span-12">
-          <div class="flex items-center justify-between">
-            <h2 class="text-xs md:text-sm font-extrabold text-slate-600">最近送出紀錄</h2>
-            <button id="goHistoryBtn" type="button" class="text-xs md:text-sm font-bold text-teal-700 hover:underline">查看全部與匯出</button>
+          <!-- 目前選中品項今日已測各鍋 ＋ 剛送出一鍵撤銷（超精簡合體卡，不佔高度免滑動） -->
+          <div id="productPotsCard" class="card-soft rounded-2xl p-3 md:p-3.5 lg:p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <h2 id="productPotsTitle" class="text-xs md:text-sm font-extrabold text-slate-700 truncate tabular-nums">今日已測各鍋</h2>
+                <span class="text-[10px] text-slate-400 hidden sm:inline shrink-0">點膠囊可修改</span>
+              </div>
+              <button id="goHistoryBtn" type="button" class="text-[11px] md:text-xs font-bold text-teal-700 hover:underline shrink-0">全部紀錄 ↗</button>
+            </div>
+            <div id="productPotsList" class="flex flex-wrap gap-1.5 tabular-nums"></div>
+            <div id="lastSubmitUndoRow" class="hidden pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs tabular-nums">
+              <div id="lastSubmitUndoText" class="text-slate-600 font-semibold truncate">剛送出：—</div>
+              <button
+                id="undoLastSubmitBtn"
+                type="button"
+                class="shrink-0 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-700 border border-rose-200 font-bold text-[11px] md:text-xs transition cursor-pointer"
+              >
+                誤按撤銷
+              </button>
+            </div>
           </div>
-          <div id="recentList" class="space-y-1.5 md:space-y-2 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-2 text-xs sm:text-sm"></div>
         </div>
       </section>
 
@@ -917,6 +930,8 @@
         pendingDeleteRec: null,
         editingRec: null,
         cleanupPreview: null,
+        lastSubmittedRec: null,
+        isUndoingLast: false,
         isSubmitting: false
       };
       state.selectedProduct = state.products[0] || "肉燥";
@@ -998,7 +1013,11 @@
         quickPotEditGrid: document.getElementById("quickPotEditGrid"),
         saveQuickPotsBtn: document.getElementById("saveQuickPotsBtn"),
         dailyPotSummaryGrid: document.getElementById("dailyPotSummaryGrid"),
-        recentList: document.getElementById("recentList"),
+        productPotsTitle: document.getElementById("productPotsTitle"),
+        productPotsList: document.getElementById("productPotsList"),
+        lastSubmitUndoRow: document.getElementById("lastSubmitUndoRow"),
+        lastSubmitUndoText: document.getElementById("lastSubmitUndoText"),
+        undoLastSubmitBtn: document.getElementById("undoLastSubmitBtn"),
         goHistoryBtn: document.getElementById("goHistoryBtn"),
         filterDate: document.getElementById("filterDate"),
         filterProduct: document.getElementById("filterProduct"),
@@ -1276,7 +1295,7 @@
         const bSteps = buildQuickSteps(spec.bMin, spec.bMax);
         el.brixQuickChips.innerHTML = bSteps.map(v => {
           const active = curBrix !== "" && Math.abs(Number(curBrix) - v) < 1e-6;
-          return `<button type="button" data-quick-brix="${v}" class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-xs md:text-sm font-bold border transition active:scale-95 ${
+          return `<button type="button" data-quick-brix="${v}" class="px-2.5 md:px-3.5 lg:px-3 py-1 md:py-1.5 lg:py-1 rounded-lg md:rounded-xl text-xs md:text-sm lg:text-xs font-bold border transition active:scale-95 ${
             active
               ? "bg-amber-500 text-white border-amber-500 shadow-xs"
               : "bg-amber-50/50 text-slate-700 border-amber-200/70 hover:bg-amber-100/70 hover:border-amber-300"
@@ -1286,7 +1305,7 @@
         const sSteps = buildQuickSteps(spec.sMin, spec.sMax);
         el.saltQuickChips.innerHTML = sSteps.map(v => {
           const active = curSalt !== "" && Math.abs(Number(curSalt) - v) < 1e-6;
-          return `<button type="button" data-quick-salt="${v}" class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-xs md:text-sm font-bold border transition active:scale-95 ${
+          return `<button type="button" data-quick-salt="${v}" class="px-2.5 md:px-3.5 lg:px-3 py-1 md:py-1.5 lg:py-1 rounded-lg md:rounded-xl text-xs md:text-sm lg:text-xs font-bold border transition active:scale-95 ${
             active
               ? "bg-sky-600 text-white border-sky-600 shadow-xs"
               : "bg-sky-50/50 text-slate-700 border-sky-200/70 hover:bg-sky-100/70 hover:border-sky-300"
@@ -1303,8 +1322,8 @@
         el.quickNoteChips.querySelectorAll("button.quick-note").forEach(btn => {
           const active = tokens.includes(btn.dataset.note);
           btn.className = active
-            ? "quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-teal-700 bg-teal-700 text-white font-semibold shadow-xs transition"
-            : "quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition";
+            ? "quick-note px-2.5 md:px-3 py-1 md:py-1.5 lg:py-1 text-[11px] md:text-xs rounded-full border border-teal-700 bg-teal-700 text-white font-semibold shadow-xs transition"
+            : "quick-note px-2.5 md:px-3 py-1 md:py-1.5 lg:py-1 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition";
         });
       }
 
@@ -1623,7 +1642,7 @@
           btn.type = "button";
           btn.dataset.product = name;
           btn.className =
-            "relative py-2 md:py-3 px-1.5 md:px-2 rounded-xl text-xs md:text-sm font-bold border transition active:scale-95 text-center leading-tight flex flex-col items-center justify-center gap-0.5 md:gap-1 tabular-nums " +
+            "relative py-2 md:py-2.5 lg:py-2 px-1.5 md:px-2 rounded-xl text-xs md:text-sm lg:text-xs font-bold border transition active:scale-95 text-center leading-tight flex flex-col items-center justify-center gap-0.5 tabular-nums " +
             (isSelected
               ? "bg-gradient-to-br from-teal-600 to-emerald-700 text-white border-teal-700 shadow-md shadow-teal-700/20"
               : isZero
@@ -1638,7 +1657,7 @@
 
           const subSpan = document.createElement("span");
           subSpan.className =
-            "text-[10px] md:text-xs font-bold " +
+            "text-[10px] md:text-xs lg:text-[11px] font-bold " +
             (isSelected ? "text-teal-100" : isFinished ? "text-emerald-700" : isZero ? "text-slate-400" : "text-slate-500");
           subSpan.textContent = isZero ? "今日無" : isFinished ? `✓ ${done}/${target}鍋` : `${done}/${target}鍋`;
           btn.appendChild(subSpan);
@@ -1718,39 +1737,117 @@
 
         updateSpecBadges();
         updateDuplicatePotWarning();
+        renderProductPotsAndUndo();
       }
 
-      function renderRecentList() {
+      function renderProductPotsAndUndo() {
         const todayISO = getTodayISO();
         const todayTotal = state.records.filter(r => r.date === todayISO).length;
         el.todayCountBadge.textContent = String(todayTotal);
 
-        const isTablet = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(min-width: 768px)").matches;
-        const recent = state.records.slice(0, isTablet ? 6 : 3);
-        if (!recent.length) {
-          el.recentList.innerHTML = '<div class="text-xs md:text-sm text-slate-400 text-center py-3 lg:col-span-2">尚無紀錄，填完上方數值後按送出即可開始記錄。</div>';
+        const dateISO = el.recordDate.value || todayISO;
+        const prod = state.selectedProduct;
+        const spec = state.specs[prod] || {};
+        const target = Number(spec.targetPot || 0);
+        const potsList = state.records
+          .filter(r => r.date === dateISO && r.product === prod)
+          .slice()
+          .sort((a, b) => {
+            const pDiff = (Number(a.pot) || 0) - (Number(b.pot) || 0);
+            if (pDiff !== 0) return pDiff;
+            return String(a.time || "").localeCompare(String(b.time || ""));
+          });
+
+        el.productPotsTitle.textContent =
+          target > 0
+            ? `${prod} ${formatShortDate(dateISO)} 已測（${potsList.length}/${target} 鍋）`
+            : `${prod} ${formatShortDate(dateISO)} 已測（${potsList.length} 鍋）`;
+
+        if (!potsList.length) {
+          el.productPotsList.innerHTML = `<span class="text-xs text-slate-400">尚無「${escHtml(prod)}」當日紀錄</span>`;
+        } else {
+          el.productPotsList.innerHTML = potsList.map(r => {
+            const outOfSpec = isRecordOutOfSpec(r);
+            const cls = r.pending
+              ? "bg-amber-50 text-amber-900 border-amber-300"
+              : outOfSpec
+                ? "bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100"
+                : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-teal-50 hover:border-teal-300";
+            const pendingDot = r.pending ? '<span class="text-[10px] font-bold text-amber-700 ml-0.5">待補</span>' : "";
+            return `<button type="button" data-pot-rec-id="${escHtml(r.id)}" class="px-2.5 py-1 rounded-xl border text-xs font-semibold transition active:scale-95 inline-flex items-center gap-1 ${cls}" title="點選修改此筆紀錄"><span class="font-extrabold text-teal-800">#${escHtml(r.pot)}</span><span>${escHtml(r.brix)}/${escHtml(r.salt)}</span>${pendingDot}</button>`;
+          }).join("");
+        }
+
+        const last = state.lastSubmittedRec;
+        if (last) {
+          el.lastSubmitUndoRow.classList.remove("hidden");
+          const pendingTxt = last.pending ? "（待補送）" : "";
+          el.lastSubmitUndoText.textContent = `剛送出：${last.product} #${last.pot}鍋（糖 ${last.brix} / 鹽 ${last.salt}）${pendingTxt}`;
+          el.undoLastSubmitBtn.disabled = state.isUndoingLast;
+          el.undoLastSubmitBtn.textContent = state.isUndoingLast ? "撤銷中..." : "誤按撤銷";
+        } else {
+          el.lastSubmitUndoRow.classList.add("hidden");
+        }
+      }
+
+      async function undoLastSubmitted() {
+        const rec = state.lastSubmittedRec;
+        if (state.isUndoingLast || !rec) return;
+
+        if (rec.pending && rec.pendingId) {
+          state.pendingQueue = state.pendingQueue.filter(q => q.id !== rec.pendingId);
+          state.records = state.records.filter(r => r.pendingId !== rec.pendingId);
+          safeSet(STORAGE_KEYS.pendingQueue, state.pendingQueue);
+          safeSet(STORAGE_KEYS.records, state.records);
+          state.lastSubmittedRec = null;
+          renderPendingQueueBanner();
+          renderProductGrid();
+          const activeDate = el.recordDate.value || getTodayISO();
+          if (state.selectedProduct === rec.product && activeDate === rec.date) {
+            el.potInput.value = String(rec.pot);
+            updateSelectedProductContext({ autoUpdatePot: false, autoFillLast: false });
+          }
+          showToast(`已撤銷待補送：${rec.product} #${rec.pot}鍋`, "ok");
           return;
         }
-        el.recentList.innerHTML = recent.map(r => {
-          const spec = state.specs[r.product] || {};
-          const bHtml = formatValueCellHtml(r.brix, spec.bMin, spec.bMax);
-          const sHtml = formatValueCellHtml(r.salt, spec.sMin, spec.sMax);
-          const pendingTag = r.pending
-            ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">待補送</span>'
-            : "";
-          return `
-            <div class="flex items-center justify-between gap-2 px-3 md:px-3.5 py-2 md:py-2.5 rounded-xl ${r.pending ? "bg-amber-50/70 border border-amber-200/80" : "bg-slate-50/90 border border-slate-100"} tabular-nums">
-              <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                <span class="font-bold text-slate-800 shrink-0">${escHtml(r.product)}</span>
-                <span class="text-xs text-slate-500 shrink-0">#${escHtml(r.pot)}鍋</span>
-                <span class="text-xs md:text-sm text-slate-600">糖 ${bHtml} / 鹽 ${sHtml}</span>
-                ${pendingTag}
-                <span class="text-[10px] md:text-xs text-slate-400 hidden sm:inline">效期 ${escHtml(formatExpiryDate(r.date))}</span>
-              </div>
-              <span class="text-[11px] md:text-xs text-slate-400 shrink-0">${escHtml(r.time || "")}</span>
-            </div>
-          `;
-        }).join("");
+
+        state.isUndoingLast = true;
+        renderProductPotsAndUndo();
+        const activeDate = el.recordDate.value || getTodayISO();
+        try {
+          const res = await apiPost("deleteRecord", {
+            sheetRow: rec.sheetRow || 0,
+            archiveRow: rec.archiveRow || 0,
+            date: rec.date,
+            product: rec.product,
+            brix: rec.brix,
+            salt: rec.salt,
+            pot: rec.pot
+          });
+          if (res && res.ok) {
+            state.lastSubmittedRec = null;
+            if (res.data && rec.date === activeDate) {
+              applyCloudPayload(res.data, activeDate, true, false);
+            } else {
+              syncDailyPotsFromCloud(true, false, true);
+            }
+            if (state.selectedProduct === rec.product && activeDate === rec.date) {
+              el.potInput.value = String(rec.pot);
+              updateSelectedProductContext({ autoUpdatePot: false, autoFillLast: false });
+            }
+            showToast(`✓ 已撤銷：${rec.product} #${rec.pot}鍋`, "ok");
+          } else {
+            if (res && res.notFound) state.lastSubmittedRec = null;
+            showToast((res && res.error) ? res.error : "找不到對應紀錄，可能已刪除", "warn");
+          }
+        } catch (err) {
+          if (err && err.message !== "AUTH_FAILED") {
+            showToast(err.message || "撤銷失敗，請檢查網路後重試", "error");
+          }
+        } finally {
+          state.isUndoingLast = false;
+          renderProductPotsAndUndo();
+        }
       }
 
       function renderTabs() {
@@ -2100,7 +2197,7 @@
           autoFillLast: shouldAutoFillInitial
         });
 
-        renderRecentList();
+        renderProductPotsAndUndo();
         renderPendingQueueBanner();
         if (state.activeTab === "history") renderHistory();
         if (state.activeTab === "specs" && !fromAutoSync) renderSpecsEditor();
@@ -2163,6 +2260,20 @@
             safeSet(STORAGE_KEYS.pendingQueue, state.pendingQueue);
             state.records = state.records.filter(r => r.pendingId !== item.id);
             safeSet(STORAGE_KEYS.records, state.records);
+            if (state.lastSubmittedRec && state.lastSubmittedRec.pendingId === item.id) {
+              state.lastSubmittedRec = {
+                id: "cloud_" + (res.sheetRow || Date.now()),
+                sheetRow: res.sheetRow || 0,
+                archiveRow: 0,
+                date: item.date,
+                product: item.product,
+                brix: item.brix,
+                salt: item.salt,
+                pot: item.pot,
+                note: item.note,
+                pending: false
+              };
+            }
             sentCount += 1;
             if (res.data && item.date === activeDate) {
               lastCloudData = res.data;
@@ -2302,6 +2413,18 @@
           if (!res || !res.ok) {
             throw new Error((res && res.error) ? res.error : "寫入試算表失敗，請稍後重試");
           }
+          state.lastSubmittedRec = {
+            id: "cloud_" + (res.sheetRow || Date.now()),
+            sheetRow: res.sheetRow || 0,
+            archiveRow: 0,
+            date: dateISO,
+            product,
+            brix,
+            salt,
+            pot,
+            note,
+            pending: false
+          };
           if (res.data) {
             applyCloudPayload(res.data, dateISO, true, false);
           }
@@ -2349,12 +2472,23 @@
             });
             state.records = pruneOldRecords(state.records);
             safeSet(STORAGE_KEYS.records, state.records);
+            state.lastSubmittedRec = {
+              id: pendingId,
+              pendingId: pendingId,
+              pending: true,
+              date: dateISO,
+              product,
+              brix,
+              salt,
+              pot,
+              note
+            };
             userEditedInputs = false;
             el.noteInput.value = "";
             syncQuickNoteChipStates();
             renderPendingQueueBanner();
             renderProductGrid();
-            renderRecentList();
+            renderProductPotsAndUndo();
             el.potInput.value = String(getNextPotFor(product, dateISO));
             updateSelectedProductContext({ autoUpdatePot: false, autoFillLast: false });
             showToast(`網路異常，已暫存待補送：${product} #${pot}鍋`, "warn");
@@ -2594,6 +2728,20 @@
           state.activeTab = "history";
           renderTabs();
         });
+
+        el.productPotsList.addEventListener("click", e => {
+          const btn = e.target.closest("button[data-pot-rec-id]");
+          if (!btn) return;
+          const rec = state.records.find(r => r.id === btn.dataset.potRecId);
+          if (!rec) return;
+          if (rec.pending) {
+            showToast("此筆待離線補送，可按下方「誤按撤銷」或連網補送後再修改", "warn");
+            return;
+          }
+          openEditModal(rec);
+        });
+
+        el.undoLastSubmitBtn.addEventListener("click", undoLastSubmitted);
 
         el.setTodayBtn.addEventListener("click", () => {
           el.recordDate.value = getTodayISO();
@@ -3003,6 +3151,14 @@
           el.confirmModal.classList.add("hidden");
           if (!targetRec) return;
 
+          if (
+            state.lastSubmittedRec &&
+            (state.lastSubmittedRec.id === targetRec.id ||
+              (targetRec.pendingId && state.lastSubmittedRec.pendingId === targetRec.pendingId))
+          ) {
+            state.lastSubmittedRec = null;
+          }
+
           state.records = state.records.filter(r => r.id !== targetRec.id);
           state.historyRecords = state.historyRecords.filter(r => r.id !== targetRec.id);
           safeSet(STORAGE_KEYS.records, state.records);
@@ -3011,13 +3167,13 @@
             safeSet(STORAGE_KEYS.pendingQueue, state.pendingQueue);
             renderPendingQueueBanner();
             renderProductGrid();
-            renderRecentList();
+            renderProductPotsAndUndo();
             renderHistory();
             showToast(`已移除待補送紀錄「${targetRec.product} #${targetRec.pot}鍋」`, "ok");
             return;
           }
           renderProductGrid();
-          renderRecentList();
+          renderProductPotsAndUndo();
           renderHistory();
 
           showToast("正在同步刪除試算表資料...", "warn");
@@ -3134,17 +3290,10 @@
           bindEvents();
           renderProductGrid();
           updateSelectedProductContext({ autoUpdatePot: true, autoFillLast: true });
-          renderRecentList();
+          renderProductPotsAndUndo();
           renderPendingQueueBanner();
           syncQuickNoteChipStates();
           renderTabs();
-
-          if (window.matchMedia) {
-            const tabletMq = window.matchMedia("(min-width: 768px)");
-            if (tabletMq.addEventListener) {
-              tabletMq.addEventListener("change", renderRecentList);
-            }
-          }
 
           window.addEventListener("online", () => {
             if (!el.appRoot.classList.contains("hidden")) {
