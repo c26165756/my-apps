@@ -83,37 +83,37 @@
   </div>
 
   <!-- ==================== 主應用程式容器 ==================== -->
-  <div id="appRoot" class="hidden pb-10">
+  <div id="appRoot" class="hidden pb-6 md:pb-8">
 
     <!-- 頂部導覽列 -->
     <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.03)]">
-      <div class="max-w-xl mx-auto px-3.5 pt-2.5 pb-2 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white text-base flex items-center justify-center shadow-sm shadow-teal-700/20 shrink-0">🧪</div>
+      <div class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3.5 md:px-5 pt-2.5 md:pt-3 pb-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 md:gap-3 min-w-0">
+          <div class="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white text-base md:text-lg flex items-center justify-center shadow-sm shadow-teal-700/20 shrink-0">🧪</div>
           <div class="min-w-0">
-            <h1 class="text-base font-extrabold text-slate-900 leading-tight tracking-tight truncate">每日糖鹽度快記</h1>
-            <p class="text-[11px] text-slate-500 truncate">即時雙向同步試算表</p>
+            <h1 class="text-base md:text-lg font-extrabold text-slate-900 leading-tight tracking-tight truncate">每日糖鹽度快記</h1>
+            <p class="text-[11px] md:text-xs text-slate-500 truncate">即時雙向同步試算表</p>
           </div>
         </div>
         <button
           id="headerSyncBtn"
           type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100 active:scale-95 transition cursor-pointer shrink-0 tabular-nums"
+          class="inline-flex items-center gap-1.5 px-3 md:px-3.5 py-1.5 md:py-2 rounded-full text-xs md:text-sm font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100 active:scale-95 transition cursor-pointer shrink-0 tabular-nums"
           title="點選強制重新同步試算表"
         >
-          <span id="headerSyncDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="headerSyncDot" class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-emerald-500"></span>
           <span id="headerSyncText">同步中...</span>
         </button>
       </div>
 
       <!-- 膠囊式分頁切換列（4 精簡分頁） -->
-      <div class="max-w-xl mx-auto px-3 pb-2">
-        <nav class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100/90 border border-slate-200/60">
+      <div class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-5 pb-2 md:pb-2.5">
+        <nav class="grid grid-cols-4 gap-1 md:gap-1.5 p-1 rounded-xl bg-slate-100/90 border border-slate-200/60">
           <button
             id="tabInputBtn"
             type="button"
             data-tab="input"
-            class="tab-btn py-1.5 rounded-lg text-xs font-bold transition text-center"
+            class="tab-btn py-1.5 md:py-2 rounded-lg text-xs md:text-sm font-bold transition text-center"
           >
             快速輸入
           </button>
@@ -121,7 +121,7 @@
             id="tabScheduleBtn"
             type="button"
             data-tab="schedule"
-            class="tab-btn py-1.5 rounded-lg text-xs font-bold transition text-center"
+            class="tab-btn py-1.5 md:py-2 rounded-lg text-xs md:text-sm font-bold transition text-center"
           >
             每日排程
           </button>
@@ -129,16 +129,16 @@
             id="tabHistoryBtn"
             type="button"
             data-tab="history"
-            class="tab-btn py-1.5 rounded-lg text-xs font-bold transition text-center inline-flex items-center justify-center gap-1"
+            class="tab-btn py-1.5 md:py-2 rounded-lg text-xs md:text-sm font-bold transition text-center inline-flex items-center justify-center gap-1"
           >
             <span>紀錄</span>
-            <span id="todayCountBadge" class="px-1.5 py-0.2 text-[10px] rounded-full bg-teal-100 text-teal-800 font-extrabold tabular-nums">0</span>
+            <span id="todayCountBadge" class="px-1.5 py-0.2 text-[10px] md:text-xs rounded-full bg-teal-100 text-teal-800 font-extrabold tabular-nums">0</span>
           </button>
           <button
             id="tabSpecsBtn"
             type="button"
             data-tab="specs"
-            class="tab-btn py-1.5 rounded-lg text-xs font-bold transition text-center"
+            class="tab-btn py-1.5 md:py-2 rounded-lg text-xs md:text-sm font-bold transition text-center"
           >
             規格維護
           </button>
@@ -146,260 +146,283 @@
       </div>
     </header>
 
-    <main class="max-w-xl mx-auto px-3 pt-3 pb-24 space-y-2.5">
+    <main class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-5 pt-3 md:pt-4 pb-24 md:pb-8 space-y-2.5 md:space-y-3.5">
 
       <!-- 離線待補送佇列提示列（弱網送出失敗時自動出現） -->
-      <div id="pendingQueueBanner" class="hidden rounded-2xl px-3.5 py-2.5 bg-amber-50 border border-amber-300 shadow-sm flex items-center justify-between gap-2 text-xs">
+      <div id="pendingQueueBanner" class="hidden rounded-2xl px-3.5 md:px-4 py-2.5 md:py-3 bg-amber-50 border border-amber-300 shadow-sm flex items-center justify-between gap-2 text-xs md:text-sm">
         <div class="min-w-0">
           <div id="pendingQueueText" class="font-bold text-amber-900 truncate">有 0 筆離線待補送紀錄</div>
-          <div class="text-[11px] text-amber-700">網路恢復時會自動補送，也可手動立即補送</div>
+          <div class="text-[11px] md:text-xs text-amber-700">網路恢復時會自動補送，也可手動立即補送</div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button id="retryPendingBtn" type="button" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition shadow-xs">立即補送</button>
+          <button id="retryPendingBtn" type="button" class="px-3 md:px-4 py-1.5 md:py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs md:text-sm transition shadow-xs">立即補送</button>
         </div>
       </div>
 
-      <!-- ==================== 分頁 1：快速輸入（極簡免捲動版） ==================== -->
-      <section id="panelInput" class="space-y-2.5">
+      <!-- ==================== 分頁 1：快速輸入（手機緊湊 / 直式平板放大 / 橫式平板雙欄） ==================== -->
+      <section id="panelInput" class="space-y-2.5 md:space-y-3.5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-4 lg:items-start">
 
-        <!-- 日期選擇 + 今日總進度條（精簡單卡） -->
-        <div class="card-soft rounded-2xl px-3.5 py-2.5 space-y-2">
-          <div class="flex items-center justify-between gap-1.5">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <input
-                id="recordDate"
-                type="date"
-                class="px-2.5 py-1 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
-              />
+        <!-- 左欄（手機＆直式平板為上方，橫式平板為左側選品區） -->
+        <div class="space-y-2.5 md:space-y-3.5 lg:col-span-5">
+          <!-- 日期選擇 + 今日總進度條（精簡單卡） -->
+          <div class="card-soft rounded-2xl px-3.5 md:px-4 py-2.5 md:py-3.5 space-y-2 md:space-y-2.5">
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 md:gap-2 min-w-0">
+                <input
+                  id="recordDate"
+                  type="date"
+                  class="px-2.5 md:px-3 py-1 md:py-1.5 text-xs sm:text-sm md:text-base font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+                <button
+                  id="setTodayBtn"
+                  type="button"
+                  class="px-2.5 md:px-3.5 py-1 md:py-1.5 text-xs md:text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition shrink-0"
+                >
+                  今天
+                </button>
+                <button
+                  id="setTomorrowBtn"
+                  type="button"
+                  class="px-2.5 md:px-3.5 py-1 md:py-1.5 text-xs md:text-sm font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 rounded-xl transition shrink-0"
+                >
+                  明天
+                </button>
+              </div>
               <button
-                id="setTodayBtn"
+                id="goScheduleQuickBtn"
                 type="button"
-                class="px-2.5 py-1 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition shrink-0"
+                class="text-[11px] md:text-xs font-bold text-teal-700 hover:text-teal-900 bg-teal-50/90 px-2.5 md:px-3 py-1 md:py-1.5 rounded-xl border border-teal-200/80 shrink-0 transition"
               >
-                今天
-              </button>
-              <button
-                id="setTomorrowBtn"
-                type="button"
-                class="px-2.5 py-1 text-xs font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200/80 rounded-xl transition shrink-0"
-              >
-                明天
-              </button>
-            </div>
-            <button
-              id="goScheduleQuickBtn"
-              type="button"
-              class="text-[11px] font-bold text-teal-700 hover:text-teal-900 bg-teal-50/90 px-2.5 py-1 rounded-xl border border-teal-200/80 shrink-0 transition"
-            >
-              排程 ↗
-            </button>
-          </div>
-
-          <div class="space-y-1">
-            <div class="flex items-center justify-between text-[11px] tabular-nums">
-              <span id="overallProgressText" class="font-bold text-slate-700">總進度 0 / 0 鍋</span>
-              <span id="overallProgressMeta" class="font-extrabold text-teal-700">0%</span>
-            </div>
-            <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-              <div id="overallProgressBar" class="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 品項快選區（緊湊排布） -->
-        <div class="card-soft rounded-2xl p-3 space-y-2">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="text-xs font-extrabold text-slate-700 shrink-0">品項 <span class="text-rose-500">*</span></span>
-              <span id="selectedProductInfo" class="text-xs font-semibold text-teal-700 truncate tabular-nums">請點選品項</span>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button
-                id="toggleActiveOnlyBtn"
-                type="button"
-                class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
-              >
-                只看今日
-              </button>
-              <button
-                id="toggleUnfinishedOnlyBtn"
-                type="button"
-                class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
-              >
-                未完成
+                排程 ↗
               </button>
             </div>
-          </div>
-          <div id="productGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5"></div>
-          <div id="allDoneBanner" class="hidden text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 text-center">
-            🎉 今日排程品項已全部測完！可取消「未完成」檢視所有品項。
-          </div>
-        </div>
 
-        <!-- 參考區間與自動帶入提示（精簡條） -->
-        <div id="specBar" class="bg-gradient-to-r from-teal-50/90 to-emerald-50/70 border border-teal-200/80 rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-xs shadow-[0_1px_2px_rgba(13,148,136,0.05)]">
-          <div class="min-w-0 leading-snug">
-            <div class="flex items-center gap-1.5 flex-wrap tabular-nums">
-              <span class="font-extrabold text-teal-900" id="specBarTitle">參考區間</span>
-              <span class="text-teal-700 font-medium" id="specBarDetail">同步中...</span>
+            <div class="space-y-1 md:space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] md:text-xs tabular-nums">
+                <span id="overallProgressText" class="font-bold text-slate-700">總進度 0 / 0 鍋</span>
+                <span id="overallProgressMeta" class="font-extrabold text-teal-700">0%</span>
+              </div>
+              <div class="w-full h-2 md:h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                <div id="overallProgressBar" class="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+              </div>
             </div>
-            <div class="text-[11px] text-teal-600 font-medium truncate hidden tabular-nums" id="autoFillNote"></div>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button
-              id="fillLastBtn"
-              type="button"
-              class="hidden px-2.5 py-1 rounded-xl bg-white border border-teal-200 text-teal-800 text-[11px] font-bold hover:bg-teal-100/70 transition shadow-2xs"
-            >
-              重帶
-            </button>
-            <button
-              id="clearInputBtn"
-              type="button"
-              class="hidden px-2 py-1 rounded-xl bg-white/80 border border-slate-200 text-slate-600 text-[11px] font-semibold hover:bg-slate-100 transition"
-            >
-              清空
-            </button>
-          </div>
-        </div>
-
-        <!-- 糖度、鹽度輸入區（暖琥珀 / 冷天藍輕量色系區分，防錯欄） -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <!-- 糖度 -->
-          <div class="card-soft rounded-2xl p-3 space-y-2 border-t-2 border-t-amber-400/80">
-            <div class="flex items-center justify-between gap-1">
-              <label for="brixInput" class="text-xs sm:text-sm font-extrabold text-slate-800 inline-flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-                <span>糖度</span>
-              </label>
-              <span id="brixBadge" class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500">待輸入</span>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button id="brixMinusBtn" type="button" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm transition shrink-0">-0.5</button>
-              <input
-                id="brixInput"
-                type="number"
-                inputmode="decimal"
-                step="0.5"
-                placeholder="16"
-                class="w-full h-10 text-center text-lg font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 focus:bg-white transition"
-              />
-              <button id="brixPlusBtn" type="button" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm transition shrink-0">+0.5</button>
-            </div>
-            <div id="brixQuickChips" class="flex flex-wrap gap-1 tabular-nums"></div>
           </div>
 
-          <!-- 鹽度 -->
-          <div class="card-soft rounded-2xl p-3 space-y-2 border-t-2 border-t-sky-400/80">
-            <div class="flex items-center justify-between gap-1">
-              <label for="saltInput" class="text-xs sm:text-sm font-extrabold text-slate-800 inline-flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-                <span>鹽度</span>
-              </label>
-              <span id="saltBadge" class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500">待輸入</span>
+          <!-- 品項快選區 -->
+          <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2 md:space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-xs md:text-sm font-extrabold text-slate-700 shrink-0">品項 <span class="text-rose-500">*</span></span>
+                <span id="selectedProductInfo" class="text-xs md:text-sm font-semibold text-teal-700 truncate tabular-nums">請點選品項</span>
+              </div>
+              <div class="flex items-center gap-1 md:gap-1.5 shrink-0">
+                <button
+                  id="toggleActiveOnlyBtn"
+                  type="button"
+                  class="px-2.5 md:px-3 py-0.5 md:py-1 rounded-full text-[11px] md:text-xs font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
+                >
+                  只看今日
+                </button>
+                <button
+                  id="toggleUnfinishedOnlyBtn"
+                  type="button"
+                  class="px-2.5 md:px-3 py-0.5 md:py-1 rounded-full text-[11px] md:text-xs font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
+                >
+                  未完成
+                </button>
+              </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button id="saltMinusBtn" type="button" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm transition shrink-0">-0.5</button>
-              <input
-                id="saltInput"
-                type="number"
-                inputmode="decimal"
-                step="0.5"
-                placeholder="14"
-                class="w-full h-10 text-center text-lg font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 focus:bg-white transition"
-              />
-              <button id="saltPlusBtn" type="button" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm transition shrink-0">+0.5</button>
-            </div>
-            <div id="saltQuickChips" class="flex flex-wrap gap-1 tabular-nums"></div>
-          </div>
-        </div>
-
-        <!-- 鍋號 + 備註合併精簡卡 -->
-        <div class="card-soft rounded-2xl p-3 space-y-2.5">
-          <!-- 鍋號橫列 -->
-          <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <label for="potInput" class="text-xs sm:text-sm font-extrabold text-slate-800">鍋號 <span class="text-rose-500">*</span></label>
-              <div id="potHint" class="text-[11px] text-slate-500 truncate tabular-nums">送出後自動 +1</div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button id="potMinusBtn" type="button" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base transition">-1</button>
-              <input
-                id="potInput"
-                type="number"
-                inputmode="numeric"
-                min="1"
-                step="1"
-                value="1"
-                class="w-16 h-10 text-center text-lg font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 focus:bg-white transition"
-              />
-              <button id="potPlusBtn" type="button" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base transition">+1</button>
-            </div>
-          </div>
-          <div id="dupPotWarning" class="hidden text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
-            注意：此品項在該日期已記錄過相同鍋號（若為複測仍可照常送出）。
-          </div>
-
-          <!-- 備註精簡列（快捷鍵可點選開關） -->
-          <div class="pt-2 border-t border-slate-100 space-y-1.5">
-            <div class="flex items-center gap-2">
-              <label for="noteInput" class="text-xs font-bold text-slate-500 shrink-0">備註</label>
-              <input
-                id="noteInput"
-                type="text"
-                placeholder="選填（異常或調整時補充）"
-                class="flex-1 px-2.5 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 focus:bg-white transition"
-              />
-            </div>
-            <div id="quickNoteChips" class="flex flex-wrap gap-1.5">
-              <button type="button" data-note="複測合格" class="quick-note px-2.5 py-1 text-[11px] rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">複測合格</button>
-              <button type="button" data-note="補水調整" class="quick-note px-2.5 py-1 text-[11px] rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">補水調整</button>
-              <button type="button" data-note="補料調整" class="quick-note px-2.5 py-1 text-[11px] rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">補料調整</button>
-              <button type="button" data-note="再加熱收汁" class="quick-note px-2.5 py-1 text-[11px] rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">再加熱收汁</button>
+            <div id="productGrid" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-1.5 md:gap-2.5"></div>
+            <div id="allDoneBanner" class="hidden text-xs md:text-sm font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-center">
+              🎉 今日排程品項已全部測完！可取消「未完成」檢視所有品項。
             </div>
           </div>
         </div>
 
-        <!-- 最近 3 筆速覽（精簡版） -->
-        <div class="card-soft rounded-2xl p-3 space-y-2">
+        <!-- 右欄（手機＆直式平板為中段，橫式平板為右側輸入＋送出工作區） -->
+        <div class="space-y-2.5 md:space-y-3.5 lg:col-span-7">
+          <!-- 參考區間與自動帶入提示（精簡條） -->
+          <div id="specBar" class="bg-gradient-to-r from-teal-50/90 to-emerald-50/70 border border-teal-200/80 rounded-2xl px-3 md:px-4 py-2 md:py-3 flex items-center justify-between gap-2 text-xs md:text-sm shadow-[0_1px_2px_rgba(13,148,136,0.05)]">
+            <div class="min-w-0 leading-snug">
+              <div class="flex items-center gap-1.5 flex-wrap tabular-nums">
+                <span class="font-extrabold text-teal-900" id="specBarTitle">參考區間</span>
+                <span class="text-teal-700 font-medium" id="specBarDetail">同步中...</span>
+              </div>
+              <div class="text-[11px] md:text-xs text-teal-600 font-medium truncate hidden tabular-nums mt-0.5" id="autoFillNote"></div>
+            </div>
+            <div class="flex items-center gap-1 md:gap-1.5 shrink-0">
+              <button
+                id="fillLastBtn"
+                type="button"
+                class="hidden px-2.5 md:px-3 py-1 md:py-1.5 rounded-xl bg-white border border-teal-200 text-teal-800 text-[11px] md:text-xs font-bold hover:bg-teal-100/70 transition shadow-2xs"
+              >
+                重帶
+              </button>
+              <button
+                id="clearInputBtn"
+                type="button"
+                class="hidden px-2 md:px-3 py-1 md:py-1.5 rounded-xl bg-white/80 border border-slate-200 text-slate-600 text-[11px] md:text-xs font-semibold hover:bg-slate-100 transition"
+              >
+                清空
+              </button>
+            </div>
+          </div>
+
+          <!-- 糖度、鹽度輸入區（暖琥珀 / 冷天藍輕量色系區分，防錯欄） -->
+          <div class="grid grid-cols-2 gap-2.5 md:gap-3.5">
+            <!-- 糖度 -->
+            <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2 md:space-y-3 border-t-2 border-t-amber-400/80">
+              <div class="flex items-center justify-between gap-1">
+                <label for="brixInput" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-800 inline-flex items-center gap-1.5">
+                  <span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-amber-400"></span>
+                  <span>糖度</span>
+                </label>
+                <span id="brixBadge" class="text-[10px] sm:text-xs font-semibold px-1.5 md:px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">待輸入</span>
+              </div>
+              <div class="flex items-center gap-1.5 md:gap-2">
+                <button id="brixMinusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base transition shrink-0">-0.5</button>
+                <input
+                  id="brixInput"
+                  type="number"
+                  inputmode="decimal"
+                  step="0.5"
+                  placeholder="16"
+                  class="w-full h-10 md:h-12 text-center text-lg md:text-2xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 focus:bg-white transition"
+                />
+                <button id="brixPlusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base transition shrink-0">+0.5</button>
+              </div>
+              <div id="brixQuickChips" class="flex flex-wrap gap-1 md:gap-1.5 tabular-nums"></div>
+            </div>
+
+            <!-- 鹽度 -->
+            <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2 md:space-y-3 border-t-2 border-t-sky-400/80">
+              <div class="flex items-center justify-between gap-1">
+                <label for="saltInput" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-800 inline-flex items-center gap-1.5">
+                  <span class="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-sky-400"></span>
+                  <span>鹽度</span>
+                </label>
+                <span id="saltBadge" class="text-[10px] sm:text-xs font-semibold px-1.5 md:px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">待輸入</span>
+              </div>
+              <div class="flex items-center gap-1.5 md:gap-2">
+                <button id="saltMinusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base transition shrink-0">-0.5</button>
+                <input
+                  id="saltInput"
+                  type="number"
+                  inputmode="decimal"
+                  step="0.5"
+                  placeholder="14"
+                  class="w-full h-10 md:h-12 text-center text-lg md:text-2xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 focus:bg-white transition"
+                />
+                <button id="saltPlusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-xs sm:text-sm md:text-base transition shrink-0">+0.5</button>
+              </div>
+              <div id="saltQuickChips" class="flex flex-wrap gap-1 md:gap-1.5 tabular-nums"></div>
+            </div>
+          </div>
+
+          <!-- 鍋號 + 備註合併精簡卡 -->
+          <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2.5 md:space-y-3">
+            <!-- 鍋號橫列 -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <label for="potInput" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-800">鍋號 <span class="text-rose-500">*</span></label>
+                <div id="potHint" class="text-[11px] md:text-xs text-slate-500 truncate tabular-nums">送出後自動 +1</div>
+              </div>
+              <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
+                <button id="potMinusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base md:text-lg transition">-1</button>
+                <input
+                  id="potInput"
+                  type="number"
+                  inputmode="numeric"
+                  min="1"
+                  step="1"
+                  value="1"
+                  class="w-16 md:w-20 h-10 md:h-12 text-center text-lg md:text-2xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 focus:bg-white transition"
+                />
+                <button id="potPlusBtn" type="button" class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 font-bold text-base md:text-lg transition">+1</button>
+              </div>
+            </div>
+            <div id="dupPotWarning" class="hidden text-xs md:text-sm font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+              注意：此品項在該日期已記錄過相同鍋號（若為複測仍可照常送出）。
+            </div>
+
+            <!-- 備註精簡列（快捷鍵可點選開關） -->
+            <div class="pt-2 md:pt-2.5 border-t border-slate-100 space-y-1.5 md:space-y-2">
+              <div class="flex items-center gap-2">
+                <label for="noteInput" class="text-xs md:text-sm font-bold text-slate-500 shrink-0">備註</label>
+                <input
+                  id="noteInput"
+                  type="text"
+                  placeholder="選填（異常或調整時補充）"
+                  class="flex-1 px-2.5 md:px-3 py-1.5 md:py-2 text-xs sm:text-sm md:text-base bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 focus:bg-white transition"
+                />
+              </div>
+              <div id="quickNoteChips" class="flex flex-wrap gap-1.5 md:gap-2">
+                <button type="button" data-note="複測合格" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">複測合格</button>
+                <button type="button" data-note="補水調整" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">補水調整</button>
+                <button type="button" data-note="補料調整" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">補料調整</button>
+                <button type="button" data-note="再加熱收汁" class="quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition">再加熱收汁</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 送出寫入操作列：手機貼底固定免滑動；平板就地緊接在操作區下方好順手按 -->
+          <div id="stickySubmitBar" class="fixed bottom-0 inset-x-0 z-30 bg-white/92 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] md:static md:inset-auto md:z-auto md:rounded-2xl md:border md:border-teal-200/80 md:bg-gradient-to-r md:from-white md:to-teal-50/60 md:shadow-sm md:backdrop-blur-none">
+            <div class="max-w-xl md:max-w-none mx-auto px-3.5 md:px-4 py-2.5 md:py-3 flex items-center justify-between gap-3">
+              <div class="min-w-0 tabular-nums">
+                <div id="submitPreviewTitle" class="text-xs md:text-sm font-extrabold text-slate-900 truncate">肉燥 #1鍋</div>
+                <div id="submitPreviewValues" class="text-[11px] md:text-xs font-bold text-teal-700 truncate">糖 — / 鹽 —</div>
+              </div>
+              <button
+                id="submitBtn"
+                type="button"
+                class="shrink-0 px-6 md:px-10 py-3 md:py-3.5 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-700 hover:from-teal-700 hover:to-emerald-800 active:scale-[0.97] text-white font-extrabold text-sm md:text-base shadow-lg shadow-teal-700/25 transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span id="submitBtnText">送出寫入</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 最近送出紀錄速覽（手機 3 筆 / 平板 6 筆，橫拿自動雙欄排列） -->
+        <div class="card-soft rounded-2xl p-3 md:p-4 space-y-2 md:space-y-2.5 lg:col-span-12">
           <div class="flex items-center justify-between">
-            <h2 class="text-xs font-extrabold text-slate-600">最近送出紀錄</h2>
-            <button id="goHistoryBtn" type="button" class="text-xs font-bold text-teal-700 hover:underline">查看全部與匯出</button>
+            <h2 class="text-xs md:text-sm font-extrabold text-slate-600">最近送出紀錄</h2>
+            <button id="goHistoryBtn" type="button" class="text-xs md:text-sm font-bold text-teal-700 hover:underline">查看全部與匯出</button>
           </div>
-          <div id="recentList" class="space-y-1.5 text-xs sm:text-sm"></div>
+          <div id="recentList" class="space-y-1.5 md:space-y-2 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-2 text-xs sm:text-sm"></div>
         </div>
       </section>
 
       <!-- ==================== 分頁 2：每日排程（獨立整排貼上與鍋數進度） ==================== -->
-      <section id="panelSchedule" class="hidden space-y-3">
+      <section id="panelSchedule" class="hidden space-y-3 md:space-y-4">
         <!-- 貼上 / 更新排程主卡片 -->
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3 text-xs">
+        <div class="card-soft rounded-2xl p-4 md:p-5 space-y-3 md:space-y-3.5 text-xs md:text-sm">
           <div class="flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <h2 class="text-sm font-bold text-slate-800">每日製造量與鍋數排程</h2>
-                <span id="scheduleSourceBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">載入中</span>
+                <h2 class="text-sm md:text-base font-bold text-slate-800">每日製造量與鍋數排程</h2>
+                <span id="scheduleSourceBadge" class="px-2 py-0.5 rounded-full text-[10px] md:text-xs font-bold bg-slate-100 text-slate-500">載入中</span>
               </div>
-              <p id="dailyPotSubtitle" class="text-[11px] text-slate-500 truncate mt-0.5">每天獨立存於試算表「每日排程」，不同天不互相覆蓋</p>
+              <p id="dailyPotSubtitle" class="text-[11px] md:text-xs text-slate-500 truncate mt-0.5">每天獨立存於試算表「每日排程」，不同天不互相覆蓋</p>
             </div>
             <button
               id="syncPotNowBtn"
               type="button"
-              class="px-2.5 py-1.5 text-xs font-semibold rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition shrink-0"
+              class="px-2.5 md:px-3.5 py-1.5 md:py-2 text-xs md:text-sm font-semibold rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition shrink-0"
             >
               重新同步
             </button>
           </div>
 
           <!-- 排程日期選擇 -->
-          <div class="flex items-center justify-between gap-2 flex-wrap bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <div class="flex items-center gap-1.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap bg-slate-50 p-2.5 md:p-3 rounded-xl border border-slate-200">
+            <div class="flex items-center gap-1.5 md:gap-2">
               <label for="scheduleTargetDate" class="font-bold text-slate-700 shrink-0">排程日期</label>
-              <input id="scheduleTargetDate" type="date" class="px-2 py-1 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-500" />
-              <button id="schedTodayBtn" type="button" class="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold">今天</button>
-              <button id="schedTomorrowBtn" type="button" class="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-semibold">明天</button>
+              <input id="scheduleTargetDate" type="date" class="px-2 md:px-3 py-1 md:py-1.5 text-xs md:text-sm font-semibold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-500" />
+              <button id="schedTodayBtn" type="button" class="px-2 md:px-3 py-1 md:py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold">今天</button>
+              <button id="schedTomorrowBtn" type="button" class="px-2 md:px-3 py-1 md:py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-semibold">明天</button>
             </div>
-            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+            <label class="inline-flex items-center gap-1.5 text-[11px] md:text-xs text-slate-600 cursor-pointer select-none">
               <input id="syncToSpecCheckbox" type="checkbox" class="rounded border-slate-300 text-teal-700 focus:ring-teal-500" />
               <span>同步更新「品項標準」J欄</span>
             </label>
@@ -408,11 +431,11 @@
           <!-- 3 模式切換 -->
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5">
-              <button id="potModePasteBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white text-teal-800 shadow-xs">貼上一排製造量</button>
-              <button id="potModePotsBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600">按鍋數</button>
-              <button id="potModeQtyBtn" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition text-slate-600">按製造量</button>
+              <button id="potModePasteBtn" type="button" class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-md text-[11px] md:text-xs font-bold transition bg-white text-teal-800 shadow-xs">貼上一排製造量</button>
+              <button id="potModePotsBtn" type="button" class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-md text-[11px] md:text-xs font-semibold transition text-slate-600">按鍋數</button>
+              <button id="potModeQtyBtn" type="button" class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-md text-[11px] md:text-xs font-semibold transition text-slate-600">按製造量</button>
             </div>
-            <span id="pasteParseHint" class="text-[11px] font-semibold text-teal-700"></span>
+            <span id="pasteParseHint" class="text-[11px] md:text-xs font-semibold text-teal-700"></span>
           </div>
 
           <!-- 模式 1：像試算表一樣直接貼上一排製造量（H4:J24 全 21 項） -->
@@ -421,17 +444,17 @@
               id="pasteColumnInput"
               rows="2"
               placeholder="從公司生產表複製那 21 格製造量直接貼在這裡，或直接點下方第 1 格「滷汁」按 Ctrl+V 整排貼上..."
-              class="w-full px-2.5 py-2 bg-white border border-teal-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-teal-500"
+              class="w-full px-2.5 md:px-3 py-2 bg-white border border-teal-300 rounded-xl text-xs md:text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
             ></textarea>
-            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden max-h-80 overflow-y-auto">
-              <table class="w-full text-left text-xs">
+            <div class="bg-white border border-slate-200 rounded-xl overflow-hidden max-h-80 md:max-h-[460px] overflow-y-auto">
+              <table class="w-full text-left text-xs md:text-sm">
                 <thead class="sticky top-0 bg-slate-100 border-b border-slate-200 text-slate-600">
                   <tr>
-                    <th class="px-2 py-1.5 font-semibold w-8 text-center">#</th>
-                    <th class="px-2 py-1.5 font-semibold">品名（對應）</th>
-                    <th class="px-2 py-1.5 font-semibold text-right">每鍋</th>
-                    <th class="px-2 py-1.5 font-semibold text-center w-20">製造量</th>
-                    <th class="px-2 py-1.5 font-semibold text-right w-14">鍋數</th>
+                    <th class="px-2 py-1.5 md:py-2 font-semibold w-8 text-center">#</th>
+                    <th class="px-2 py-1.5 md:py-2 font-semibold">品名（對應）</th>
+                    <th class="px-2 py-1.5 md:py-2 font-semibold text-right">每鍋</th>
+                    <th class="px-2 py-1.5 md:py-2 font-semibold text-center w-24 md:w-28">製造量</th>
+                    <th class="px-2 py-1.5 md:py-2 font-semibold text-right w-16 md:w-20">鍋數</th>
                   </tr>
                 </thead>
                 <tbody id="pasteScheduleBody" class="divide-y divide-slate-100"></tbody>
@@ -440,31 +463,31 @@
           </div>
 
           <!-- 模式 2 & 3：15 品項卡片微調 -->
-          <div id="quickPotEditGrid" class="hidden grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+          <div id="quickPotEditGrid" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 md:gap-2.5"></div>
 
           <button
             id="saveQuickPotsBtn"
             type="button"
-            class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm transition shadow-sm"
+            class="w-full py-3 md:py-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm md:text-base transition shadow-sm"
           >
             儲存此日排程並計算鍋數
           </button>
         </div>
 
         <!-- 各品項當日進度總覽（點選直接跳回快速輸入） -->
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+        <div class="card-soft rounded-2xl p-4 md:p-5 space-y-2.5">
           <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold text-slate-700">當日各品項進度（點選可直接輸入）</h3>
+            <h3 class="text-xs md:text-sm font-bold text-slate-700">當日各品項進度（點選可直接輸入）</h3>
           </div>
-          <div id="dailyPotSummaryGrid" class="flex flex-wrap gap-1.5"></div>
+          <div id="dailyPotSummaryGrid" class="flex flex-wrap gap-1.5 md:gap-2"></div>
         </div>
       </section>
 
       <!-- ==================== 分頁 3：紀錄與匯出 ==================== -->
       <section id="panelHistory" class="hidden space-y-4">
         <!-- 篩選與匯出控制列 -->
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        <div class="card-soft rounded-2xl p-4 md:p-5 space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 md:gap-3">
             <div>
               <label for="filterDate" class="text-xs font-semibold text-slate-500 block mb-1">日期查詢（自動抓雲端）</label>
               <input id="filterDate" type="date" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl" />
@@ -484,49 +507,49 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button id="filterTodayBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">今天</button>
-            <button id="filterYesterdayBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">昨天</button>
-            <button id="filter7DaysBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">近 7 天</button>
-            <button id="filter30DaysBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">近 30 天</button>
-            <button id="filterOutOfSpecBtn" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-amber-50 text-slate-600">只看超標</button>
+          <div class="flex flex-wrap items-center gap-1.5 md:gap-2">
+            <button id="filterTodayBtn" type="button" class="px-2.5 md:px-3.5 py-1.5 text-xs md:text-sm font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">今天</button>
+            <button id="filterYesterdayBtn" type="button" class="px-2.5 md:px-3.5 py-1.5 text-xs md:text-sm font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">昨天</button>
+            <button id="filter7DaysBtn" type="button" class="px-2.5 md:px-3.5 py-1.5 text-xs md:text-sm font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">近 7 天</button>
+            <button id="filter30DaysBtn" type="button" class="px-2.5 md:px-3.5 py-1.5 text-xs md:text-sm font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">近 30 天</button>
+            <button id="filterOutOfSpecBtn" type="button" class="px-2.5 md:px-3.5 py-1.5 text-xs md:text-sm font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-amber-50 text-slate-600">只看超標</button>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
-            <span id="historyCloudStatus" class="text-xs text-slate-500">顯示雲端最新資料</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+            <span id="historyCloudStatus" class="text-xs md:text-sm text-slate-500">顯示雲端最新資料</span>
             <div class="flex items-center gap-2">
-              <button id="copyExcelBtn" type="button" class="px-3 py-2 text-xs font-bold rounded-xl bg-teal-700 hover:bg-teal-800 text-white transition">複製 品名/糖/鹽 (貼 C~E)</button>
-              <button id="exportCsvBtn" type="button" class="px-3 py-2 text-xs font-bold rounded-xl bg-slate-800 hover:bg-slate-900 text-white transition">下載 CSV</button>
+              <button id="copyExcelBtn" type="button" class="px-3 md:px-4 py-2 text-xs md:text-sm font-bold rounded-xl bg-teal-700 hover:bg-teal-800 text-white transition">複製 品名/糖/鹽 (貼 C~E)</button>
+              <button id="exportCsvBtn" type="button" class="px-3 md:px-4 py-2 text-xs md:text-sm font-bold rounded-xl bg-slate-800 hover:bg-slate-900 text-white transition">下載 CSV</button>
             </div>
           </div>
         </div>
 
         <!-- 鍋數統計 -->
-        <div id="summaryBar" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2">
+        <div id="summaryBar" class="card-soft rounded-2xl p-4 md:p-5 space-y-2">
           <div class="flex items-center justify-between">
-            <div class="text-xs font-semibold text-slate-500">各品項鍋數統計</div>
-            <div id="outOfSpecSummaryBadge" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700"></div>
+            <div class="text-xs md:text-sm font-semibold text-slate-500">各品項鍋數統計</div>
+            <div id="outOfSpecSummaryBadge" class="hidden text-[11px] md:text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700"></div>
           </div>
-          <div id="summaryChips" class="flex flex-wrap gap-1.5"></div>
+          <div id="summaryChips" class="flex flex-wrap gap-1.5 md:gap-2"></div>
         </div>
 
         <!-- 明細表格 -->
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-          <div id="historyLoadingBar" class="hidden px-4 py-2 bg-teal-50 text-teal-800 text-xs font-semibold border-b border-teal-100">
+        <div class="card-soft rounded-2xl overflow-hidden">
+          <div id="historyLoadingBar" class="hidden px-4 py-2 bg-teal-50 text-teal-800 text-xs md:text-sm font-semibold border-b border-teal-100">
             正在從試算表載入雲端紀錄...
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
+            <table class="w-full text-left text-xs md:text-sm tabular-nums">
               <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
-                  <th class="px-2.5 py-2.5 font-semibold">日期</th>
-                  <th class="px-2 py-2.5 font-semibold text-teal-700">有效日期</th>
-                  <th class="px-2.5 py-2.5 font-semibold">品項</th>
-                  <th class="px-2 py-2.5 font-semibold text-right">糖度</th>
-                  <th class="px-2 py-2.5 font-semibold text-right">鹽度</th>
-                  <th class="px-2 py-2.5 font-semibold text-right">鍋號</th>
-                  <th class="px-2 py-2.5 font-semibold">備註</th>
-                  <th class="px-2.5 py-2.5 font-semibold text-center">操作</th>
+                  <th class="px-2.5 md:px-3.5 py-2.5 md:py-3 font-semibold">日期</th>
+                  <th class="px-2 md:px-3 py-2.5 md:py-3 font-semibold text-teal-700">有效日期</th>
+                  <th class="px-2.5 md:px-3.5 py-2.5 md:py-3 font-semibold">品項</th>
+                  <th class="px-2 md:px-3 py-2.5 md:py-3 font-semibold text-right">糖度</th>
+                  <th class="px-2 md:px-3 py-2.5 md:py-3 font-semibold text-right">鹽度</th>
+                  <th class="px-2 md:px-3 py-2.5 md:py-3 font-semibold text-right">鍋號</th>
+                  <th class="px-2 md:px-3 py-2.5 md:py-3 font-semibold">備註</th>
+                  <th class="px-2.5 md:px-3.5 py-2.5 md:py-3 font-semibold text-center">操作</th>
                 </tr>
               </thead>
               <tbody id="historyTableBody" class="divide-y divide-slate-100"></tbody>
@@ -538,42 +561,42 @@
         </div>
       </section>
 
-      <!-- ==================== 分頁 3：規格與維護 ==================== -->
+      <!-- ==================== 分頁 4：規格與維護 ==================== -->
       <section id="panelSpecs" class="hidden space-y-4">
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+        <div class="card-soft rounded-2xl p-4 md:p-5 space-y-3 md:space-y-4">
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="text-sm font-bold text-slate-800">各品項糖鹽度標準（與試算表雙向同步）</h2>
-              <p class="text-xs text-slate-500 mt-0.5">直接讀取試算表「品項標準」A~F 欄與右側製造量；儲存後同步寫回試算表，所有裝置共用最新 SOP。</p>
+              <h2 class="text-sm md:text-base font-bold text-slate-800">各品項糖鹽度標準（與試算表雙向同步）</h2>
+              <p class="text-xs md:text-sm text-slate-500 mt-0.5">直接讀取試算表「品項標準」A~F 欄與右側製造量；儲存後同步寫回試算表，所有裝置共用最新 SOP。</p>
             </div>
-            <button id="reloadSpecsBtn" type="button" class="shrink-0 px-3 py-1.5 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">重新載入</button>
+            <button id="reloadSpecsBtn" type="button" class="shrink-0 px-3 md:px-4 py-1.5 md:py-2 text-xs md:text-sm font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700">重新載入</button>
           </div>
 
-          <div id="specsEditorList" class="space-y-2.5"></div>
+          <div id="specsEditorList" class="space-y-2.5 md:space-y-0 md:grid md:grid-cols-2 md:gap-3"></div>
 
-          <button id="saveSpecsBtn" type="button" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm transition">
+          <button id="saveSpecsBtn" type="button" class="w-full py-3 md:py-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm md:text-base transition">
             儲存參考規格與當天鍋數（同步寫回試算表）
           </button>
         </div>
 
         <!-- 系統維護：清理一年以前試算表舊紀錄 & 暗號鎖定 -->
-        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+        <div class="card-soft rounded-2xl p-4 md:p-5 space-y-3">
           <div>
-            <h2 class="text-sm font-bold text-slate-800">試算表維護與效能清理</h2>
-            <p class="text-xs text-slate-500 mt-0.5">定期清理超過一年的歷史列（「表單回應 3」、「糖鹽度記錄」、「鍋數記錄」、「每日排程」），避免資料過多造成試算表變慢；清理前會先預覽各分頁筆數並可下載備份 CSV。</p>
+            <h2 class="text-sm md:text-base font-bold text-slate-800">試算表維護與效能清理</h2>
+            <p class="text-xs md:text-sm text-slate-500 mt-0.5">定期清理超過一年的歷史列（「表單回應 3」、「糖鹽度記錄」、「鍋數記錄」、「每日排程」），避免資料過多造成試算表變慢；清理前會先預覽各分頁筆數並可下載備份 CSV。</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button
               id="openCleanupBtn"
               type="button"
-              class="flex-1 min-w-[180px] py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition"
+              class="flex-1 min-w-[180px] py-2.5 md:py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs md:text-sm transition"
             >
               檢查並清理一年以前舊紀錄
             </button>
             <button
               id="lockAppBtn"
               type="button"
-              class="py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition"
+              class="py-2.5 md:py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs md:text-sm transition"
             >
               鎖定 / 更換暗號
             </button>
@@ -581,27 +604,10 @@
         </div>
       </section>
     </main>
-
-    <!-- 底部固定送出列（僅在「快速輸入」分頁顯示，免往下滑隨時一按就送出） -->
-    <div id="stickySubmitBar" class="fixed bottom-0 inset-x-0 z-30 bg-white/92 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-6px_20px_rgba(15,23,42,0.06)]">
-      <div class="max-w-xl mx-auto px-3.5 py-2.5 flex items-center justify-between gap-3">
-        <div class="min-w-0 tabular-nums">
-          <div id="submitPreviewTitle" class="text-xs font-extrabold text-slate-900 truncate">肉燥 #1鍋</div>
-          <div id="submitPreviewValues" class="text-[11px] font-bold text-teal-700 truncate">糖 — / 鹽 —</div>
-        </div>
-        <button
-          id="submitBtn"
-          type="button"
-          class="shrink-0 px-6 py-3 rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-700 hover:from-teal-700 hover:to-emerald-800 active:scale-[0.97] text-white font-extrabold text-sm shadow-lg shadow-teal-700/25 transition flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <span id="submitBtnText">送出寫入</span>
-        </button>
-      </div>
-    </div>
   </div>
 
   <!-- Toast 通知 -->
-  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition"></div>
+  <div id="toast" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition"></div>
 
   <!-- 超標數值送出二次確認視窗 -->
   <div id="specAlertModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -1050,7 +1056,7 @@
         if (toastTimer) clearTimeout(toastTimer);
         el.toast.textContent = msg;
         el.toast.className =
-          "fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition " +
+          "fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition " +
           (type === "error" ? "bg-rose-600" : type === "warn" ? "bg-amber-600" : "bg-teal-700");
         el.toast.classList.remove("hidden");
         toastTimer = setTimeout(() => el.toast.classList.add("hidden"), 3000);
@@ -1120,14 +1126,14 @@
       function setHeaderSyncStatus(status, text) {
         el.headerSyncText.textContent = text;
         if (status === "syncing") {
-          el.headerSyncBtn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-amber-50 border-amber-300 text-amber-800 transition cursor-pointer";
-          el.headerSyncDot.className = "w-2 h-2 rounded-full bg-amber-500 animate-pulse";
+          el.headerSyncBtn.className = "inline-flex items-center gap-1.5 px-3 md:px-3.5 py-1.5 md:py-2 rounded-full text-xs md:text-sm font-semibold border bg-amber-50 border-amber-300 text-amber-800 transition cursor-pointer shrink-0 tabular-nums";
+          el.headerSyncDot.className = "w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-amber-500 animate-pulse";
         } else if (status === "error") {
-          el.headerSyncBtn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-rose-50 border-rose-300 text-rose-800 transition cursor-pointer";
-          el.headerSyncDot.className = "w-2 h-2 rounded-full bg-rose-500";
+          el.headerSyncBtn.className = "inline-flex items-center gap-1.5 px-3 md:px-3.5 py-1.5 md:py-2 rounded-full text-xs md:text-sm font-semibold border bg-rose-50 border-rose-300 text-rose-800 transition cursor-pointer shrink-0 tabular-nums";
+          el.headerSyncDot.className = "w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-rose-500";
         } else {
-          el.headerSyncBtn.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100 active:scale-95 transition cursor-pointer";
-          el.headerSyncDot.className = "w-2 h-2 rounded-full bg-emerald-500";
+          el.headerSyncBtn.className = "inline-flex items-center gap-1.5 px-3 md:px-3.5 py-1.5 md:py-2 rounded-full text-xs md:text-sm font-semibold border bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100 active:scale-95 transition cursor-pointer shrink-0 tabular-nums";
+          el.headerSyncDot.className = "w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-emerald-500";
         }
       }
 
@@ -1270,7 +1276,7 @@
         const bSteps = buildQuickSteps(spec.bMin, spec.bMax);
         el.brixQuickChips.innerHTML = bSteps.map(v => {
           const active = curBrix !== "" && Math.abs(Number(curBrix) - v) < 1e-6;
-          return `<button type="button" data-quick-brix="${v}" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition active:scale-95 ${
+          return `<button type="button" data-quick-brix="${v}" class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-xs md:text-sm font-bold border transition active:scale-95 ${
             active
               ? "bg-amber-500 text-white border-amber-500 shadow-xs"
               : "bg-amber-50/50 text-slate-700 border-amber-200/70 hover:bg-amber-100/70 hover:border-amber-300"
@@ -1280,7 +1286,7 @@
         const sSteps = buildQuickSteps(spec.sMin, spec.sMax);
         el.saltQuickChips.innerHTML = sSteps.map(v => {
           const active = curSalt !== "" && Math.abs(Number(curSalt) - v) < 1e-6;
-          return `<button type="button" data-quick-salt="${v}" class="px-2.5 py-1 rounded-lg text-xs font-bold border transition active:scale-95 ${
+          return `<button type="button" data-quick-salt="${v}" class="px-2.5 md:px-3.5 py-1 md:py-1.5 rounded-lg md:rounded-xl text-xs md:text-sm font-bold border transition active:scale-95 ${
             active
               ? "bg-sky-600 text-white border-sky-600 shadow-xs"
               : "bg-sky-50/50 text-slate-700 border-sky-200/70 hover:bg-sky-100/70 hover:border-sky-300"
@@ -1297,8 +1303,8 @@
         el.quickNoteChips.querySelectorAll("button.quick-note").forEach(btn => {
           const active = tokens.includes(btn.dataset.note);
           btn.className = active
-            ? "quick-note px-2.5 py-1 text-[11px] rounded-full border border-teal-700 bg-teal-700 text-white font-semibold shadow-xs transition"
-            : "quick-note px-2.5 py-1 text-[11px] rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition";
+            ? "quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-teal-700 bg-teal-700 text-white font-semibold shadow-xs transition"
+            : "quick-note px-2.5 md:px-3 py-1 md:py-1.5 text-[11px] md:text-xs rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold transition";
         });
       }
 
@@ -1317,9 +1323,9 @@
         const bRes = checkRange(el.brixInput.value.trim(), spec.bMin, spec.bMax);
         const sRes = checkRange(el.saltInput.value.trim(), spec.sMin, spec.sMax);
         el.brixBadge.textContent = bRes.label;
-        el.brixBadge.className = "text-[10px] sm:text-xs font-semibold px-1.5 py-0.5 rounded-full " + bRes.cls;
+        el.brixBadge.className = "text-[10px] sm:text-xs font-semibold px-1.5 md:px-2.5 py-0.5 rounded-full " + bRes.cls;
         el.saltBadge.textContent = sRes.label;
-        el.saltBadge.className = "text-[10px] sm:text-xs font-semibold px-1.5 py-0.5 rounded-full " + sRes.cls;
+        el.saltBadge.className = "text-[10px] sm:text-xs font-semibold px-1.5 md:px-2.5 py-0.5 rounded-full " + sRes.cls;
 
         const hasInput = Boolean(el.brixInput.value.trim() || el.saltInput.value.trim());
         el.clearInputBtn.classList.toggle("hidden", !hasInput);
@@ -1374,11 +1380,11 @@
 
       function updateFilterToggleButtons() {
         el.toggleActiveOnlyBtn.className = state.activeOnly
-          ? "px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-teal-600 bg-teal-600 text-white shadow-xs transition"
-          : "px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+          ? "px-2.5 md:px-3 py-0.5 md:py-1 rounded-full text-[11px] md:text-xs font-semibold border border-teal-600 bg-teal-600 text-white shadow-xs transition"
+          : "px-2.5 md:px-3 py-0.5 md:py-1 rounded-full text-[11px] md:text-xs font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
         el.toggleUnfinishedOnlyBtn.className = state.unfinishedOnly
-          ? "px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-amber-500 bg-amber-500 text-white shadow-xs transition"
-          : "px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+          ? "px-2.5 md:px-3 py-0.5 md:py-1 rounded-full text-[11px] md:text-xs font-semibold border border-amber-500 bg-amber-500 text-white shadow-xs transition"
+          : "px-2.5 md:px-3 py-0.5 md:py-1 rounded-full text-[11px] md:text-xs font-semibold border border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
       }
 
       function renderDailyPotSummary() {
@@ -1617,7 +1623,7 @@
           btn.type = "button";
           btn.dataset.product = name;
           btn.className =
-            "relative py-2 px-1.5 rounded-xl text-xs font-bold border transition active:scale-95 text-center leading-tight flex flex-col items-center justify-center gap-0.5 tabular-nums " +
+            "relative py-2 md:py-3 px-1.5 md:px-2 rounded-xl text-xs md:text-sm font-bold border transition active:scale-95 text-center leading-tight flex flex-col items-center justify-center gap-0.5 md:gap-1 tabular-nums " +
             (isSelected
               ? "bg-gradient-to-br from-teal-600 to-emerald-700 text-white border-teal-700 shadow-md shadow-teal-700/20"
               : isZero
@@ -1632,7 +1638,7 @@
 
           const subSpan = document.createElement("span");
           subSpan.className =
-            "text-[10px] font-bold " +
+            "text-[10px] md:text-xs font-bold " +
             (isSelected ? "text-teal-100" : isFinished ? "text-emerald-700" : isZero ? "text-slate-400" : "text-slate-500");
           subSpan.textContent = isZero ? "今日無" : isFinished ? `✓ ${done}/${target}鍋` : `${done}/${target}鍋`;
           btn.appendChild(subSpan);
@@ -1719,9 +1725,10 @@
         const todayTotal = state.records.filter(r => r.date === todayISO).length;
         el.todayCountBadge.textContent = String(todayTotal);
 
-        const recent = state.records.slice(0, 3);
+        const isTablet = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(min-width: 768px)").matches;
+        const recent = state.records.slice(0, isTablet ? 6 : 3);
         if (!recent.length) {
-          el.recentList.innerHTML = '<div class="text-xs text-slate-400 text-center py-3">尚無紀錄，填完上方數值後按送出即可開始記錄。</div>';
+          el.recentList.innerHTML = '<div class="text-xs md:text-sm text-slate-400 text-center py-3 lg:col-span-2">尚無紀錄，填完上方數值後按送出即可開始記錄。</div>';
           return;
         }
         el.recentList.innerHTML = recent.map(r => {
@@ -1732,15 +1739,15 @@
             ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">待補送</span>'
             : "";
           return `
-            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl ${r.pending ? "bg-amber-50/70 border border-amber-200/80" : "bg-slate-50/90 border border-slate-100"} tabular-nums">
+            <div class="flex items-center justify-between gap-2 px-3 md:px-3.5 py-2 md:py-2.5 rounded-xl ${r.pending ? "bg-amber-50/70 border border-amber-200/80" : "bg-slate-50/90 border border-slate-100"} tabular-nums">
               <div class="flex items-center gap-2 min-w-0 flex-wrap">
                 <span class="font-bold text-slate-800 shrink-0">${escHtml(r.product)}</span>
                 <span class="text-xs text-slate-500 shrink-0">#${escHtml(r.pot)}鍋</span>
-                <span class="text-xs text-slate-600">糖 ${bHtml} / 鹽 ${sHtml}</span>
+                <span class="text-xs md:text-sm text-slate-600">糖 ${bHtml} / 鹽 ${sHtml}</span>
                 ${pendingTag}
-                <span class="text-[10px] text-slate-400 hidden sm:inline">效期 ${escHtml(formatExpiryDate(r.date))}</span>
+                <span class="text-[10px] md:text-xs text-slate-400 hidden sm:inline">效期 ${escHtml(formatExpiryDate(r.date))}</span>
               </div>
-              <span class="text-[11px] text-slate-400 shrink-0">${escHtml(r.time || "")}</span>
+              <span class="text-[11px] md:text-xs text-slate-400 shrink-0">${escHtml(r.time || "")}</span>
             </div>
           `;
         }).join("");
@@ -1902,14 +1909,14 @@
           const rowWarn = isRecordOutOfSpec(r) ? "bg-rose-50/35" : "";
           return `
             <tr class="hover:bg-slate-50/80 ${rowWarn}">
-              <td class="px-2.5 py-2.5 whitespace-nowrap text-slate-600">${escHtml(formatDisplayDate(r.date))}</td>
-              <td class="px-2 py-2.5 whitespace-nowrap font-semibold text-teal-700">${escHtml(formatExpiryDate(r.date))}</td>
-              <td class="px-2.5 py-2.5 whitespace-nowrap font-bold text-slate-800">${escHtml(r.product)}</td>
-              <td class="px-2 py-2.5 text-right whitespace-nowrap">${bHtml}</td>
-              <td class="px-2 py-2.5 text-right whitespace-nowrap">${sHtml}</td>
-              <td class="px-2 py-2.5 text-right text-slate-600">${escHtml(r.pot)}</td>
-              <td class="px-2 py-2.5 text-slate-500 max-w-[110px] truncate" title="${escHtml(r.note || "")}">${escHtml(r.note || "")}</td>
-              <td class="px-2 py-2.5 text-center whitespace-nowrap">
+              <td class="px-2.5 md:px-3.5 py-2.5 md:py-3 whitespace-nowrap text-slate-600">${escHtml(formatDisplayDate(r.date))}</td>
+              <td class="px-2 md:px-3 py-2.5 md:py-3 whitespace-nowrap font-semibold text-teal-700">${escHtml(formatExpiryDate(r.date))}</td>
+              <td class="px-2.5 md:px-3.5 py-2.5 md:py-3 whitespace-nowrap font-bold text-slate-800">${escHtml(r.product)}</td>
+              <td class="px-2 md:px-3 py-2.5 md:py-3 text-right whitespace-nowrap">${bHtml}</td>
+              <td class="px-2 md:px-3 py-2.5 md:py-3 text-right whitespace-nowrap">${sHtml}</td>
+              <td class="px-2 md:px-3 py-2.5 md:py-3 text-right text-slate-600">${escHtml(r.pot)}</td>
+              <td class="px-2 md:px-3 py-2.5 md:py-3 text-slate-500 max-w-[110px] md:max-w-[240px] truncate" title="${escHtml(r.note || "")}">${escHtml(r.note || "")}</td>
+              <td class="px-2.5 md:px-3.5 py-2.5 md:py-3 text-center whitespace-nowrap">
                 <button type="button" data-edit-id="${escHtml(r.id)}" class="edit-rec-btn text-teal-700 hover:text-teal-900 font-semibold px-1.5 py-0.5 rounded">改</button>
                 <button type="button" data-delete-id="${escHtml(r.id)}" class="delete-rec-btn text-rose-600 hover:text-rose-800 font-semibold px-1.5 py-0.5 rounded">刪</button>
               </td>
@@ -3118,9 +3125,9 @@
 
         if (!appInitialized) {
           appInitialized = true;
-          const today = getTodayISO();
-          el.recordDate.value = today;
-          el.filterDate.value = today;
+          let lastAutoTodayISO = getTodayISO();
+          el.recordDate.value = lastAutoTodayISO;
+          el.filterDate.value = lastAutoTodayISO;
 
           syncProductSelects();
           updateFilterToggleButtons();
@@ -3132,6 +3139,13 @@
           syncQuickNoteChipStates();
           renderTabs();
 
+          if (window.matchMedia) {
+            const tabletMq = window.matchMedia("(min-width: 768px)");
+            if (tabletMq.addEventListener) {
+              tabletMq.addEventListener("change", renderRecentList);
+            }
+          }
+
           window.addEventListener("online", () => {
             if (!el.appRoot.classList.contains("hidden")) {
               flushPendingQueue(false);
@@ -3139,11 +3153,24 @@
           });
 
           document.addEventListener("visibilitychange", () => {
-            if (
-              document.visibilityState === "visible" &&
-              !el.appRoot.classList.contains("hidden") &&
-              Date.now() - lastCloudSyncAt > 8000
-            ) {
+            if (document.visibilityState !== "visible" || el.appRoot.classList.contains("hidden")) return;
+            const nowToday = getTodayISO();
+            let dateRolled = false;
+            if (nowToday !== lastAutoTodayISO) {
+              if (el.recordDate.value === lastAutoTodayISO) {
+                el.recordDate.value = nowToday;
+                dateRolled = true;
+              }
+              if (el.filterDate.value === lastAutoTodayISO) {
+                el.filterDate.value = nowToday;
+              }
+              lastAutoTodayISO = nowToday;
+            }
+            if (dateRolled) {
+              renderProductGrid();
+              updateSelectedProductContext({ autoUpdatePot: true, autoFillLast: false });
+              syncDailyPotsFromCloud(true, false);
+            } else if (Date.now() - lastCloudSyncAt > 8000) {
               syncDailyPotsFromCloud(true, true);
             }
           });
