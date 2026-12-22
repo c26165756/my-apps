@@ -564,12 +564,27 @@
     });
 
     return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
-      const scoreA = (a.count >= 2 ? 1 : 0);
-      const scoreB = (b.count >= 2 ? 1 : 0);
-      if (a.lastDate !== b.lastDate) return String(b.lastDate || '').localeCompare(String(a.lastDate || ''));
-      if (scoreB !== scoreA) return scoreB - scoreA;
-      return (b.count || 0) - (a.count || 0);
+      const cntDiff = (Number(b.count) || 0) - (Number(a.count) || 0);
+      if (cntDiff !== 0) return cntDiff;
+      return String(b.lastDate || '').localeCompare(String(a.lastDate || ''));
     });
+  }
+
+  function getShortCardLabel(cardName) {
+    const n = String(cardName || '').trim();
+    if (!n) return '';
+    if (n.indexOf('幣倍') >= 0) return '幣倍卡';
+    if (n.indexOf('熊本熊') >= 0) return '熊本熊';
+    if (n.indexOf('Unicard') >= 0) return 'Unicard';
+    if (n.indexOf('Bear') >= 0) return 'U Bear';
+    if (n.indexOf('SPORT') >= 0) return 'SPORT';
+    if (n.indexOf('Green') >= 0) return 'Green';
+    if (n.indexOf('JCB') >= 0) return '永豐JCB';
+    if (n.indexOf('uniopen') >= 0) return 'uniopen';
+    if (n.indexOf('傳說') >= 0) return '傳說對決';
+    if (n.indexOf('eco') >= 0) return 'eco永續';
+    if (n.indexOf('綠卡') >= 0) return '聯邦綠卡';
+    return n.replace(/銀行|聯名卡|現金回饋|雙幣卡|信用卡/g, '').trim().slice(0, 6);
   }
 
   /**
@@ -2039,17 +2054,26 @@
     const sec = $('txMemorySection');
     const box = $('txMemoryChips');
     if (!sec || !box) return;
-    const list = buildTxMemoryList().slice(0, 8);
+    const all = buildTxMemoryList();
+    const frequent = all.filter(function (m) { return (Number(m.count) || 0) >= 2; });
+    const list = (frequent.length >= 2 ? frequent : all).slice(0, 4);
     if (!list.length) {
       sec.classList.add('hidden');
       return;
     }
+    const headSpan = sec.querySelector('.tx-mem-head span');
+    if (headSpan) {
+      headSpan.textContent = frequent.length >= 2
+        ? '⚡ 最常刷記憶快選（點一下帶入）'
+        : '⚡ 常用記憶快選（點一下帶入）';
+    }
     box.innerHTML = list.map(function (m) {
       const amtStr = m.currency === 'JPY' ? ('¥' + fmtNum(m.origAmount)) : ('$' + fmtNum(m.origAmount));
-      const shortCard = String(m.cardName || '').replace(/銀行|聯名卡|現金回饋/g, '').slice(0, 7);
+      const shortCard = getShortCardLabel(m.cardName);
+      const freqTag = (Number(m.count) || 0) >= 2 ? (' ×' + m.count) : '';
       return '<button type="button" class="tx-mem-chip" data-tx-mem-key="' + esc(m.key) + '">' +
         '<span>' + esc(m.merchant) + '</span>' +
-        (m.origAmount > 0 ? ('<span class="mem-amt tabular">' + amtStr + '</span>') : '') +
+        (m.origAmount > 0 ? ('<span class="mem-amt tabular">' + amtStr + freqTag + '</span>') : '') +
         (shortCard ? ('<span class="mem-card">' + esc(shortCard) + '</span>') : '') +
       '</button>';
     }).join('');
@@ -2065,6 +2089,11 @@
     const box = $('txMerchantSuggest');
     if (!box) return;
     const q = String(query || '').trim().toLowerCase();
+    // 沒打字時不主動彈出下拉選單，避免擋住下方欄位與上方快選重複
+    if (!q) {
+      box.classList.add('hidden');
+      return;
+    }
     const memList = buildTxMemoryList();
     // 把尚未在記憶裡的固定訂閱也納入搜尋建議
     const memKeys = new Set(memList.map(function (m) { return m.key; }));
@@ -2086,9 +2115,8 @@
 
     const all = memList.concat(subItems);
     const matches = all.filter(function (m) {
-      if (!q) return true;
       return m.merchant.toLowerCase().indexOf(q) >= 0 || (m.cardName || '').toLowerCase().indexOf(q) >= 0;
-    }).slice(0, 6);
+    }).slice(0, 4);
 
     if (!matches.length) {
       box.classList.add('hidden');
@@ -2334,11 +2362,14 @@
     if (o.payAccount) setTxPayAccountUI(o.payAccount);
 
     $('txModal').classList.remove('hidden');
-    setTimeout(function () {
-      if (!$('txMerchantInput').value) $('txMerchantInput').focus();
-      else if (!$('txAmountInput').value) $('txAmountInput').focus();
-    }, 60);
+    if ($('txMerchantInput').value && !$('txAmountInput').value) {
+      setTimeout(function () { $('txAmountInput').focus(); }, 60);
+    }
   }
+
+  window.openCardQuickTx = function (opts) {
+    openTxModal(opts || {});
+  };
 
   function closeTxModal() {
     $('txModal').classList.add('hidden');

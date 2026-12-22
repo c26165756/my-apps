@@ -1306,10 +1306,14 @@
         });
       }
     } catch (_) {}
-    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
-      if (a.lastDate !== b.lastDate) return String(b.lastDate || '').localeCompare(String(a.lastDate || ''));
-      return (b.count || 0) - (a.count || 0);
-    }).slice(0, 6);
+    var sorted = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+      var cntDiff = (Number(b.count) || 0) - (Number(a.count) || 0);
+      if (cntDiff !== 0) return cntDiff;
+      return String(b.lastDate || '').localeCompare(String(a.lastDate || ''));
+    });
+    var frequent = sorted.filter(function (m) { return (Number(m.count) || 0) >= 2; });
+    if (frequent.length >= 2) return frequent.slice(0, 4);
+    return sorted.slice(0, 4);
   }
 
   function renderHomeQuickTx(preserveSelection) {
@@ -1333,9 +1337,10 @@
       } else {
         homeTxChipsEl.innerHTML = homeTxMemList.map(function (m, idx) {
           var amtStr = m.origAmount > 0 ? (m.currency === 'JPY' ? ('¥' + fmtHomeNum(m.origAmount)) : ('$' + fmtHomeNum(m.origAmount))) : '';
+          var freqStr = (Number(m.count) || 0) >= 2 ? (' ×' + m.count) : '';
           return '<button type="button" class="home-tx-chip" data-home-mem-idx="' + idx + '">' +
             '<span>' + escapeHtml(m.merchant) + '</span>' +
-            (amtStr ? ('<span class="amt">' + amtStr + '</span>') : '') +
+            (amtStr ? ('<span class="amt">' + amtStr + freqStr + '</span>') : '') +
           '</button>';
         }).join('');
         homeTxChipsEl.classList.remove('is-hidden');
