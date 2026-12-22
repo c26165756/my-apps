@@ -420,7 +420,7 @@ function getCardData_(knownVersion) {
   const bankSchedules = [];
   const otherCards = [];
   if (allSheet) {
-    const allLastRow = Math.min(allSheet.getLastRow(), 80);
+    const allLastRow = Math.min(allSheet.getLastRow(), 150);
     if (allLastRow >= 3) {
       const allDisp = allSheet.getRange(2, 1, allLastRow - 1, 9).getDisplayValues();
       let readingOtherCards = false;
@@ -1431,11 +1431,11 @@ function handleSaveSubscription_(payload) {
     if (!sh) return { ok: false, error: '找不到工作表「' + SHEET_ALL_CARDS + '」' };
 
     let targetRow = reqRow;
-    if (targetRow >= 3 && targetRow <= 80) {
+    if (targetRow >= 3 && targetRow <= 150) {
       sh.getRange(targetRow, 1, 1, 6).setValues([[item, amountText, card, rateText, benefit, note]]);
     } else {
-      // 找左表 A3:A80 第一個空列（只看 A 欄，不動 H~I 欄）
-      const colA = sh.getRange(3, 1, 78, 1).getDisplayValues();
+      // 找左表 A3:A150 第一個空列（只看 A 欄，不動 H~I 欄）
+      const colA = sh.getRange(3, 1, 148, 1).getDisplayValues();
       targetRow = 0;
       for (let i = 0; i < colA.length; i++) {
         if (!String(colA[i][0] || '').trim()) {
@@ -1443,7 +1443,7 @@ function handleSaveSubscription_(payload) {
           break;
         }
       }
-      if (!targetRow) return { ok: false, error: '固定訂閱清單已達上限（第 80 列）' };
+      if (!targetRow) return { ok: false, error: '固定訂閱清單已達上限（第 150 列）' };
       sh.getRange(targetRow, 1, 1, 6).setValues([[item, amountText, card, rateText, benefit, note]]);
     }
 
@@ -1469,7 +1469,7 @@ function handleSaveSubscription_(payload) {
  */
 function handleDeleteSubscription_(payload) {
   const reqRow = parseInt((payload && payload.rowIndex) || 0, 10) || 0;
-  if (reqRow < 3 || reqRow > 80) return { ok: false, error: '無效的訂閱列號' };
+  if (reqRow < 3 || reqRow > 150) return { ok: false, error: '無效的訂閱列號' };
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -1478,7 +1478,7 @@ function handleDeleteSubscription_(payload) {
     const sh = ss.getSheetByName(SHEET_ALL_CARDS);
     if (!sh) return { ok: false, error: '找不到工作表「' + SHEET_ALL_CARDS + '」' };
 
-    const leftRows = sh.getRange(3, 1, 78, 6).getValues();
+    const leftRows = sh.getRange(3, 1, 148, 6).getValues();
     const idx = reqRow - 3;
     const deletedName = String(leftRows[idx][0] || '').trim();
     if (!deletedName) return { ok: false, error: '找不到該筆訂閱項目（可能已被刪除）' };

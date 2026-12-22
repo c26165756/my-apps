@@ -23,6 +23,10 @@
   var BASE_DATA_KEY = 'xiaoai_secret_base_data_v2';
   var SHARED_AUTH_KEY = 'xiaoai_shared_auth_key_v1';
   var SHARED_BRIEF_KEY = 'xiaoai_suite_brief_v1';
+  var CARD_GAS_URL = 'https://script.google.com/macros/s/AKfycbw6DYAh1HISq1WWhMVxX6pYoxYujH7F5vIYd6n4gMSrKMbNJ4vYsFQlYPdAN5kOdISh3w/exec';
+  var CARD_AUTH_KEY = 'card_app_secret_key';
+  var CARD_CACHE_KEY = 'card_picker_sheet_cache_v4';
+  var CARD_MEM_KEY = 'card_tx_memory_v1';
 
   var APP_MAP = {
     home: {
@@ -1200,6 +1204,330 @@
     return { appId: appId, query: forwarded.toString() };
   }
 
+  /* ==================== Home Quick Credit Card Bookkeeping ==================== */
+  var homeTxChipsEl = document.getElementById('home-tx-chips');
+  var homeTxMerchantEl = document.getElementById('home-tx-merchant');
+  var homeTxAmountEl = document.getElementById('home-tx-amount');
+  var homeTxCurrBtn = document.getElementById('home-tx-curr');
+  var homeTxCardEl = document.getElementById('home-tx-card');
+  var homeTxSubmitBtn = document.getElementById('home-tx-submit');
+  var homeTxHintEl = document.getElementById('home-tx-hint');
+  var homeTxCurrency = 'TWD';
+  var homeTxMemList = [];
+
+  var DEFAULT_HOME_CARDS = [
+    { bank: '永豐銀行', name: '永豐SPORT卡', cap: 10000, spent: 0, cardState: '使用中' },
+    { bank: '永豐銀行', name: '永豐日圓幣倍卡', cap: 20000, spent: 0, cardState: '使用中', isDualJpy: true },
+    { bank: '永豐銀行', name: '永豐現金回饋Green卡', cap: 7500, spent: 0, cardState: '使用中' },
+    { bank: '永豐銀行', name: '永豐現金回饋JCB卡', cap: 10000, spent: 0, cardState: '使用中' },
+    { bank: '玉山銀行', name: '玉山Unicard', cap: 142857, spent: 0, cardState: '使用中' },
+    { bank: '玉山銀行', name: '玉山U Bear卡', cap: 7500, spent: 0, cardState: '使用中' },
+    { bank: '玉山銀行', name: '玉山熊本熊雙幣卡', cap: 8333, spent: 0, cardState: '使用中', isDualJpy: true },
+    { bank: '中國信託', name: '中信uniopen卡', cap: 3570, spent: 0, cardState: '使用中' },
+    { bank: '星展銀行', name: '星展傳說對決聯名卡', cap: 5555, spent: 0, cardState: '使用中' },
+    { bank: '星展銀行', name: '星展eco永續卡', cap: 3333, spent: 0, cardState: '使用中' }
+  ];
+
+  function readCardCache() {
+    try {
+      var raw = localStorage.getItem(CARD_CACHE_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getCardAuthKey() {
+    var k = String(localStorage.getItem(CARD_AUTH_KEY) || '').trim();
+    if (k) return k;
+    return String(localStorage.getItem(SHARED_AUTH_KEY) || localStorage.getItem(BASE_AUTH_KEY) || '').trim();
+  }
+
+  function normKeySimple(s) {
+    return String(s || '').trim().toLowerCase().replace(/[\s\-_\/()（）【】\[\]・·]/g, '');
+  }
+
+  function isHomeDualJpyCard(card) {
+    if (!card) return false;
+    if (typeof card.isDualJpy === 'boolean') return card.isDualJpy;
+    return /雙幣|幣倍|日圓帳戶|外幣帳戶|日幣扣/.test([card.name, card.billingCycle, card.notes].join(' '));
+  }
+
+  function fmtHomeNum(n) {
+    return Math.round(Number(n) || 0).toLocaleString('en-US');
+  }
+
+  function getHomeCardList() {
+    var cache = readCardCache();
+    var list = (cache && Array.isArray(cache.cards) && cache.cards.length) ? cache.cards : DEFAULT_HOME_CARDS;
+    return list.filter(function (c) { return c.cardState !== '已剪卡'; });
+  }
+
+  function buildHomeTxMemory() {
+    var map = {};
+    var cache = readCardCache();
+    var ledger = (cache && Array.isArray(cache.ledger)) ? cache.ledger : [];
+    ledger.forEach(function (t) {
+      var m = String(t.merchant || '').trim();
+      var k = normKeySimple(m);
+      if (!k || m === '一般消費') return;
+      var dt = String(t.date || '').slice(0, 10);
+      if (!map[k]) {
+        map[k] = {
+          key: k,
+          merchant: m,
+          cardName: t.cardName || '',
+          currency: t.currency === 'JPY' ? 'JPY' : 'TWD',
+          origAmount: Math.round(Number(t.currency === 'JPY' ? t.origAmount : t.amountTwd) || 0),
+          lastDate: dt,
+          count: 1
+        };
+      } else {
+        map[k].count += 1;
+        if (dt && dt > map[k].lastDate) {
+          map[k].merchant = m;
+          map[k].cardName = t.cardName || map[k].cardName;
+          map[k].currency = t.currency === 'JPY' ? 'JPY' : 'TWD';
+          map[k].origAmount = Math.round(Number(t.currency === 'JPY' ? t.origAmount : t.amountTwd) || 0);
+          map[k].lastDate = dt;
+        }
+      }
+    });
+    try {
+      var loc = JSON.parse(localStorage.getItem(CARD_MEM_KEY) || '{}');
+      if (loc && typeof loc === 'object') {
+        Object.keys(loc).forEach(function (k) {
+          var e = loc[k];
+          if (!e || !e.merchant) return;
+          if (!map[k] || (e.lastDate && e.lastDate >= map[k].lastDate)) {
+            map[k] = Object.assign({ key: k }, e);
+          }
+        });
+      }
+    } catch (_) {}
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+      if (a.lastDate !== b.lastDate) return String(b.lastDate || '').localeCompare(String(a.lastDate || ''));
+      return (b.count || 0) - (a.count || 0);
+    }).slice(0, 6);
+  }
+
+  function renderHomeQuickTx(preserveSelection) {
+    if (!homeTxCardEl) return;
+    var prevVal = preserveSelection ? homeTxCardEl.value : '';
+    var cards = getHomeCardList();
+    homeTxCardEl.innerHTML = cards.map(function (c) {
+      var tag = isHomeDualJpyCard(c) ? ' [雙幣]' : '';
+      var full = (Number(c.cap) > 0 && Number(c.spent) >= Number(c.cap)) ? ' [已滿]' : '';
+      return '<option value="' + escapeHtml(c.name) + '">' + escapeHtml(c.name + tag + full) + '</option>';
+    }).join('');
+    if (prevVal && cards.some(function (c) { return c.name === prevVal; })) {
+      homeTxCardEl.value = prevVal;
+    }
+
+    homeTxMemList = buildHomeTxMemory();
+    if (homeTxChipsEl) {
+      if (!homeTxMemList.length) {
+        homeTxChipsEl.classList.add('is-hidden');
+        homeTxChipsEl.innerHTML = '';
+      } else {
+        homeTxChipsEl.innerHTML = homeTxMemList.map(function (m, idx) {
+          var amtStr = m.origAmount > 0 ? (m.currency === 'JPY' ? ('¥' + fmtHomeNum(m.origAmount)) : ('$' + fmtHomeNum(m.origAmount))) : '';
+          return '<button type="button" class="home-tx-chip" data-home-mem-idx="' + idx + '">' +
+            '<span>' + escapeHtml(m.merchant) + '</span>' +
+            (amtStr ? ('<span class="amt">' + amtStr + '</span>') : '') +
+          '</button>';
+        }).join('');
+        homeTxChipsEl.classList.remove('is-hidden');
+      }
+    }
+    updateHomeTxHint();
+  }
+
+  function findHomeDupes(merchant, currency, origAmt, amtTwd) {
+    var normM = normKeySimple(merchant);
+    if (!normM || origAmt <= 0) return [];
+    var cache = readCardCache();
+    var ledger = (cache && Array.isArray(cache.ledger)) ? cache.ledger : [];
+    return ledger.filter(function (t) {
+      if (t.status !== '本期') return false;
+      if (normKeySimple(t.merchant) !== normM) return false;
+      return (t.currency === currency && Math.round(Number(t.origAmount) || 0) === origAmt)
+        || (amtTwd > 0 && Math.round(Number(t.amountTwd) || 0) === amtTwd);
+    });
+  }
+
+  function updateHomeTxHint() {
+    if (!homeTxHintEl || !homeTxCardEl) return;
+    var cardName = homeTxCardEl.value || '';
+    var cards = getHomeCardList();
+    var card = cards.find(function (c) { return c.name === cardName; });
+    var merchant = String((homeTxMerchantEl && homeTxMerchantEl.value) || '').trim();
+    var origAmt = Math.round(parseFloat((homeTxAmountEl && homeTxAmountEl.value) || '0') || 0);
+    var cache = readCardCache();
+    var jpyRate = (cache && Number(cache.jpyRate)) || 4.8683;
+    var amtTwd = homeTxCurrency === 'JPY' ? Math.round(origAmt / jpyRate) : origAmt;
+
+    var msgs = [];
+    var level = '';
+
+    var dupes = findHomeDupes(merchant, homeTxCurrency, origAmt, amtTwd);
+    if (dupes.length) {
+      level = 'is-warn';
+      msgs.push('⚠️ 本期已記過「' + dupes[0].merchant + '」' + (dupes[0].currency === 'JPY' ? ('¥' + fmtHomeNum(dupes[0].origAmount)) : ('$' + fmtHomeNum(dupes[0].amountTwd))) + '（' + dupes[0].date + '），留意重複！');
+    }
+
+    if (card && Number(card.cap) > 0) {
+      var proj = (Number(card.spent) || 0) + amtTwd;
+      var pct = Math.round((proj / Number(card.cap)) * 100);
+      if (proj >= Number(card.cap)) {
+        level = 'is-danger';
+        msgs.push('🚨 回饋額度已滿！記完累計 $' + fmtHomeNum(proj) + ' / 上限 $' + fmtHomeNum(card.cap) + '，建議換卡');
+      } else if (pct >= 85 && amtTwd > 0) {
+        if (level !== 'is-danger') level = 'is-warn';
+        msgs.push('⚠️ 額度即將額滿（' + pct + '%，剩 $' + fmtHomeNum(Number(card.cap) - proj) + '）');
+      } else if (origAmt > 0) {
+        var extra = (homeTxCurrency === 'JPY')
+          ? ('≈ NT$' + fmtHomeNum(amtTwd) + (isHomeDualJpyCard(card) ? ' · 日幣帳戶扣款' : '') + ' · ')
+          : '';
+        msgs.push(extra + '記完剩餘額度 $' + fmtHomeNum(Number(card.cap) - proj));
+      }
+    } else if (homeTxCurrency === 'JPY' && origAmt > 0) {
+      msgs.push('≈ NT$' + fmtHomeNum(amtTwd) + (isHomeDualJpyCard(card) ? '（日幣帳戶扣款）' : ''));
+    }
+
+    if (!msgs.length) {
+      homeTxHintEl.className = 'home-tx-hint is-hidden';
+      homeTxHintEl.textContent = '';
+    } else {
+      homeTxHintEl.className = 'home-tx-hint' + (level ? (' ' + level) : '');
+      homeTxHintEl.textContent = msgs.join(' ｜ ');
+    }
+  }
+
+  function setHomeTxCurrency(curr) {
+    homeTxCurrency = curr === 'JPY' ? 'JPY' : 'TWD';
+    if (homeTxCurrBtn) {
+      homeTxCurrBtn.textContent = homeTxCurrency === 'JPY' ? '¥' : 'NT$';
+      homeTxCurrBtn.classList.toggle('is-jpy', homeTxCurrency === 'JPY');
+    }
+    updateHomeTxHint();
+  }
+
+  function submitHomeQuickTx() {
+    var merchant = String((homeTxMerchantEl && homeTxMerchantEl.value) || '').trim() || '一般消費';
+    var origAmt = Math.round(parseFloat((homeTxAmountEl && homeTxAmountEl.value) || '0') || 0);
+    var cardName = String((homeTxCardEl && homeTxCardEl.value) || '').trim();
+    if (!cardName || origAmt <= 0) {
+      showToast('請輸入金額並選擇信用卡');
+      if (homeTxAmountEl) homeTxAmountEl.focus();
+      return;
+    }
+    var key = getCardAuthKey();
+    if (!key) {
+      showToast('請先在上方輸入通關密語或開啟一次「刷哪張」解鎖暗號');
+      return;
+    }
+
+    var cache = readCardCache();
+    var jpyRate = (cache && Number(cache.jpyRate)) || 4.8683;
+    var amtTwd = homeTxCurrency === 'JPY' ? Math.round(origAmt / jpyRate) : origAmt;
+    var cards = getHomeCardList();
+    var cardObj = cards.find(function (c) { return c.name === cardName; });
+    var payAccount = (homeTxCurrency === 'JPY' && isHomeDualJpyCard(cardObj)) ? '日幣帳戶' : '台幣帳戶';
+
+    var dupes = findHomeDupes(merchant, homeTxCurrency, origAmt, amtTwd);
+    if (dupes.length) {
+      var d = dupes[0];
+      var dAmt = d.currency === 'JPY' ? ('¥' + fmtHomeNum(d.origAmount)) : ('$' + fmtHomeNum(d.amountTwd));
+      if (!window.confirm('⚠️ 本期已有相同項目與金額：\n' + d.date + '｜' + d.cardName + '｜' + d.merchant + ' ' + dAmt + '\n\n確定沒有重複輸入，仍要再記一筆嗎？')) {
+        return;
+      }
+    }
+
+    var now = new Date();
+    var todayIso = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+
+    if (homeTxSubmitBtn) {
+      homeTxSubmitBtn.disabled = true;
+      homeTxSubmitBtn.textContent = '同步中…';
+    }
+
+    fetch(CARD_GAS_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'add_tx',
+        key: key,
+        payload: {
+          date: todayIso,
+          cardName: cardName,
+          merchant: merchant,
+          currency: homeTxCurrency,
+          origAmount: origAmt,
+          amountTwd: amtTwd,
+          payAccount: payAccount,
+          note: '小愛主頁快記'
+        }
+      })
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res && res.ok) {
+        if (res.data) {
+          try { localStorage.setItem(CARD_CACHE_KEY, JSON.stringify(res.data)); } catch (_) {}
+        }
+        // 更新記憶庫
+        try {
+          var mem = JSON.parse(localStorage.getItem(CARD_MEM_KEY) || '{}') || {};
+          var mk = normKeySimple(merchant);
+          if (mk && merchant !== '一般消費') {
+            var prev = mem[mk] || {};
+            mem[mk] = {
+              merchant: merchant,
+              cardName: cardName,
+              currency: homeTxCurrency,
+              origAmount: origAmt,
+              payAccount: payAccount,
+              note: '',
+              lastDate: todayIso,
+              count: (Number(prev.count) || 0) + 1
+            };
+            localStorage.setItem(CARD_MEM_KEY, JSON.stringify(mem));
+          }
+        } catch (_) {}
+
+        var amtTxt = homeTxCurrency === 'JPY' ? ('¥' + fmtHomeNum(origAmt)) : ('$' + fmtHomeNum(amtTwd));
+        var updatedCard = (res.data && Array.isArray(res.data.cards))
+          ? res.data.cards.find(function (c) { return c.name === cardName; })
+          : null;
+        var isFull = Boolean(updatedCard && Number(updatedCard.cap) > 0 && Number(updatedCard.spent) >= Number(updatedCard.cap));
+
+        if (homeTxMerchantEl) homeTxMerchantEl.value = '';
+        if (homeTxAmountEl) homeTxAmountEl.value = '';
+        renderHomeQuickTx(true);
+        renderCachedBriefBadges();
+
+        if (isFull) {
+          showToast('🚨 已記帳！提醒：' + cardName + ' 回饋額度已滿！');
+          speakBubble('記好囉！' + merchant + ' ' + amtTxt + ' 已寫入 ' + cardName + '，但這張卡本月回饋額度已經滿囉，下次記得換一張刷！', '額度提醒', 'wink', true);
+        } else {
+          var remTxt = (updatedCard && Number(updatedCard.cap) > 0) ? ('，這張卡還剩 $' + fmtHomeNum(updatedCard.remaining) + ' 額度') : '';
+          showToast('✓ 已記帳並同步試算表：' + merchant + ' ' + amtTxt);
+          speakBubble('記好囉～「' + merchant + '」' + amtTxt + ' 已記到 ' + cardName + remTxt + '✨', '快速記帳', 'joy', true);
+        }
+      } else {
+        showToast((res && res.error) || '記帳失敗，請確認已登入刷卡暗號');
+      }
+    }).catch(function (err) {
+      showToast('連線失敗：' + String(err && err.message ? err.message : err));
+    }).finally(function () {
+      if (homeTxSubmitBtn) {
+        homeTxSubmitBtn.disabled = false;
+        homeTxSubmitBtn.textContent = '✓ 記帳';
+      }
+    });
+  }
+
   function bindEvents() {
     document.querySelectorAll('[data-hub-app]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1211,9 +1539,43 @@
     document.querySelectorAll('[data-jump-app]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = btn.getAttribute('data-jump-app');
-        if (id) switchApp(id);
+        var q = btn.getAttribute('data-jump-query') || '';
+        if (id) switchApp(id, q ? { query: q, forceReload: true } : undefined);
       });
     });
+
+    // Home Quick Bookkeeping events
+    if (homeTxChipsEl) {
+      homeTxChipsEl.addEventListener('click', function (e) {
+        var chip = e.target.closest('[data-home-mem-idx]');
+        if (!chip) return;
+        var idx = parseInt(chip.getAttribute('data-home-mem-idx'), 10);
+        var m = homeTxMemList[idx];
+        if (!m) return;
+        if (homeTxMerchantEl) homeTxMerchantEl.value = m.merchant || '';
+        if (homeTxAmountEl && m.origAmount > 0) homeTxAmountEl.value = String(m.origAmount);
+        if (homeTxCardEl && m.cardName) {
+          var cards = getHomeCardList();
+          var hit = cards.find(function (c) { return c.name === m.cardName; });
+          if (hit) homeTxCardEl.value = hit.name;
+        }
+        setHomeTxCurrency(m.currency || 'TWD');
+      });
+    }
+    if (homeTxCurrBtn) {
+      homeTxCurrBtn.addEventListener('click', function () {
+        setHomeTxCurrency(homeTxCurrency === 'TWD' ? 'JPY' : 'TWD');
+      });
+    }
+    if (homeTxMerchantEl) homeTxMerchantEl.addEventListener('input', updateHomeTxHint);
+    if (homeTxAmountEl) {
+      homeTxAmountEl.addEventListener('input', updateHomeTxHint);
+      homeTxAmountEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') submitHomeQuickTx();
+      });
+    }
+    if (homeTxCardEl) homeTxCardEl.addEventListener('change', updateHomeTxHint);
+    if (homeTxSubmitBtn) homeTxSubmitBtn.addEventListener('click', submitHomeQuickTx);
 
     var reloadDesktop = document.getElementById('btn-reload-desktop');
     var reloadMobile = document.getElementById('btn-reload-mobile');
@@ -1286,6 +1648,7 @@
           if (loaderEl) loaderEl.classList.add('is-hidden');
         }
         renderCachedBriefBadges();
+        if (msg.appId === 'card') renderHomeQuickTx(true);
       } else if (msg.type === 'xiaoai:navigate' && msg.payload && APP_MAP[msg.payload.app]) {
         switchApp(msg.payload.app, {
           query: msg.payload.query || '',
@@ -1293,14 +1656,18 @@
         });
       } else if (msg.type === 'xiaoai:brief_updated') {
         renderCachedBriefBadges();
+        renderHomeQuickTx(true);
       }
     });
 
-    // React if Base tab unlocked auth or updated data in same-origin localStorage
+    // React if Base/Card tab unlocked auth or updated data in same-origin localStorage
     window.addEventListener('storage', function (e) {
       if (!e || !e.key) return;
       if (e.key === BASE_AUTH_KEY || e.key === BASE_DATA_KEY || e.key === SHARED_BRIEF_KEY) {
         loadCachedHomeData();
+      }
+      if (e.key === CARD_CACHE_KEY || e.key === CARD_MEM_KEY) {
+        renderHomeQuickTx(true);
       }
     });
   }
@@ -1311,6 +1678,7 @@
   bindEvents();
   bindLive2DEvents();
   loadCachedHomeData();
+  renderHomeQuickTx(false);
 
   var initialQuote = pickQuote();
   if (speechTextEl) speechTextEl.textContent = initialQuote.text;

@@ -322,6 +322,32 @@
               </div>
             </article>
 
+            <!-- Card 2.5: Quick Credit Card Bookkeeping -->
+            <article class="home-card" id="home-quicktx-card">
+              <div class="home-card-head">
+                <div class="home-card-title-group">
+                  <span class="home-card-kicker">⚡ 直寫信用卡試算表</span>
+                  <h2 class="home-card-title">3 秒快速記帳</h2>
+                </div>
+                <button type="button" class="home-link-btn" data-jump-app="card" data-jump-query="tab=bills">開啟帳本 →</button>
+              </div>
+
+              <div id="home-tx-chips" class="home-tx-chips is-hidden"></div>
+
+              <div class="home-tx-form">
+                <div class="home-tx-row-top">
+                  <input id="home-tx-merchant" type="text" class="home-tx-input" placeholder="店家／項目（例：7-11、白銀之城）" autocomplete="off" />
+                  <input id="home-tx-amount" type="number" inputmode="decimal" class="home-tx-input home-tx-amt" placeholder="金額" />
+                  <button type="button" id="home-tx-curr" class="home-tx-curr-btn" title="切換台幣 / 日幣">NT$</button>
+                </div>
+                <div class="home-tx-row-bot">
+                  <select id="home-tx-card" class="home-tx-select" aria-label="選擇信用卡"></select>
+                  <button type="button" id="home-tx-submit" class="home-tx-submit">✓ 記帳</button>
+                </div>
+                <div id="home-tx-hint" class="home-tx-hint is-hidden"></div>
+              </div>
+            </article>
+
             <!-- Card 3: Quick Module Launchers -->
             <article class="home-card home-card-compact">
               <div class="home-card-head">

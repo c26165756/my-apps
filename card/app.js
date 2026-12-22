@@ -3081,6 +3081,37 @@
     window.open(HTTPS + 'gemini.google.com/app', '_blank', 'noopener');
   }
 
+  function copyGeminiCardUpdatePrompt() {
+    const cards = appData.cards || [];
+    const cardSummary = cards.map(function (c, i) {
+      return (i + 1) + '. ' + c.bank + '｜' + c.name + '｜狀態:' + c.cardState + '｜回饋:' + c.rateText + '｜上限:$' + fmtNum(c.cap) + '｜到期:' + (c.expiry || '未填');
+    }).join('\n');
+    const prompt = [
+      '請幫我上網查最新台灣信用卡權益公告，並協助我更新 Google 試算表《帳單明細》與《日本刷卡建議》（以下為我目前卡片現況）：',
+      '',
+      cardSummary,
+      '',
+      '【更新規則（請嚴格對齊以下試算表欄位，方便我直接貼上，保留原本已刷金額 F 欄）】',
+      '1. 工作表《帳單明細》欄位（A～P 欄，共 16 欄）：',
+      '   A銀行 | B卡片名稱 | C主力通路 | D回饋率說明 | E月刷上限(數字) | F當月已刷(留空勿蓋) | G剩餘額度(保留公式) | H額度狀態(保留公式) | I扣繳與結算說明 | J權益到期日(YYYY/MM/DD) | K備註 | L卡片狀態(使用中/評估剪卡/已冷凍/已剪卡) | M最高回饋數字(純數字) | N關鍵字與加碼(逗號分隔，可寫 店名@回饋數字) | O保底定位 | P課金定位',
+      '2. 工作表《日本刷卡建議》欄位（A～J 欄，共 10 欄）：',
+      '   A優先順序 | B信用卡名稱 | C國外/日本回饋率 | D建議上限(TWD) | E日圓上限(保留公式) | F實質淨回饋說明 | G適用情境 | H實質淨回饋率(%) | I適用日本場景(逗號分隔) | J卡片狀態',
+      '3. 若有新增卡片請直接排在最後一列；若要剪卡/冷凍，請把 L 欄改為「已剪卡」或「已冷凍」即可，不要刪除歷史列。',
+      '',
+      '這次我想處理的變動是：（在這裡寫你要新辦哪張卡、剪哪張卡，或請它全面健檢最新年度權益）'
+    ].join('\n');
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(prompt).then(function () {
+        showToast('✨ 已複製給 Gemini 的換卡／權益更新指令！直接貼給 Gemini 即可', 3600);
+      }).catch(function () {
+        showToast('無法自動複製，請允許剪貼簿權限');
+      });
+    } else {
+      showToast('目前瀏覽器不支援自動複製');
+    }
+  }
+
   /* ==================== 導覽與整體渲染 ==================== */
 
   function switchTab(tab) {
@@ -3446,6 +3477,9 @@
       renderAllFilters();
       renderAllCards();
     });
+    if ($('copyGeminiUpdateBtn')) {
+      $('copyGeminiUpdateBtn').addEventListener('click', copyGeminiCardUpdatePrompt);
+    }
     $('testAiBtn').addEventListener('click', runTestAi);
     $('clearAllFullBtn').addEventListener('click', function () {
       manualFullSet.clear();
@@ -3667,7 +3701,26 @@
   }
   renderAllViews();
 
+  // 跨分頁即時同步（從小愛主頁快速記帳後自動刷新快取與記憶）
+  window.addEventListener('storage', function (e) {
+    if (!e || !e.key) return;
+    if (e.key === STORAGE_KEY_TX_MEM) {
+      txLocalMemory = loadTxLocalMemory();
+    } else if (e.key === STORAGE_KEY_CACHE && e.newValue) {
+      try {
+        const fresh = JSON.parse(e.newValue);
+        if (fresh && Array.isArray(fresh.cards)) {
+          appData = Object.assign({}, DEFAULT_DATA, fresh);
+          cycleDraftBanks = null;
+          cycleDraftCards = null;
+          renderAllViews();
+        }
+      } catch (_) {}
+    }
+  });
+
   const resetReq = bootParams.get('reset') === '1';
+  const wantQuickTx = bootParams.get('quicktx') === '1';
   if (resetReq) {
     clearAuthKey();
     showLockScreen('請輸入新的專屬暗號');
@@ -3680,6 +3733,7 @@
           hideLockScreen();
           applyFreshData(res);
           showToast('🔓 已自動沿用小愛通行暗號');
+          if (wantQuickTx) openTxModal();
         } else {
           showLockScreen('');
         }
@@ -3694,6 +3748,7 @@
       window.XiaoaiEmbed.auth.remember(getAuthKey());
     }
     hideLockScreen();
+    if (wantQuickTx) openTxModal();
     syncFromSheet();
   }
 

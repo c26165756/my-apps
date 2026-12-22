@@ -1176,6 +1176,165 @@ html[data-hub-scene="sunset"] .home-fg-sparkles {
   text-overflow: ellipsis;
 }
 
+/* Home Quick Bookkeeping Card */
+.home-tx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.home-tx-chips.is-hidden {
+  display: none;
+}
+
+.home-tx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.home-tx-chip:hover {
+  background: var(--hud-chip-hover);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.home-tx-chip span.amt {
+  color: var(--accent);
+}
+
+.home-tx-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.home-tx-row-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 78px 46px;
+  gap: 6px;
+}
+
+.home-tx-row-bot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.home-tx-input,
+.home-tx-select {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+
+.home-tx-select option {
+  background: #141c2f;
+  color: #f8fafc;
+}
+
+html[data-hub-scene="sunset"] .home-tx-select option {
+  background: #fff8f2;
+  color: #3f2822;
+}
+
+.home-tx-input:focus,
+.home-tx-select:focus {
+  border-color: var(--accent);
+}
+
+.home-tx-amt {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-tx-curr-btn {
+  border: 1px solid var(--hud-border);
+  border-radius: 10px;
+  background: var(--hud-chip);
+  color: var(--accent);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.home-tx-curr-btn.is-jpy {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.5);
+  color: #10b981;
+}
+
+.home-tx-submit {
+  border: none;
+  border-radius: 10px;
+  padding: 7px 14px;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 78%, #d97706));
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.home-tx-submit:active {
+  transform: scale(0.96);
+}
+
+.home-tx-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.home-tx-hint {
+  font-size: 11px;
+  line-height: 1.45;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--hud-chip);
+  color: var(--ink-muted);
+  border: 1px solid var(--hud-border);
+}
+
+.home-tx-hint.is-hidden {
+  display: none;
+}
+
+.home-tx-hint.is-warn {
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(245, 158, 11, 0.48);
+  color: #f59e0b;
+  font-weight: 700;
+}
+
+.home-tx-hint.is-danger {
+  background: rgba(244, 63, 94, 0.15);
+  border-color: rgba(244, 63, 94, 0.5);
+  color: #fb7185;
+  font-weight: 700;
+}
+
 /* Toast */
 .hub-toast {
   position: fixed;
