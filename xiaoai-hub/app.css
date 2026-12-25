@@ -389,20 +389,28 @@ html[data-sidebar-collapsed="1"] .hub-icon-btn {
 }
 
 .hub-topbar-tabs {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  align-items: center;
   gap: 3px;
   flex: 1;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hub-topbar-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .hub-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 1 0 auto;
   gap: 3px;
   height: 34px;
-  padding: 0 4px;
+  padding: 0 7px;
   border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
@@ -1136,6 +1144,10 @@ html[data-hub-scene="sunset"] .home-fg-sparkles {
   font: inherit;
   min-width: 0;
   transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.home-mod-btn.is-wide {
+  grid-column: 1 / -1;
 }
 
 .home-mod-btn:hover {

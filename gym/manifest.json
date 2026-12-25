@@ -1,18 +1,22 @@
 {
   "id": "/my-apps/gym/",
-  "name": "健身器材歷史快查",
+  "name": "健身戰情室 · 課表與器材快查",
   "short_name": "健身",
   "start_url": "/my-apps/gym/",
   "scope": "/my-apps/gym/",
   "display": "standalone",
-  "background_color": "#ff9a00",
-  "theme_color": "#ff9a00",
+  "background_color": "#0B1020",
+  "theme_color": "#0B1020",
   "icons": [
     {
-      "src": "/my-apps/gym/icon.png",
+      "src": "./icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/png"
     }
   ]
 }

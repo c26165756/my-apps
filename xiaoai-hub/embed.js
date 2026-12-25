@@ -20,14 +20,16 @@
     'xiaoai_secret_base_auth_v1',
     'twjp_map_auth_v1',
     'flight_app_key',
-    'card_app_secret_key'
+    'card_app_secret_key',
+    'gym_app_secret_key'
   ];
 
   var APPS = [
     { id: 'xiaoai',   icon: '👻', short: '基地', label: '秘密基地',   path: '../xiaoai/' },
     { id: 'twjp-map', icon: '🗺️', short: '地圖', label: '台日地圖',   path: '../twjp-map/' },
     { id: 'flight',   icon: '✈️', short: '機票', label: '機票雷達',   path: '../flight/' },
-    { id: 'card',     icon: '💳', short: '刷卡', label: '刷哪張',     path: '../card/' }
+    { id: 'card',     icon: '💳', short: '刷卡', label: '刷哪張',     path: '../card/' },
+    { id: 'gym',      icon: '💪', short: '健身', label: '健身戰情室', path: '../gym/' }
   ];
   var APP_IDS = APPS.map(function (a) { return a.id; });
 

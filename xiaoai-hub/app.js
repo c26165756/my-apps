@@ -59,9 +59,15 @@
       title: '刷哪張？3 秒快查',
       shortTitle: '刷哪張？',
       path: '../card/'
+    },
+    gym: {
+      id: 'gym',
+      title: '健身戰情室 · 課表與器材快查',
+      shortTitle: '健身戰情室',
+      path: '../gym/'
     }
   };
-  var APP_ORDER = ['home', 'xiaoai', 'twjp-map', 'flight', 'card'];
+  var APP_ORDER = ['home', 'xiaoai', 'twjp-map', 'flight', 'card', 'gym'];
 
   var AFFECTION_LEVELS = [
     { min: 0, title: '星海初遇' },
@@ -901,6 +907,17 @@
         } else if (c.cardsCount) {
           cardEl.textContent = '已整理 ' + c.cardsCount + ' 張卡片回饋';
         }
+      }
+
+      var gymEl = document.getElementById('badge-gym');
+      if (gymEl && all.gym) {
+        var g = all.gym;
+        var gParts = [];
+        if (g.weeklyTotal > 0) gParts.push('本週 ' + (g.weeklyDone || 0) + '/' + g.weeklyTotal);
+        if (typeof g.latestWeight === 'number' && !isNaN(g.latestWeight)) {
+          gParts.push('最新 ' + g.latestWeight.toFixed(1) + 'kg');
+        }
+        if (gParts.length) gymEl.textContent = gParts.join('・');
       }
     } catch (_) {}
   }

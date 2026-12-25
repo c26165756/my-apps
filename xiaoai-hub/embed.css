@@ -314,6 +314,71 @@ html[data-xiaoai-embed="hub"][data-xiaoai-app="card"][data-xiaoai-scene="sunset"
   border-bottom-color: rgba(232, 122, 93, 0.24);
 }
 
+/* --------------------------------------------------------------------------
+   5. gym (健身戰情室 -> 桌寵 / Hub 課表、器材與體重模組)
+   -------------------------------------------------------------------------- */
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .brand-icon,
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .brand-title,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .brand-icon,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .brand-title {
+  display: none !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .brand-sub,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .brand-sub {
+  margin-top: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .header-inner,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .header-inner {
+  padding-top: 7px;
+  padding-bottom: 6px;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .bottom-nav,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .bottom-nav {
+  display: none !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .embed-top-tabs,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .embed-top-tabs {
+  display: block !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] body,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] body {
+  padding-bottom: calc(24px + var(--safe-bottom)) !important;
+  background: radial-gradient(circle at 18% 8%, rgba(255, 126, 182, 0.11), transparent 42%),
+              radial-gradient(circle at 86% 18%, rgba(124, 232, 255, 0.1), transparent 44%),
+              linear-gradient(160deg, #0b0e1e 0%, #10162b 55%, #090d19 100%);
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .toast,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .toast {
+  bottom: calc(18px + var(--safe-bottom)) !important;
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .app-header,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .app-header {
+  background: rgba(15, 19, 40, 0.92);
+  border-bottom-color: rgba(148, 163, 255, 0.16);
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"][data-xiaoai-scene="sunset"] body,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"][data-xiaoai-scene="sunset"] body {
+  background: radial-gradient(circle at 18% 8%, rgba(232, 122, 93, 0.18), transparent 44%),
+              radial-gradient(circle at 86% 18%, rgba(245, 158, 11, 0.13), transparent 46%),
+              linear-gradient(160deg, #1a1114 0%, #150e12 55%, #0e0a0c 100%);
+}
+
+html[data-xiaoai-embed="app"][data-xiaoai-app="gym"][data-xiaoai-scene="sunset"] .app-header,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"][data-xiaoai-scene="sunset"] .app-header {
+  background: rgba(26, 17, 20, 0.92);
+  border-bottom-color: rgba(232, 122, 93, 0.24);
+}
+
 
 /* Optional ?hideHeader=1 flag for ultra-clean WebView shells */
 html[data-xiaoai-hide-header="1"] header,

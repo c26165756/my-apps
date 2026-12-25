@@ -1,89 +1,355 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#ff9a00">
-  <title>健身器材歷史快查</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0B1020">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>健身戰情室 · 課表與器材快查</title>
   <link rel="manifest" href="./manifest.json">
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { width: 100%; height: 100dvh; overflow: hidden; font-family: sans-serif; background: #fff8ee; }
-    #lock-screen {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      height: 100dvh; padding: 24px; background: linear-gradient(135deg, #ffd000, #ff6a00);
-    }
-    .card {
-      background: #fff; padding: 28px 24px; border-radius: 20px; width: 100%; max-width: 320px;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.15); text-align: center;
-    }
-    .card h2 { margin-bottom: 16px; color: #333; font-size: 20px; }
-    .card input {
-      width: 100%; padding: 12px; border: 2px solid #eee; border-radius: 10px;
-      font-size: 16px; margin-bottom: 14px; outline: none; text-align: center;
-    }
-    .card input:focus { border-color: #ff8800; }
-    .card button {
-      width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 16px;
-      font-weight: bold; color: #fff; background: linear-gradient(135deg, #ffaa00, #ff5e00); cursor: pointer;
-    }
-    #err-msg { color: #e53935; font-size: 14px; margin-top: 10px; min-height: 20px; }
-    #app-frame { display: none; width: 100%; height: 100dvh; border: none; }
-  </style>
+  <link rel="icon" href="./icon.png">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <meta name="xiaoai-app-id" content="gym">
+  <link rel="stylesheet" href="../xiaoai-hub/embed.css">
+  <script src="../xiaoai-hub/embed.js"></script>
+  <script>
+    window.GYM_GAS_URL = 'https://script.google.com/macros/s/AKfycbzvtAE0jkAakdVTNhJkA2vu00qd_wzLzg_fCQqteVAxjaL8YY6L4o2labSiQKBJK5ILag/exec';
+    (function () {
+      try {
+        if (new URLSearchParams(location.search).get('reset') === '1') return;
+        var key = String(window.localStorage.getItem('gym_app_secret_key') || '').trim();
+        if (!key) return;
+        var clientVersion = '';
+        try {
+          var cached = JSON.parse(window.localStorage.getItem('gym_sheet_cache_v2') || 'null');
+          if (cached && cached.version) clientVersion = String(cached.version);
+        } catch (_) {}
+        var url = window.GYM_GAS_URL
+          + '?action=init'
+          + '&key=' + encodeURIComponent(key)
+          + (clientVersion ? '&clientVersion=' + encodeURIComponent(clientVersion) : '')
+          + '&t=' + Date.now();
+        var p = fetch(url, { method: 'GET', redirect: 'follow' });
+        p.catch(function () {});
+        window.__gymPrefetch = { clientVersion: clientVersion, promise: p };
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./app.css">
 </head>
 <body>
-  <div id="lock-screen">
-    <div class="card">
-      <h2>🏋️ 健身紀錄解鎖</h2>
-      <input type="password" id="key-input" placeholder="請輸入專屬暗號" autocomplete="off">
-      <button onclick="unlock()">進入 App</button>
-      <div id="err-msg"></div>
+  <!-- LOCK SCREEN -->
+  <div id="lockScreen" class="lock-screen hidden">
+    <div class="lock-card">
+      <div class="lock-icon">🏋️</div>
+      <h1 class="lock-title">健身戰情室</h1>
+      <p class="lock-sub">輸入專屬暗號以同步你的健身器材、課表與體重試算表</p>
+      <input id="lockKeyInput" type="password" class="lock-input" placeholder="請輸入專屬暗號" autocomplete="current-password">
+      <button id="lockSubmitBtn" type="button" class="lock-btn">進入戰情室</button>
+      <div id="lockErrMsg" class="lock-err"></div>
     </div>
   </div>
-  <iframe id="app-frame"></iframe>
 
-  <script>
-    const GAS_URL = 'https://script.google.com/macros/s/AKfycbzvtAE0jkAakdVTNhJkA2vu00qd_wzLzg_fCQqteVAxjaL8YY6L4o2labSiQKBJK5ILag/exec';
-    const STORAGE_KEY = 'gym_app_secret_key';
-    const lockScreen = document.getElementById('lock-screen');
-    const appFrame = document.getElementById('app-frame');
-    const errMsg = document.getElementById('err-msg');
-    const keyInput = document.getElementById('key-input');
+  <!-- HEADER -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">🏋️</div>
+        <div class="brand-text">
+          <h1 class="brand-title">健身戰情室</h1>
+          <p id="syncMeta" class="brand-sub">載入中...</p>
+        </div>
+      </div>
 
-    function loadApp(key) {
-      lockScreen.style.display = 'none';
-      appFrame.style.display = 'block';
-      appFrame.src = GAS_URL + '?key=' + encodeURIComponent(key);
-    }
+      <div class="header-actions">
+        <button id="openWeightBtn" type="button" class="hdr-btn hdr-btn-accent" title="快速記錄今日體重">
+          <span>＋ 體重</span>
+        </button>
+        <button id="syncBtn" type="button" class="hdr-btn">
+          <svg id="syncIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+          <span id="syncBtnText">同步</span>
+        </button>
+      </div>
+    </div>
 
-    function unlock() {
-      const key = keyInput.value.trim();
-      if (!key) return;
-      errMsg.textContent = '';
-      localStorage.setItem(STORAGE_KEY, key);
-      loadApp(key);
-    }
+    <!-- Compact Top Tabs (shown in embedded ?embed=app & ?embed=hub modes) -->
+    <nav class="embed-top-tabs" aria-label="內嵌分頁切換">
+      <div class="embed-top-tabs-inner">
+        <button type="button" data-tab="plan" class="top-tab-btn nav-btn active">
+          <span>📅 本週課表</span>
+        </button>
+        <button type="button" data-tab="machines" class="top-tab-btn nav-btn">
+          <span>🏋️ 器材快查</span>
+        </button>
+        <button type="button" data-tab="weight" class="top-tab-btn nav-btn">
+          <span>⚖️ 體重趨勢</span>
+        </button>
+      </div>
+    </nav>
+  </header>
 
-    keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+  <main class="main-wrap">
+    <!-- GAS v2.0 Upgrade Banner (shown only if old HTML GAS responds) -->
+    <div id="gasUpgradeBanner" class="upgrade-banner hidden">
+      <span>💡 偵測到後端 GAS 仍為舊版：將 <code>gym/gas/Code.gs</code> v2.0 貼入 Apps Script 並建立新版本部署，即可啟用極速同步與直寫！</span>
+      <button id="dismissUpgradeBtn" type="button" class="modal-close" aria-label="關閉">✕</button>
+    </div>
 
-    // 若暗號錯誤，GAS 會自動通知外殼清除並回到輸入畫面
-    window.addEventListener('message', (event) => {
-      if (event.data === 'AUTH_FAILED') {
-        localStorage.removeItem(STORAGE_KEY);
-        appFrame.src = 'about:blank';
-        appFrame.style.display = 'none';
-        lockScreen.style.display = 'flex';
-        keyInput.value = '';
-        errMsg.textContent = '暗號錯誤，請重新輸入！';
-      }
-    });
+    <!-- ACTIVE REST TIMER BAR (floating when running) -->
+    <div id="restTimerActive" class="timer-active-bar hidden" role="status" aria-live="polite">
+      <div class="timer-active-top">
+        <div class="timer-active-left">
+          <span class="timer-pulse">⏱️</span>
+          <span id="timerLabel" class="timer-lbl">組間休息倒數</span>
+        </div>
+        <div id="timerDisplay" class="timer-clock tabular">01:30</div>
+        <div class="timer-active-btns">
+          <button type="button" id="timerPlusBtn" class="mini-btn">+30s</button>
+          <button type="button" id="timerStopBtn" class="mini-btn mini-btn-danger">結束</button>
+        </div>
+      </div>
+      <div class="timer-track"><div id="timerFill" class="timer-fill" style="width:100%;"></div></div>
+    </div>
 
-    const savedKey = localStorage.getItem(STORAGE_KEY);
-    if (savedKey) loadApp(savedKey);
+    <!-- ==================== TAB 1: WEEKLY PLAN ==================== -->
+    <section id="panel-plan" class="stack">
+      <div class="panel hero-panel">
+        <div class="hero-top">
+          <div style="min-width:0;">
+            <div id="planRangeBadge" class="badge badge-accent">本週課表</div>
+            <h2 id="planTitleText" class="hero-title">本週訓練計畫</h2>
+          </div>
+          <div class="hero-pct-box tabular">
+            <div id="planPctVal" class="hero-pct-num">0%</div>
+            <div id="planPctSub" class="hero-pct-sub">0 / 0 完成</div>
+          </div>
+        </div>
+        <p id="planFocusText" class="hero-desc"></p>
+        <div class="progress-track">
+          <div id="planProgressFill" class="progress-fill" style="width:0%;"></div>
+        </div>
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js');
-    }
-  </script>
+        <!-- Quick Rest Timer Controls -->
+        <div class="rest-quick-row">
+          <span class="rest-quick-label">⏱️ 組間休息</span>
+          <div class="rest-quick-btns">
+            <button type="button" class="chip-btn tabular" data-start-rest="60">60s</button>
+            <button type="button" class="chip-btn tabular" data-start-rest="90">90s</button>
+            <button type="button" class="chip-btn tabular" data-start-rest="120">120s</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Day Picker Pills -->
+      <div id="planDayPills" class="day-pills-row"></div>
+
+      <div class="result-bar">
+        <div id="planDayHeading" class="result-title">今日課表</div>
+        <span id="planDayCount" class="result-sub tabular"></span>
+      </div>
+
+      <div id="planList" class="card-grid-2"></div>
+    </section>
+
+    <!-- ==================== TAB 2: MACHINES QUICK LOOKUP ==================== -->
+    <section id="panel-machines" class="stack hidden">
+      <div class="panel">
+        <label for="machineSearchInput" class="field-label">搜尋器材、動作或品牌（例：hoist、腿推、胸推、啞鈴、划船...）</label>
+        <div class="search-row">
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M20 20l-3.5-3.5"></path>
+            </svg>
+            <input id="machineSearchInput" type="text" class="input-text" placeholder="輸入動作關鍵字或機台品牌...">
+          </div>
+          <button id="clearMachineSearchBtn" type="button" class="btn-ghost">清除</button>
+        </div>
+
+        <div id="machineCatChips" class="chip-wrap" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="result-bar">
+        <div id="machineListTitle" class="result-title">全部健身器材</div>
+        <span id="machineListCount" class="result-sub tabular"></span>
+      </div>
+
+      <div id="machineList" class="card-grid-2"></div>
+    </section>
+
+    <!-- ==================== TAB 3: WEIGHT & TREND ==================== -->
+    <section id="panel-weight" class="stack hidden">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div id="statLatestKg" class="stat-num tabular" style="color:var(--accent-soft);">--</div>
+          <div id="statLatestDelta" class="stat-lbl">最新體重</div>
+        </div>
+        <div class="stat-card">
+          <div id="statMinKg" class="stat-num tabular" style="color:var(--emerald);">--</div>
+          <div class="stat-lbl">歷史最低</div>
+        </div>
+        <div class="stat-card">
+          <div id="statAvgKg" class="stat-num tabular" style="color:var(--sky);">--</div>
+          <div class="stat-lbl">歷史平均</div>
+        </div>
+        <div class="stat-card">
+          <div id="statDaysCnt" class="stat-num tabular">--</div>
+          <div class="stat-lbl">追蹤天數</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="result-bar" style="margin-bottom:8px;">
+          <div class="result-title">📈 近期體重變化趨勢（近 30 筆）</div>
+          <button id="weightAddMainBtn" type="button" class="mini-btn mini-btn-accent">＋ 記今日體重</button>
+        </div>
+        <div id="weightChartBox" class="chart-box"></div>
+        <div id="weightChartCaption" class="chart-caption tabular"></div>
+      </div>
+
+      <div class="result-bar">
+        <div id="weightHistoryTitle" class="result-title">📝 體態與教練筆記紀錄</div>
+        <span id="weightHistorySub" class="result-sub tabular"></span>
+      </div>
+      <div id="weightList" class="card-grid-2"></div>
+
+      <!-- Tools & Auth Card -->
+      <div class="panel">
+        <div class="result-title" style="margin-bottom:10px;">⚙️ 連線與工具</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button id="forceSyncBtn" type="button" class="mini-btn mini-btn-accent">🔄 強制重新同步試算表</button>
+          <button id="logoutKeyBtn" type="button" class="mini-btn mini-btn-danger">🔑 重設存取暗號</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM NAVIGATION (Standalone Mode) -->
+  <nav class="bottom-nav" aria-label="主導覽">
+    <div class="bottom-nav-inner">
+      <button type="button" id="tabBtn-plan" data-tab="plan" class="nav-btn active">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="17" rx="2"></rect>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+        </svg>
+        <span>本週課表</span>
+      </button>
+      <button type="button" id="tabBtn-machines" data-tab="machines" class="nav-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M7 7v10M17 7v10"></path>
+        </svg>
+        <span>器材快查</span>
+      </button>
+      <button type="button" id="tabBtn-weight" data-tab="weight" class="nav-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        <span>體重趨勢</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL 1: BUSY MACHINE ALTERNATIVES -->
+  <div id="altModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h2 id="altModalTitle" class="modal-title">🔄 客滿替代器材速查</h2>
+          <p id="altModalSub" class="modal-sub"></p>
+        </div>
+        <button id="closeAltModalBtn" type="button" class="modal-close">✕</button>
+      </div>
+      <div id="altModalList" class="stack-sm"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: EDIT MACHINE WEIGHT / PR LOG -->
+  <div id="machineModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div>
+          <h2 id="machineModalTitle" class="modal-title">✏️ 更新器材重量與突破紀錄</h2>
+          <p id="machineModalSub" class="modal-sub"></p>
+        </div>
+        <button id="closeMachineModalBtn" type="button" class="modal-close">✕</button>
+      </div>
+      <div class="form-stack">
+        <div class="form-row-3">
+          <div>
+            <label for="mWeightInput" class="field-label">重量 (Kg)</label>
+            <input id="mWeightInput" type="text" class="input-text tabular" placeholder="例：75">
+          </div>
+          <div>
+            <label for="mSetsInput" class="field-label">組數</label>
+            <input id="mSetsInput" type="text" class="input-text tabular" placeholder="例：4">
+          </div>
+          <div>
+            <label for="mRepsInput" class="field-label">次數 / 時間</label>
+            <input id="mRepsInput" type="text" class="input-text tabular" placeholder="例：12,12,12,12">
+          </div>
+        </div>
+        <div>
+          <label for="mBrandInput" class="field-label">品牌 / 機台備註（選填）</label>
+          <input id="mBrandInput" type="text" class="input-text" placeholder="例：hoist、M牌...">
+        </div>
+        <div>
+          <label for="mLogInput" class="field-label">追加今日突破紀錄至 H 欄（選填，自動冠上今日日期）</label>
+          <input id="mLogInput" type="text" class="input-text" placeholder="例：75kg 4組 (12,12,12,12) 滿靶破台！">
+        </div>
+        <button id="machineSaveBtn" type="button" class="btn-primary">✓ 更新至試算表</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ADD / UPDATE WEIGHT -->
+  <div id="weightModal" class="modal-backdrop hidden">
+    <div class="modal-sheet" style="max-width:440px;">
+      <div class="modal-head">
+        <h2 class="modal-title">⚖️ 記錄體重與訓練筆記</h2>
+        <button id="closeWeightModalBtn" type="button" class="modal-close">✕</button>
+      </div>
+      <div class="form-stack">
+        <div class="form-row-2">
+          <div>
+            <label for="wDateInput" class="field-label">日期</label>
+            <input id="wDateInput" type="date" class="input-text tabular">
+          </div>
+          <div>
+            <label for="wPeriodInput" class="field-label">狀態與時段</label>
+            <select id="wPeriodInput" class="input-text">
+              <option value="飯後">飯後</option>
+              <option value="空腹">空腹</option>
+              <option value="練後">練後</option>
+              <option value="早晨">早晨</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="wKgInput" class="field-label">體重 (kg)</label>
+          <div class="weight-stepper">
+            <button type="button" class="mini-btn tabular" data-w-delta="-0.5">-0.5</button>
+            <button type="button" class="mini-btn tabular" data-w-delta="-0.1">-0.1</button>
+            <input id="wKgInput" type="number" step="0.1" inputmode="decimal" class="input-num tabular" style="font-size:20px;text-align:center;" placeholder="70.0">
+            <button type="button" class="mini-btn tabular" data-w-delta="0.1">+0.1</button>
+            <button type="button" class="mini-btn tabular" data-w-delta="0.5">+0.5</button>
+          </div>
+        </div>
+        <div>
+          <label for="wNoteInput" class="field-label">當日訓練重點與筆記（選填）</label>
+          <textarea id="wNoteInput" rows="2" class="input-text" placeholder="例：腿推163kg滿靶、狀態極佳..."></textarea>
+        </div>
+        <button id="weightSaveBtn" type="button" class="btn-primary">✓ 寫入試算表（並同步更新儀表板）</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./app.js"></script>
 </body>
 </html>

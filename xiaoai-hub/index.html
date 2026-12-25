@@ -117,6 +117,18 @@
             <kbd class="hub-kbd">5</kbd>
           </span>
         </button>
+
+        <button type="button" class="hub-nav-item" data-hub-app="gym" role="tab" aria-selected="false" title="健身戰情室 (Alt+6)">
+          <span class="hub-nav-icon" aria-hidden="true">💪</span>
+          <span class="hub-nav-text">
+            <span class="hub-nav-name">健身戰情室</span>
+            <span class="hub-nav-desc">課表・器材・體重趨勢</span>
+          </span>
+          <span class="hub-nav-meta">
+            <span class="hub-warm-dot" aria-hidden="true"></span>
+            <kbd class="hub-kbd">6</kbd>
+          </span>
+        </button>
       </nav>
 
       <div class="hub-footer">
@@ -171,6 +183,9 @@
         </button>
         <button type="button" class="hub-pill" data-hub-app="card" role="tab" aria-selected="false">
           <span aria-hidden="true">💳</span><span>刷卡</span>
+        </button>
+        <button type="button" class="hub-pill" data-hub-app="gym" role="tab" aria-selected="false">
+          <span aria-hidden="true">💪</span><span>健身</span>
         </button>
       </div>
       <div class="hub-topbar-actions">
@@ -383,6 +398,13 @@
                   <span class="home-mod-body">
                     <strong>刷哪張？</strong>
                     <small id="badge-card">台日回饋・帳務訂閱</small>
+                  </span>
+                </button>
+                <button type="button" class="home-mod-btn is-wide" data-jump-app="gym">
+                  <span class="home-mod-ico">💪</span>
+                  <span class="home-mod-body">
+                    <strong>健身戰情室</strong>
+                    <small id="badge-gym">本週課表・61 項器材快查・體重趨勢</small>
                   </span>
                 </button>
               </div>
