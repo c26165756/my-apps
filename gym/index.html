@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0B1020">
+  <meta name="theme-color" content="#EDF6FF">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>健身戰情室 · 課表與器材快查</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.png">
@@ -156,20 +156,33 @@
 
     <!-- ==================== TAB 2: MACHINES QUICK LOOKUP ==================== -->
     <section id="panel-machines" class="stack hidden">
-      <div class="panel">
-        <label for="machineSearchInput" class="field-label">搜尋器材、動作或品牌（例：hoist、腿推、胸推、啞鈴、划船...）</label>
+      <div class="panel filter-panel">
+        <label for="machineSearchInput" class="field-label">快搜動作、肌群或品牌（空白分隔可疊加，例：hoist 腿、啞鈴 胸）</label>
         <div class="search-row">
           <div class="search-box">
             <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
               <circle cx="11" cy="11" r="7"></circle>
               <path d="M20 20l-3.5-3.5"></path>
             </svg>
-            <input id="machineSearchInput" type="text" class="input-text" placeholder="輸入動作關鍵字或機台品牌...">
+            <input id="machineSearchInput" type="text" class="input-text" placeholder="輸入關鍵字，例：hoist 胸、腿推...">
           </div>
-          <button id="clearMachineSearchBtn" type="button" class="btn-ghost">清除</button>
+          <select id="machineSortSelect" class="input-text sort-select" aria-label="排序方式">
+            <option value="default">預設順序</option>
+            <option value="weight_desc">重量高→低</option>
+            <option value="recent_log">有紀錄優先</option>
+          </select>
+          <button id="clearMachineSearchBtn" type="button" class="btn-ghost">重設</button>
         </div>
 
-        <div id="machineCatChips" class="chip-wrap" style="margin-top:10px;"></div>
+        <div class="filter-group">
+          <span class="filter-group-lbl">肌群（可複選）</span>
+          <div id="machineCatChips" class="chip-wrap"></div>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-group-lbl">類型 / 品牌（可疊加）</span>
+          <div id="machineSubChips" class="chip-wrap"></div>
+        </div>
       </div>
 
       <div class="result-bar">

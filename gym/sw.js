@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gym-app-shell-v20';
+const CACHE_NAME = 'gym-app-shell-v21';
 const SHELL_ASSETS = [
   './',
   './index.html',

@@ -350,9 +350,7 @@ html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .embed-top-tabs {
 html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] body,
 html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] body {
   padding-bottom: calc(24px + var(--safe-bottom)) !important;
-  background: radial-gradient(circle at 18% 8%, rgba(255, 126, 182, 0.11), transparent 42%),
-              radial-gradient(circle at 86% 18%, rgba(124, 232, 255, 0.1), transparent 44%),
-              linear-gradient(160deg, #0b0e1e 0%, #10162b 55%, #090d19 100%);
+  background: var(--bg-canvas);
 }
 
 html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .toast,
@@ -362,21 +360,8 @@ html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .toast {
 
 html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .app-header,
 html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .app-header {
-  background: rgba(15, 19, 40, 0.92);
-  border-bottom-color: rgba(148, 163, 255, 0.16);
-}
-
-html[data-xiaoai-embed="app"][data-xiaoai-app="gym"][data-xiaoai-scene="sunset"] body,
-html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"][data-xiaoai-scene="sunset"] body {
-  background: radial-gradient(circle at 18% 8%, rgba(232, 122, 93, 0.18), transparent 44%),
-              radial-gradient(circle at 86% 18%, rgba(245, 158, 11, 0.13), transparent 46%),
-              linear-gradient(160deg, #1a1114 0%, #150e12 55%, #0e0a0c 100%);
-}
-
-html[data-xiaoai-embed="app"][data-xiaoai-app="gym"][data-xiaoai-scene="sunset"] .app-header,
-html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"][data-xiaoai-scene="sunset"] .app-header {
-  background: rgba(26, 17, 20, 0.92);
-  border-bottom-color: rgba(232, 122, 93, 0.24);
+  background: var(--bg-header);
+  border-bottom-color: var(--border-subtle);
 }
 
 

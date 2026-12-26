@@ -1658,7 +1658,74 @@
       }
     });
 
-    // Listen to child iframe messages (ready, cross-app navigation, live brief updates)
+    // Live Gym Rest Timer state synced from gym/ iframe or localStorage
+    var hubGymTimerEndMs = 0;
+    var hubGymTimerLabel = '';
+    var hubGymTimerInterval = null;
+
+    function formatHubTimerMMSS(sec) {
+      var s = Math.max(0, Math.ceil(sec));
+      return ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2);
+    }
+
+    function updateHubGymTimerUI() {
+      var sideDesc = document.querySelector('.hub-sidebar [data-hub-app="gym"] .hub-nav-desc');
+      var badgeGym = document.getElementById('badge-gym');
+      if (!hubGymTimerEndMs || hubGymTimerEndMs <= Date.now()) {
+        if (hubGymTimerInterval) {
+          clearInterval(hubGymTimerInterval);
+          hubGymTimerInterval = null;
+        }
+        var wasRunning = hubGymTimerEndMs > 0;
+        hubGymTimerEndMs = 0;
+        if (sideDesc) sideDesc.textContent = '課表・器材・體重趨勢';
+        renderCachedBriefBadges();
+        if (wasRunning && currentApp === 'home') {
+          speakBubble('🔔 組間休息時間到囉！深呼吸準備下一組，加油💪', '組間計時', 'joy', true);
+        }
+        return;
+      }
+      var rem = (hubGymTimerEndMs - Date.now()) / 1000;
+      var txt = '⏱️ 休息 ' + formatHubTimerMMSS(rem) + (hubGymTimerLabel ? (' · ' + hubGymTimerLabel) : '');
+      if (sideDesc) sideDesc.textContent = txt;
+      if (badgeGym) badgeGym.textContent = txt;
+    }
+
+    function syncHubGymTimer(endAtMs, exerciseName, state) {
+      if (state === 'stop' || state === 'done' || !endAtMs || endAtMs <= Date.now()) {
+        if (hubGymTimerInterval) {
+          clearInterval(hubGymTimerInterval);
+          hubGymTimerInterval = null;
+        }
+        hubGymTimerEndMs = 0;
+        hubGymTimerLabel = '';
+        var sideDesc = document.querySelector('.hub-sidebar [data-hub-app="gym"] .hub-nav-desc');
+        if (sideDesc) sideDesc.textContent = '課表・器材・體重趨勢';
+        renderCachedBriefBadges();
+        if (state === 'done') {
+          showToast('🔔 組間休息結束！下一組準備開推 💪');
+          if (currentApp === 'home') {
+            speakBubble('🔔 組間休息時間到！下一組準備衝刺，小愛幫你加油💪', '組間計時', 'joy', true);
+          }
+        }
+        return;
+      }
+      hubGymTimerEndMs = Number(endAtMs);
+      hubGymTimerLabel = String(exerciseName || '').trim();
+      updateHubGymTimerUI();
+      if (hubGymTimerInterval) clearInterval(hubGymTimerInterval);
+      hubGymTimerInterval = setInterval(updateHubGymTimerUI, 500);
+    }
+
+    // Restore any active gym timer from localStorage on Hub boot
+    try {
+      var savedGymTimer = JSON.parse(readLocal('gym_rest_timer_state_v1') || 'null');
+      if (savedGymTimer && savedGymTimer.endAt > Date.now() + 1000) {
+        syncHubGymTimer(savedGymTimer.endAt, savedGymTimer.exerciseName || '', 'start');
+      }
+    } catch (_) {}
+
+    // Listen to child iframe messages (ready, cross-app navigation, live brief & action updates)
     window.addEventListener('message', function (e) {
       if (e.origin !== window.location.origin || !e.data || e.data.source !== 'xiaoai-web') return;
       var msg = e.data;
@@ -1679,10 +1746,12 @@
       } else if (msg.type === 'xiaoai:brief_updated') {
         renderCachedBriefBadges();
         renderHomeQuickTx(true);
+      } else if (msg.type === 'xiaoai:action' && msg.payload && msg.payload.action === 'gym_rest_timer') {
+        syncHubGymTimer(msg.payload.endAtMs, msg.payload.exerciseName, msg.payload.state);
       }
     });
 
-    // React if Base/Card tab unlocked auth or updated data in same-origin localStorage
+    // React if Base/Card/Gym tab unlocked auth or updated data in same-origin localStorage
     window.addEventListener('storage', function (e) {
       if (!e || !e.key) return;
       if (e.key === BASE_AUTH_KEY || e.key === BASE_DATA_KEY || e.key === SHARED_BRIEF_KEY) {
@@ -1690,6 +1759,16 @@
       }
       if (e.key === CARD_CACHE_KEY || e.key === CARD_MEM_KEY) {
         renderHomeQuickTx(true);
+      }
+      if (e.key === 'gym_rest_timer_state_v1') {
+        try {
+          var parsed = e.newValue ? JSON.parse(e.newValue) : null;
+          if (parsed && parsed.endAt > Date.now()) {
+            syncHubGymTimer(parsed.endAt, parsed.exerciseName || '', 'start');
+          } else {
+            syncHubGymTimer(0, '', 'stop');
+          }
+        } catch (_) {}
       }
     });
   }

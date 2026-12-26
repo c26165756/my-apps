@@ -32,10 +32,14 @@
     weightStats: { latest: null, min: null, avg: null, count: 0, deltaPrev: null }
   };
 
+  const STORAGE_KEY_TIMER = 'gym_rest_timer_state_v1';
+
   let appData = loadInitialData();
   let currentTab = 'plan';
   let activeDay = getTodayDayOfWeek();
-  let activeMachineCat = 'all';
+  let selectedMachineCats = new Set();
+  let selectedSubFilters = new Set();
+  let machineSortMode = 'default';
   let expandedHistoryRows = new Set();
   let showAllWeights = false;
   let editingMachineRow = 0;
@@ -48,6 +52,7 @@
   let restEndAt = 0;
   let restInterval = null;
   let restLabelText = '組間休息倒數';
+  let restExerciseName = '';
 
   /* ==================== 工具函式 ==================== */
 
@@ -296,6 +301,37 @@
     return ('0' + m).slice(-2) + ':' + ('0' + r).slice(-2);
   }
 
+  function saveTimerStorage() {
+    try {
+      if (restEndAt > Date.now()) {
+        localStorage.setItem(STORAGE_KEY_TIMER, JSON.stringify({
+          endAt: restEndAt,
+          totalSec: restTotalSec,
+          label: restLabelText,
+          exerciseName: restExerciseName
+        }));
+      } else {
+        localStorage.removeItem(STORAGE_KEY_TIMER);
+      }
+    } catch (_) {}
+  }
+
+  function emitRestTimerSync(state) {
+    saveTimerStorage();
+    if (window.XiaoaiEmbed && window.XiaoaiEmbed.emitAction) {
+      const remSec = restEndAt > 0 ? Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000)) : 0;
+      window.XiaoaiEmbed.emitAction('gym_rest_timer', {
+        state: state,
+        seconds: remSec,
+        totalSeconds: restTotalSec,
+        endAtMs: restEndAt,
+        label: restLabelText,
+        exerciseName: restExerciseName,
+        mood: state === 'done' ? 'cheer' : 'happy'
+      });
+    }
+  }
+
   function updateRestTimerUI() {
     const bar = $('restTimerActive');
     if (!bar) return;
@@ -312,7 +348,7 @@
     bar.classList.remove('hidden');
 
     if (rem <= 0) {
-      stopRestTimer();
+      stopRestTimer(true);
       playBeep();
       showToast('⏱️ 休息結束！下一組衝刺 💪', 3600);
     }
@@ -323,9 +359,11 @@
     restTotalSec = sec;
     restRemainSec = sec;
     restEndAt = Date.now() + sec * 1000;
-    restLabelText = label ? ('組間休息 · ' + label) : '組間休息倒數';
+    restExerciseName = String(label || '').trim();
+    restLabelText = restExerciseName ? ('組間休息 · ' + restExerciseName) : '組間休息倒數';
     if (restInterval) clearInterval(restInterval);
     updateRestTimerUI();
+    emitRestTimerSync('start');
     restInterval = setInterval(updateRestTimerUI, 250);
   }
 
@@ -334,17 +372,43 @@
     restTotalSec += deltaSec;
     restEndAt += deltaSec * 1000;
     updateRestTimerUI();
+    emitRestTimerSync('add');
   }
 
-  function stopRestTimer() {
+  function stopRestTimer(isDone) {
     if (restInterval) {
       clearInterval(restInterval);
       restInterval = null;
     }
+    const hadTimer = restEndAt > 0;
     restEndAt = 0;
     restTotalSec = 0;
     restRemainSec = 0;
     if ($('restTimerActive')) $('restTimerActive').classList.add('hidden');
+    if (hadTimer) {
+      emitRestTimerSync(isDone === true ? 'done' : 'stop');
+    } else {
+      saveTimerStorage();
+    }
+  }
+
+  function restorePersistedTimer() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_TIMER);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved && saved.endAt > Date.now() + 1000) {
+        restEndAt = Number(saved.endAt);
+        restTotalSec = Math.max(10, Number(saved.totalSec) || 90);
+        restExerciseName = String(saved.exerciseName || '');
+        restLabelText = String(saved.label || '組間休息倒數');
+        if (restInterval) clearInterval(restInterval);
+        updateRestTimerUI();
+        restInterval = setInterval(updateRestTimerUI, 250);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_TIMER);
+      }
+    } catch (_) {}
   }
 
   /* ==================== 分類配色與器材配對 ==================== */
@@ -523,24 +587,26 @@
 
       return '' +
         '<article class="gym-card ' + catCls + (isCompleted ? ' is-completed' : '') + '">' +
-          '<div class="card-head">' +
-            '<div style="min-width:0;">' +
-              '<div class="badge-row">' + dayTag + '<span class="badge ' + catBadgeCls + '">' + esc(it.category || '訓練') + '</span>' + statusBadge + '</div>' +
-              '<h3 class="card-title">' + esc(it.exercise) + '</h3>' +
-              (it.equipType ? '<div class="card-sub">' + esc(it.equipType) + '</div>' : '') +
+          '<div class="card-body-spacer">' +
+            '<div class="card-head">' +
+              '<div style="min-width:0;">' +
+                '<div class="badge-row">' + dayTag + '<span class="badge ' + catBadgeCls + '">' + esc(it.category || '訓練') + '</span>' + statusBadge + '</div>' +
+                '<h3 class="card-title">' + esc(it.exercise) + '</h3>' +
+                (it.equipType ? '<div class="card-sub">' + esc(it.equipType) + '</div>' : '') +
+              '</div>' +
+              (it.targetWeight && !isRest
+                ? '<div class="weight-big tabular">' + esc(it.targetWeight) + '<small>建議重量 (Kg)</small></div>'
+                : '') +
             '</div>' +
-            (it.targetWeight && !isRest
-              ? '<div class="weight-big tabular">' + esc(it.targetWeight) + '<small>建議重量 (Kg)</small></div>'
-              : '') +
+            (!isRest ? (
+              '<div class="metrics-strip tabular">' +
+                (it.sets ? '<span class="metric-pill"><span>組數</span>' + esc(it.sets) + '</span>' : '') +
+                (it.reps ? '<span class="metric-pill"><span>次數</span>' + esc(it.reps) + '</span>' : '') +
+              '</div>'
+            ) : '') +
+            prHint +
+            (it.focusNote ? '<div class="focus-note">' + esc(it.focusNote) + '</div>' : '') +
           '</div>' +
-          (!isRest ? (
-            '<div class="metrics-strip tabular">' +
-              (it.sets ? '<span class="metric-pill"><span>組數</span>' + esc(it.sets) + '</span>' : '') +
-              (it.reps ? '<span class="metric-pill"><span>次數</span>' + esc(it.reps) + '</span>' : '') +
-            '</div>'
-          ) : '') +
-          prHint +
-          (it.focusNote ? '<div class="focus-note">' + esc(it.focusNote) + '</div>' : '') +
           actionsHtml +
         '</article>';
     }).join('');
@@ -628,6 +694,13 @@
 
   /* ==================== Tab 2: 器材快查 ==================== */
 
+  function getLatestLogDateKey(notes) {
+    const logs = parseHistoryEntries(notes);
+    if (!logs.length) return '';
+    const m = logs[0].match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+    return m ? (m[1] + ('0' + m[2]).slice(-2) + ('0' + m[3]).slice(-2)) : '00000001';
+  }
+
   function renderMachineCats() {
     const machines = appData.machines || [];
     const counts = { all: machines.length };
@@ -637,31 +710,117 @@
 
     $('machineCatChips').innerHTML = MACHINE_CATS.map(function (c) {
       const cnt = counts[c.id] || 0;
-      const isAct = activeMachineCat === c.id;
+      const isAct = c.id === 'all' ? selectedMachineCats.size === 0 : selectedMachineCats.has(c.id);
       return '<button type="button" data-mcat="' + esc(c.id) + '" class="chip-btn' + (isAct ? ' active' : '') + '">' +
         esc(c.label) + ' (' + cnt + ')' +
       '</button>';
     }).join('');
   }
 
-  function renderMachines() {
-    renderMachineCats();
-    const q = String(($('machineSearchInput') && $('machineSearchInput').value) || '').trim().toLowerCase();
-    const list = (appData.machines || []).filter(function (m) {
-      if (activeMachineCat !== 'all' && m.category !== activeMachineCat) return false;
-      if (!q) return true;
-      const hay = [m.name, m.category, m.equipType, m.brand, m.notes, m.weightText].join(' ').toLowerCase();
-      return hay.indexOf(q) >= 0;
+  function renderMachineSubChips() {
+    const box = $('machineSubChips');
+    if (!box) return;
+    const machines = appData.machines || [];
+    const equipCounts = {};
+    const brandCounts = {};
+    let hasLogCnt = 0;
+
+    machines.forEach(function (m) {
+      const eq = String(m.equipType || '').trim();
+      if (eq) equipCounts[eq] = (equipCounts[eq] || 0) + 1;
+      const brRaw = String(m.brand || '').trim();
+      if (brRaw) {
+        const brKey = brRaw.toUpperCase();
+        brandCounts[brKey] = (brandCounts[brKey] || 0) + 1;
+      }
+      if (parseHistoryEntries(m.notes).length > 0) hasLogCnt++;
     });
 
-    const catObj = MACHINE_CATS.find(function (c) { return c.id === activeMachineCat; });
-    $('machineListTitle').textContent = q ? ('🔍 搜尋「' + q + '」結果') : ('🏋️ ' + (catObj ? catObj.label : '全部器材'));
+    const topEquips = Object.keys(equipCounts)
+      .sort(function (a, b) { return equipCounts[b] - equipCounts[a]; })
+      .slice(0, 6);
+    const topBrands = Object.keys(brandCounts)
+      .sort(function (a, b) { return brandCounts[b] - brandCounts[a]; })
+      .slice(0, 4);
+
+    const chips = [];
+    topEquips.forEach(function (eq) {
+      const token = 'equip:' + eq;
+      chips.push({ token: token, label: eq + ' (' + equipCounts[eq] + ')' });
+    });
+    topBrands.forEach(function (br) {
+      const token = 'brand:' + br;
+      chips.push({ token: token, label: '🏷️ ' + br + ' (' + brandCounts[br] + ')' });
+    });
+    if (hasLogCnt > 0) {
+      chips.push({ token: 'special:has_log', label: '🔥 有突破紀錄 (' + hasLogCnt + ')' });
+    }
+
+    box.innerHTML = chips.map(function (c) {
+      const isAct = selectedSubFilters.has(c.token);
+      return '<button type="button" data-msub="' + esc(c.token) + '" class="chip-btn chip-sub' + (isAct ? ' active' : '') + '">' +
+        esc(c.label) +
+      '</button>';
+    }).join('');
+  }
+
+  function renderMachines() {
+    renderMachineCats();
+    renderMachineSubChips();
+    const rawQ = String(($('machineSearchInput') && $('machineSearchInput').value) || '').trim().toLowerCase();
+    const tokens = rawQ ? rawQ.split(/\s+/).filter(Boolean) : [];
+
+    const selEquips = [];
+    const selBrands = [];
+    let requireLogs = false;
+    selectedSubFilters.forEach(function (t) {
+      if (t.indexOf('equip:') === 0) selEquips.push(t.slice(6));
+      else if (t.indexOf('brand:') === 0) selBrands.push(t.slice(6));
+      else if (t === 'special:has_log') requireLogs = true;
+    });
+
+    let list = (appData.machines || []).filter(function (m) {
+      if (selectedMachineCats.size > 0 && !selectedMachineCats.has(m.category)) return false;
+      if (selEquips.length > 0 && selEquips.indexOf(String(m.equipType || '').trim()) < 0) return false;
+      if (selBrands.length > 0 && selBrands.indexOf(String(m.brand || '').trim().toUpperCase()) < 0) return false;
+      if (requireLogs && parseHistoryEntries(m.notes).length === 0) return false;
+      if (!tokens.length) return true;
+      const hay = [m.name, m.category, m.equipType, m.brand, m.notes, m.weightText].join(' ').toLowerCase();
+      return tokens.every(function (tk) { return hay.indexOf(tk) >= 0; });
+    });
+
+    if (machineSortMode === 'weight_desc') {
+      list = list.slice().sort(function (a, b) {
+        const wa = typeof a.weightNum === 'number' ? a.weightNum : -1;
+        const wb = typeof b.weightNum === 'number' ? b.weightNum : -1;
+        return wb - wa;
+      });
+    } else if (machineSortMode === 'recent_log') {
+      list = list.slice().sort(function (a, b) {
+        return getLatestLogDateKey(b.notes).localeCompare(getLatestLogDateKey(a.notes));
+      });
+    }
+
+    const titleParts = [];
+    if (selectedMachineCats.size > 0) {
+      MACHINE_CATS.forEach(function (c) {
+        if (selectedMachineCats.has(c.id)) titleParts.push(c.label);
+      });
+    }
+    if (selEquips.length) titleParts.push(selEquips.join('／'));
+    if (selBrands.length) titleParts.push(selBrands.join('／'));
+    if (requireLogs) titleParts.push('有突破紀錄');
+    if (rawQ) titleParts.push('「' + rawQ + '」');
+
+    $('machineListTitle').textContent = titleParts.length
+      ? ('🔍 ' + titleParts.join(' ＋ '))
+      : '🏋️ 全部健身器材';
     $('machineListCount').textContent = '共 ' + list.length + ' 項';
 
     const box = $('machineList');
     if (!list.length) {
       box.innerHTML = '<div class="empty-box">' +
-        ((appData.machines || []).length === 0 ? '尚無器材資料，請點右上角「同步」讀取試算表。' : '找不到符合關鍵字的健身器材。') +
+        ((appData.machines || []).length === 0 ? '尚無器材資料，請點右上角「同步」讀取試算表。' : '找不到同時符合這些篩選條件的器材，試著減少條件或按「重設」。') +
       '</div>';
       return;
     }
@@ -680,31 +839,37 @@
           }).join('') +
         '</div>' +
         (logs.length > 2
-          ? '<button type="button" class="mini-btn" style="margin-top:6px;" data-toggle-hist="' + m.rowIndex + '">' +
+          ? '<button type="button" class="mini-btn" style="margin-top:6px;align-self:flex-start;" data-toggle-hist="' + m.rowIndex + '">' +
               (isExpanded ? '收合歷史紀錄 ▴' : ('展開全部 ' + logs.length + ' 筆突破紀錄 ▾')) +
             '</button>'
           : '')
       ) : '';
 
+      const footMetaText = logs.length > 0
+        ? ('📈 ' + logs.length + ' 筆紀錄')
+        : (m.equipType ? esc(m.equipType) : '');
+
       return '' +
         '<article class="gym-card ' + catCls + '">' +
-          '<div class="card-head">' +
-            '<div style="min-width:0;">' +
-              '<div class="badge-row">' +
-                '<span class="badge ' + catBadgeCls + '">' + esc(m.category.replace(/^\d+\.\s*/, '')) + '</span>' +
-                (m.equipType ? '<span class="badge badge-slate">' + esc(m.equipType) + '</span>' : '') +
-                (m.brand ? '<span class="badge badge-accent">' + esc(m.brand) + '</span>' : '') +
+          '<div class="card-body-spacer">' +
+            '<div class="card-head">' +
+              '<div style="min-width:0;">' +
+                '<div class="badge-row">' +
+                  '<span class="badge ' + catBadgeCls + '">' + esc(m.category.replace(/^\d+\.\s*/, '')) + '</span>' +
+                  (m.equipType ? '<span class="badge badge-slate">' + esc(m.equipType) + '</span>' : '') +
+                  (m.brand ? '<span class="badge badge-accent">' + esc(m.brand) + '</span>' : '') +
+                '</div>' +
+                '<h3 class="card-title">' + esc(m.name) + '</h3>' +
               '</div>' +
-              '<h3 class="card-title">' + esc(m.name) + '</h3>' +
+              '<div class="weight-big tabular">' +
+                esc(m.weightText || '—') + (m.weightNum ? ' kg' : '') +
+                '<small>' + (m.sets ? (esc(m.sets) + ' 組') : '') + (m.reps ? (' · ' + esc(m.reps)) : '') + '</small>' +
+              '</div>' +
             '</div>' +
-            '<div class="weight-big tabular">' +
-              esc(m.weightText || '—') + (m.weightNum ? ' kg' : '') +
-              '<small>' + (m.sets ? (esc(m.sets) + ' 組') : '') + (m.reps ? (' · ' + esc(m.reps)) : '') + '</small>' +
-            '</div>' +
+            historyHtml +
           '</div>' +
-          historyHtml +
           '<div class="card-foot">' +
-            '<span style="font-size:10.5px;color:var(--text-muted);">列 #' + m.rowIndex + '</span>' +
+            '<span class="foot-meta">' + footMetaText + '</span>' +
             '<div class="foot-group">' +
               '<button type="button" class="mini-btn" data-start-rest="90" data-rest-name="' + esc(m.name) + '">⏱️ 90s</button>' +
               '<button type="button" class="mini-btn mini-btn-accent" data-edit-machine="' + m.rowIndex + '">✏️ 更新重量 / PR</button>' +
@@ -808,15 +973,15 @@
     const gridVals = [maxY, midY, minY];
     const gridHtml = gridVals.map(function (val) {
       const y = padT + innerH - ((val - minY) / spanY) * innerH;
-      return '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="rgba(148,163,184,0.16)" stroke-dasharray="3,3" />' +
-             '<text x="' + (padL - 5) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" fill="#94A3B8">' + val.toFixed(1) + '</text>';
+      return '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="rgba(15,23,42,0.1)" stroke-dasharray="3,3" />' +
+             '<text x="' + (padL - 5) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" font-weight="600" fill="#64748B">' + val.toFixed(1) + '</text>';
     }).join('');
 
     const dotsHtml = pts.map(function (p, i) {
       const isLast = i === pts.length - 1;
-      const r = isLast ? 4.2 : 2.3;
-      const fill = isLast ? '#34D399' : '#F59E0B';
-      return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + fill + '" stroke="#0B1020" stroke-width="1.2">' +
+      const r = isLast ? 4.4 : 2.5;
+      const fill = isLast ? '#10B981' : '#F97316';
+      return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + fill + '" stroke="#FFFFFF" stroke-width="1.4">' +
                '<title>' + esc(p.w.date + ' ' + p.w.kg.toFixed(1) + 'kg') + '</title>' +
              '</circle>';
     }).join('');
@@ -829,17 +994,17 @@
       '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-label="體重趨勢折線圖">' +
         '<defs>' +
           '<linearGradient id="wAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
-            '<stop offset="0%" stop-color="#F59E0B" stop-opacity="0.32" />' +
-            '<stop offset="100%" stop-color="#F59E0B" stop-opacity="0.02" />' +
+            '<stop offset="0%" stop-color="#F97316" stop-opacity="0.26" />' +
+            '<stop offset="100%" stop-color="#F97316" stop-opacity="0.02" />' +
           '</linearGradient>' +
         '</defs>' +
         gridHtml +
         '<polygon points="' + areaStr + '" fill="url(#wAreaGrad)" />' +
-        '<polyline points="' + polyStr + '" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />' +
+        '<polyline points="' + polyStr + '" fill="none" stroke="#F97316" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />' +
         dotsHtml +
-        '<text x="' + (W - padR).toFixed(1) + '" y="13" text-anchor="end" font-size="11" font-weight="700" fill="#6EE7B7">最新 ' + lastPt.w.kg.toFixed(1) + ' kg</text>' +
-        '<text x="' + padL + '" y="' + (H - 6) + '" font-size="10" fill="#94A3B8">' + esc(firstDate) + '</text>' +
-        '<text x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end" font-size="10" fill="#94A3B8">' + esc(lastDate) + '</text>' +
+        '<text x="' + (W - padR).toFixed(1) + '" y="13" text-anchor="end" font-size="11" font-weight="800" fill="#059669">最新 ' + lastPt.w.kg.toFixed(1) + ' kg</text>' +
+        '<text x="' + padL + '" y="' + (H - 6) + '" font-size="10" font-weight="600" fill="#64748B">' + esc(firstDate) + '</text>' +
+        '<text x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end" font-size="10" font-weight="600" fill="#64748B">' + esc(lastDate) + '</text>' +
       '</svg>';
 
     if (cap) {
@@ -1060,19 +1225,46 @@
       }
     });
 
-    // Machines search & category chips
+    // Machines search, sort, multi-select category & sub-filter chips
     $('machineSearchInput').addEventListener('input', renderMachines);
+    if ($('machineSortSelect')) {
+      $('machineSortSelect').addEventListener('change', function () {
+        machineSortMode = this.value || 'default';
+        renderMachines();
+      });
+    }
     $('clearMachineSearchBtn').addEventListener('click', function () {
       $('machineSearchInput').value = '';
-      activeMachineCat = 'all';
+      selectedMachineCats.clear();
+      selectedSubFilters.clear();
+      machineSortMode = 'default';
+      if ($('machineSortSelect')) $('machineSortSelect').value = 'default';
       renderMachines();
     });
     $('machineCatChips').addEventListener('click', function (e) {
       const btn = e.target.closest('[data-mcat]');
       if (!btn) return;
-      activeMachineCat = btn.getAttribute('data-mcat') || 'all';
+      const cat = btn.getAttribute('data-mcat') || 'all';
+      if (cat === 'all') {
+        selectedMachineCats.clear();
+      } else if (selectedMachineCats.has(cat)) {
+        selectedMachineCats.delete(cat);
+      } else {
+        selectedMachineCats.add(cat);
+      }
       renderMachines();
     });
+    if ($('machineSubChips')) {
+      $('machineSubChips').addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-msub]');
+        if (!btn) return;
+        const tok = btn.getAttribute('data-msub') || '';
+        if (!tok) return;
+        if (selectedSubFilters.has(tok)) selectedSubFilters.delete(tok);
+        else selectedSubFilters.add(tok);
+        renderMachines();
+      });
+    }
 
     // Tools
     $('forceSyncBtn').addEventListener('click', function () { syncFromSheet({ force: true }); });
@@ -1110,6 +1302,7 @@
     switchTab(bootTab);
   }
   renderAllViews();
+  restorePersistedTimer();
 
   if (bootParams.get('reset') === '1') {
     clearAuthKey();
