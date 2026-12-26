@@ -411,6 +411,32 @@
     } catch (_) {}
   }
 
+  window.__syncGymRestTimerFromNative = function (endAtMs, label) {
+    const end = Number(endAtMs) || 0;
+    const now = Date.now();
+    if (end <= now + 500) {
+      if (restInterval) {
+        clearInterval(restInterval);
+        restInterval = null;
+      }
+      restEndAt = 0;
+      restTotalSec = 0;
+      restRemainSec = 0;
+      saveTimerStorage();
+      if ($('restTimerActive')) $('restTimerActive').classList.add('hidden');
+      return;
+    }
+    const remSec = Math.max(1, Math.ceil((end - now) / 1000));
+    restEndAt = end;
+    restTotalSec = Math.max(remSec, restTotalSec || remSec);
+    restExerciseName = String(label || '').trim();
+    restLabelText = restExerciseName ? ('組間休息 · ' + restExerciseName) : '組間休息倒數（桌寵同步）';
+    saveTimerStorage();
+    if (restInterval) clearInterval(restInterval);
+    updateRestTimerUI();
+    restInterval = setInterval(updateRestTimerUI, 250);
+  };
+
   /* ==================== 分類配色與器材配對 ==================== */
 
   function getCategoryClass(cat) {
