@@ -1203,14 +1203,19 @@ function render() {
   $('galleryHeading').innerHTML = `${headingMap[view]} <small>${list.length} 張</small>`;
   renderActiveFilterPills();
 
+  const summaryEl = $('filterSummary');
   if (active.size && excluded.size) {
-    $('filterSummary').textContent = `包含 ${active.size} · 排除 ${excluded.size}`;
+    summaryEl.textContent = `包含 ${active.size} · 排除 ${excluded.size}`;
+    summaryEl.classList.remove('is-default');
   } else if (active.size) {
-    $('filterSummary').textContent = `已選 ${active.size} 個`;
+    summaryEl.textContent = `已選 ${active.size} 個`;
+    summaryEl.classList.remove('is-default');
   } else if (excluded.size) {
-    $('filterSummary').textContent = `排除 ${excluded.size} 個`;
+    summaryEl.textContent = `排除 ${excluded.size} 個`;
+    summaryEl.classList.remove('is-default');
   } else {
-    $('filterSummary').textContent = '點選標籤，自由組合（右鍵可排除）';
+    summaryEl.textContent = '點選標籤，自由組合（右鍵可排除）';
+    summaryEl.classList.add('is-default');
   }
 
   $('batch').hidden = !selecting;

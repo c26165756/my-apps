@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#3b5f4f">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=12">
+  <link rel="stylesheet" href="./styles.css?v=13">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 </head>
@@ -126,7 +126,7 @@
 
       <details id="filterPanel" class="filter-panel">
         <summary>
-          <span>🏷️ 標籤篩選 <small id="filterSummary" class="muted" style="font-weight:400;margin-left:8px">點選標籤，自由組合（右鍵可排除）</small></span>
+          <span>🏷️ 標籤篩選 <small id="filterSummary" class="muted is-default" style="font-weight:400;margin-left:8px">點選標籤，自由組合（右鍵可排除）</small></span>
           <span class="muted" style="font-size:12px">展開／收合</span>
         </summary>
         <div id="filters" style="margin-top:8px"></div>
@@ -776,7 +776,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=12"></script>
+  <script type="module" src="./app.js?v=13"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
