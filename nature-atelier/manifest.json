@@ -1,7 +1,7 @@
 {
-  "name": "內恰的收藏室 · Nature Atelier Cloud",
+  "name": "內恰的收藏室 · Nature Atelier Pro",
   "short_name": "內恰收藏室",
-  "description": "專為賽馬娘優秀素質（內恰）AI 生成圖打造的私人雲端分類圖庫，支援 Google Drive 同步與 Gemini AI 自動打標籤。",
+  "description": "專為賽馬娘優秀素質（內恰）AI 生成圖打造的私人 Firebase 雲端極速圖庫，支援永久登入、純圖賞圖、相似圖清理與 Gemini AI 併發自動打標籤。",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f6f4ee",

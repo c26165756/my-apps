@@ -1,8 +1,9 @@
 'use strict';
 
 const DB_NAME = 'nature-atelier-local-v1';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const SETTINGS_KEY = 'nature-atelier-cloud-settings-v1';
+const MODELS_CACHE_KEY = 'nature-atelier-gemini-models-v1';
 
 const DEFAULT_CLIENT_ID = '802156515776-qvvcq2rcqfot6i6s3gd0e82us64je0pf.apps.googleusercontent.com';
 
@@ -56,6 +57,7 @@ const DEFAULT_SETTINGS = {
   aiUsdToTwd: 32.5,
   aiAutoStopAtBudget: true,
   autoSaveDetail: false,
+  galleryDensity: 'normal', // 'normal' | 'pure'
   customGroups: null
 };
 
@@ -180,13 +182,33 @@ export function saveLocalAiUsage(monthKey, usage) {
 
 export function normalizeGeminiModel(model) {
   const m = String(model || '').trim();
-  if (!m || m === 'gemini-2.5-flash' || m === 'gemini-2.0-flash') {
-    return 'gemini-3.5-flash-lite';
+  return m || 'gemini-3.5-flash-lite';
+}
+
+export function loadCachedGeminiModels() {
+  try {
+    const raw = localStorage.getItem(MODELS_CACHE_KEY);
+    if (!raw) return { models: [], updatedAt: 0 };
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed?.models)
+      ? parsed.models.filter((x) => x && typeof x.id === 'string' && x.id.trim())
+      : [];
+    return { models: list, updatedAt: Number(parsed?.updatedAt) || 0 };
+  } catch {
+    return { models: [], updatedAt: 0 };
   }
-  if (m === 'gemini-3.5-flash') {
-    return 'gemini-3.6-flash';
-  }
-  return m;
+}
+
+export function saveCachedGeminiModels(models) {
+  try {
+    localStorage.setItem(
+      MODELS_CACHE_KEY,
+      JSON.stringify({
+        models: Array.isArray(models) ? models : [],
+        updatedAt: Date.now()
+      })
+    );
+  } catch {}
 }
 
 export function loadSettings() {
@@ -234,10 +256,40 @@ export function openDB() {
       if (!db.objectStoreNames.contains('thumbCache')) {
         db.createObjectStore('thumbCache', { keyPath: 'id' });
       }
+      if (!db.objectStoreNames.contains('cloudMetaCache')) {
+        db.createObjectStore('cloudMetaCache', { keyPath: 'uid' });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
     req.onblocked = () => reject(new Error('請關閉其他圖庫視窗後再開啟。'));
+  });
+}
+
+export function getCachedCloudPhotos(db, uid) {
+  return new Promise((resolve) => {
+    try {
+      if (!uid || !db.objectStoreNames.contains('cloudMetaCache')) return resolve(null);
+      const r = db.transaction('cloudMetaCache').objectStore('cloudMetaCache').get(uid);
+      r.onsuccess = () => resolve(r.result || null);
+      r.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export function putCachedCloudPhotos(db, uid, list) {
+  return new Promise((resolve) => {
+    try {
+      if (!uid || !db.objectStoreNames.contains('cloudMetaCache')) return resolve();
+      const tx = db.transaction('cloudMetaCache', 'readwrite');
+      tx.objectStore('cloudMetaCache').put({ uid, photos: Array.isArray(list) ? list : [], savedAt: Date.now() });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
   });
 }
 
@@ -308,8 +360,12 @@ export function putCachedThumb(db, id, blob) {
 
 export function clearThumbCache(db) {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction('thumbCache', 'readwrite');
+    const stores = db.objectStoreNames.contains('cloudMetaCache')
+      ? ['thumbCache', 'cloudMetaCache']
+      : ['thumbCache'];
+    const tx = db.transaction(stores, 'readwrite');
     tx.objectStore('thumbCache').clear();
+    if (stores.includes('cloudMetaCache')) tx.objectStore('cloudMetaCache').clear();
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });

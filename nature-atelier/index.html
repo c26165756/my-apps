@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#3b5f4f">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=11">
+  <link rel="stylesheet" href="./styles.css?v=12">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 </head>
@@ -78,16 +78,16 @@
           <small id="topSubtitle">讓喜歡的每一張收藏，在手機、平板與電腦都能秒開欣賞。</small>
         </div>
         <div class="actions">
-          <button id="quotaBtn" class="quota-pill" type="button" title="查看本月 AI 已用與剩餘額度">📊 剩 NT$ 330</button>
-          <button id="settingsBtn">⚙ 設定</button>
+          <button id="quotaBtn" class="quota-pill desktop-hide-dup" type="button" title="查看本月 AI 已用與剩餘額度">📊 剩 NT$ 330</button>
+          <button id="settingsBtn" class="desktop-hide-dup">⚙ 設定</button>
+          <button id="manageTagsBtn">🏷️ 管理標籤</button>
           <button id="helpBtn">說明</button>
-          <button id="manageTagsBtn">管理標籤</button>
-          <button id="backupBtn">⬇ 下載／備份</button>
-          <button class="primary" id="uploadBtn">＋ 上傳圖片</button>
+          <button id="backupBtn" class="desktop-hide-dup">⬇ 下載／備份</button>
+          <button class="primary desktop-hide-dup" id="uploadBtn">＋ 上傳圖片</button>
         </div>
       </header>
 
-      <section class="hero">
+      <section id="heroSection" class="hero">
         <div>
           <div class="eyebrow" style="margin-bottom:6px">PERMANENT LOGIN · CDN GALLERY · TURBO AI</div>
           <h1>把每一種內恰，好好收藏。</h1>
@@ -124,9 +124,9 @@
         </select>
       </div>
 
-      <details id="filterPanel" class="filter-panel" open>
+      <details id="filterPanel" class="filter-panel">
         <summary>
-          <span>標籤篩選 <small id="filterSummary" class="muted" style="font-weight:400;margin-left:8px">點選標籤，自由組合（右鍵可排除）</small></span>
+          <span>🏷️ 標籤篩選 <small id="filterSummary" class="muted" style="font-weight:400;margin-left:8px">點選標籤，自由組合（右鍵可排除）</small></span>
           <span class="muted" style="font-size:12px">展開／收合</span>
         </summary>
         <div id="filters" style="margin-top:8px"></div>
@@ -146,10 +146,11 @@
             <option value="name">名稱排序</option>
             <option value="random">🎲 隨機探索</option>
           </select>
+          <button id="densityToggleBtn" type="button" title="切換「標準卡片」或「純圖密集牆」">🖼️ 純圖牆</button>
           <button id="shuffleBtn" type="button" title="隨機洗牌目前圖庫">🔀 洗牌</button>
           <button id="randomPickBtn" type="button" title="從目前結果隨機抽一張欣賞">🎲 隨機看</button>
-          <button id="similarOpenBtn" type="button">🔍 相似圖</button>
-          <button id="aiBatchOpenBtn" class="ai-btn" type="button">✨ AI 極速分類</button>
+          <button id="similarOpenBtn" class="desktop-hide-dup" type="button">🔍 相似圖</button>
+          <button id="aiBatchOpenBtn" class="ai-btn desktop-hide-dup" type="button">✨ AI 極速分類</button>
           <button id="undoBatch" hidden type="button">復原最近批次</button>
           <button id="selectMode" type="button">批次選取</button>
         </div>
@@ -274,10 +275,18 @@
         <div class="pure-hud pure-hud-bottom">
           <span id="purePosition" style="font-size:12.5px;color:rgba(255,255,255,0.85);padding:0 6px"></span>
           <button id="pureFavBtn" type="button">♡ 收藏</button>
-          <button id="pureRandomBtn" type="button">🎲 隨機一張</button>
-          <button id="pureDownloadBtn" type="button">⬇ 下載原圖</button>
+          <button id="pureZoomBtn" type="button" title="雙擊圖片也可放大 2×">🔍 放大</button>
+          <button id="pureSlideshowBtn" type="button" title="自動幻燈片輪播">▶ 輪播</button>
+          <select id="pureSlideshowSec" class="pure-select" aria-label="輪播秒數" title="幻燈片間隔">
+            <option value="3">3s</option>
+            <option value="5" selected>5s</option>
+            <option value="10">10s</option>
+          </select>
+          <button id="pureRandomBtn" type="button">🎲 隨機</button>
+          <button id="pureShareBtn" type="button">📤 分享</button>
+          <button id="pureDownloadBtn" type="button">⬇ 原圖</button>
         </div>
-        <span class="swipe-hint">左右滑動切換 · 點「⛶ 純賞圖」全螢幕</span>
+        <span class="swipe-hint">左右滑動切換 · 點「⛶ 純賞圖」全螢幕縮放與輪播</span>
       </div>
       <div class="detail-editor">
         <div class="detail-header">
@@ -767,6 +776,13 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=11"></script>
+  <script type="module" src="./app.js?v=12"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>

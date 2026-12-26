@@ -6,6 +6,8 @@ import {
   loadSettings,
   saveSettings,
   normalizeGeminiModel,
+  loadCachedGeminiModels,
+  saveCachedGeminiModels,
   getCurrentMonthKey,
   sanitizeModelKey,
   emptyMonthlyUsage,
@@ -14,6 +16,8 @@ import {
   loadLocalAiUsage,
   saveLocalAiUsage,
   openDB,
+  getCachedCloudPhotos,
+  putCachedCloudPhotos,
   getAllLocalPhotos,
   getLocalBlob,
   saveLocalRecord,
@@ -21,7 +25,7 @@ import {
   getCachedThumb,
   putCachedThumb,
   clearThumbCache
-} from './db.js?v=11';
+} from './db.js?v=12';
 
 import {
   getCurrentUser,
@@ -39,7 +43,7 @@ import {
   loadFirebaseAiUsage,
   incrementFirebaseAiUsage,
   saveFirebaseAiUsage
-} from './firebase-cloud.js?v=11';
+} from './firebase-cloud.js?v=12';
 
 import {
   signIn as driveSignIn,
@@ -47,18 +51,19 @@ import {
   loadCloudIndex as driveLoadIndex,
   scanWorkspaceForNewImages as driveScanImages,
   fetchDriveMediaBlob
-} from './drive.js?v=11';
+} from './drive.js?v=12';
 
 import {
   DEFAULT_GEMINI_MODEL,
   PRESET_GEMINI_MODELS,
+  classifyModelGroup,
   getModelPricing,
   estimatePerImageCostUsd,
   fetchAvailableGeminiModels,
   testGeminiConnection,
   analyzeImageWithGemini
-} from './ai.js?v=11';
-import { computeDHashFromImage, computeDHashFromBlob, groupSimilarPhotos } from './similar.js?v=11';
+} from './ai.js?v=12';
+import { computeDHashFromImage, computeDHashFromBlob, groupSimilarPhotos } from './similar.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 
@@ -124,6 +129,8 @@ let excludeMode = false;
 let selected = new Set();
 let selecting = false;
 let pageLimit = 60;
+let renderedList = [];
+let renderedCount = 0;
 let randomWeights = new Map();
 let cardUrls = [];
 let detailUrl = null;
@@ -153,7 +160,27 @@ let autoSaveInFlight = Promise.resolve();
 let wasDetailSwipe = false;
 let toastTimer = null;
 let localThumbObserver = null;
-let availableGeminiModels = [...PRESET_GEMINI_MODELS];
+let infiniteScrollObserver = null;
+
+// Zoom, Pan & Slideshow state for Pure Viewer
+let pureZoomScale = 1;
+let purePanX = 0;
+let purePanY = 0;
+let pureDragging = false;
+let pureDragStartX = 0;
+let pureDragStartY = 0;
+let pureDragMoved = false;
+let pureLastTapAt = 0;
+let slideshowTimer = null;
+
+// Cached Gemini Models (auto-hydrated + auto-refreshed)
+const initialModelCache = loadCachedGeminiModels();
+let cachedModelsUpdatedAt = initialModelCache.updatedAt || 0;
+let availableGeminiModels = initialModelCache.models.length
+  ? initialModelCache.models
+  : [...PRESET_GEMINI_MODELS];
+let modelFetchInFlight = null;
+
 let lastAiFailedIds = [];
 let searchTimer = null;
 let monthlyUsage = loadLocalAiUsage(getCurrentMonthKey());
@@ -315,12 +342,27 @@ function downloadBlob(blob, name) {
 
 // ---------- Persistence Abstraction (Firebase Cloud vs Local IndexedDB) ----------
 
+let cloudCacheSaveTimer = null;
+function scheduleCloudCacheSave() {
+  if (!cloudMode || !db) return;
+  const user = getCurrentUser();
+  if (!user) return;
+  clearTimeout(cloudCacheSaveTimer);
+  cloudCacheSaveTimer = setTimeout(() => {
+    const u = getCurrentUser();
+    if (cloudMode && db && u) {
+      putCachedCloudPhotos(db, u.uid, photos).catch(() => {});
+    }
+  }, 600);
+}
+
 async function persistPhotoUpdate(updatedPhoto) {
   if (cloudMode) {
     const idx = photos.findIndex((p) => p.id === updatedPhoto.id);
     if (idx >= 0) photos[idx] = updatedPhoto;
     else photos.unshift(updatedPhoto);
     await updateFirebasePhoto(updatedPhoto);
+    scheduleCloudCacheSave();
   } else {
     await saveLocalRecord(db, updatedPhoto);
     const idx = photos.findIndex((p) => p.id === updatedPhoto.id);
@@ -346,6 +388,7 @@ async function persistBatchTransform(ids, transform) {
     }
     if (dirty.length) {
       await batchUpdateFirebasePhotos(dirty);
+      scheduleCloudCacheSave();
     }
     return changes;
   }
@@ -379,6 +422,7 @@ async function deletePhotoRecord(photo) {
   if (cloudMode) {
     await deleteFirebasePhoto(photo);
     photos = photos.filter((p) => p.id !== photo.id);
+    scheduleCloudCacheSave();
   } else {
     await removeLocalRecord(db, photo.id);
     photos = photos.filter((p) => p.id !== photo.id);
@@ -451,6 +495,7 @@ function updateCloudUI(syncingText = '') {
     $('syncCloudBtn').hidden = false;
     $('disconnectCloudBtn').hidden = false;
     banner.className = 'mode-banner cloud-active';
+    banner.hidden = true;
     bannerText.textContent = `☁ Firebase 雲端極速同步中（${label}）· 永久保持登入`;
     $('bannerConnectBtn').hidden = true;
     $('bannerMigrateBtn').hidden = false;
@@ -466,6 +511,7 @@ function updateCloudUI(syncingText = '') {
     $('syncCloudBtn').hidden = true;
     $('disconnectCloudBtn').hidden = true;
     banner.className = 'mode-banner';
+    banner.hidden = false;
     bannerText.textContent = '尚未登入雲端：點右側「Google 登入」即可啟用永久保持登入，手機與電腦跨裝置同步。';
     $('bannerConnectBtn').hidden = false;
     $('bannerMigrateBtn').hidden = true;
@@ -523,8 +569,26 @@ async function syncFirebaseConfigAfterLogin() {
 }
 
 async function loadCloudGallery(showToast = false) {
-  if (!getCurrentUser()) return;
-  updateCloudUI('載入雲端圖庫中…');
+  const user = getCurrentUser();
+  if (!user) return;
+  let showedCache = false;
+  if (db) {
+    const cached = await getCachedCloudPhotos(db, user.uid);
+    if (cached && Array.isArray(cached.photos) && cached.photos.length) {
+      photos = cached.photos;
+      cloudMode = true;
+      selected.clear();
+      pageLimit = 60;
+      if ($('sort').value === 'random') reshuffleOrder();
+      updateCloudUI('已秒開本機快取，背景同步最新中…');
+      renderQuotaUI();
+      renderFilters();
+      render();
+      updateStorageLine();
+      showedCache = true;
+    }
+  }
+  if (!showedCache) updateCloudUI('載入雲端圖庫中…');
   try {
     const [loadedPhotos, cfgState] = await Promise.all([
       loadAllFirebasePhotos(),
@@ -533,22 +597,30 @@ async function loadCloudGallery(showToast = false) {
     ]);
     photos = loadedPhotos;
     cloudMode = true;
+    if (db) putCachedCloudPhotos(db, user.uid, loadedPhotos).catch(() => {});
     selected.clear();
-    pageLimit = 60;
-    if ($('sort').value === 'random') reshuffleOrder();
+    if (!showedCache) pageLimit = 60;
+    if ($('sort').value === 'random' && !showedCache) reshuffleOrder();
     updateCloudUI();
     renderQuotaUI();
     renderFilters();
     render();
     updateStorageLine();
+    if (settings.geminiApiKey) {
+      ensureLiveGeminiModels(settings.geminiApiKey, { silent: true }).catch(() => {});
+    }
     if (cfgState === 'pulled') {
       toast(`歡迎回來！已同步 ${photos.length} 張收藏、標準分類與 Gemini API Key！`);
     } else if (showToast) {
       toast(`已同步雲端圖庫，共 ${photos.length} 張收藏。`);
     }
   } catch (e) {
-    cloudMode = false;
-    updateCloudUI();
+    if (!showedCache) {
+      cloudMode = false;
+      updateCloudUI();
+    } else {
+      updateCloudUI();
+    }
     toast(errorText(e), 7000);
   }
 }
@@ -588,8 +660,10 @@ async function handleGoogleLogout() {
 }
 
 async function reload() {
-  if (cloudMode && getCurrentUser()) {
+  const user = getCurrentUser();
+  if (cloudMode && user) {
     photos = await loadAllFirebasePhotos();
+    if (db) putCachedCloudPhotos(db, user.uid, photos).catch(() => {});
   } else {
     photos = await getAllLocalPhotos(db);
   }
@@ -962,6 +1036,154 @@ function resetLocalThumbObserver() {
   );
 }
 
+function syncDensityUI() {
+  const isPure = settings.galleryDensity === 'pure';
+  const grid = $('grid');
+  if (grid) grid.classList.toggle('pure-wall', isPure);
+  const btn = $('densityToggleBtn');
+  if (btn) {
+    btn.classList.toggle('density-on', isPure);
+    btn.textContent = isPure ? '▦ 標準卡片' : '🖼️ 純圖牆';
+  }
+}
+
+function updateHeroVisibility() {
+  const hero = $('heroSection');
+  if (!hero) return;
+  hero.hidden = cloudMode || photos.length > 0;
+}
+
+function updateNavCounters() {
+  $('nAll').textContent = photos.length;
+  $('nFav').textContent = photos.filter((p) => p.favorite).length;
+  $('nUntagged').textContent = photos.filter((p) => !p.tags || !p.tags.length).length;
+}
+
+function updateMoreButton() {
+  const total = renderedList.length;
+  const remaining = total - renderedCount;
+  $('moreBtn').hidden = remaining <= 0;
+  if (remaining > 0) {
+    $('moreBtn').textContent = `載入更多（已顯示 ${renderedCount} / ${total} 張）`;
+  }
+}
+
+function buildPhotoCard(p, ver) {
+  const pTags = p.tags || [];
+  const card = document.createElement('article');
+  card.className = 'card' + (selected.has(p.id) ? ' selected' : '');
+  card.dataset.photoId = p.id;
+  card.dataset.ver = String(ver);
+  card.innerHTML =
+    `<button class="photo-button loading" aria-label="查看 ${esc(p.title)}"><img alt="${esc(p.title)}" loading="lazy" decoding="async"></button>` +
+    `<button class="card-fav" aria-label="${p.favorite ? '取消收藏' : '加入收藏'}">${p.favorite ? '♥' : '♡'}</button>` +
+    (selecting
+      ? `<input type="checkbox" class="select-box" aria-label="選取 ${esc(p.title)}" ${selected.has(p.id) ? 'checked' : ''}>`
+      : '') +
+    `<div class="card-body">
+      <div class="card-source"><span>${esc(p.source || '其他')}</span><span>${p.width ? `${p.width}×${p.height}` : ''}</span></div>
+      <p class="card-title">${esc(p.title)}</p>
+      <div class="chips">${
+        pTags
+          .slice(0, 4)
+          .map((t) => `<span class="chip tag">${esc(t)}</span>`)
+          .join('') +
+        (pTags.length > 4 ? `<span class="chip tag">+${pTags.length - 4}</span>` : '') +
+        (!pTags.length ? '<span class="chip tag">待分類</span>' : '')
+      }</div>
+    </div>`;
+
+  const img = card.querySelector('img');
+  const photoBtn = card.querySelector('.photo-button');
+  const favBtn = card.querySelector('.card-fav');
+
+  if (cloudMode && (p.thumbUrl || p.origUrl)) {
+    let triedFallback = false;
+    img.onload = () => {
+      img.classList.add('loaded');
+      photoBtn.classList.remove('loading', 'img-err');
+    };
+    img.onerror = () => {
+      if (!triedFallback && p.origUrl && img.src !== p.origUrl) {
+        triedFallback = true;
+        img.src = p.origUrl;
+      } else {
+        photoBtn.classList.remove('loading');
+        photoBtn.classList.add('img-err');
+      }
+    };
+    img.src = p.thumbUrl || p.origUrl;
+  } else {
+    localThumbObserver.observe(card);
+  }
+
+  const toggleSelect = () => {
+    const isNowSel = !selected.has(p.id);
+    if (isNowSel) selected.add(p.id);
+    else selected.delete(p.id);
+    card.classList.toggle('selected', isNowSel);
+    const box = card.querySelector('.select-box');
+    if (box) box.checked = isNowSel;
+    $('selectedCount').textContent = `已選 ${selected.size} 張`;
+  };
+  photoBtn.onclick = () => (selecting ? toggleSelect() : openDetail(p.id));
+  if (selecting) card.querySelector('.select-box').onchange = toggleSelect;
+
+  favBtn.onclick = async () => {
+    const curPhoto = photos.find((x) => x.id === p.id) || p;
+    const nextFav = !curPhoto.favorite;
+    favBtn.textContent = nextFav ? '♥' : '♡';
+    favBtn.setAttribute('aria-label', nextFav ? '取消收藏' : '加入收藏');
+    try {
+      await persistPhotoUpdate({ ...curPhoto, favorite: nextFav });
+      updateNavCounters();
+      if (view === 'favorites' && !nextFav) {
+        card.remove();
+        renderedList = renderedList.filter((x) => x.id !== p.id);
+        renderedCount = Math.max(0, renderedCount - 1);
+        $('galleryHeading').innerHTML = `我的收藏 <small>${renderedList.length} 張</small>`;
+        if (!renderedList.length) render();
+      }
+    } catch (e) {
+      favBtn.textContent = curPhoto.favorite ? '♥' : '♡';
+      toast('收藏失敗：' + errorText(e));
+    }
+  };
+
+  return card;
+}
+
+function appendNextPage(batchSize = 60) {
+  if (renderedCount >= renderedList.length) return;
+  const grid = $('grid');
+  const nextEnd = Math.min(renderedList.length, renderedCount + batchSize);
+  const frag = document.createDocumentFragment();
+  for (let i = renderedCount; i < nextEnd; i++) {
+    frag.append(buildPhotoCard(renderedList[i], renderVersion));
+  }
+  grid.append(frag);
+  renderedCount = nextEnd;
+  pageLimit = Math.max(pageLimit, renderedCount);
+  updateMoreButton();
+}
+
+function setupInfiniteScroll() {
+  if (infiniteScrollObserver) infiniteScrollObserver.disconnect();
+  const sentinel = $('moreWrap');
+  if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+  infiniteScrollObserver = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && renderedCount < renderedList.length) {
+          appendNextPage(60);
+        }
+      }
+    },
+    { rootMargin: '420px 0px' }
+  );
+  infiniteScrollObserver.observe(sentinel);
+}
+
 function render() {
   const ver = ++renderVersion;
   cardUrls.forEach(URL.revokeObjectURL);
@@ -969,10 +1191,13 @@ function render() {
   if (!cloudMode) resetLocalThumbObserver();
   else if (localThumbObserver) localThumbObserver.disconnect();
 
+  updateHeroVisibility();
+  syncDensityUI();
+
   const list = matching();
-  $('nAll').textContent = photos.length;
-  $('nFav').textContent = photos.filter((p) => p.favorite).length;
-  $('nUntagged').textContent = photos.filter((p) => !p.tags || !p.tags.length).length;
+  renderedList = list;
+  renderedCount = 0;
+  updateNavCounters();
 
   const headingMap = { all: '所有圖片', favorites: '我的收藏', untagged: '待分類圖片' };
   $('galleryHeading').innerHTML = `${headingMap[view]} <small>${list.length} 張</small>`;
@@ -991,15 +1216,12 @@ function render() {
   $('batch').hidden = !selecting;
   $('selectedCount').textContent = `已選 ${selected.size} 張`;
   $('selectMode').textContent = selecting ? '結束選取' : '批次選取';
-  $('moreBtn').hidden = list.length <= pageLimit;
-  if (list.length > pageLimit) {
-    $('moreBtn').textContent = `載入更多（已顯示 ${pageLimit} / ${list.length} 張）`;
-  }
 
   const grid = $('grid');
   grid.innerHTML = '';
 
   if (!list.length) {
+    updateMoreButton();
     grid.innerHTML = photos.length
       ? '<div class="empty"><div class="empty-icon">⌕</div><h2>還沒找到符合的圖片</h2><p class="muted">試著減少標籤、取消排除條件，或調整圖片比例篩選。</p></div>'
       : `<div class="empty">
@@ -1029,63 +1251,8 @@ function render() {
     return;
   }
 
-  const frag = document.createDocumentFragment();
-  for (const p of list.slice(0, pageLimit)) {
-    const pTags = p.tags || [];
-    const card = document.createElement('article');
-    card.className = 'card' + (selected.has(p.id) ? ' selected' : '');
-    card.dataset.photoId = p.id;
-    card.dataset.ver = String(ver);
-    card.innerHTML =
-      `<button class="photo-button loading" aria-label="查看 ${esc(p.title)}"><img alt="${esc(p.title)}" loading="lazy" decoding="async"></button>` +
-      `<button class="card-fav" aria-label="${p.favorite ? '取消收藏' : '加入收藏'}">${p.favorite ? '♥' : '♡'}</button>` +
-      (selecting
-        ? `<input type="checkbox" class="select-box" aria-label="選取 ${esc(p.title)}" ${selected.has(p.id) ? 'checked' : ''}>`
-        : '') +
-      `<div class="card-body">
-        <div class="card-source"><span>${esc(p.source || '其他')}</span><span>${p.width ? `${p.width}×${p.height}` : ''}</span></div>
-        <p class="card-title">${esc(p.title)}</p>
-        <div class="chips">${
-          pTags
-            .slice(0, 4)
-            .map((t) => `<span class="chip tag">${esc(t)}</span>`)
-            .join('') +
-          (pTags.length > 4 ? `<span class="chip tag">+${pTags.length - 4}</span>` : '') +
-          (!pTags.length ? '<span class="chip tag">待分類</span>' : '')
-        }</div>
-      </div>`;
-
-    const img = card.querySelector('img');
-    const photoBtn = card.querySelector('.photo-button');
-
-    if (cloudMode && (p.thumbUrl || p.origUrl)) {
-      img.onload = () => {
-        img.classList.add('loaded');
-        photoBtn.classList.remove('loading');
-      };
-      img.src = p.thumbUrl || p.origUrl;
-    } else {
-      localThumbObserver.observe(card);
-    }
-
-    const toggle = () => {
-      selected.has(p.id) ? selected.delete(p.id) : selected.add(p.id);
-      render();
-    };
-    photoBtn.onclick = () => (selecting ? toggle() : openDetail(p.id));
-    if (selecting) card.querySelector('.select-box').onchange = toggle;
-    card.querySelector('.card-fav').onclick = async () => {
-      try {
-        await persistPhotoUpdate({ ...p, favorite: !p.favorite });
-        render();
-      } catch (e) {
-        toast('收藏失敗：' + errorText(e));
-      }
-    };
-
-    frag.append(card);
-  }
-  grid.append(frag);
+  appendNextPage(pageLimit);
+  setupInfiniteScroll();
 }
 
 // ---------- Fast 3-Way Concurrent Upload Flow ----------
@@ -1494,12 +1661,30 @@ async function flushPendingAutoSave() {
   }
 }
 
+function preloadAdjacentOriginals() {
+  if (!cloudMode || !current || detailOrder.length < 2) return;
+  const idx = detailOrder.indexOf(current.id);
+  if (idx < 0) return;
+  for (const offset of [1, -1]) {
+    const neighborId = detailOrder[idx + offset];
+    if (!neighborId) continue;
+    const neighbor = photos.find((p) => p.id === neighborId);
+    const url = neighbor?.origUrl || neighbor?.thumbUrl;
+    if (url) {
+      const pre = new Image();
+      pre.decoding = 'async';
+      pre.src = url;
+    }
+  }
+}
+
 async function openDetail(id, keepOrder = false) {
   const candidate = photos.find((p) => p.id === id);
   if (!candidate) return;
   if (!keepOrder) detailOrder = matching().map((p) => p.id);
   if (!detailOrder.includes(id)) detailOrder = [id, ...detailOrder];
   const version = ++detailLoadVersion;
+  resetPureZoom();
   $('savePhoto').disabled = true;
   $('saveNext').disabled = true;
   $('autoSaveStatus').textContent = '';
@@ -1530,6 +1715,7 @@ async function openDetail(id, keepOrder = false) {
         };
         hi.src = candidate.origUrl;
       }
+      preloadAdjacentOriginals();
     } else {
       const b = await getLocalBlob(db, candidate.id);
       if (version !== detailLoadVersion) return;
@@ -1669,11 +1855,129 @@ $('aiSingleBtn').onclick = async () => {
   }
 };
 
+// Pure viewer Zoom, Pan, Slideshow & Native Web Share
+function applyPureZoomTransform() {
+  const img = $('detailImage');
+  const wrap = $('detailImageWrap');
+  const btn = $('pureZoomBtn');
+  if (!img || !wrap) return;
+  if (pureZoomScale <= 1) {
+    pureZoomScale = 1;
+    purePanX = 0;
+    purePanY = 0;
+    img.style.transform = '';
+    wrap.classList.remove('is-zoomed', 'is-dragging');
+    if (btn) {
+      btn.classList.remove('zoom-on');
+      btn.textContent = '🔍 放大';
+    }
+  } else {
+    img.style.transform = `translate3d(${purePanX}px, ${purePanY}px, 0) scale(${pureZoomScale})`;
+    wrap.classList.add('is-zoomed');
+    if (btn) {
+      btn.classList.add('zoom-on');
+      btn.textContent = '🔍 還原';
+    }
+  }
+}
+
+function resetPureZoom() {
+  pureZoomScale = 1;
+  purePanX = 0;
+  purePanY = 0;
+  pureDragging = false;
+  pureDragMoved = false;
+  applyPureZoomTransform();
+}
+
+function togglePureZoom() {
+  if (!isPureView()) return;
+  if (pureZoomScale > 1) {
+    resetPureZoom();
+  } else {
+    pureZoomScale = 2.2;
+    purePanX = 0;
+    purePanY = 0;
+    applyPureZoomTransform();
+  }
+}
+
+function stopSlideshow() {
+  if (slideshowTimer) {
+    clearInterval(slideshowTimer);
+    slideshowTimer = null;
+  }
+  const btn = $('pureSlideshowBtn');
+  if (btn) {
+    btn.classList.remove('slide-on');
+    btn.textContent = '▶ 輪播';
+  }
+}
+
+function startSlideshow() {
+  stopSlideshow();
+  if (!isPureView() || detailOrder.length < 2) {
+    toast('至少需要 2 張圖片才能輪播', 2000);
+    return;
+  }
+  const sec = Math.max(2, Number($('pureSlideshowSec')?.value) || 5);
+  const btn = $('pureSlideshowBtn');
+  if (btn) {
+    btn.classList.add('slide-on');
+    btn.textContent = '⏸ 暫停';
+  }
+  toast(`▶ 開始自動輪播（每 ${sec} 秒切換）`, 2000);
+  slideshowTimer = setInterval(() => {
+    if (!$('detailDialog').open || !isPureView() || busy || pureZoomScale > 1) return;
+    if ($('sort')?.value === 'random') {
+      goRandomDetail();
+    } else {
+      const idx = detailOrder.indexOf(current?.id);
+      if (idx >= 0 && idx < detailOrder.length - 1) goDetail(1);
+      else if (detailOrder.length > 0) openDetail(detailOrder[0], true);
+    }
+  }, sec * 1000);
+}
+
+async function shareSinglePhoto(photo) {
+  if (!photo) return;
+  let blob = null;
+  if (cloudMode && photo.origUrl) {
+    try {
+      const res = await fetch(photo.origUrl);
+      if (res.ok) blob = await res.blob();
+    } catch {}
+  } else {
+    const b = await getLocalBlob(db, photo.id);
+    blob = b?.original || null;
+  }
+  const filename = photo.title || 'nature-image.png';
+  if (blob && navigator.share && navigator.canShare) {
+    const file = new File([blob], filename, { type: blob.type || photo.type || 'image/png' });
+    if (navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename });
+      return;
+    }
+  }
+  if (blob) {
+    downloadBlob(blob, filename);
+    toast('此瀏覽器不支援直接分享檔案，已改為下載原圖', 2600);
+    return;
+  }
+  await downloadSinglePhoto(photo);
+}
+
 // Pure viewer controls
 $('pureViewBtn').onclick = () => setPureView(true);
-$('exitPureBtn').onclick = () => setPureView(false);
+$('exitPureBtn').onclick = () => {
+  stopSlideshow();
+  resetPureZoom();
+  setPureView(false);
+};
 $('pureCloseBtn').onclick = async () => {
   if (busy) return;
+  stopSlideshow();
+  resetPureZoom();
   await flushPendingAutoSave();
   setPureView(false);
   $('detailDialog').close();
@@ -1681,6 +1985,24 @@ $('pureCloseBtn').onclick = async () => {
 $('purePrevBtn').onclick = () => goDetail(-1);
 $('pureNextBtn').onclick = () => goDetail(1);
 $('pureRandomBtn').onclick = goRandomDetail;
+if ($('pureZoomBtn')) $('pureZoomBtn').onclick = togglePureZoom;
+if ($('pureSlideshowBtn')) {
+  $('pureSlideshowBtn').onclick = () => (slideshowTimer ? stopSlideshow() : startSlideshow());
+}
+if ($('pureSlideshowSec')) {
+  $('pureSlideshowSec').onchange = () => {
+    if (slideshowTimer) startSlideshow();
+  };
+}
+if ($('pureShareBtn')) {
+  $('pureShareBtn').onclick = async () => {
+    try {
+      await shareSinglePhoto(current);
+    } catch (e) {
+      if (e?.name !== 'AbortError') toast(errorText(e));
+    }
+  };
+}
 $('pureDownloadBtn').onclick = async () => {
   try {
     await downloadSinglePhoto(current);
@@ -1696,8 +2018,20 @@ async function toggleCurrentFavorite() {
   updatePureHud();
   try {
     await persistPhotoUpdate(next);
-    if (!cloudMode) await reload();
-    else render();
+    updateNavCounters();
+    const card = document.querySelector(`.card[data-photo-id="${CSS.escape(next.id)}"]`);
+    if (card) {
+      const btn = card.querySelector('.card-fav');
+      if (btn) {
+        btn.textContent = next.favorite ? '♥' : '♡';
+        btn.setAttribute('aria-label', next.favorite ? '取消收藏' : '加入收藏');
+      }
+      if (view === 'favorites' && !next.favorite) {
+        card.remove();
+        renderedList = renderedList.filter((x) => x.id !== next.id);
+        renderedCount = Math.max(0, renderedCount - 1);
+      }
+    }
     toast(next.favorite ? '♥ 已加入收藏' : '已取消收藏', 2000);
   } catch (e) {
     current = prev;
@@ -1709,18 +2043,53 @@ async function toggleCurrentFavorite() {
 $('pureFavBtn').onclick = toggleCurrentFavorite;
 $('detailFavBtn').onclick = toggleCurrentFavorite;
 
+$('detailImageWrap').addEventListener('dblclick', (e) => {
+  if (!isPureView() || e.target.closest('button, select')) return;
+  e.preventDefault();
+  togglePureZoom();
+});
+
+$('detailImageWrap').addEventListener('pointerdown', (e) => {
+  if (!isPureView() || pureZoomScale <= 1 || e.target.closest('button, select')) return;
+  pureDragging = true;
+  pureDragMoved = false;
+  pureDragStartX = e.clientX - purePanX;
+  pureDragStartY = e.clientY - purePanY;
+  $('detailImageWrap').classList.add('is-dragging');
+  try { $('detailImageWrap').setPointerCapture(e.pointerId); } catch {}
+});
+
+$('detailImageWrap').addEventListener('pointermove', (e) => {
+  if (!pureDragging) return;
+  const nx = e.clientX - pureDragStartX;
+  const ny = e.clientY - pureDragStartY;
+  if (Math.abs(nx - purePanX) > 3 || Math.abs(ny - purePanY) > 3) pureDragMoved = true;
+  purePanX = Math.max(-420, Math.min(420, nx));
+  purePanY = Math.max(-420, Math.min(420, ny));
+  applyPureZoomTransform();
+});
+
+$('detailImageWrap').addEventListener('pointerup', () => {
+  if (!pureDragging) return;
+  pureDragging = false;
+  $('detailImageWrap').classList.remove('is-dragging');
+});
+
 $('detailImageWrap').addEventListener('click', (e) => {
   if (!isPureView()) return;
-  if (wasDetailSwipe) {
+  if (wasDetailSwipe || pureDragMoved) {
     wasDetailSwipe = false;
+    pureDragMoved = false;
     return;
   }
-  if (e.target.closest('button')) return;
+  if (e.target.closest('button, select')) return;
   $('detailDialog').classList.toggle('hud-hidden');
 });
 
 $('detailDialog').addEventListener('close', () => {
   clearTimeout(autoSaveTimer);
+  stopSlideshow();
+  resetPureZoom();
   setPureView(false);
 });
 
@@ -1731,6 +2100,8 @@ $('detailDialog').addEventListener('cancel', (e) => {
   }
   if (isPureView()) {
     e.preventDefault();
+    stopSlideshow();
+    resetPureZoom();
     setPureView(false);
     return;
   }
@@ -1755,13 +2126,13 @@ $('editTitle').addEventListener('input', () => scheduleAutoSave(false));
 $('editDescription').addEventListener('input', () => scheduleAutoSave(false));
 $('editSource').addEventListener('change', () => scheduleAutoSave(true));
 
-// Mobile touch swipe in Detail viewer
+// Mobile touch swipe + double-tap zoom in Detail viewer
 let touchStartX = 0;
 let touchStartY = 0;
 $('detailImageWrap').addEventListener(
   'touchstart',
   (e) => {
-    if (e.touches.length !== 1) return;
+    if (e.touches.length !== 1 || pureZoomScale > 1) return;
     touchStartX = e.touches[0].clientX;
     touchStartY = e.touches[0].clientY;
     wasDetailSwipe = false;
@@ -1771,12 +2142,23 @@ $('detailImageWrap').addEventListener(
 $('detailImageWrap').addEventListener(
   'touchend',
   (e) => {
-    if (!e.changedTouches.length) return;
+    if (!e.changedTouches.length || pureZoomScale > 1) return;
     const dx = e.changedTouches[0].clientX - touchStartX;
     const dy = e.changedTouches[0].clientY - touchStartY;
     if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
       wasDetailSwipe = true;
       goDetail(dx < 0 ? 1 : -1);
+      return;
+    }
+    if (isPureView() && Math.abs(dx) < 12 && Math.abs(dy) < 12 && !e.target.closest('button, select')) {
+      const now = Date.now();
+      if (now - pureLastTapAt < 280) {
+        pureLastTapAt = 0;
+        wasDetailSwipe = true;
+        togglePureZoom();
+      } else {
+        pureLastTapAt = now;
+      }
     }
   },
   { passive: true }
@@ -1905,9 +2287,9 @@ function renderQuotaUI() {
     $('sideQuotaMeta').innerHTML = `本月已用 <b>${formatTwd(m.usedTwd)}</b>（${m.usage.requests} 次）`;
   }
 
-  // Topbar pill (visible on both desktop & mobile)
+  // Topbar pill (shown on mobile; desktop uses sidebar quota card)
   const pill = $('quotaBtn');
-  pill.className = `quota-pill ${stateClass}`.trim();
+  pill.className = `quota-pill desktop-hide-dup ${stateClass}`.trim();
   if (m.budgetTwd > 0) {
     pill.textContent = m.remainTwd >= 0 ? `📊 剩 ${formatTwd(m.remainTwd)}` : `📊 超支 ${formatTwd(-m.remainTwd)}`;
   } else {
@@ -2217,6 +2599,7 @@ function openAiBatchDialog(defaultTarget = 'untagged') {
   $('aiBatchStatus').textContent = `目前待分類 ${untaggedCount} 張 · 已批次選取 ${selected.size} 張`;
   showDialog('aiBatchDialog');
   renderBatchQuotaEstimate();
+  ensureLiveGeminiModels(settings.geminiApiKey, { silent: true }).catch(() => {});
 }
 
 $('aiBatchModel').onchange = async () => {
@@ -3173,41 +3556,95 @@ function populateModelSelect(selectId, currentVal, allowCustomOption = true) {
   const select = $(selectId);
   if (!select) return;
   const val = String(currentVal || DEFAULT_GEMINI_MODEL).trim();
-  const list = [...availableGeminiModels];
-  const existsInList = list.some((m) => m.id === val);
+
+  // Merge live/cached models with presets (dedup by id)
+  const seen = new Set();
+  const merged = [];
+  for (const m of [...availableGeminiModels, ...PRESET_GEMINI_MODELS]) {
+    if (!m || !m.id || seen.has(m.id)) continue;
+    seen.add(m.id);
+    merged.push({
+      id: m.id,
+      label: m.label || m.id,
+      group: m.group || classifyModelGroup(m.id)
+    });
+  }
+  if (val && !seen.has(val)) {
+    seen.add(val);
+    merged.unshift({
+      id: val,
+      label: `${val}（目前設定）`,
+      group: classifyModelGroup(val)
+    });
+  }
+
+  const groupMeta = [
+    { key: 'lite', title: '⚡ 輕量極速（Flash-Lite · 省額度）' },
+    { key: 'flash', title: '✨ 平衡主力（Flash · 推薦）' },
+    { key: 'pro', title: '🧠 進階高精度（Pro）' },
+    { key: 'other', title: '🔹 其他可用模型' }
+  ];
 
   select.innerHTML = '';
-  for (const m of list) {
-    const opt = document.createElement('option');
-    opt.value = m.id;
-    opt.textContent = m.label;
-    select.append(opt);
+  for (const gm of groupMeta) {
+    const items = merged.filter((m) => m.group === gm.key);
+    if (!items.length) continue;
+    const og = document.createElement('optgroup');
+    og.label = `${gm.title} (${items.length})`;
+    for (const m of items) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.label;
+      og.append(opt);
+    }
+    select.append(og);
   }
-  if (!existsInList && val && !allowCustomOption) {
-    const opt = document.createElement('option');
-    opt.value = val;
-    opt.textContent = `${val}（自訂）`;
-    select.prepend(opt);
-  }
+
   if (allowCustomOption) {
     const customOpt = document.createElement('option');
     customOpt.value = '__custom__';
-    customOpt.textContent = '✎ 自訂模型名稱…';
+    customOpt.textContent = '✎ 手動輸入其他模型 ID…';
     select.append(customOpt);
   }
 
-  if (existsInList) {
-    select.value = val;
-    if (selectId === 'setGeminiModel') {
-      $('setGeminiModelCustom').hidden = true;
-      $('setGeminiModelCustom').value = '';
+  select.value = val || DEFAULT_GEMINI_MODEL;
+  if (selectId === 'setGeminiModel') {
+    $('setGeminiModelCustom').hidden = true;
+    $('setGeminiModelCustom').value = '';
+  }
+}
+
+async function ensureLiveGeminiModels(apiKey, { force = false, silent = false } = {}) {
+  const key = String(apiKey || '').trim();
+  if (!key) return availableGeminiModels;
+  const SIX_HOURS = 6 * 60 * 60 * 1000;
+  if (!force && cachedModelsUpdatedAt && Date.now() - cachedModelsUpdatedAt < SIX_HOURS && availableGeminiModels.length > PRESET_GEMINI_MODELS.length) {
+    return availableGeminiModels;
+  }
+  if (modelFetchInFlight && !force) return modelFetchInFlight;
+
+  const task = (async () => {
+    const models = await fetchAvailableGeminiModels(key);
+    if (!models.length) throw new Error('未取得任何支援 generateContent 的模型');
+    availableGeminiModels = models;
+    cachedModelsUpdatedAt = Date.now();
+    saveCachedGeminiModels(models);
+
+    const curSet = $('setGeminiModel') ? getSelectedSettingsModel() : (settings.geminiModel || DEFAULT_GEMINI_MODEL);
+    if ($('setGeminiModel')) populateModelSelect('setGeminiModel', curSet, true);
+    if ($('aiBatchModel')) populateModelSelect('aiBatchModel', $('aiBatchModel').value || settings.geminiModel || DEFAULT_GEMINI_MODEL, false);
+    if ($('settingsDialog')?.open && $('aiTestStatus')) {
+      $('aiTestStatus').textContent = `✓ 已載入全部 ${models.length} 個可用模型`;
     }
-  } else if (allowCustomOption && selectId === 'setGeminiModel') {
-    select.value = '__custom__';
-    $('setGeminiModelCustom').hidden = false;
-    $('setGeminiModelCustom').value = val;
-  } else {
-    select.value = val || DEFAULT_GEMINI_MODEL;
+    if (!silent) toast(`已載入 ${models.length} 個可用模型到下拉選單`);
+    return models;
+  })();
+
+  modelFetchInFlight = task;
+  try {
+    return await task;
+  } finally {
+    if (modelFetchInFlight === task) modelFetchInFlight = null;
   }
 }
 
@@ -3237,16 +3674,9 @@ $('loadModelsBtn').onclick = async () => {
   if (!key) return toast('請先在上方填入 Gemini API Key');
   const btn = $('loadModelsBtn');
   btn.disabled = true;
-  $('aiTestStatus').textContent = '正在向 Google 查詢可用模型…';
+  $('aiTestStatus').textContent = '正在向 Google 查詢全部可用模型…';
   try {
-    const models = await fetchAvailableGeminiModels(key);
-    if (!models.length) throw new Error('未取得任何支援 generateContent 的模型');
-    availableGeminiModels = models;
-    const prev = getSelectedSettingsModel();
-    const keep = models.some((m) => m.id === prev) ? prev : models[0].id;
-    populateModelSelect('setGeminiModel', keep, true);
-    $('aiTestStatus').textContent = `✓ 已載入 ${models.length} 個可用模型`;
-    toast(`已載入 ${models.length} 個可用模型到下拉選單`);
+    await ensureLiveGeminiModels(key, { force: true, silent: false });
   } catch (e) {
     $('aiTestStatus').textContent = '✗ ' + errorText(e);
     toast(errorText(e), 6000);
@@ -3284,9 +3714,14 @@ function openSettingsDialog() {
   populateModelSelect('setGeminiModel', settings.geminiModel || DEFAULT_GEMINI_MODEL, true);
   $('setAiDelay').value = settings.aiDelayMs || 4500;
   $('setAiAutoDesc').checked = settings.aiAutoDescription !== false;
-  $('aiTestStatus').textContent = '';
+  $('aiTestStatus').textContent = cachedModelsUpdatedAt
+    ? `✓ 下拉選單已載入 ${availableGeminiModels.length} 個模型`
+    : (settings.geminiApiKey ? '正在自動載入可用模型…' : '');
   updateCloudUI();
   showDialog('settingsDialog');
+  if (settings.geminiApiKey) {
+    ensureLiveGeminiModels(settings.geminiApiKey, { silent: true }).catch(() => {});
+  }
 }
 
 $('saveSettingsBtn').onclick = async () => {
@@ -3763,9 +4198,17 @@ $('clearFilters').onclick = () => {
 };
 
 $('moreBtn').onclick = () => {
-  pageLimit += 60;
-  render();
+  appendNextPage(60);
 };
+
+if ($('densityToggleBtn')) {
+  $('densityToggleBtn').onclick = () => {
+    const next = settings.galleryDensity === 'pure' ? 'normal' : 'pure';
+    settings = saveSettings({ ...settings, galleryDensity: next });
+    syncDensityUI();
+    toast(next === 'pure' ? '🖼️ 已切換為純圖密集牆（點圖直接欣賞）' : '▦ 已切換回標準資訊卡片', 2000);
+  };
+}
 
 $('selectMode').onclick = () => {
   selecting = !selecting;
@@ -3931,14 +4374,26 @@ window.addEventListener('beforeunload', (e) => {
   }
 });
 
-if (window.matchMedia('(max-width: 720px)').matches) {
+const FILTER_PANEL_KEY = 'nature-atelier-filter-open-v1';
+const savedFilterOpen = localStorage.getItem(FILTER_PANEL_KEY);
+if (savedFilterOpen === '1') {
+  $('filterPanel').setAttribute('open', '');
+} else if (savedFilterOpen === '0') {
   $('filterPanel').removeAttribute('open');
+} else if (!window.matchMedia('(max-width: 720px)').matches) {
+  $('filterPanel').setAttribute('open', '');
 }
+$('filterPanel').addEventListener('toggle', () => {
+  try {
+    localStorage.setItem(FILTER_PANEL_KEY, $('filterPanel').open ? '1' : '0');
+  } catch {}
+});
 
 // ---------- Boot ----------
 
 syncAutoSaveUI();
 syncExcludeModeUI();
+syncDensityUI();
 renderQuotaUI();
 
 (async () => {

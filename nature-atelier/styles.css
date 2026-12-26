@@ -1889,3 +1889,189 @@ code {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== v12 Layout Cleanup, Pure Photo Wall & Zoom/Slideshow ==================== */
+[hidden] {
+  display: none !important;
+}
+
+@media (min-width: 721px) {
+  .desktop-hide-dup {
+    display: none !important;
+  }
+}
+
+#heroSection[hidden] {
+  display: none !important;
+}
+
+button.density-on,
+button.density-on:hover:not(:disabled) {
+  background: var(--green);
+  color: #fff;
+  border-color: var(--green);
+}
+
+button.density-on:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.grid.pure-wall {
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.grid.pure-wall .card {
+  border-radius: 10px;
+}
+
+.grid.pure-wall .card-body {
+  display: none;
+}
+
+.grid.pure-wall .card-fav {
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+  top: 6px;
+  right: 6px;
+}
+
+@media (max-width: 720px) {
+  .grid.pure-wall {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .grid.pure-wall .card {
+    border-radius: 7px;
+  }
+  .grid.pure-wall .card-fav {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+    top: 4px;
+    right: 4px;
+  }
+  .topbar {
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+  .topbar > div:first-child {
+    display: none;
+  }
+  .topbar .actions {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .topbar .actions::-webkit-scrollbar {
+    display: none;
+  }
+  .topbar .actions button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+  .search-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .search-row input[type="search"] {
+    grid-column: 1 / -1;
+    padding: 8px 11px;
+    font-size: 13.5px;
+  }
+  .search-row select {
+    padding: 6px 8px;
+    font-size: 12px;
+    min-width: 0;
+  }
+  .filter-panel {
+    margin-bottom: 8px;
+  }
+  .filter-panel > summary {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  .toolbar {
+    margin-bottom: 10px;
+    gap: 6px;
+  }
+  .toolbar .row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+  .toolbar .row::-webkit-scrollbar {
+    display: none;
+  }
+  .toolbar .row > * {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
+
+/* Pure-view Zoom & Slideshow Controls */
+.detail.pure-view .pure-hud select.pure-select {
+  pointer-events: auto;
+  background: rgba(25, 32, 28, 0.78);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(8px);
+  padding: 7px 10px;
+  font-size: 12.5px;
+  border-radius: 99px;
+  cursor: pointer;
+}
+
+.detail.pure-view .pure-hud button.slide-on,
+.detail.pure-view .pure-hud button.zoom-on {
+  background: rgba(59, 95, 79, 0.92);
+  border-color: #a8d5bc;
+  color: #fff;
+}
+
+.detail.pure-view .detail-image {
+  overflow: hidden;
+}
+
+.detail.pure-view .detail-image img {
+  transition: transform 0.18s ease;
+  will-change: transform;
+}
+
+.detail.pure-view .detail-image.is-zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.detail.pure-view .detail-image.is-zoomed.is-dragging {
+  cursor: grabbing;
+}
+
+.detail.pure-view .detail-image.is-zoomed.is-dragging img {
+  transition: none;
+}
+
+.photo-button.img-err {
+  background: var(--paper-alt);
+}
+
+.photo-button.img-err::after {
+  content: '圖片載入失敗';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+

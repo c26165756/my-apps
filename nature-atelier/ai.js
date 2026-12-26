@@ -5,11 +5,23 @@ const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export const PRESET_GEMINI_MODELS = [
-  { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite（推薦：極速省額度）' },
-  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash（精準辨識細節）' },
-  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash（進階 Flash）' },
-  { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite（備用輕量）' }
+  { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite（推薦：極速省額度）', group: 'lite' },
+  { id: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite（輕量穩定）', group: 'lite' },
+  { id: 'gemini-2.0-flash-lite', label: 'gemini-2.0-flash-lite（超低價輕量）', group: 'lite' },
+  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash（精準辨識細節）', group: 'flash' },
+  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash（進階 Flash）', group: 'flash' },
+  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash（標準 Flash）', group: 'flash' },
+  { id: 'gemini-2.0-flash', label: 'gemini-2.0-flash（經典 Flash）', group: 'flash' },
+  { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro（高精度 Pro）', group: 'pro' }
 ];
+
+export function classifyModelGroup(id) {
+  const m = String(id || '').toLowerCase();
+  if (m.includes('flash-lite') || m.includes('lite')) return 'lite';
+  if (m.includes('flash')) return 'flash';
+  if (m.includes('pro')) return 'pro';
+  return 'other';
+}
 
 // Official Gemini Developer API paid-tier pricing (USD per 1M tokens)
 export function getModelPricing(model, nowMs = Date.now()) {
@@ -21,6 +33,12 @@ export function getModelPricing(model, nowMs = Date.now()) {
   }
   if (m.includes('2.0-flash-lite')) {
     return { inputPer1M: 0.075, cachedInputPer1M: 0.0075, outputPer1M: 0.30 };
+  }
+  if (m.includes('2.5-flash')) {
+    return { inputPer1M: 0.30, cachedInputPer1M: 0.03, outputPer1M: 2.50 };
+  }
+  if (m.includes('2.0-flash')) {
+    return { inputPer1M: 0.10, cachedInputPer1M: 0.025, outputPer1M: 0.40 };
   }
   if (m.includes('3.1-flash-lite')) {
     return { inputPer1M: 0.25, cachedInputPer1M: 0.025, outputPer1M: 1.50 };
@@ -146,40 +164,50 @@ export async function fetchAvailableGeminiModels(apiKey) {
   const key = String(apiKey || '').trim();
   if (!key) throw makeApiError('請先填入 Gemini API Key，才能載入可用模型。', { status: 401, fatal: true });
 
-  const res = await fetch(`${GEMINI_ENDPOINT}?pageSize=100`, {
-    method: 'GET',
-    headers: { 'x-goog-api-key': key }
-  });
-  if (!res.ok) {
-    let detail = '';
-    try {
-      const errJson = await res.json();
-      if (errJson?.error?.message) detail = String(errJson.error.message);
-    } catch {}
-    throw makeApiError(`無法取得模型清單 (${res.status})${detail ? '：' + detail : ''}`, { status: res.status, fatal: true });
-  }
-  const data = await res.json();
-  const models = Array.isArray(data?.models) ? data.models : [];
-
-  const filtered = models
-    .filter((m) => {
-      const name = String(m.name || '').replace(/^models\//, '');
-      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
-      return name.startsWith('gemini-') && methods.includes('generateContent') && !/embedding|aqa|tts|imagen|veo/i.test(name);
-    })
-    .map((m) => {
-      const id = String(m.name || '').replace(/^models\//, '');
-      const label = m.displayName ? `${id}（${m.displayName}）` : id;
-      return { id, label };
+  const allModels = [];
+  let pageToken = '';
+  for (let page = 0; page < 5; page++) {
+    const qs = new URLSearchParams({ pageSize: '100' });
+    if (pageToken) qs.set('pageToken', pageToken);
+    const res = await fetch(`${GEMINI_ENDPOINT}?${qs.toString()}`, {
+      method: 'GET',
+      headers: { 'x-goog-api-key': key }
     });
+    if (!res.ok) {
+      let detail = '';
+      try {
+        const errJson = await res.json();
+        if (errJson?.error?.message) detail = String(errJson.error.message);
+      } catch {}
+      throw makeApiError(`無法取得模型清單 (${res.status})${detail ? '：' + detail : ''}`, { status: res.status, fatal: true });
+    }
+    const data = await res.json();
+    if (Array.isArray(data?.models)) allModels.push(...data.models);
+    pageToken = String(data?.nextPageToken || '').trim();
+    if (!pageToken) break;
+  }
 
-  const score = (id) => {
-    if (id.includes('flash-lite')) return 1;
-    if (id.includes('flash')) return 2;
-    if (id.includes('pro')) return 3;
-    return 4;
-  };
-  filtered.sort((a, b) => score(a.id) - score(b.id) || b.id.localeCompare(a.id));
+  const seen = new Set();
+  const filtered = [];
+  for (const m of allModels) {
+    const id = String(m.name || '').replace(/^models\//, '').trim();
+    if (!id || seen.has(id)) continue;
+    const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+    if (!id.startsWith('gemini-') || !methods.includes('generateContent')) continue;
+    if (/embedding|aqa|tts|imagen|veo|native-audio|robotics|computer-use|deep-research|-image\b|image-generation/i.test(id)) continue;
+    seen.add(id);
+    const display = m.displayName && m.displayName.toLowerCase() !== id.toLowerCase()
+      ? `${id}（${m.displayName}）`
+      : id;
+    filtered.push({
+      id,
+      label: display,
+      group: classifyModelGroup(id)
+    });
+  }
+
+  const groupRank = { lite: 1, flash: 2, pro: 3, other: 4 };
+  filtered.sort((a, b) => (groupRank[a.group] || 4) - (groupRank[b.group] || 4) || b.id.localeCompare(a.id, undefined, { numeric: true }));
   return filtered;
 }
 
