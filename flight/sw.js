@@ -1,4 +1,4 @@
-const CACHE_NAME = 'flight-app-shell-v5.6';
+const CACHE_NAME = 'flight-app-shell-v6.0';
 const SHELL_ASSETS = [
   './',
   './index.html',

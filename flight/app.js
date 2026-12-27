@@ -1336,37 +1336,69 @@
       if (ts > maxCheckedTs) { maxCheckedTs = ts; maxCheckedStr = s.checkedAt; }
     });
     const daysSinceCheck = maxCheckedTs ? Math.floor((Date.now() - maxCheckedTs) / 86400000) : 99;
-    const ageLabel = !maxCheckedTs ? '尚無' : (daysSinceCheck <= 0 ? '今天' : (daysSinceCheck + '天前'));
+    const ageLabel = !maxCheckedTs ? '尚未紀錄' : (daysSinceCheck <= 0 ? '今日更新' : (daysSinceCheck + ' 天前'));
     const activeWatchCount = (state.data.watchlist || []).filter(function (w) { return w.status !== '暫停'; }).length;
+    const enabledAirports = (state.data.targets || []).filter(function (t) { return t.enabled; }).length;
 
-    const kpiHtml = '<div class="kpi-grid">'
-      + '<div class="kpi-tile"><div class="kpi-label">達標航線</div><div class="kpi-val tabular good">' + belowCount + '<span style="font-size:11px;font-weight:700;color:var(--ink-muted)">/' + activeGroups.length + '</span></div><div class="kpi-sub">未過期組合</div></div>'
-      + '<div class="kpi-tile"><div class="kpi-label">最低來回</div><div class="kpi-val tabular">' + (lowestRt ? fmtMoney(lowestRt.latest.price) : '-') + '</div><div class="kpi-sub">' + (lowestRt ? esc(lowestRt.latest.dest + ' ' + lowestRt.latest.destName) : '尚無來回') + '</div></div>'
-      + '<div class="kpi-tile"><div class="kpi-label">最後查價</div><div class="kpi-val ' + (daysSinceCheck > 4 ? 'warn' : '') + '">' + esc(ageLabel) + '</div><div class="kpi-sub">' + esc(maxCheckedStr ? maxCheckedStr.slice(5, 16) : '尚未紀錄') + '</div></div>'
-      + '<div class="kpi-tile"><div class="kpi-label">重點追蹤</div><div class="kpi-val tabular">' + activeWatchCount + '<span style="font-size:11px;font-weight:700;color:var(--ink-muted)">筆</span></div><div class="kpi-sub">' + (state.data.targets || []).filter(function (t) { return t.enabled; }).length + ' 機場監控</div></div>'
-      + '</div>';
+    const heroArcSvg = '<svg class="dep-hero-arc" viewBox="0 0 240 140" fill="none" aria-hidden="true">'
+      + '<path d="M12 124 Q 112 18, 224 44" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 5"/>'
+      + '<circle cx="12" cy="124" r="3" fill="currentColor"/>'
+      + '<circle cx="224" cy="44" r="3.5" fill="#f5bc52"/>'
+      + '<circle cx="224" cy="44" r="10" stroke="#f5bc52" stroke-opacity="0.35" stroke-width="1"/>'
+      + '</svg>';
 
-    const costBarHtml = '<div class="cost-bar-row">'
-      + '<button type="button" class="cost-bar" data-act="open-settings">'
-      + '<span>💳 實付：' + esc(costModelSummary()) + '</span>'
-      + '<span class="cost-bar-edit">調整 ▾</span>'
+    const spotlightHtml = lowestRt
+      ? '<button type="button" class="dep-spotlight" data-act="filter-dest" data-dest="' + esc(lowestRt.latest.dest) + '" title="點擊篩選此航點">'
+        + '<span class="dep-spot-kicker">LOWEST ROUND-TRIP · 全場最低來回</span>'
+        + '<div class="dep-spot-row">'
+        + '<span class="dep-spot-route mono">' + esc(lowestRt.latest.origin) + '<span class="dep-spot-plane">✈</span>' + esc(lowestRt.latest.dest) + '</span>'
+        + '<span class="dep-spot-price mono">' + fmtMoney(lowestRt.latest.price) + '</span>'
+        + '</div>'
+        + '<div class="dep-spot-sub">'
+        + esc((lowestRt.latest.destName || getAirportName(lowestRt.latest.dest)) + ' · ' + shortDate(lowestRt.latest.depDate) + (lowestRt.latest.retDate ? '–' + shortDate(lowestRt.latest.retDate) : '') + (lowestRt.latest.airline ? ' · ' + lowestRt.latest.airline : ''))
+        + '</div></button>'
+      : '<div class="dep-spotlight">'
+        + '<span class="dep-spot-kicker">TERMINAL STANDBY · 雷達待機中</span>'
+        + '<div class="dep-spot-row"><span class="dep-spot-route mono">TW<span class="dep-spot-plane">✈</span>JP</span></div>'
+        + '<div class="dep-spot-sub">目前尚無有效來回快照，點擊「即時查價」開始搜尋</div>'
+        + '</div>';
+
+    const heroHtml = '<section class="dep-hero" aria-label="航廈低價出發總覽">'
+      + heroArcSvg
+      + '<div class="dep-ticker">'
+      + '<span class="dep-ticker-left"><span class="live-dot' + (daysSinceCheck > 4 ? ' warn' : '') + '"></span><span class="mono">TW ✈ JP RADAR</span></span>'
+      + '<span class="mono">' + esc(ageLabel + (maxCheckedStr ? ' · ' + maxCheckedStr.slice(5, 16) : '')) + '</span>'
+      + '</div>'
+      + '<div class="dep-main">'
+      + spotlightHtml
+      + '<div class="dep-stats">'
+      + '<div class="dep-stat"><div class="dep-stat-label">達標航線</div><div class="dep-stat-val mono good">' + belowCount + '<small>/' + activeGroups.length + '</small></div><div class="dep-stat-sub">有效組合</div></div>'
+      + '<div class="dep-stat"><div class="dep-stat-label">重點追蹤</div><div class="dep-stat-val mono gold">' + activeWatchCount + '<small>筆</small></div><div class="dep-stat-sub">開口/指定</div></div>'
+      + '<div class="dep-stat"><div class="dep-stat-label">監控機場</div><div class="dep-stat-val mono">' + enabledAirports + '<small>站</small></div><div class="dep-stat-sub">日本直飛</div></div>'
+      + '</div>'
+      + '</div>'
+      + '<div class="dep-cost-strip">'
+      + '<button type="button" class="dep-cost-btn" data-act="open-settings">'
+      + '<span>💳 實付試算：' + esc(costModelSummary()) + '</span>'
+      + '<span class="dep-cost-edit">調整 ▾</span>'
       + '</button>'
-      + '<button type="button" class="cost-card-shortcut" data-act="open-card-app" title="跳轉刷哪張查看機票與海外回饋">刷哪張 ↗</button>'
-      + '</div>';
+      + '<button type="button" class="dep-card-link" data-act="open-card-app" title="跳轉刷哪張查看機票與海外回饋">刷哪張 ↗</button>'
+      + '</div>'
+      + '</section>';
 
     const changes = computeLatestChanges(state.data.snapshots);
     let changesHtml = '';
     if (changes.length) {
-      changesHtml = '<div class="panel">'
-        + '<div class="row-between"><h2 class="section-title">最新變動</h2><span class="section-sub">與前批查價比較 · 點擊篩選</span></div>'
+      changesHtml = '<div class="change-strip">'
+        + '<div class="row-between"><div><div class="section-kicker mono">PRICE MOVEMENT</div><h2 class="section-title">最新票價異動</h2></div><span class="section-sub">點擊航點直接篩選</span></div>'
         + '<div class="change-list">'
         + changes.map(function (c) {
           const pillCls = c.isNewLow ? 'pill-green' : (c.delta < 0 ? 'pill-sky' : 'pill-red');
           const tag = c.isNewLow ? '破新低' : (c.delta < 0 ? ('↓ ' + fmtMoney(Math.abs(c.delta))) : ('↑ ' + fmtMoney(c.delta)));
           return '<button type="button" class="change-item" data-act="filter-dest" data-dest="' + esc(c.dest) + '">'
-            + '<div style="min-width:0"><div class="change-route">' + esc(c.origin + '→' + c.dest + ' ' + c.destName) + '</div>'
-            + '<div class="change-date">' + esc(c.tripType + ' · ' + shortDate(c.depDate) + (c.retDate ? '–' + shortDate(c.retDate) : '')) + '</div></div>'
-            + '<div class="change-right"><div class="change-price tabular">' + fmtMoney(c.price) + '</div>'
+            + '<div style="min-width:0"><div class="change-route mono">' + esc(c.origin + '→' + c.dest) + ' <span style="font-family:inherit">' + esc(c.destName) + '</span></div>'
+            + '<div class="change-date tabular">' + esc(c.tripType + ' · ' + shortDate(c.depDate) + (c.retDate ? '–' + shortDate(c.retDate) : '')) + '</div></div>'
+            + '<div class="change-right"><div class="change-price mono">' + fmtMoney(c.price) + '</div>'
             + '<span class="pill ' + pillCls + '">' + esc(tag) + '</span></div>'
             + '</button>';
         }).join('')
@@ -1376,13 +1408,13 @@
     const watchHtml = renderWatchlistSection();
     const snapHtml = renderSnapshotSection(groups, expiredCount);
 
-    el.innerHTML = '<div class="stack">' + kpiHtml + costBarHtml + changesHtml + watchHtml + snapHtml + '</div>';
+    el.innerHTML = '<div class="stack">' + heroHtml + changesHtml + watchHtml + snapHtml + '</div>';
   }
 
   function renderWatchlistSection() {
     const list = state.data.watchlist || [];
-    let html = '<div><div class="section-head" style="margin-bottom:8px">'
-      + '<div><h2 class="section-title">重點追蹤清單</h2><div class="section-sub">指定月份・星期・開口雙程即時追蹤</div></div>'
+    let html = '<div><div class="section-head" style="margin-bottom:10px">'
+      + '<div><div class="section-kicker mono">PRIORITY WATCHLIST</div><h2 class="section-title">重點追蹤登機證</h2><div class="section-sub">指定月份・星期・開口雙程即時追蹤</div></div>'
       + '<button type="button" class="btn btn-soft btn-sm" data-act="toggle-new-watch">' + (state.watchNewOpen ? '收合' : '＋ 新增追蹤') + '</button>'
       + '</div>';
 
@@ -1440,10 +1472,10 @@
     const openPanel = state.watchOpen[idx];
 
     let statusPill = '';
-    if (isPaused) statusPill = '<span class="pill pill-neutral">已暫停</span>';
-    else if (isHit) statusPill = '<span class="pill pill-green">已達目標！</span>';
-    else if (w.bestPrice > 0) statusPill = '<span class="pill pill-amber">差 ' + fmtMoney(gap) + ' 達標</span>';
-    else statusPill = '<span class="pill pill-neutral">' + esc(w.bestPriceText || '尚未查價') + '</span>';
+    if (isPaused) statusPill = '<span class="bp-stamp bp-stamp-muted">PAUSED · 已暫停</span>';
+    else if (isHit) statusPill = '<span class="bp-stamp bp-stamp-hit">✓ TARGET HIT · 已達目標</span>';
+    else if (w.bestPrice > 0) statusPill = '<span class="bp-stamp bp-stamp-warn">差 ' + fmtMoney(gap) + ' 達標</span>';
+    else statusPill = '<span class="bp-stamp bp-stamp-muted">' + esc(w.bestPriceText || '尚未查價') + '</span>';
 
     const pairsHtml = pairs.length ? '<div class="watch-pair-strip">' + pairs.map(function (p, pi) {
       const hols = findOverlappingHolidays(p.dep, p.ret);
@@ -1493,13 +1525,18 @@
     }
 
     return '<article class="watch-card' + (isHit ? ' hit' : '') + (isPaused ? ' paused' : '') + '">'
+      + '<div class="bp-body">'
       + '<div class="watch-head">'
       + '<div style="min-width:0">' + statusPill + '<h3 class="watch-title">' + esc(w.name) + '</h3>'
-      + '<div class="watch-routes"><span>去 ' + esc(w.outboundRoute) + '</span><span>·</span><span>回 ' + esc(w.returnRoute) + '</span>' + (w.flexNote ? '<span class="pill pill-neutral">' + esc(w.flexNote) + '</span>' : '') + '</div>'
+      + '<div class="watch-routes">'
+      + '<span class="watch-leg-tag mono">去 ' + esc(w.outboundRoute) + '</span>'
+      + '<span class="watch-leg-tag mono">回 ' + esc(w.returnRoute) + '</span>'
+      + (w.flexNote ? '<span class="pill pill-neutral">' + esc(w.flexNote) + '</span>' : '')
+      + '</div>'
       + '</div>'
       + '<div class="watch-price-col">'
       + (w.bestPrice > 0
-        ? ('<div class="watch-price tabular">' + fmtMoney(w.bestPrice) + '</div>'
+        ? ('<div class="watch-price mono">' + fmtMoney(w.bestPrice) + '</div>'
           + (netEst ? '<div class="watch-target-caption tabular">實付約 ' + fmtMoney(netEst.net) + '</div>' : ''))
         : '<div class="watch-price pending">' + esc(w.bestPriceText || '尚未查價') + '</div>')
       + '<div class="watch-target-caption tabular">目標 ' + fmtMoney(w.targetTotal) + '</div>'
@@ -1512,6 +1549,9 @@
       + '</div>'
       + pairsHtml
       + inlineLiveHtml
+      + '</div>'
+      + '<div class="bp-tear" aria-hidden="true"></div>'
+      + '<div class="bp-stub">'
       + '<div class="watch-actions">'
       + '<button type="button" class="btn btn-primary btn-sm" data-act="watch-live" data-wi="' + idx + '" data-dep="' + esc(dep) + '" data-ret="' + esc(retDate) + '">⚡ 即時查此週</button>'
       + '<button type="button" class="btn btn-sm" data-act="watch-panel" data-wi="' + idx + '" data-panel="' + (openPanel === 'backfill' ? '' : 'backfill') + '">📝 回填</button>'
@@ -1529,7 +1569,7 @@
       + '<button type="button" class="ext-link-pill" data-act="watch-to-note" data-wi="' + idx + '" data-dep="' + esc(dep) + '" data-ret="' + esc(retDate) + '" title="存到秘密基地雲端便籤">📌 便籤</button>'
       + '</div></div>'
       + subFormHtml
-      + '</article>';
+      + '</div></article>';
   }
 
   function renderWatchForm(w, idx) {
@@ -1617,8 +1657,8 @@
     const visible = filtered.slice(0, state.snapLimit);
     const remain = filtered.length - visible.length;
 
-    let html = '<div id="snapSection"><div class="section-head" style="margin-bottom:8px">'
-      + '<div><h2 class="section-title">低價快照紀錄</h2><div class="section-sub">共 ' + filtered.length + ' 組不重複航線日期' + (f.dest !== 'all' ? (' · 已篩選 ' + esc(f.dest)) : '') + '</div></div>'
+    let html = '<div id="snapSection"><div class="section-head" style="margin-bottom:10px">'
+      + '<div><div class="section-kicker mono">FARE SNAPSHOTS</div><h2 class="section-title">低價快照登機證</h2><div class="section-sub">共 ' + filtered.length + ' 組不重複航線日期' + (f.dest !== 'all' ? (' · 已篩選 ' + esc(f.dest)) : '') + '</div></div>'
       + '<button type="button" class="btn btn-sm" data-act="toggle-filter">' + (state.filterOpen ? '收合篩選 ▲' : '篩選 / 排序 ▾') + '</button>'
       + '</div>';
 
@@ -1698,7 +1738,7 @@
     const sortByPrice = state.filters.sort === 'price';
     const mainPrice = sortByPrice ? s.price : net.net;
     const subCaption = sortByPrice
-      ? ('預估實付 ' + fmtMoney(net.net))
+      ? ('實付約 ' + fmtMoney(net.net))
       : ('票面 ' + fmtMoney(s.price) + (net.bag ? (' +行李 ' + fmtMoney(net.bag)) : '') + (net.cashback ? (' -回饋 ' + fmtMoney(net.cashback)) : '') + (net.transfer ? (' +交通 ' + fmtMoney(net.transfer)) : ''));
 
     let deltaPill = '';
@@ -1706,40 +1746,57 @@
     else if (g.delta > 0) deltaPill = '<span class="pill pill-red">↑ ' + fmtMoney(g.delta) + '</span>';
 
     const dateStr = s.tripType === '單程'
-      ? (shortDate(s.depDate) + ' (' + weekdayLabel(s.depDate) + ') 單程')
+      ? (shortDate(s.depDate) + ' (' + weekdayLabel(s.depDate) + ')')
       : (shortDate(s.depDate) + ' (' + weekdayLabel(s.depDate) + ') → ' + shortDate(s.retDate) + ' (' + weekdayLabel(s.retDate) + ')' + (s.stayDays ? ' · ' + s.stayDays + '天' : ''));
 
     const destTitle = s.destName || getAirportName(s.dest);
     const snapAttr = ' data-o="' + esc(s.origin) + '" data-d="' + esc(s.dest) + '" data-dn="' + esc(destTitle) + '" data-t="' + esc(s.tripType) + '" data-dep="' + esc(s.depDate) + '" data-ret="' + esc(s.retDate) + '" data-p="' + esc(s.price) + '" data-al="' + esc(s.airline || '') + '"';
 
+    // 至多 1~2 枚高辨識登機印章，避免標籤牆雜訊
+    let statusStamp = '';
+    if (g.expired) {
+      statusStamp = '<span class="bp-stamp bp-stamp-muted">已過出發日</span>';
+    } else if (s.belowTarget) {
+      statusStamp = '<span class="bp-stamp bp-stamp-hit">✓ 低於目標</span>';
+    } else if (g.isRouteMin) {
+      statusStamp = '<span class="bp-stamp bp-stamp-warn">航線最低</span>';
+    }
+
     return '<article class="snap-card' + (s.belowTarget ? ' below' : '') + (g.expired ? ' expired' : '') + '">'
+      + '<div class="bp-body">'
       + '<div class="snap-top">'
-      + '<div style="min-width:0">'
-      + '<div class="snap-route-line">'
-      + '<span class="snap-iata mono">' + esc(s.origin + ' → ' + s.dest) + '</span>'
-      + '<span class="snap-city">' + esc(destTitle) + '</span>'
-      + '<span class="pill ' + (s.tripType === '單程' ? 'pill-sky' : 'pill-blue') + '">' + esc(s.tripType) + '</span>'
-      + (isMapWish ? '<span class="pill pill-amber">⭐ 想去</span>' : '')
-      + (s.belowTarget ? '<span class="pill pill-green">低於目標</span>' : '')
-      + (g.isRouteMin && !g.expired ? '<span class="pill pill-blue">航線最低</span>' : '')
-      + (g.expired ? '<span class="pill pill-neutral">已過出發日</span>' : '')
+      + '<div class="bp-route-block">'
+      + '<div class="bp-iata-arc">'
+      + '<span class="bp-code mono">' + esc(s.origin) + '</span>'
+      + '<span class="bp-arc-line" aria-hidden="true">✈</span>'
+      + '<span class="bp-code mono">' + esc(s.dest) + '</span>'
       + '</div>'
-      + '<div class="snap-mid">'
-      + '<span class="snap-dates">🗓 ' + esc(dateStr) + '</span>'
-      + '<span>' + esc(s.airline) + ' · <span class="pill ' + (s.carrierType === '廉航' ? 'pill-amber' : 'pill-neutral') + '">' + esc(s.carrierType) + '</span></span>'
+      + '<div class="bp-city-line">'
+      + '<span>' + esc(destTitle) + '</span>'
+      + '<span style="opacity:.45">·</span>'
+      + '<span>' + esc(s.tripType) + '</span>'
+      + (isMapWish ? '<span class="bp-stamp bp-stamp-wish">★ 想去</span>' : '')
+      + statusStamp
       + '</div>'
-      + (hols.length ? '<div style="margin-top:6px"><span class="pill pill-amber">⚠️ 撞期：' + esc(hols.map(function (h) { return h.name; }).join('、')) + '</span></div>' : '')
       + '</div>'
       + '<div class="snap-price-col">'
-      + '<div class="snap-price-main tabular">' + fmtMoney(mainPrice) + '</div>'
+      + '<div class="snap-price-main mono">' + fmtMoney(mainPrice) + '</div>'
       + '<div class="snap-price-sub tabular">' + esc(subCaption) + '</div>'
       + (s.target > 0 ? '<div class="snap-price-sub tabular">目標 ' + fmtMoney(s.target) + '</div>' : '')
       + '</div></div>'
+      + '<div class="snap-mid">'
+      + '<span class="snap-dates tabular">' + esc(dateStr) + '</span>'
+      + '<span class="snap-carrier-meta">' + esc(s.airline) + ' <span class="pill ' + (s.carrierType === '廉航' ? 'pill-amber' : 'pill-neutral') + '">' + esc(s.carrierType) + '</span></span>'
+      + '</div>'
+      + (hols.length ? '<div style="margin-top:6px"><span class="pill pill-amber">⚠️ 撞期：' + esc(hols.map(function (h) { return h.name; }).join('、')) + '</span></div>' : '')
+      + '</div>'
+      + '<div class="bp-tear" aria-hidden="true"></div>'
+      + '<div class="bp-stub">'
       + '<div class="snap-foot">'
       + '<div class="sparkline-wrap">'
       + renderSparkline(g.sparkPrices)
       + deltaPill
-      + '<span class="snap-checked">查價：' + esc(s.checkedAt || '-') + '</span>'
+      + '<span class="snap-checked tabular">' + esc(s.checkedAt ? s.checkedAt.slice(5, 16) : '-') + '</span>'
       + '</div>'
       + '<div class="row-wrap">'
       + (!g.expired ? '<button type="button" class="btn btn-soft btn-sm" data-act="recheck-snap"' + snapAttr + '>⚡ 重查</button>' : '')
@@ -1747,7 +1804,7 @@
       + '<a class="ext-link-pill" href="' + esc(urls.skyUrl) + '" target="_blank" rel="noopener noreferrer">Sky ↗</a>'
       + (!g.expired ? '<button type="button" class="ext-link-pill" data-act="snap-to-cd"' + snapAttr + ' title="加入秘密基地倒數">📅</button>' : '')
       + '<button type="button" class="ext-link-pill" data-act="snap-to-note"' + snapAttr + ' title="存到秘密基地雲端便籤">📌</button>'
-      + '</div></div></article>';
+      + '</div></div></div></article>';
   }
 
   function chipBtn(key, val, label, active) {

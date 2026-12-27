@@ -206,38 +206,40 @@ html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"] .toast {
 
 html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-theme="dark"],
 html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"][data-theme="dark"] {
-  --bg: #0b0e1e;
-  --bg-top: #121631;
-  --bg-elev: #151c36;
-  --bg-soft: #1c2544;
-  --bg-input: #0e1326;
-  --header-bg: rgba(15, 19, 40, 0.92);
-  --nav-bg: rgba(15, 19, 40, 0.96);
-  --border: rgba(148, 163, 255, 0.18);
-  --border-strong: rgba(148, 163, 255, 0.28);
-  --primary: #7ce8ff;
-  --primary-hover: #a5f0ff;
-  --primary-soft: rgba(124, 232, 255, 0.14);
-  --btn-bg: #2563eb;
-  --btn-bg-hover: #1d4ed8;
+  --bg: #070b16;
+  --bg-top: #0d152a;
+  --bg-elev: #10182c;
+  --bg-soft: #16213b;
+  --bg-input: #0b1224;
+  --header-bg: rgba(9, 14, 28, 0.90);
+  --nav-bg: rgba(9, 14, 28, 0.96);
+  --border: rgba(148, 175, 232, 0.16);
+  --border-strong: rgba(148, 175, 232, 0.28);
+  --primary: #f5bc52;
+  --primary-hover: #fbd07c;
+  --primary-soft: rgba(245, 188, 82, 0.14);
+  --btn-bg: #f5bc52;
+  --btn-bg-hover: #fbd07c;
+  --btn-fg: #0b1120;
 }
 
 html[data-xiaoai-embed="app"][data-xiaoai-app="flight"][data-xiaoai-scene="sunset"][data-theme="light"],
 html[data-xiaoai-embed="hub"][data-xiaoai-app="flight"][data-xiaoai-scene="sunset"][data-theme="light"] {
-  --bg: #fff8f3;
-  --bg-top: #fceee7;
-  --bg-elev: #ffffff;
-  --bg-soft: #fdf0e8;
-  --bg-input: #fffaf7;
-  --header-bg: rgba(255, 248, 243, 0.92);
-  --nav-bg: rgba(252, 238, 231, 0.96);
-  --border: rgba(232, 122, 93, 0.20);
-  --border-strong: rgba(201, 106, 122, 0.30);
-  --primary: #c95439;
-  --primary-hover: #b0432a;
-  --primary-soft: rgba(232, 122, 93, 0.14);
-  --btn-bg: #d96446;
-  --btn-bg-hover: #c05136;
+  --bg: #f6f1e9;
+  --bg-top: #efe6d9;
+  --bg-elev: #fffdf9;
+  --bg-soft: #f2ebe0;
+  --bg-input: #fcf9f4;
+  --header-bg: rgba(246, 241, 233, 0.92);
+  --nav-bg: rgba(246, 241, 233, 0.96);
+  --border: rgba(24, 38, 62, 0.12);
+  --border-strong: rgba(24, 38, 62, 0.22);
+  --primary: #b83b2a;
+  --primary-hover: #992e20;
+  --primary-soft: rgba(184, 59, 42, 0.10);
+  --btn-bg: #142238;
+  --btn-bg-hover: #1e3354;
+  --btn-fg: #fffdf9;
 }
 
 
