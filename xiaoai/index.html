@@ -26,45 +26,51 @@
 
   <style>
     /* =========================================================================
-       雙場景設計系統：🌅 夕陽暖光 (cream / sunset) ＋ 🌌 星海夜空 (cyber / observatory)
-       1:1 對齊 Android 桌寵 colors.xml 色盤
+       主題客製：星海私人案頭 (cyber / observatory) × 暖光精裝手帳 (cream / sunset)
+       去 AI 味架構：單層紙面與星海毛玻璃、1px 細線分欄、大字級等寬數字、零卡片套卡片
        ========================================================================= */
     :root, [data-theme="cream"] {
-      --bg-page: radial-gradient(circle at 18% 8%, rgba(232, 122, 93, 0.20), transparent 44%),
-                 radial-gradient(circle at 86% 18%, rgba(201, 106, 122, 0.16), transparent 46%),
-                 linear-gradient(165deg, #fff8f3 0%, #fceee7 55%, #f9e6dc 100%);
-      --bg-solid: #fceee7;
-      --bg-card: rgba(255, 255, 255, 0.88);
-      --bg-soft: rgba(232, 122, 93, 0.08);
-      --bg-nav: rgba(255, 249, 245, 0.94);
-      --border-card: rgba(232, 122, 93, 0.22);
-      --text-main: #3e2c30;
-      --text-muted: #8e7378;
-      --accent-pink: #e87a5d;
-      --accent-cyan: #c96a7a;
-      --accent-grad: linear-gradient(135deg, #e87a5d 0%, #c96a7a 100%);
-      --shadow-card: 0 10px 26px -10px rgba(150, 90, 75, 0.16);
-      --input-bg: rgba(255, 255, 255, 0.95);
-      --pill-active-bg: rgba(232, 122, 93, 0.16);
+      --bg-page: radial-gradient(circle at 12% 0%, rgba(217, 108, 86, 0.11), transparent 46%),
+                 radial-gradient(circle at 90% 10%, rgba(224, 152, 92, 0.10), transparent 42%),
+                 linear-gradient(180deg, #faf4ee 0%, #f6ede5 100%);
+      --bg-solid: #f8f2ec;
+      --bg-card: rgba(255, 253, 250, 0.88);
+      --bg-sheet-alt: rgba(138, 92, 82, 0.04);
+      --bg-soft: rgba(138, 92, 82, 0.055);
+      --bg-nav: rgba(250, 244, 238, 0.86);
+      --border-card: rgba(126, 86, 78, 0.15);
+      --hairline: rgba(126, 86, 78, 0.14);
+      --text-main: #2a1d20;
+      --text-sub: #5f494e;
+      --text-muted: #8b7378;
+      --accent-pink: #d4556d;
+      --accent-cyan: #c47644;
+      --accent-grad: linear-gradient(135deg, #d4556d 0%, #c97546 100%);
+      --shadow-card: 0 12px 32px -18px rgba(96, 56, 48, 0.16);
+      --input-bg: rgba(255, 255, 255, 0.86);
+      --pill-active-bg: rgba(212, 85, 109, 0.11);
     }
 
     [data-theme="cyber"] {
-      --bg-page: radial-gradient(circle at 15% 10%, rgba(255, 126, 182, 0.16), transparent 42%),
-                 radial-gradient(circle at 85% 20%, rgba(124, 232, 255, 0.14), transparent 45%),
-                 linear-gradient(165deg, #0b0e1e 0%, #0f1428 52%, #141b38 100%);
-      --bg-solid: #0f1428;
-      --bg-card: rgba(24, 31, 61, 0.82);
-      --bg-soft: rgba(255, 255, 255, 0.055);
-      --bg-nav: rgba(15, 20, 40, 0.92);
-      --border-card: rgba(148, 163, 255, 0.20);
-      --text-main: #f8fafc;
-      --text-muted: #a9b7d9;
-      --accent-pink: #ff7eb6;
-      --accent-cyan: #7ce8ff;
-      --accent-grad: linear-gradient(135deg, #ff7eb6 0%, #7ce8ff 100%);
-      --shadow-card: 0 12px 32px -10px rgba(4, 6, 20, 0.65);
-      --input-bg: rgba(11, 16, 34, 0.72);
-      --pill-active-bg: rgba(255, 126, 182, 0.20);
+      --bg-page: radial-gradient(circle at 14% 0%, rgba(244, 114, 182, 0.13), transparent 44%),
+                 radial-gradient(circle at 88% 12%, rgba(125, 211, 252, 0.11), transparent 44%),
+                 linear-gradient(180deg, #080d19 0%, #0c1326 100%);
+      --bg-solid: #090e1c;
+      --bg-card: rgba(14, 21, 40, 0.74);
+      --bg-sheet-alt: rgba(196, 218, 255, 0.04);
+      --bg-soft: rgba(196, 218, 255, 0.055);
+      --bg-nav: rgba(9, 14, 28, 0.84);
+      --border-card: rgba(196, 218, 255, 0.14);
+      --hairline: rgba(196, 218, 255, 0.11);
+      --text-main: #f2f6ff;
+      --text-sub: #b3c4df;
+      --text-muted: #7c90b2;
+      --accent-pink: #f472b6;
+      --accent-cyan: #7dd3fc;
+      --accent-grad: linear-gradient(135deg, #f472b6 0%, #7dd3fc 100%);
+      --shadow-card: 0 18px 42px -18px rgba(2, 6, 18, 0.72);
+      --input-bg: rgba(196, 218, 255, 0.06);
+      --pill-active-bg: rgba(244, 114, 182, 0.15);
     }
 
     * {
@@ -82,6 +88,7 @@
       background-attachment: fixed;
       color: var(--text-main);
       overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
     .font-mono-num {
@@ -89,17 +96,284 @@
       font-family: 'Inter', ui-monospace, SFMono-Regular, monospace;
     }
 
-    .glass-card {
+    /* Sticky Editorial Masthead (flush top, hairline underline tabs) */
+    .desk-masthead {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--bg-nav);
+      border-bottom: 1px solid var(--hairline);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .desk-container {
+      width: 100%;
+      max-width: 1020px;
+      margin: 0 auto;
+    }
+
+    .desk-tab-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .top-tab-btn {
+      position: relative;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 10px 4px 11px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.16s ease;
+    }
+
+    .top-tab-btn::after {
+      content: "";
+      position: absolute;
+      left: 18%;
+      right: 18%;
+      bottom: 0;
+      height: 2.5px;
+      border-radius: 999px 999px 0 0;
+      background: var(--accent-pink);
+      opacity: 0;
+      transform: scaleX(0.4);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .top-tab-btn:hover {
+      color: var(--text-main);
+    }
+
+    .top-tab-btn.is-active {
+      color: var(--text-main);
+    }
+
+    .top-tab-btn.is-active::after {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+
+    /* Sub-tabs (clean hairline underline bar, no bulky floating card) */
+    .desk-subtabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid var(--hairline);
+      padding-bottom: 2px;
+      overflow-x: auto;
+    }
+
+    .desk-subtab {
+      position: relative;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 8px 12px 9px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex: 0 0 auto;
+      transition: color 0.15s ease;
+    }
+
+    .desk-subtab::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: -3px;
+      height: 2px;
+      border-radius: 999px;
+      background: var(--accent-pink);
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+
+    .desk-subtab:hover {
+      color: var(--text-main);
+    }
+
+    .desk-subtab.is-active {
+      color: var(--accent-pink);
+    }
+
+    .desk-subtab.is-active::after {
+      opacity: 1;
+    }
+
+    /* Single-layer Editorial Sheet (replaces stacked bubbly cards) */
+    .glass-card,
+    .desk-sheet {
       background: var(--bg-card);
       border: 1px solid var(--border-card);
       box-shadow: var(--shadow-card);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .desk-sheet {
+      border-radius: 20px;
+      padding: 20px 22px;
+    }
+
+    @media (max-width: 639px) {
+      .desk-sheet {
+        border-radius: 16px;
+        padding: 16px 16px;
+      }
     }
 
     .soft-box {
       background: var(--bg-soft);
-      border: 1px solid var(--border-card);
+      border: 1px solid var(--hairline);
+    }
+
+    .desk-hairline-t {
+      border-top: 1px solid var(--hairline);
+    }
+
+    .desk-hairline-b {
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .desk-ghost-btn {
+      border: 0;
+      background: transparent;
+      color: var(--text-sub);
+      border-radius: 9px;
+      padding: 6px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .desk-ghost-btn:hover {
+      background: var(--bg-soft);
+      color: var(--text-main);
+    }
+
+    .desk-sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .desk-sec-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: -0.015em;
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .desk-sec-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Desktop Open-Notebook Two-Column Spread */
+    .desk-spread {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (min-width: 860px) {
+      .desk-spread-daily {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6.2fr);
+        gap: 20px;
+      }
+      .desk-spread-even {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+      .desk-spread-brain {
+        grid-template-columns: minmax(0, 5.2fr) minmax(0, 6fr);
+        gap: 20px;
+      }
+    }
+
+    /* Focal Hero Countdown & Hairline Rows */
+    .cd-hero {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      padding: 6px 2px 14px;
+      cursor: pointer;
+      display: block;
+      transition: opacity 0.15s ease;
+    }
+
+    .cd-hero:hover {
+      opacity: 0.92;
+    }
+
+    .cd-hero-num {
+      font-size: 40px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--accent-pink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .desk-row {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      border-top: 1px solid var(--hairline);
+      padding: 12px 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: background-color 0.15s ease;
+    }
+
+    .desk-row:hover {
+      background: var(--bg-sheet-alt);
+    }
+
+    /* Editorial Left-Accent Note Item */
+    .note-entry {
+      border-top: 1px solid var(--hairline);
+      padding: 13px 0 13px 12px;
+      border-left: 2.5px solid var(--hairline);
+      transition: border-left-color 0.15s ease;
+    }
+
+    .note-entry.is-pinned {
+      border-left-color: var(--accent-pink);
+    }
+
+    .note-entry:first-child {
+      border-top: 0;
+      padding-top: 6px;
     }
 
     .themed-input {
@@ -107,17 +381,23 @@
       border: 1px solid var(--border-card);
       color: var(--text-main);
       outline: none;
-      transition: border-color 0.2s, box-shadow 0.2s;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
     }
+
     .themed-input:focus {
       border-color: var(--accent-pink);
-      box-shadow: 0 0 0 3px rgba(232, 122, 93, 0.18);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-pink) 16%, transparent);
     }
 
     .btn-primary {
-      background: var(--accent-grad);
+      background: var(--accent-pink);
       color: #ffffff;
-      box-shadow: 0 6px 18px -4px rgba(232, 122, 93, 0.38);
+      border: 0;
+      box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent-pink) 50%, transparent);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.05);
     }
 
     .no-scrollbar {
@@ -141,7 +421,7 @@
     }
 
     ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 255, 0.28); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: var(--border-card); border-radius: 999px; }
   </style>
 </head>
 <body class="pb-10">
@@ -182,54 +462,50 @@
   </script>
 
   <!-- =========================================================================
-       緊湊頂部工具列 ＋ 4 格頂部膠囊分頁（徹底告別雙重底欄）
+       貼頂書眉導覽列 ＋ 細底線 4 分頁（零浮空疊盒、桌機寬幅對齊）
        ========================================================================= -->
-  <header class="sticky top-0 z-40 px-3 pt-2.5 pb-1.5">
-    <div class="xiaoai-top-bar max-w-2xl mx-auto glass-card rounded-2xl px-3 py-2 space-y-2">
-      <!-- 第一排：同步狀態 + 主題 / 同步 / 設定 -->
-      <div class="flex items-center justify-between gap-2">
+  <header class="desk-masthead">
+    <div class="desk-container px-4 sm:px-6">
+      <!-- 第一排：同步狀態 ＋ 輕量動作列 -->
+      <div class="flex items-center justify-between gap-2 pt-2.5 pb-1">
         <div class="flex items-center gap-2 min-w-0">
           <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
           <span id="sync-status-text" class="text-xs font-bold truncate" style="color: var(--text-muted);">本機就緒</span>
-          <span id="api-ver-pill" class="hidden text-[10px] font-mono-num font-bold px-1.5 py-0.5 rounded-md soft-box" style="color: var(--accent-cyan);">v2</span>
+          <span id="api-ver-pill" class="hidden text-[10px] font-mono-num font-bold" style="color: var(--accent-cyan);">v2</span>
         </div>
 
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center gap-0.5 shrink-0">
           <button type="button" onclick="toggleTheme()" id="btn-quick-theme"
-            class="h-8 px-2.5 rounded-xl soft-box flex items-center gap-1 text-[11px] font-bold hover:opacity-85 active:scale-95 transition"
+            class="desk-ghost-btn inline-flex items-center gap-1"
             title="切換夕陽 / 星海配色">
             <span id="quick-theme-icon">🌅</span>
             <span id="quick-theme-label">夕陽</span>
           </button>
           <button type="button" onclick="syncFromCloud(true)" id="btn-sync-cloud"
-            class="w-8 h-8 rounded-xl soft-box flex items-center justify-center text-xs hover:opacity-85 active:scale-95 transition"
+            class="desk-ghost-btn w-8 h-8 flex items-center justify-center p-0"
             title="同步 Google 試算表">
             <span id="sync-btn-icon">🔄</span>
           </button>
           <button type="button" onclick="openSettingsModal()" id="btn-open-settings"
-            class="w-8 h-8 rounded-xl soft-box flex items-center justify-center text-xs hover:opacity-85 active:scale-95 transition"
+            class="desk-ghost-btn w-8 h-8 flex items-center justify-center p-0"
             title="雲端設定與試算表升級">
             <span>⚙️</span>
           </button>
         </div>
       </div>
 
-      <!-- 第二排：4 個頂部膠囊分頁 -->
-      <nav class="grid grid-cols-4 gap-1 soft-box rounded-xl p-1" role="tablist" aria-label="基地功能分頁">
-        <button type="button" onclick="switchTab('daily')" data-tab="daily" role="tab"
-          class="top-tab-btn py-1.5 rounded-lg text-xs font-extrabold transition active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap">
+      <!-- 第二排：底線指示 4 大分頁 -->
+      <nav class="desk-tab-bar" role="tablist" aria-label="基地功能分頁">
+        <button type="button" onclick="switchTab('daily')" data-tab="daily" role="tab" class="top-tab-btn">
           <span>📋</span><span>日常</span>
         </button>
-        <button type="button" onclick="switchTab('lists')" data-tab="lists" role="tab"
-          class="top-tab-btn py-1.5 rounded-lg text-xs font-extrabold transition active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap">
+        <button type="button" onclick="switchTab('lists')" data-tab="lists" role="tab" class="top-tab-btn">
           <span>🎒</span><span>清單</span>
         </button>
-        <button type="button" onclick="switchTab('japanese')" data-tab="japanese" role="tab"
-          class="top-tab-btn py-1.5 rounded-lg text-xs font-extrabold transition active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap">
+        <button type="button" onclick="switchTab('japanese')" data-tab="japanese" role="tab" class="top-tab-btn">
           <span>🇯🇵</span><span>日旅</span>
         </button>
-        <button type="button" onclick="switchTab('brain')" data-tab="brain" role="tab"
-          class="top-tab-btn py-1.5 rounded-lg text-xs font-extrabold transition active:scale-95 flex items-center justify-center gap-1 whitespace-nowrap">
+        <button type="button" onclick="switchTab('brain')" data-tab="brain" role="tab" class="top-tab-btn">
           <span>🧠</span><span>大腦</span>
         </button>
       </nav>
@@ -237,70 +513,66 @@
   </header>
 
   <!-- =========================================================================
-       主內容區域（4 大分頁）
+       主內容區域（桌機展開雙頁案頭 ／ 手機俐落單欄）
        ========================================================================= -->
-  <main class="max-w-2xl mx-auto px-3 pt-1.5 space-y-3.5">
+  <main class="desk-container px-4 sm:px-6 pt-5 pb-12">
 
-    <!-- ==================== 分頁 1：📋 日常（重要倒數 ＋ 雲端隨手便籤） ==================== -->
-    <section id="tab-daily" class="tab-section space-y-3.5">
-      <!-- ⏳ 重要倒數 -->
-      <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
-              <span>⏳</span><span>重要倒數</span>
+    <!-- ==================== 分頁 1：📋 日常（左：重要倒數 ｜ 右：隨手便籤） ==================== -->
+    <section id="tab-daily" class="tab-section">
+      <div class="desk-spread desk-spread-daily">
+        <!-- 左頁：⏳ 重要倒數 -->
+        <article class="desk-sheet space-y-3">
+          <div class="desk-sec-head">
+            <h2 class="desk-sec-title">
+              <span>重要倒數</span>
+              <span id="daily-countdown-count" class="desk-sec-count font-mono-num">0 項</span>
             </h2>
-            <span id="daily-countdown-count" class="text-[11px] font-mono-num px-2 py-0.5 rounded-full soft-box" style="color: var(--text-muted);">0 項</span>
-          </div>
-          <button type="button" onclick="openAddModal('Countdowns')"
-            class="px-3 py-1.5 rounded-xl btn-primary text-xs font-extrabold active:scale-95 transition">
-            ＋ 新增
-          </button>
-        </div>
-
-        <div id="daily-countdown-list" class="space-y-2.5"></div>
-        <div id="daily-countdown-past"></div>
-      </div>
-
-      <!-- 📌 雲端隨手便籤 / 跨裝置剪貼簿 -->
-      <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
-              <span>📌</span><span>雲端隨手便籤</span>
-            </h2>
-            <span id="daily-notes-count" class="text-[11px] font-mono-num px-2 py-0.5 rounded-full soft-box" style="color: var(--text-muted);">0 則</span>
-          </div>
-          <span class="text-[10px] font-bold" style="color: var(--text-muted);">跨裝置剪貼簿・一鍵複製</span>
-        </div>
-
-        <!-- 快速存一則便籤 -->
-        <div class="soft-box rounded-2xl p-2.5 space-y-2">
-          <div class="flex items-center gap-1.5">
-            <input id="note-quick-title" type="text" placeholder="標題（選填，例：取票代碼、訂房連結）"
-              class="themed-input flex-1 min-w-0 rounded-xl px-3 py-1.5 text-xs font-bold" />
-            <button type="button" onclick="quickAddNote()"
-              class="px-3 py-1.5 rounded-xl btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
-              💾 存便籤
+            <button type="button" onclick="openAddModal('Countdowns')"
+              class="px-3 py-1.5 rounded-lg btn-primary text-xs font-extrabold active:scale-95 transition">
+              ＋ 新增
             </button>
           </div>
-          <textarea id="note-quick-content" rows="2" placeholder="貼上文字、編號或連結，手機電腦兩邊都能一鍵複製..."
-            class="themed-input w-full rounded-xl px-3 py-2 text-xs leading-relaxed"></textarea>
-        </div>
 
-        <div id="daily-notes-list" class="space-y-2"></div>
+          <div id="daily-countdown-list"></div>
+          <div id="daily-countdown-past" class="pt-1"></div>
+        </article>
+
+        <!-- 右頁：📌 雲端隨手便籤 / 跨裝置剪貼簿 -->
+        <article class="desk-sheet space-y-4">
+          <div class="desk-sec-head">
+            <h2 class="desk-sec-title">
+              <span>雲端隨手便籤</span>
+              <span id="daily-notes-count" class="desk-sec-count font-mono-num">0 則</span>
+            </h2>
+            <span class="text-[11px] font-semibold" style="color: var(--text-muted);">跨裝置剪貼簿</span>
+          </div>
+
+          <!-- 直接嵌於紙面的快速便籤輸入（無外層套盒） -->
+          <div class="space-y-2 pb-3 desk-hairline-b">
+            <div class="flex items-center gap-2">
+              <input id="note-quick-title" type="text" placeholder="標題（選填，例：取票代碼、訂房連結）"
+                class="themed-input flex-1 min-w-0 rounded-lg px-3 py-2 text-xs font-bold" />
+              <button type="button" onclick="quickAddNote()"
+                class="px-3.5 py-2 rounded-lg btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
+                存便籤
+              </button>
+            </div>
+            <textarea id="note-quick-content" rows="2" placeholder="貼上文字、編號或連結，手機電腦兩邊都能一鍵複製…"
+              class="themed-input w-full rounded-lg px-3 py-2 text-xs leading-relaxed"></textarea>
+          </div>
+
+          <div id="daily-notes-list"></div>
+        </article>
       </div>
     </section>
 
     <!-- ==================== 分頁 2：🎒 清單（打包清單 ＋ 口袋清單） ==================== -->
-    <section id="tab-lists" class="tab-section hidden space-y-3.5">
-      <div class="glass-card rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
-        <button type="button" onclick="switchListSubTab('checklists')" data-lsub="checklists"
-          class="lsub-btn py-2 rounded-xl text-xs font-extrabold transition active:scale-95">
+    <section id="tab-lists" class="tab-section hidden space-y-4 max-w-3xl mx-auto">
+      <div class="desk-subtabs no-scrollbar">
+        <button type="button" onclick="switchListSubTab('checklists')" data-lsub="checklists" class="lsub-btn desk-subtab">
           🧳 出行打包清單
         </button>
-        <button type="button" onclick="switchListSubTab('pocket')" data-lsub="pocket"
-          class="lsub-btn py-2 rounded-xl text-xs font-extrabold transition active:scale-95">
+        <button type="button" onclick="switchListSubTab('pocket')" data-lsub="pocket" class="lsub-btn desk-subtab">
           📝 口袋清單
         </button>
       </div>
@@ -308,300 +580,290 @@
       <!-- 子分頁 A：🧳 可重複出行打包清單 -->
       <div id="lists-pane-checklists" class="space-y-3">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="checklist-deck-pills"></div>
-
-        <div class="glass-card rounded-3xl p-4 space-y-3" id="checklist-active-card"></div>
+        <div class="desk-sheet space-y-3" id="checklist-active-card"></div>
       </div>
 
       <!-- 子分頁 B：📝 口袋清單（想吃 / 想買 / 待看 / 靈感） -->
       <div id="lists-pane-pocket" class="hidden space-y-3">
-        <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
-              <span>📝</span><span>我的口袋清單</span>
-            </h2>
+        <article class="desk-sheet space-y-4">
+          <div class="desk-sec-head">
+            <h2 class="desk-sec-title">我的口袋清單</h2>
             <button type="button" onclick="openAddModal('PocketList')"
-              class="px-3 py-1.5 rounded-xl btn-primary text-xs font-extrabold active:scale-95 transition">
+              class="px-3 py-1.5 rounded-lg btn-primary text-xs font-extrabold active:scale-95 transition">
               ＋ 詳細新增
             </button>
           </div>
 
           <!-- 快速單行新增 -->
-          <div class="flex items-center gap-1.5">
-            <select id="pocket-quick-cat" class="themed-input rounded-xl px-2.5 py-2 text-xs font-bold shrink-0">
+          <div class="flex items-center gap-2">
+            <select id="pocket-quick-cat" class="themed-input rounded-lg px-2.5 py-2 text-xs font-bold shrink-0">
               <option value="想吃">🍜 想吃</option>
               <option value="想買">🛍️ 想買</option>
               <option value="待看">🎬 待看</option>
               <option value="靈感">💡 靈感</option>
             </select>
-            <input id="pocket-quick-input" type="text" placeholder="快速記一筆想吃、想買或想看..."
-              class="themed-input flex-1 min-w-0 rounded-xl px-3 py-2 text-xs font-semibold" />
+            <input id="pocket-quick-input" type="text" placeholder="快速記一筆想吃、想買或想看…"
+              class="themed-input flex-1 min-w-0 rounded-lg px-3 py-2 text-xs font-semibold" />
             <button type="button" onclick="quickAddPocketItem()"
-              class="px-3 py-2 rounded-xl btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
+              class="px-3.5 py-2 rounded-lg btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
               加入
             </button>
           </div>
 
-          <!-- 分類過濾膠囊 -->
+          <!-- 分類過濾 -->
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="pocket-filter-pills"></div>
 
           <div id="pocket-active-list" class="space-y-2"></div>
           <div id="pocket-done-section"></div>
-        </div>
+        </article>
       </div>
     </section>
 
     <!-- ==================== 分頁 3：🇯🇵 日旅（速算尺碼 ＋ 速查小卡 ＋ 點餐卡 ＋ 測驗） ==================== -->
-    <section id="tab-japanese" class="tab-section hidden space-y-3.5">
-      <div class="glass-card rounded-2xl p-1 grid grid-cols-4 gap-1">
-        <button type="button" onclick="switchJaSubTab('calc')" data-jsub="calc"
-          class="jsub-btn py-2 rounded-xl text-[11px] font-extrabold transition active:scale-95 whitespace-nowrap">
-          💴 速算
+    <section id="tab-japanese" class="tab-section hidden space-y-4">
+      <div class="desk-subtabs no-scrollbar">
+        <button type="button" onclick="switchJaSubTab('calc')" data-jsub="calc" class="jsub-btn desk-subtab">
+          💴 速算 & 尺碼
         </button>
-        <button type="button" onclick="switchJaSubTab('cards')" data-jsub="cards"
-          class="jsub-btn py-2 rounded-xl text-[11px] font-extrabold transition active:scale-95 whitespace-nowrap">
-          🪪 速查卡
+        <button type="button" onclick="switchJaSubTab('cards')" data-jsub="cards" class="jsub-btn desk-subtab">
+          🪪 速查小卡
         </button>
-        <button type="button" onclick="switchJaSubTab('phrases')" data-jsub="phrases"
-          class="jsub-btn py-2 rounded-xl text-[11px] font-extrabold transition active:scale-95 whitespace-nowrap">
-          🗣️ 點餐卡
+        <button type="button" onclick="switchJaSubTab('phrases')" data-jsub="phrases" class="jsub-btn desk-subtab">
+          🗣️ 日旅點餐卡
         </button>
-        <button type="button" onclick="switchJaSubTab('quiz')" data-jsub="quiz"
-          class="jsub-btn py-2 rounded-xl text-[11px] font-extrabold transition active:scale-95 whitespace-nowrap">
-          🔤 測驗
+        <button type="button" onclick="switchJaSubTab('quiz')" data-jsub="quiz" class="jsub-btn desk-subtab">
+          🔤 三分鐘測驗
         </button>
       </div>
 
-      <!-- 子分頁 1：💴 日旅速算卡（匯率 ＋ 免稅 10% ＋ 尺碼／氣溫對照） -->
-      <div id="ja-pane-calc" class="space-y-3.5">
-        <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
-              <span>💴</span><span>日幣速算 & 免稅計算</span>
-            </h2>
-            <div class="flex items-center gap-1.5">
-              <span class="text-[11px] font-bold" style="color: var(--text-muted);">匯率</span>
-              <input id="calc-rate-input" type="number" step="0.0005" min="0.05" max="1" value="0.215"
-                oninput="onCalcRateChange()"
-                class="themed-input w-20 rounded-xl px-2 py-1 text-xs font-mono-num font-bold text-center" />
-              <button type="button" onclick="fetchLiveJpyRate()" id="btn-fetch-rate"
-                class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-bold active:scale-95 transition"
-                style="color: var(--accent-cyan);">
-                🔄 即時
-              </button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="soft-box rounded-2xl p-3 space-y-1">
-              <label for="calc-jpy-input" class="block text-[11px] font-bold" style="color: var(--text-muted);">🇯🇵 日幣 JPY (含稅)</label>
-              <input id="calc-jpy-input" type="number" inputmode="decimal" min="0" placeholder="5500"
-                oninput="calcFromJpy()"
-                class="themed-input w-full rounded-xl px-2.5 py-2 text-lg font-mono-num font-black" />
-            </div>
-            <div class="soft-box rounded-2xl p-3 space-y-1">
-              <label for="calc-twd-input" class="block text-[11px] font-bold" style="color: var(--text-muted);">🇹🇼 台幣 TWD</label>
-              <input id="calc-twd-input" type="number" inputmode="decimal" min="0" placeholder="1183"
-                oninput="calcFromTwd()"
-                class="themed-input w-full rounded-xl px-2.5 py-2 text-lg font-mono-num font-black" />
-            </div>
-          </div>
-
-          <!-- 常用日幣快填 -->
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            <button type="button" onclick="setQuickJpy(500)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0">¥500</button>
-            <button type="button" onclick="setQuickJpy(1000)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0">¥1,000</button>
-            <button type="button" onclick="setQuickJpy(3000)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0">¥3,000</button>
-            <button type="button" onclick="setQuickJpy(5500)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0" style="color: var(--accent-pink);">¥5,500</button>
-            <button type="button" onclick="setQuickJpy(10000)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-mono-num font-bold shrink-0">¥10,000</button>
-            <button type="button" onclick="setQuickJpy(0)" class="px-2.5 py-1 rounded-xl soft-box text-[11px] font-bold shrink-0" style="color: var(--text-muted);">清除</button>
-          </div>
-
-          <!-- 免稅計算結果 -->
-          <div id="calc-taxfree-box" class="soft-box rounded-2xl p-3 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-extrabold">🛍️ 免稅 10% 估算（÷ 1.1）</span>
-              <span id="calc-taxfree-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full soft-box" style="color: var(--text-muted);">輸入日幣即時試算</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2 pt-0.5">
-              <div class="rounded-xl px-2.5 py-1.5" style="background: var(--pill-active-bg);">
-                <div class="text-[10px] font-bold" style="color: var(--text-muted);">退稅後日幣</div>
-                <div id="calc-taxfree-jpy" class="text-sm font-mono-num font-black" style="color: var(--accent-pink);">¥0</div>
-              </div>
-              <div class="rounded-xl px-2.5 py-1.5" style="background: var(--pill-active-bg);">
-                <div class="text-[10px] font-bold" style="color: var(--text-muted);">退稅後台幣</div>
-                <div id="calc-taxfree-twd" class="text-sm font-mono-num font-black" style="color: var(--accent-cyan);">NT$ 0</div>
+      <!-- 子分頁 1：💴 日旅速算（桌機雙頁：左速算免稅 ｜ 右尺碼穿衣） -->
+      <div id="ja-pane-calc">
+        <div class="desk-spread desk-spread-even">
+          <!-- 左頁：日幣速算 & 免稅 10%（零四層套盒） -->
+          <article class="desk-sheet space-y-4">
+            <div class="desk-sec-head flex-wrap">
+              <h2 class="desk-sec-title">日幣速算 & 免稅</h2>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-bold" style="color: var(--text-muted);">匯率</span>
+                <input id="calc-rate-input" type="number" step="0.0005" min="0.05" max="1" value="0.215"
+                  oninput="onCalcRateChange()"
+                  class="themed-input w-20 rounded-lg px-2 py-1 text-xs font-mono-num font-bold text-center" />
+                <button type="button" onclick="fetchLiveJpyRate()" id="btn-fetch-rate"
+                  class="desk-ghost-btn px-2 py-1 text-[11px]"
+                  style="color: var(--accent-cyan);">
+                  🔄 即時
+                </button>
               </div>
             </div>
-            <div id="calc-rate-meta" class="text-[10px]" style="color: var(--text-muted);">可手動填入你的換匯成本，或點右上「🔄 即時」抓最新參考匯率</div>
-          </div>
-        </div>
 
-        <!-- 👟 👕 🌡️ 尺碼與氣溫穿衣速查表 -->
-        <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <h3 class="font-extrabold text-sm flex items-center gap-1.5">
-              <span>📏</span><span>台日尺碼 & 氣溫穿衣速查</span>
-            </h3>
-            <div class="flex items-center gap-1">
-              <button type="button" onclick="switchSizeGuideTab('shoes')" data-sguide="shoes"
-                class="sguide-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition">👟 鞋號</button>
-              <button type="button" onclick="switchSizeGuideTab('clothes')" data-sguide="clothes"
-                class="sguide-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition">👕 服飾</button>
-              <button type="button" onclick="switchSizeGuideTab('weather')" data-sguide="weather"
-                class="sguide-btn px-2.5 py-1 rounded-xl text-[11px] font-bold transition">🌡️ 穿衣</button>
+            <!-- 直接置於紙面的雙幣大字級輸入 -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1.5">
+                <label for="calc-jpy-input" class="block text-[11px] font-bold tracking-wide" style="color: var(--text-muted);">🇯🇵 日幣 JPY（含稅）</label>
+                <input id="calc-jpy-input" type="number" inputmode="decimal" min="0" placeholder="5500"
+                  oninput="calcFromJpy()"
+                  class="themed-input w-full rounded-xl px-3 py-2.5 text-2xl font-mono-num font-black" />
+              </div>
+              <div class="space-y-1.5">
+                <label for="calc-twd-input" class="block text-[11px] font-bold tracking-wide" style="color: var(--text-muted);">🇹🇼 台幣 TWD</label>
+                <input id="calc-twd-input" type="number" inputmode="decimal" min="0" placeholder="1183"
+                  oninput="calcFromTwd()"
+                  class="themed-input w-full rounded-xl px-3 py-2.5 text-2xl font-mono-num font-black" />
+              </div>
             </div>
-          </div>
-          <div id="size-guide-content" class="text-xs"></div>
+
+            <!-- 常用日幣快填 -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button type="button" onclick="setQuickJpy(500)" class="px-2.5 py-1 rounded-lg soft-box text-[11px] font-mono-num font-bold shrink-0">¥500</button>
+              <button type="button" onclick="setQuickJpy(1000)" class="px-2.5 py-1 rounded-lg soft-box text-[11px] font-mono-num font-bold shrink-0">¥1,000</button>
+              <button type="button" onclick="setQuickJpy(3000)" class="px-2.5 py-1 rounded-lg soft-box text-[11px] font-mono-num font-bold shrink-0">¥3,000</button>
+              <button type="button" onclick="setQuickJpy(5500)" class="px-2.5 py-1 rounded-lg soft-box text-[11px] font-mono-num font-bold shrink-0" style="color: var(--accent-pink);">¥5,500</button>
+              <button type="button" onclick="setQuickJpy(10000)" class="px-2.5 py-1 rounded-lg soft-box text-[11px] font-mono-num font-bold shrink-0">¥10,000</button>
+              <button type="button" onclick="setQuickJpy(0)" class="desk-ghost-btn text-[11px] shrink-0" style="color: var(--text-muted);">清除</button>
+            </div>
+
+            <!-- 細線下方直接呈現退稅大數字（無內層嵌套方塊） -->
+            <div id="calc-taxfree-box" class="pt-3.5 desk-hairline-t space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold">免稅 10% 估算（÷ 1.1）</span>
+                <span id="calc-taxfree-badge" class="text-[11px] font-bold" style="color: var(--text-muted);">輸入日幣即時試算</span>
+              </div>
+              <div class="grid grid-cols-2 gap-4 pt-0.5">
+                <div>
+                  <div class="text-[11px] font-bold" style="color: var(--text-muted);">退稅後日幣</div>
+                  <div id="calc-taxfree-jpy" class="text-2xl font-mono-num font-black mt-0.5" style="color: var(--accent-pink);">¥0</div>
+                </div>
+                <div class="pl-4" style="border-left: 1px solid var(--hairline);">
+                  <div class="text-[11px] font-bold" style="color: var(--text-muted);">退稅後台幣</div>
+                  <div id="calc-taxfree-twd" class="text-2xl font-mono-num font-black mt-0.5" style="color: var(--accent-cyan);">NT$ 0</div>
+                </div>
+              </div>
+              <div id="calc-rate-meta" class="text-[11px]" style="color: var(--text-muted);">可手動填入換匯成本，或點右上「🔄 即時」抓最新參考匯率</div>
+            </div>
+          </article>
+
+          <!-- 右頁：👟 👕 🌡️ 台日尺碼與氣溫穿衣速查表 -->
+          <article class="desk-sheet space-y-3.5">
+            <div class="desk-sec-head flex-wrap">
+              <h3 class="desk-sec-title">台日尺碼 & 穿衣速查</h3>
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="switchSizeGuideTab('shoes')" data-sguide="shoes"
+                  class="sguide-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">👟 鞋號</button>
+                <button type="button" onclick="switchSizeGuideTab('clothes')" data-sguide="clothes"
+                  class="sguide-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">👕 服飾</button>
+                <button type="button" onclick="switchSizeGuideTab('weather')" data-sguide="weather"
+                  class="sguide-btn px-2.5 py-1 rounded-lg text-[11px] font-bold transition">🌡️ 穿衣</button>
+              </div>
+            </div>
+            <div id="size-guide-content" class="text-xs"></div>
+          </article>
         </div>
       </div>
 
-      <!-- 子分頁 2：🪪 旅日／常用速查小卡（可放大給司機／櫃檯看＋一鍵複製） -->
-      <div id="ja-pane-cards" class="hidden space-y-3">
-        <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
+      <!-- 子分頁 2：🪪 旅日／常用速查小卡 -->
+      <div id="ja-pane-cards" class="hidden max-w-3xl mx-auto">
+        <article class="desk-sheet space-y-3.5">
+          <div class="desk-sec-head">
             <div>
-              <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
-                <span>🪪</span><span>旅日／常用速查小卡</span>
-              </h2>
-              <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">存飯店日文地址、航班、會員號，點「放大出示」直接給司機或櫃檯看</p>
+              <h2 class="desk-sec-title">旅日／常用速查小卡</h2>
+              <p class="text-[11px] mt-1" style="color: var(--text-muted);">存飯店日文地址、航班、會員號，點「放大出示」直接給司機或櫃檯看</p>
             </div>
             <button type="button" onclick="openAddModal('TravelCards')"
-              class="px-3 py-1.5 rounded-xl btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
+              class="px-3 py-1.5 rounded-lg btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
               ＋ 新增
             </button>
           </div>
 
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="travel-card-filter-pills"></div>
           <div id="travel-card-list" class="space-y-2.5"></div>
-        </div>
+        </article>
       </div>
 
-      <!-- 子分頁 3：🗣️ 日旅急救卡（點一下發音＋放大給店員看） -->
-      <div id="ja-pane-phrases" class="hidden space-y-3">
-        <div class="glass-card rounded-3xl p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
+      <!-- 子分頁 3：🗣️ 日旅急救卡 -->
+      <div id="ja-pane-phrases" class="hidden max-w-3xl mx-auto">
+        <article class="desk-sheet space-y-3.5">
+          <div class="desk-sec-head">
             <div>
-              <h2 class="font-extrabold text-sm sm:text-base">🗣️ 日旅實用急救卡</h2>
-              <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">點卡片立刻日語發音＋放大成「給店員看」大字卡</p>
+              <h2 class="desk-sec-title">日旅實用點餐／急救卡</h2>
+              <p class="text-[11px] mt-1" style="color: var(--text-muted);">點卡片立刻日語發音＋放大成「給店員看」大字卡</p>
             </div>
           </div>
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="phrase-cat-pills"></div>
           <div id="phrase-card-list" class="space-y-2"></div>
-        </div>
+        </article>
       </div>
 
       <!-- 子分頁 4：🔤 速刷測驗 -->
-      <div id="ja-pane-quiz" class="hidden glass-card rounded-3xl p-4 sm:p-5 space-y-4 text-center">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
-            <span>🇯🇵</span><span>三分鐘日文速刷</span>
-          </h2>
-          <div class="flex items-center gap-1.5 text-xs font-bold font-mono-num">
-            <span class="soft-box px-2.5 py-1 rounded-xl" style="color: var(--accent-pink);">🔥 <span id="kana-streak">0</span></span>
-            <span class="soft-box px-2.5 py-1 rounded-xl" style="color: var(--accent-cyan);">🏆 <span id="kana-best">0</span></span>
+      <div id="ja-pane-quiz" class="hidden max-w-2xl mx-auto">
+        <article class="desk-sheet space-y-4 text-center">
+          <div class="desk-sec-head flex-wrap">
+            <h2 class="desk-sec-title">三分鐘日文速刷</h2>
+            <div class="flex items-center gap-3 text-xs font-extrabold font-mono-num">
+              <span style="color: var(--accent-pink);">🔥 <span id="kana-streak">0</span></span>
+              <span style="color: var(--accent-cyan);">🏆 <span id="kana-best">0</span></span>
+            </div>
           </div>
-        </div>
 
-        <div class="grid grid-cols-5 gap-1">
-          <button type="button" onclick="setKanaMode('hiragana')" data-kmode="hiragana"
-            class="kmode-btn soft-box rounded-xl py-2 text-[11px] font-bold transition active:scale-95">平假名</button>
-          <button type="button" onclick="setKanaMode('katakana')" data-kmode="katakana"
-            class="kmode-btn soft-box rounded-xl py-2 text-[11px] font-bold transition active:scale-95">片假名</button>
-          <button type="button" onclick="setKanaMode('mixed')" data-kmode="mixed"
-            class="kmode-btn soft-box rounded-xl py-2 text-[11px] font-bold transition active:scale-95">混合</button>
-          <button type="button" onclick="setKanaMode('confusing')" data-kmode="confusing"
-            class="kmode-btn soft-box rounded-xl py-2 text-[11px] font-bold transition active:scale-95">易混淆</button>
-          <button type="button" onclick="setKanaMode('travel')" data-kmode="travel"
-            class="kmode-btn soft-box rounded-xl py-2 text-[11px] font-bold transition active:scale-95">日旅字</button>
-        </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            <button type="button" onclick="setKanaMode('hiragana')" data-kmode="hiragana"
+              class="kmode-btn soft-box rounded-lg py-2 text-[11px] font-bold transition active:scale-95">平假名</button>
+            <button type="button" onclick="setKanaMode('katakana')" data-kmode="katakana"
+              class="kmode-btn soft-box rounded-lg py-2 text-[11px] font-bold transition active:scale-95">片假名</button>
+            <button type="button" onclick="setKanaMode('mixed')" data-kmode="mixed"
+              class="kmode-btn soft-box rounded-lg py-2 text-[11px] font-bold transition active:scale-95">混合</button>
+            <button type="button" onclick="setKanaMode('confusing')" data-kmode="confusing"
+              class="kmode-btn soft-box rounded-lg py-2 text-[11px] font-bold transition active:scale-95">易混淆</button>
+            <button type="button" onclick="setKanaMode('travel')" data-kmode="travel"
+              class="kmode-btn soft-box rounded-lg py-2 text-[11px] font-bold transition active:scale-95">日旅字</button>
+          </div>
 
-        <div class="soft-box rounded-3xl py-6 px-4 flex flex-col items-center justify-center relative">
-          <button type="button" onclick="toggleKanaAutoSpeak()" id="btn-kana-autospeak"
-            class="absolute top-3 right-3 px-2.5 py-1 rounded-xl soft-box text-[11px] font-bold hover:opacity-85 transition">
-            🔊 自動發音
-          </button>
-          <div id="kana-char-display" class="text-6xl sm:text-7xl font-black tracking-wider my-1 select-none leading-tight">あ</div>
-          <div id="kana-sub-reading" class="text-xs font-bold mt-1 min-h-[1rem]" style="color: var(--text-muted);"></div>
-          <button type="button" onclick="speakCurrentKana()"
-            class="mt-2 px-3.5 py-1 rounded-full soft-box text-xs font-bold hover:opacity-85 active:scale-95 transition flex items-center gap-1"
-            style="color: var(--accent-cyan);">
-            <span>🔈</span><span>再聽一次發音</span>
-          </button>
-          <div id="kana-feedback" class="h-5 mt-2 text-xs font-bold"></div>
-        </div>
+          <div class="py-7 px-4 flex flex-col items-center justify-center relative desk-hairline-t desk-hairline-b">
+            <button type="button" onclick="toggleKanaAutoSpeak()" id="btn-kana-autospeak"
+              class="absolute top-2.5 right-1 desk-ghost-btn text-[11px]">
+              🔊 自動發音
+            </button>
+            <div id="kana-char-display" class="text-6xl sm:text-7xl font-black tracking-wider my-1 select-none leading-tight">あ</div>
+            <div id="kana-sub-reading" class="text-xs font-bold mt-1 min-h-[1rem]" style="color: var(--text-muted);"></div>
+            <button type="button" onclick="speakCurrentKana()"
+              class="mt-2 desk-ghost-btn text-xs flex items-center gap-1"
+              style="color: var(--accent-cyan);">
+              <span>🔈</span><span>再聽一次發音</span>
+            </button>
+            <div id="kana-feedback" class="h-5 mt-2 text-xs font-bold"></div>
+          </div>
 
-        <div id="kana-options-grid" class="grid grid-cols-2 gap-2.5"></div>
+          <div id="kana-options-grid" class="grid grid-cols-2 gap-2.5"></div>
+        </article>
       </div>
     </section>
 
-    <!-- ==================== 分頁 4：🧠 大腦（小愛記憶庫 ＋ 雲端語錄 ＋ 每週同步） ==================== -->
-    <section id="tab-brain" class="tab-section hidden space-y-3.5">
-      <!-- 🧠 小愛長期記憶庫 -->
-      <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
-              <span>🧠</span><span>小愛長期記憶庫</span>
-            </h2>
-            <p class="text-[11px] mt-0.5" style="color: var(--text-muted);">✨ 會同步送進桌寵 Gemini 聊天大腦，讓小愛記得你的近況與喜好</p>
-          </div>
-          <button type="button" onclick="openAddModal('Memory')"
-            class="px-3 py-1.5 rounded-xl btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
-            ＋ 新增
-          </button>
-        </div>
-        <div id="brain-memory-list" class="space-y-2"></div>
-      </div>
+    <!-- ==================== 分頁 4：🧠 大腦（左：記憶庫＋每週同步 ｜ 右：雲端語錄） ==================== -->
+    <section id="tab-brain" class="tab-section hidden">
+      <div class="desk-spread desk-spread-brain">
+        <!-- 左欄：長期記憶庫 ＋ 每週整理同步包 -->
+        <div class="space-y-4">
+          <article class="desk-sheet space-y-3.5">
+            <div class="desk-sec-head">
+              <div>
+                <h2 class="desk-sec-title">小愛長期記憶庫</h2>
+                <p class="text-[11px] mt-1" style="color: var(--text-muted);">同步送進桌寵 Gemini 聊天大腦，讓小愛記得你的近況與喜好</p>
+              </div>
+              <button type="button" onclick="openAddModal('Memory')"
+                class="px-3 py-1.5 rounded-lg btn-primary text-xs font-extrabold shrink-0 active:scale-95 transition">
+                ＋ 新增
+              </button>
+            </div>
+            <div id="brain-memory-list" class="space-y-2"></div>
+          </article>
 
-      <!-- 💬 雲端應援語錄 -->
-      <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="font-extrabold text-sm sm:text-base flex items-center gap-1.5">
-              <span>💬</span><span>桌寵雲端語錄</span>
-            </h2>
-            <span id="brain-quotes-count" class="text-[11px] font-mono-num px-2 py-0.5 rounded-full soft-box" style="color: var(--text-muted);">0 句</span>
-            <span id="brain-last-maint" class="hidden text-[10px] font-mono-num px-2 py-0.5 rounded-full soft-box" style="color: var(--accent-cyan);"></span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="runCloudMaintenance()" id="btn-run-maintenance"
-              class="px-2.5 py-1.5 rounded-xl soft-box text-[11px] font-bold active:scale-95 transition"
-              style="color: var(--accent-cyan);">
-              🪄 AI 生成 5 句
-            </button>
-            <button type="button" onclick="openAddModal('Quotes')"
-              class="px-3 py-1.5 rounded-xl btn-primary text-xs font-extrabold active:scale-95 transition">
-              ＋ 新增
-            </button>
-          </div>
+          <article class="desk-sheet space-y-3.5">
+            <div class="desk-sec-head">
+              <h3 class="desk-sec-title">每週 Gemini 記憶整理</h3>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--text-muted);">
+              1. 語錄可由 Apps Script 排程函式 <code>weeklyAutoMaintenance</code> 每週自動生成；<br />
+              2. 想更新近期記憶與清單時，複製下方指令貼給平常聊天的 Gemini，再把吐出的 JSON 貼回匯入。
+            </p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="copyWeeklyGeminiPrompt()" id="btn-copy-weekly-prompt"
+                class="py-2.5 px-3 rounded-lg btn-primary text-xs font-extrabold active:scale-95 transition">
+                📋 複製整理指令
+              </button>
+              <button type="button" onclick="openSyncPackModal()"
+                class="py-2.5 px-3 rounded-lg soft-box text-xs font-extrabold active:scale-95 transition"
+                style="color: var(--accent-cyan);">
+                📥 匯入同步包
+              </button>
+            </div>
+          </article>
         </div>
 
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="quotes-slot-pills"></div>
-        <div id="brain-quotes-list" class="space-y-2 max-h-[380px] overflow-y-auto pr-0.5"></div>
-      </div>
-
-      <!-- ✨ 每週 Gemini 整理指令 ＋ 一鍵匯入同步包 -->
-      <div class="glass-card rounded-3xl p-4 space-y-3">
-        <div>
-          <div class="text-xs sm:text-sm font-extrabold flex items-center gap-1.5">
-            <span>✨</span><span>每週 Gemini 記憶整理 ＆ 同步包</span>
+        <!-- 右欄：💬 雲端應援語錄 -->
+        <article class="desk-sheet space-y-3.5">
+          <div class="desk-sec-head flex-wrap">
+            <div class="flex items-baseline gap-2 flex-wrap">
+              <h2 class="desk-sec-title">
+                <span>桌寵雲端語錄</span>
+                <span id="brain-quotes-count" class="desk-sec-count font-mono-num">0 句</span>
+              </h2>
+              <span id="brain-last-maint" class="hidden text-[10px] font-mono-num" style="color: var(--accent-cyan);"></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="runCloudMaintenance()" id="btn-run-maintenance"
+                class="desk-ghost-btn text-[11px]"
+                style="color: var(--accent-cyan);">
+                🪄 AI 生成 5 句
+              </button>
+              <button type="button" onclick="openAddModal('Quotes')"
+                class="px-3 py-1.5 rounded-lg btn-primary text-xs font-extrabold active:scale-95 transition">
+                ＋ 新增
+              </button>
+            </div>
           </div>
-          <p class="text-[11px] mt-1 leading-relaxed" style="color: var(--text-muted);">
-            1️⃣ 語錄可由 Apps Script 排程函式 <code>weeklyAutoMaintenance</code> 每週自動生成；<br />
-            2️⃣ 想更新近期記憶與清單時，複製下方指令貼給平常聊天的 Gemini，再把吐出的 JSON 貼回匯入！
-          </p>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="copyWeeklyGeminiPrompt()" id="btn-copy-weekly-prompt"
-            class="py-2.5 px-3 rounded-xl btn-primary text-xs font-extrabold active:scale-95 transition">
-            📋 複製每週整理指令
-          </button>
-          <button type="button" onclick="openSyncPackModal()"
-            class="py-2.5 px-3 rounded-xl soft-box text-xs font-extrabold active:scale-95 transition"
-            style="color: var(--accent-cyan);">
-            📥 匯入同步包 (JSON)
-          </button>
-        </div>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="quotes-slot-pills"></div>
+          <div id="brain-quotes-list" class="space-y-2 max-h-[520px] overflow-y-auto pr-0.5"></div>
+        </article>
       </div>
     </section>
 
@@ -638,8 +900,8 @@
     const STORAGE_KEY_KANA_BEST = 'xiaoai_kana_best_v1';
 
     const THEME_META = {
-      cream: { icon: '🌅', short: '夕陽', full: '🌅 夕陽暖光', metaColor: '#fceee7' },
-      cyber: { icon: '🌌', short: '星海', full: '🌌 星海夜空', metaColor: '#0f1428' }
+      cream: { icon: '🌅', short: '夕陽', full: '🌅 夕陽暖光', metaColor: '#f8f2ec' },
+      cyber: { icon: '🌌', short: '星海', full: '🌌 星海夜空', metaColor: '#090e1c' }
     };
 
     const POCKET_CATEGORIES = [
@@ -1229,57 +1491,80 @@
       if (cntEl) cntEl.textContent = `${active.length} 項`;
 
       if (!active.length) {
-        listEl.innerHTML = `<div class="soft-box rounded-2xl p-4 text-center text-xs" style="color: var(--text-muted);">目前沒有即將到來的重要倒數，點右上「＋ 新增」記下期待的日子 ✨</div>`;
+        listEl.innerHTML = `<div class="py-6 text-center text-xs" style="color: var(--text-muted);">目前沒有即將到來的重要倒數，點右上「＋ 新增」記下期待的日子 ✨</div>`;
       } else {
-        listEl.innerHTML = active.map(item => {
+        const hero = active[0];
+        const rest = active.slice(1);
+        const heroToday = hero.daysLeft === 0;
+        const heroPct = Math.max(8, Math.min(100, Math.round(100 - Math.min(hero.daysLeft, 180) / 1.8)));
+
+        const heroHtml = `
+          <button type="button" onclick="openEditModal('Countdowns', '${escapeHtml(hero.id)}')" class="cd-hero">
+            <div class="flex items-end justify-between gap-3">
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-xl shrink-0">${escapeHtml(hero.icon || '⏳')}</span>
+                  <span class="font-black text-base sm:text-lg truncate">${escapeHtml(hero.title)}</span>
+                </div>
+                <div class="text-xs font-mono-num truncate" style="color: var(--text-muted);">
+                  ${escapeHtml(hero.target_date)}${hero.note ? ' · ' + escapeHtml(hero.note) : ''}
+                </div>
+              </div>
+              <div class="shrink-0 text-right">
+                ${heroToday
+                  ? `<span class="text-lg font-black" style="color: var(--accent-pink);">就是今天</span>`
+                  : `<span class="cd-hero-num font-mono-num">${hero.daysLeft}</span><span class="text-xs font-extrabold ml-1" style="color: var(--text-sub);">天</span>`
+                }
+              </div>
+            </div>
+            <div class="w-full h-[3px] rounded-full overflow-hidden mt-3" style="background: var(--hairline);">
+              <div class="h-full rounded-full" style="width: ${heroPct}%; background: var(--accent-grad);"></div>
+            </div>
+          </button>
+        `;
+
+        const restHtml = rest.map(item => {
           const isToday = item.daysLeft === 0;
-          const badge = isToday ? '🎉 就是今天！' : `還有 ${item.daysLeft} 天`;
-          const pct = Math.max(8, Math.min(100, Math.round(100 - Math.min(item.daysLeft, 180) / 1.8)));
           return `
-            <button type="button" onclick="openEditModal('Countdowns', '${escapeHtml(item.id)}')"
-              class="w-full text-left soft-box rounded-2xl px-3.5 py-3 space-y-2 hover:opacity-95 active:scale-[0.99] transition">
-              <div class="flex items-center justify-between gap-2.5">
-                <div class="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span class="text-2xl shrink-0">${escapeHtml(item.icon || '⏳')}</span>
-                  <div class="min-w-0 flex-1">
-                    <div class="font-extrabold text-sm truncate">${escapeHtml(item.title)}</div>
-                    <div class="text-[11px] font-mono-num truncate mt-0.5" style="color: var(--text-muted);">
-                      ${escapeHtml(item.target_date)}${item.note ? ' · ' + escapeHtml(item.note) : ''}
-                    </div>
+            <button type="button" onclick="openEditModal('Countdowns', '${escapeHtml(item.id)}')" class="desk-row">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <span class="text-lg shrink-0">${escapeHtml(item.icon || '⏳')}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="font-extrabold text-sm truncate">${escapeHtml(item.title)}</div>
+                  <div class="text-[11px] font-mono-num truncate mt-0.5" style="color: var(--text-muted);">
+                    ${escapeHtml(item.target_date)}${item.note ? ' · ' + escapeHtml(item.note) : ''}
                   </div>
                 </div>
-                <span class="shrink-0 font-mono-num font-extrabold text-xs px-2.5 py-1 rounded-xl ${isToday ? 'btn-primary' : 'soft-box'}"
-                  style="${isToday ? '' : 'color: var(--accent-pink);'}">
-                  ${badge}
-                </span>
               </div>
-              <div class="w-full h-1.5 rounded-full overflow-hidden" style="background: rgba(148,163,184,0.18);">
-                <div class="h-full rounded-full" style="width: ${pct}%; background: var(--accent-grad);"></div>
-              </div>
+              <span class="shrink-0 font-mono-num font-black text-sm" style="color: var(--accent-pink);">
+                ${isToday ? '今天' : `${item.daysLeft} 天`}
+              </span>
             </button>
           `;
         }).join('');
+
+        listEl.innerHTML = heroHtml + restHtml;
       }
 
       if (past.length > 0) {
         pastEl.innerHTML = `
-          <details class="soft-box rounded-2xl overflow-hidden">
-            <summary class="px-3.5 py-2.5 text-xs font-bold cursor-pointer select-none flex items-center justify-between" style="color: var(--text-muted);">
-              <span>📜 已達成回憶 (${past.length})</span>
+          <details class="desk-hairline-t pt-2.5">
+            <summary class="py-1 text-xs font-bold cursor-pointer select-none flex items-center justify-between" style="color: var(--text-muted);">
+              <span>已達成回憶（${past.length}）</span>
               <span>展開 ▾</span>
             </summary>
-            <div class="px-3 pb-3 pt-1 space-y-2 border-t" style="border-color: var(--border-card);">
+            <div class="pt-1">
               ${past.map(item => `
                 <button type="button" onclick="openEditModal('Countdowns', '${escapeHtml(item.id)}')"
-                  class="w-full text-left rounded-xl px-3 py-2 soft-box flex items-center justify-between gap-2 hover:opacity-90">
+                  class="desk-row py-2 opacity-80">
                   <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-base shrink-0">${escapeHtml(item.icon || '✨')}</span>
+                    <span class="text-sm shrink-0">${escapeHtml(item.icon || '✨')}</span>
                     <div class="min-w-0">
                       <div class="text-xs font-bold truncate">${escapeHtml(item.title)}</div>
                       <div class="text-[10px] font-mono-num" style="color: var(--text-muted);">${escapeHtml(item.target_date)}</div>
                     </div>
                   </div>
-                  <span class="text-[10px] font-bold shrink-0" style="color: var(--text-muted);">已過 ${Math.abs(item.daysLeft)} 天</span>
+                  <span class="text-[11px] font-mono-num shrink-0" style="color: var(--text-muted);">已過 ${Math.abs(item.daysLeft)} 天</span>
                 </button>
               `).join('')}
             </div>
@@ -1304,7 +1589,7 @@
 
       if (countEl) countEl.textContent = `${sorted.length} 則`;
       if (!sorted.length) {
-        listEl.innerHTML = `<div class="soft-box rounded-2xl p-4 text-center text-xs" style="color: var(--text-muted);">目前還沒有便籤，在上方貼上常用文字、編號或連結，手機電腦就能隨時一鍵複製 📌</div>`;
+        listEl.innerHTML = `<div class="py-6 text-center text-xs" style="color: var(--text-muted);">目前還沒有便籤，在上方貼上常用文字、編號或連結，手機電腦就能隨時一鍵複製</div>`;
         return;
       }
 
@@ -1312,32 +1597,31 @@
         const urlMatch = String(n.content || '').match(/https?:\/\/[^\s]+/i);
         const safeUrl = urlMatch ? urlMatch[0] : '';
         return `
-          <div class="soft-box rounded-2xl px-3.5 py-3 space-y-2 ${n.pinned ? 'ring-1' : ''}" style="${n.pinned ? 'border-color: var(--accent-pink);' : ''}">
-            <div class="flex items-start justify-between gap-2">
+          <div class="note-entry ${n.pinned ? 'is-pinned' : ''}">
+            <div class="flex items-start justify-between gap-3">
               <button type="button" onclick="openEditModal('QuickNotes', '${escapeHtml(n.id)}')"
                 class="flex-1 min-w-0 text-left space-y-1">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  ${n.pinned ? `<span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md" style="background: var(--pill-active-bg); color: var(--accent-pink);">📌 置頂</span>` : ''}
-                  ${n.title ? `<span class="text-xs sm:text-sm font-extrabold break-words">${escapeHtml(n.title)}</span>` : ''}
-                  <span class="text-[10px] font-mono-num" style="color: var(--text-muted);">${escapeHtml(n.updated_at || '')}</span>
+                <div class="flex items-baseline gap-2 flex-wrap">
+                  ${n.pinned ? `<span class="text-[10px] font-extrabold tracking-wide" style="color: var(--accent-pink);">置頂</span>` : ''}
+                  ${n.title ? `<span class="text-sm font-extrabold break-words">${escapeHtml(n.title)}</span>` : ''}
+                  <span class="text-[10.5px] font-mono-num" style="color: var(--text-muted);">${escapeHtml(n.updated_at || '')}</span>
                 </div>
-                <div class="text-xs leading-relaxed whitespace-pre-wrap break-words" style="color: var(--text-main);">${escapeHtml(n.content || '')}</div>
+                <div class="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap break-words" style="color: var(--text-sub);">${escapeHtml(n.content || '')}</div>
               </button>
-              <div class="flex flex-col gap-1 shrink-0">
+              <div class="flex items-center gap-0.5 shrink-0 pt-0.5">
                 <button type="button" onclick="copyNoteContent('${escapeHtml(n.id)}')"
-                  class="px-2.5 py-1.5 rounded-xl btn-primary text-[11px] font-extrabold active:scale-95 transition whitespace-nowrap">
-                  📋 複製
+                  class="desk-ghost-btn px-2.5 py-1 text-[11px] font-extrabold"
+                  style="color: var(--accent-pink);">
+                  複製
                 </button>
-                <div class="flex items-center gap-1 justify-end">
-                  ${safeUrl ? `
-                    <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"
-                      class="px-2 py-1 rounded-lg soft-box text-[10px] font-bold" style="color: var(--accent-cyan);" title="開啟連結">↗</a>
-                  ` : ''}
-                  <button type="button" onclick="toggleNotePin('${escapeHtml(n.id)}')"
-                    class="px-2 py-1 rounded-lg soft-box text-[10px] font-bold transition"
-                    style="color: ${n.pinned ? 'var(--accent-pink)' : 'var(--text-muted)'};"
-                    title="${n.pinned ? '取消置頂' : '置頂便籤'}">📌</button>
-                </div>
+                ${safeUrl ? `
+                  <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"
+                    class="desk-ghost-btn px-1.5 py-1 text-[11px]" style="color: var(--accent-cyan);" title="開啟連結">↗</a>
+                ` : ''}
+                <button type="button" onclick="toggleNotePin('${escapeHtml(n.id)}')"
+                  class="desk-ghost-btn px-1.5 py-1 text-[11px]"
+                  style="color: ${n.pinned ? 'var(--accent-pink)' : 'var(--text-muted)'};"
+                  title="${n.pinned ? '取消置頂' : '置頂便籤'}">📌</button>
               </div>
             </div>
           </div>
@@ -1404,9 +1688,7 @@
     function switchListSubTab(sub) {
       listSubTab = sub;
       document.querySelectorAll('.lsub-btn').forEach(btn => {
-        const active = btn.dataset.lsub === sub;
-        btn.style.background = active ? 'var(--pill-active-bg)' : 'transparent';
-        btn.style.color = active ? 'var(--accent-pink)' : 'var(--text-muted)';
+        btn.classList.toggle('is-active', btn.dataset.lsub === sub);
       });
       document.getElementById('lists-pane-checklists')?.classList.toggle('hidden', sub !== 'checklists');
       document.getElementById('lists-pane-pocket')?.classList.toggle('hidden', sub !== 'pocket');
@@ -1821,9 +2103,7 @@
     function switchJaSubTab(sub) {
       jaSubTab = sub;
       document.querySelectorAll('.jsub-btn').forEach(btn => {
-        const active = btn.dataset.jsub === sub;
-        btn.style.background = active ? 'var(--pill-active-bg)' : 'transparent';
-        btn.style.color = active ? 'var(--accent-pink)' : 'var(--text-muted)';
+        btn.classList.toggle('is-active', btn.dataset.jsub === sub);
       });
       document.getElementById('ja-pane-calc')?.classList.toggle('hidden', sub !== 'calc');
       document.getElementById('ja-pane-cards')?.classList.toggle('hidden', sub !== 'cards');
@@ -2370,19 +2650,19 @@
       if (memEl) {
         const memories = appData.Memory || [];
         if (!memories.length) {
-          memEl.innerHTML = `<div class="soft-box rounded-2xl p-4 text-center text-xs" style="color: var(--text-muted);">還沒有記憶筆記，新增後小愛聊天大腦會馬上認識你喔！</div>`;
+          memEl.innerHTML = `<div class="py-6 text-center text-xs" style="color: var(--text-muted);">還沒有記憶筆記，新增後小愛聊天大腦會馬上認識你喔</div>`;
         } else {
           memEl.innerHTML = memories.map(m => `
             <button type="button" onclick="openEditModal('Memory', '${escapeHtml(m.id)}')"
-              class="w-full text-left soft-box rounded-2xl px-3.5 py-2.5 flex items-start justify-between gap-2.5 hover:opacity-95 transition">
+              class="desk-row items-start first:border-t-0 first:pt-1">
               <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md soft-box" style="color: var(--accent-pink);">${escapeHtml(m.category || '記憶')}</span>
-                  ${m.updated_at ? `<span class="text-[10px] font-mono-num" style="color: var(--text-muted);">${escapeHtml(m.updated_at)}</span>` : ''}
+                <div class="flex items-baseline gap-2">
+                  <span class="text-[11px] font-extrabold tracking-wide" style="color: var(--accent-pink);">${escapeHtml(m.category || '記憶')}</span>
+                  ${m.updated_at ? `<span class="text-[10.5px] font-mono-num" style="color: var(--text-muted);">${escapeHtml(m.updated_at)}</span>` : ''}
                 </div>
-                <div class="text-xs sm:text-sm font-bold leading-relaxed mt-1">${escapeHtml(m.content)}</div>
+                <div class="text-xs sm:text-[13px] font-bold leading-relaxed mt-1">${escapeHtml(m.content)}</div>
               </div>
-              <span class="text-xs shrink-0 mt-1" style="color: var(--text-muted);">✏️</span>
+              <span class="text-[11px] shrink-0 mt-0.5" style="color: var(--text-muted);">編輯</span>
             </button>
           `).join('');
         }
@@ -2394,7 +2674,7 @@
       const lastMaint = getConfig('last_weekly_maintenance', '');
       if (lastMaintEl) {
         if (lastMaint) {
-          lastMaintEl.textContent = `⏰ 上次自動巡檢 ${lastMaint}`;
+          lastMaintEl.textContent = `上次自動巡檢 ${lastMaint}`;
           lastMaintEl.classList.remove('hidden');
         } else {
           lastMaintEl.classList.add('hidden');
@@ -2406,8 +2686,8 @@
           const active = quoteSlotFilter === s.id;
           return `
             <button type="button" onclick="setQuoteSlotFilter('${s.id}')"
-              class="px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 border transition"
-              style="background: ${active ? 'var(--pill-active-bg)' : 'transparent'}; border-color: ${active ? 'var(--accent-pink)' : 'var(--border-card)'}; color: ${active ? 'var(--accent-pink)' : 'var(--text-muted)'};">
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 border transition"
+              style="background: ${active ? 'var(--pill-active-bg)' : 'transparent'}; border-color: ${active ? 'var(--accent-pink)' : 'var(--hairline)'}; color: ${active ? 'var(--accent-pink)' : 'var(--text-muted)'};">
               ${s.label}
             </button>
           `;
@@ -2417,21 +2697,21 @@
       if (qEl) {
         const list = quoteSlotFilter === 'all' ? quotes : quotes.filter(q => String(q.time_slot || 'any') === quoteSlotFilter);
         if (!list.length) {
-          qEl.innerHTML = `<div class="soft-box rounded-2xl p-4 text-center text-xs" style="color: var(--text-muted);">這個時段目前沒有語錄，點右上新增或讓 AI 生成吧 ✨</div>`;
+          qEl.innerHTML = `<div class="py-6 text-center text-xs" style="color: var(--text-muted);">這個時段目前沒有語錄，點右上新增或讓 AI 生成吧</div>`;
         } else {
           qEl.innerHTML = list.map(q => {
             const slotName = { morning: '早安', afternoon: '午安', evening: '晚安', night: '深夜', any: '隨時' }[q.time_slot] || '隨時';
             return `
               <button type="button" onclick="openEditModal('Quotes', '${escapeHtml(q.id)}')"
-                class="w-full text-left soft-box rounded-2xl px-3.5 py-2.5 flex items-start justify-between gap-2.5 hover:opacity-95 transition">
+                class="desk-row items-start first:border-t-0 first:pt-1">
                 <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md soft-box" style="color: var(--accent-cyan);">${slotName}</span>
-                    <span class="text-[10px]" style="color: var(--text-muted);">${escapeHtml(q.mood || 'happy')}</span>
+                  <div class="flex items-baseline gap-2">
+                    <span class="text-[11px] font-extrabold tracking-wide" style="color: var(--accent-cyan);">${slotName}</span>
+                    <span class="text-[10.5px]" style="color: var(--text-muted);">${escapeHtml(q.mood || 'happy')}</span>
                   </div>
-                  <div class="text-xs sm:text-sm font-bold leading-relaxed mt-1">${escapeHtml(q.text)}</div>
+                  <div class="text-xs sm:text-[13px] font-semibold leading-relaxed mt-1">${escapeHtml(q.text)}</div>
                 </div>
-                <span class="text-xs shrink-0 mt-1" style="color: var(--text-muted);">✏️</span>
+                <span class="text-[11px] shrink-0 mt-0.5" style="color: var(--text-muted);">編輯</span>
               </button>
             `;
           }).join('');
@@ -3181,8 +3461,8 @@
       });
       document.querySelectorAll('.top-tab-btn').forEach(btn => {
         const active = btn.dataset.tab === tab;
-        btn.style.background = active ? 'var(--pill-active-bg)' : 'transparent';
-        btn.style.color = active ? 'var(--accent-pink)' : 'var(--text-muted)';
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
       });
 
       if (tab === 'daily') { renderDailyCountdowns(); renderDailyNotes(); }
