@@ -127,7 +127,7 @@ const FS=`
 precision highp float;
 uniform sampler2D art;
 uniform vec2 gaze;
-uniform float eye,kind,phase,delight;
+uniform float eye,kind,phase,delight,blush,glowBoost;
 varying vec2 st;
 varying vec2 stage;
 void main(){
@@ -141,13 +141,18 @@ void main(){
   vec4 col=texture2D(art,u,-.42);
   if(kind<.5){
     float glow=.5+.5*sin(phase*3.+st.x*5.);
-    col.rgb+=col.a*vec3(.04,.14,.155)*(glow+delight*.6);
+    col.rgb+=col.a*vec3(.04,.14,.155)*(glow+delight*.6+glowBoost*1.1);
   }else if(kind>2.5&&kind<3.5){
     float jewel=1.-smoothstep(1.,33.,distance(stage,vec2(540.,654.)));
-    col.rgb+=col.a*vec3(.04,.18,.20)*jewel*(.56+.44*sin(phase*3.));
+    col.rgb+=col.a*vec3(.04,.18,.20)*jewel*(.56+.44*sin(phase*3.)+glowBoost*.95);
+  }else if(kind>6.5&&kind<7.5&&blush>.01){
+    float cL=1.-smoothstep(5.,25.,length((stage-vec2(495.,522.))*vec2(1.,1.72)));
+    float cR=1.-smoothstep(5.,25.,length((stage-vec2(585.,522.))*vec2(1.,1.72)));
+    float cheek=clamp(cL+cR,0.,1.)*blush;
+    col.rgb=mix(col.rgb,col.rgb*vec3(1.06,.78,.82)+col.a*vec3(.20,.03,.06),cheek*.62);
   }else if(kind>7.5&&kind<10.5){
     float light=pow(max(0.,sin(phase*2.-stage.y*.014+stage.x*.001)),12.);
-    col.rgb+=col.a*vec3(.053,.09,.125)*light;
+    col.rgb+=col.a*vec3(.053,.09,.125)*light*(1.+glowBoost*.65);
   }
   gl_FragColor=vec4(min(col.rgb,vec3(col.a)),col.a);
 }
@@ -156,7 +161,7 @@ void main(){
 const TAU=2*Math.PI, sin=Math.sin,clamp=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const curve=(t,a,b,c,d)=>smooth((t-a)/(b-a))*(1-smooth((t-c)/(d-c)));
-const actions={idle:0,hello:3.4,joy:2.85,wink:1.98,talk:4.4,shy:3.6,rest:5.4,offer:3.9};
+const actions={idle:0,hello:3.4,joy:2.85,wink:1.98,talk:4.4,shy:3.6,rest:5.4,offer:3.9,cheer:3.3,pat:3.1,curious:3.0,nod:2.2,sleepy:4.8};
 const loadImage=url=>new Promise((resolve,reject)=>{let im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Texture failed'));im.src=url});
 const getKind=id=>{let n=['halo','tail','far','body','near','offer','wave','face','trainL','trainR','sleeve','fringe'].indexOf(id);return n<0?7:n};
 function shader(gl,kind,src){
@@ -173,7 +178,7 @@ function initGL(gl,rig,images){
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   let loc=gl.getAttribLocation(prog,'uv'),U={};
-  for(let name of 'phase breath sway tilt nod delight lift wave gust focus shy kind eye look gaze locks rect'.split(' '))U[name]=gl.getUniformLocation(prog,name==='locks'?'locks[0]':name);
+  for(let name of 'phase breath sway tilt nod delight lift wave gust focus shy blush glowBoost kind eye look gaze locks rect'.split(' '))U[name]=gl.getUniformLocation(prog,name==='locks'?'locks[0]':name);
   const meshes=new Map(),textures=[];
   function grid(cols,rows){
     let key=cols+','+rows;if(meshes.has(key))return meshes.get(key);
@@ -261,21 +266,39 @@ async function mount(canvas,options={}){
     const wink=is('wink')?curve(s,0,.36,1.25,1.95):0;
     const talk=is('talk')?curve(s,0,.33,3.75,4.29):0;
     const shy=is('shy')?curve(options.showcase?s*1.61:s,0,.51,2.84,3.53):0;
-    const pulse=happy*sin(s*15.5);
+    // 5 new expressive gestures
+    const cheer=is('cheer')?curve(s,.03,.42,2.55,3.22):0;
+    const pat=is('pat')?curve(s,.03,.42,2.45,3.05):0;
+    const curious=is('curious')?curve(s,.03,.46,2.35,2.95):0;
+    const nodAct=is('nod')?curve(s,.03,.28,1.72,2.16):0;
+    const nodBeats=nodAct*(Math.max(0,sin(s*9.2))*1.18);
+    const doze=is('sleepy')?curve(s,.05,1.15,2.55,2.82):0;
+    const startle=is('sleepy')?curve(s,2.72,2.92,3.35,3.82):0;
+    const dozeShy=is('sleepy')?curve(s,3.25,3.62,4.35,4.76):0;
+
+    const pulse=happy*sin(s*15.5)+cheer*sin(s*13.2)*.9;
     const breath=.89*sin(2*phase-.43)+.11*sin(4*phase-.85);
-    const sway=.84*sin(phase-.45)+.16*sin(phase*3.);
-    const glanceX=.19*sin(phase*2.)+.17*sin(phase*3.-.5);
-    const glanceY=.14*sin(phase*3.)+.07*sin(phase*5.);
+    const sway=.84*sin(phase-.45)+.16*sin(phase*3.)+.28*cheer*sin(s*6.6)+.18*pat*sin(s*4.2);
+    const curiousLookX=curious*sin(s*2.3)*.78;
+    const curiousLookY=curious*(-.24+.18*sin(s*3.4));
+    const glanceX=.19*sin(phase*2.)+.17*sin(phase*3.-.5)+curiousLookX;
+    const glanceY=.14*sin(phase*3.)+.07*sin(phase*5.)+curiousLookY;
     gazeX+=(tx+glanceX-gazeX)*(1-Math.exp(-15*dt));
     gazeY+=(ty+glanceY-gazeY)*(1-Math.exp(-15*dt));
     lookX+=(gazeX-lookX)*(1-Math.exp(-5.7*dt));lookY+=(gazeY-lookY)*(1-Math.exp(-5.7*dt));
-    const tilt=.019*sin(phase+.38)+.013*sin(phase*2.)+.048*lookX-.087*wink+.057*greet+.022*happy+.076*sleep+.032*talk*sin(phase*4.)-.072*shy;
-    const nod=.19*sin(phase*2.-.9)+.77*sleep-.31*pulse+.52*talk*sin(s*5.7)+.35*openHand;
-    const delight=happy*.81+greet*.63+.25*pulse+.44*wink;
-    const gust=greet*.77+happy*.62+openHand*.35;
-    const goal=greet+.522*openHand;
+
+    const curiousTilt=curious*(.118*sin(s*1.9+.35));
+    const patTilt=pat*(.068*sin(s*4.8)-.025);
+    const tilt=.019*sin(phase+.38)+.013*sin(phase*2.)+.048*lookX-.087*wink+.057*greet+.022*happy+.076*sleep+.032*talk*sin(phase*4.)-.072*shy+.052*cheer*sin(s*6.6)+patTilt+curiousTilt+.092*doze-.062*dozeShy;
+    const nod=.19*sin(phase*2.-.9)+.77*sleep-.31*pulse+.52*talk*sin(s*5.7)+.35*openHand+nodBeats*1.12+.24*pat+1.15*doze-.72*startle;
+    const delight=happy*.81+greet*.63+.25*pulse+.44*wink+cheer*1.02+pat*.48+startle*.55;
+    const gust=greet*.77+happy*.62+openHand*.35+cheer*1.18+startle*.85;
+    const shyMix=clamp(shy+pat*.38+dozeShy*.72,0,1);
+    const blush=clamp(shy*.78+pat*.92+dozeShy*.85+cheer*.25,0,1);
+    const glowBoost=clamp(cheer*1.05+pat*.62+happy*.35,0,1.2);
+    const goal=clamp(greet+.522*openHand+cheer*1.0+.52*nodAct,0,1);
     const rootX=tilt*196+lookX*7+11*sway;
-    const rootY=-6.5*breath+nod*6-9*delight+6*shy;
+    const rootY=-6.5*breath+nod*6-9*delight+6*shyMix;
     for(let step=0,cnt=Math.max(1,Math.ceil(dt*120));step<cnt;step++){
       let h=dt/cnt;
       vLift+=((goal-amount)*253-vLift*28)*h;amount=clamp(amount+h*vLift);
@@ -305,14 +328,22 @@ async function mount(canvas,options={}){
       m=phonemes[Math.floor(s*8.5)%phonemes.length];
     }
     if(sleep>.15)l=r=sleep<.6?'mid':'shut';
+    if(doze>.15){l=r=doze<.55?'mid':'shut';m='smile'}
+    if(startle>.2){l=r='open';m='oh'}
+    if(dozeShy>.25){l=r=dozeShy>.5?'shy':'mid';m='shy'}
     if(happy>.18){l=r=happy>.46?'joy':'mid';m=happy>.62&&pulse>-.4?'laugh':'ah'}
+    if(cheer>.18){l=r=cheer>.42?'joy':'mid';m=cheer>.55?'laugh':'ah'}
+    if(pat>.18){l=r=pat>.45?'joy':'mid';m='smile'}
+    if(curious>.2){l=r='open';m=curious>.55&&s<2.1?'oh':'smile'}
+    if(nodAct>.2){if(s>1.15&&s<1.75){l='joy';r='open'}else{l=r=normal}m=nodBeats>.55?'ah':'smile'}
     if(wink>.14){l=wink>.41?'joy':'mid';r='open';m=wink>.7?'ah':'smile'}
     if(greet>.64&&s>.91&&s<1.63){l=s>.97&&s<1.57?'joy':'mid';r='open';m='ah'}
     if(shy>.2){l=r=shy>.45?'shy':'mid';m='shy'}
     if(mouth!=null)m=mouth;
     if(m==='part')m='oh';
     let hand=amount>.71?'wave':amount>.32?'offer':'near';
-    let params={phase:phase%TAU,breath,sway,tilt,nod,delight,gust,focus:talk+wink,shy,lift:amount,wave:sin((sec-start)*10.6)*greet+.14*sin(2*phase),look:[lookX,lookY],gaze:[gazeX,gazeY]};
+    let waveVal=sin((sec-start)*10.6)*greet+sin((sec-start)*13.8)*cheer*1.22+.14*sin(2*phase);
+    let params={phase:phase%TAU,breath,sway,tilt,nod,delight,gust,focus:talk+wink+curious*.7+nodAct*.5,shy:shyMix,blush,glowBoost,lift:amount,wave:waveVal,look:[lookX,lookY],gaze:[gazeX,gazeY]};
     gpu.draw(params,[hand,eye('l',l),eye('r',r),'m_'+m],locks)
   }
   function frame(now){

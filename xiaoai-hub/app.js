@@ -82,7 +82,7 @@
     { min: 1600, title: '永恆的秘密基地' }
   ];
 
-  var BODY_MOTIONS = ['hello', 'offer', 'joy', 'talk', 'shy', 'rest'];
+  var BODY_MOTIONS = ['hello', 'cheer', 'curious', 'nod', 'offer', 'joy', 'shy', 'sleepy', 'rest'];
 
   var VOICE_CLIPS = [
     '../xiaoai/爱弥斯-感知-ja.ogg',
@@ -115,13 +115,18 @@
   ];
 
   var ACTION_LINES = {
-    hello: '嗨嗨！歡迎回到小愛空間，今天想先處理哪一件事呢？',
+    hello: '嗨嗨，昕！歡迎回到星海觀測站，今天先處理哪一件事呢？',
     joy: '太棒了～今天也要開開心心順順利利喔✨',
     wink: '眨眼送你一點幸運加成～查機票跟刷卡都會選到最划算的！',
     offer: '給～這是我整理好的今日簡報，隨時點右邊就能跳過去看喔！',
     talk: '正在 9072 頻道廣播中～有什麼靈感記得丟進雲端隨手便籤！',
     shy: '嗚哇…不要一直盯著我看啦，我會害羞的…',
-    rest: '稍微伸個懶腰喘口氣～休息完再繼續出發吧。'
+    rest: '稍微伸個懶腰喘口氣～休息完再繼續出發吧。',
+    cheer: '星光應援模式啟動！昕，不管今天要做什麼我都幫你加油打氣✨',
+    pat: '唔嗯…這個摸頭力道剛剛好，9072 頻道能量直接回滿了♡',
+    curious: '嗯？剛剛好像偵測到新動態——昕現在在看什麼有趣的東西呀？',
+    nod: '了解！交給我記著就沒問題，保證不漏掉任何一件大事👌',
+    sleepy: '呼啊…稍微閉一下眼……哇！我才沒有打瞌睡，訊號還清醒著啦！'
   };
 
   /* ==================== DOM Elements ==================== */
@@ -636,7 +641,8 @@
           var nx = (e.clientX - r.left) / r.width;
           var ny = (e.clientY - r.top) / r.height;
           if (ny >= 0.1 && ny <= 0.39 && nx >= 0.25 && nx <= 0.75) {
-            var headMotion = Math.random() < 0.6 ? 'wink' : 'shy';
+            var rHead = Math.random();
+            var headMotion = rHead < 0.65 ? 'pat' : (rHead < 0.85 ? 'wink' : 'shy');
             var headLine = HEAD_LINES[Math.floor(Math.random() * HEAD_LINES.length)];
             speakBubble(headLine, '摸摸頭', headMotion, true);
           } else {
@@ -667,10 +673,19 @@
       });
     }
 
+    var activeDockTimer = null;
     document.querySelectorAll('[data-pet-action]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var motion = btn.getAttribute('data-pet-action');
         triggerPetAction(motion, true);
+        document.querySelectorAll('[data-pet-action].is-playing').forEach(function (el) {
+          el.classList.remove('is-playing');
+        });
+        btn.classList.add('is-playing');
+        clearTimeout(activeDockTimer);
+        activeDockTimer = setTimeout(function () {
+          btn.classList.remove('is-playing');
+        }, 1800);
       });
     });
 

@@ -74,7 +74,7 @@
           <span class="hub-nav-icon" aria-hidden="true">👻</span>
           <span class="hub-nav-text">
             <span class="hub-nav-name">秘密基地</span>
-            <span class="hub-nav-desc">倒數・便籤・清單・日旅</span>
+            <span id="badge-xiaoai" class="hub-nav-desc">倒數・便籤・清單・日旅</span>
           </span>
           <span class="hub-nav-meta">
             <span class="hub-warm-dot" aria-hidden="true"></span>
@@ -86,7 +86,7 @@
           <span class="hub-nav-icon" aria-hidden="true">🗺️</span>
           <span class="hub-nav-text">
             <span class="hub-nav-name">台日制縣地圖</span>
-            <span class="hub-nav-desc">日本 47・台灣 22 足跡</span>
+            <span id="badge-twjp-map" class="hub-nav-desc">日本 47・台灣 22 足跡</span>
           </span>
           <span class="hub-nav-meta">
             <span class="hub-warm-dot" aria-hidden="true"></span>
@@ -98,7 +98,7 @@
           <span class="hub-nav-icon" aria-hidden="true">✈️</span>
           <span class="hub-nav-text">
             <span class="hub-nav-name">日旅低價雷達</span>
-            <span class="hub-nav-desc">31 機場監控・即時查價</span>
+            <span id="badge-flight" class="hub-nav-desc">31 機場監控・即時查價</span>
           </span>
           <span class="hub-nav-meta">
             <span class="hub-warm-dot" aria-hidden="true"></span>
@@ -110,7 +110,7 @@
           <span class="hub-nav-icon" aria-hidden="true">💳</span>
           <span class="hub-nav-text">
             <span class="hub-nav-name">刷哪張？</span>
-            <span class="hub-nav-desc">台日回饋・帳務訂閱</span>
+            <span id="badge-card" class="hub-nav-desc">台日回饋・帳務訂閱</span>
           </span>
           <span class="hub-nav-meta">
             <span class="hub-warm-dot" aria-hidden="true"></span>
@@ -122,7 +122,7 @@
           <span class="hub-nav-icon" aria-hidden="true">💪</span>
           <span class="hub-nav-text">
             <span class="hub-nav-name">健身戰情室</span>
-            <span class="hub-nav-desc">課表・器材・體重趨勢</span>
+            <span id="badge-gym" class="hub-nav-desc">課表・器材・體重趨勢</span>
           </span>
           <span class="hub-nav-meta">
             <span class="hub-warm-dot" aria-hidden="true"></span>
@@ -198,6 +198,9 @@
         <button type="button" class="hub-pill" data-hub-app="gym" role="tab" aria-selected="false">
           <span aria-hidden="true">💪</span><span>健身</span>
         </button>
+        <a href="../nature-atelier/" target="_blank" rel="noopener noreferrer" class="hub-pill hub-pill-ext" title="內恰的收藏室（獨立分頁）">
+          <span aria-hidden="true">🎨</span><span>圖庫</span>
+        </a>
       </div>
       <div class="hub-topbar-actions">
         <button id="btn-scene-mobile" type="button" class="hub-mini-btn" title="切換星海／夕陽場景" aria-label="切換星海或夕陽場景">
@@ -211,7 +214,7 @@
             <path d="M16 16h5v5"></path>
           </svg>
         </button>
-        <a id="btn-external-mobile" href="./live2d/stage.html" target="_blank" rel="noopener noreferrer" class="hub-mini-btn" title="獨立分頁開啟" aria-label="獨立分頁開啟">
+        <a id="btn-external-mobile" href="./live2d/stage.html" target="_blank" rel="noopener noreferrer" class="hub-mini-btn is-hidden" title="獨立分頁開啟" aria-label="獨立分頁開啟">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
             <polyline points="15 3 21 3 21 9"></polyline>
@@ -243,190 +246,135 @@
           <div class="home-stage-col">
             <div id="home-speech-bubble" class="home-speech-bubble" role="button" tabindex="0" title="點一下讓小愛換一句話">
               <div class="home-speech-head">
+                <span class="home-speech-dot" aria-hidden="true"></span>
                 <span class="home-speech-name">小愛</span>
+                <span class="home-speech-sep" aria-hidden="true">·</span>
                 <span id="home-speech-tag" class="home-speech-tag">9072 頻道</span>
               </div>
-              <p id="home-speech-text" class="home-speech-text">歡迎回來～今天想先看看哪一個功能呢？</p>
+              <p id="home-speech-text" class="home-speech-text">歡迎回來，昕～今天想先看看哪一個功能呢？</p>
             </div>
 
             <div class="home-char-wrap">
-              <div id="home-char-box" class="home-char-box" title="點小愛的頭或身體互動">
+              <div id="home-char-box" class="home-char-box" title="點小愛的頭摸摸、點身體互動">
                 <canvas id="home-live2d-canvas" width="720" height="1280"></canvas>
                 <img id="home-live2d-fallback" src="./live2d/player/static.webp" alt="小愛 Live2D" />
               </div>
             </div>
 
-            <div class="home-action-dock" role="toolbar" aria-label="小愛互動按鈕">
-              <button type="button" class="home-dock-btn" data-pet-action="hello">👋 打招呼</button>
-              <button type="button" class="home-dock-btn" data-pet-action="joy">✨ 開心</button>
-              <button type="button" class="home-dock-btn" data-pet-action="wink">😉 眨眼</button>
-              <button type="button" class="home-dock-btn" id="btn-home-quote">💬 換句話</button>
-              <button type="button" class="home-dock-btn" id="btn-home-voice" aria-pressed="true" title="開關小愛互動語音">🔊 語音</button>
-              <button type="button" class="home-dock-btn" id="btn-home-scene" title="切換星海夜空／夕陽暖光">🌌 星海</button>
+            <div class="home-action-dock" role="toolbar" aria-label="小愛動作與場景互動">
+              <button type="button" class="home-dock-btn" data-pet-action="hello" title="揮手打招呼">👋 打招呼</button>
+              <button type="button" class="home-dock-btn" data-pet-action="cheer" title="星光應援加油">✨ 應援</button>
+              <button type="button" class="home-dock-btn" data-pet-action="pat" title="摸摸頭撒嬌">🥰 摸頭</button>
+              <button type="button" class="home-dock-btn" data-pet-action="curious" title="歪頭好奇張望">❓ 歪頭</button>
+              <button type="button" class="home-dock-btn" data-pet-action="nod" title="交給我點點頭">👌 了解</button>
+              <button type="button" class="home-dock-btn" data-pet-action="sleepy" title="打瞌睡驚醒">💤 瞌睡</button>
+              <button type="button" class="home-dock-btn" id="btn-home-quote" title="換一句話">💬 換句話</button>
+              <span class="home-dock-sep" aria-hidden="true"></span>
+              <button type="button" class="home-dock-btn home-dock-env" id="btn-home-voice" aria-pressed="true" title="開關小愛互動語音">🔊 語音</button>
+              <button type="button" class="home-dock-btn home-dock-env" id="btn-home-scene" title="切換星海夜空／夕陽暖光">🌌 星海</button>
             </div>
           </div>
 
-          <!-- Right Glassmorphic Cloud Status & Briefing HUD -->
+          <!-- Right Unified Hairline Observatory Console -->
           <div class="home-hud-col">
-            <!-- Card 1: Pet Cloud Profile -->
-            <article class="home-card">
-              <div class="home-card-head">
-                <div class="home-card-title-group">
-                  <span class="home-card-kicker">☁️ 桌寵雲端存檔</span>
-                  <h2 id="home-greeting-title" class="home-card-title">嗨，昕</h2>
+            <div class="home-console">
+              <!-- Section 1: Companion Profile & Sync -->
+              <section class="console-sec console-profile" aria-label="桌寵雲端狀態">
+                <div class="console-top">
+                  <h2 id="home-greeting-title" class="console-greeting">嗨，昕</h2>
+                  <button type="button" id="btn-home-sync" class="console-ghost-btn" title="從秘密基地試算表重新同步">
+                    🔄 同步
+                  </button>
                 </div>
-                <button type="button" id="btn-home-sync" class="home-chip-btn" title="從秘密基地試算表重新同步">
-                  🔄 同步
-                </button>
-              </div>
 
-              <div class="home-level-row">
-                <span id="home-lv-badge" class="home-lv-badge">Lv.1</span>
-                <span id="home-lv-title" class="home-lv-title">星海初遇</span>
-                <span id="home-aff-pts" class="home-aff-pts">-- pt</span>
-              </div>
-              <div class="home-progress-track" aria-hidden="true">
-                <div id="home-aff-bar-fill" class="home-progress-fill" style="width: 0%"></div>
-              </div>
-              <p id="home-aff-next-hint" class="home-sub-hint">連線秘密基地後會顯示手機／平板的同步好感度</p>
-
-              <div class="home-stats-grid">
-                <div class="home-stat-box">
-                  <span class="home-stat-label">累計簽到</span>
-                  <strong id="stat-checkin-days" class="home-stat-val">--</strong>
+                <div class="home-level-row">
+                  <span id="home-lv-badge" class="home-lv-badge">Lv.1</span>
+                  <span id="home-lv-title" class="home-lv-title">星海初遇</span>
+                  <span id="home-aff-pts" class="home-aff-pts">-- pt</span>
                 </div>
-                <div class="home-stat-box">
-                  <span class="home-stat-label">連續簽到</span>
-                  <strong id="stat-streak-days" class="home-stat-val">--</strong>
+                <div class="home-progress-track" aria-hidden="true">
+                  <div id="home-aff-bar-fill" class="home-progress-fill" style="width: 0%"></div>
                 </div>
-                <div class="home-stat-box">
-                  <span class="home-stat-label">摸摸次數</span>
-                  <strong id="stat-pat-count" class="home-stat-val">--</strong>
+                <p id="home-aff-next-hint" class="home-sub-hint">連線秘密基地後會顯示手機／平板的同步好感度</p>
+
+                <div class="console-metrics">
+                  <div class="console-metric">
+                    <strong id="stat-checkin-days" class="home-stat-val">--</strong>
+                    <span class="home-stat-label">累計簽到</span>
+                  </div>
+                  <div class="console-metric">
+                    <strong id="stat-streak-days" class="home-stat-val">--</strong>
+                    <span class="home-stat-label">連續簽到</span>
+                  </div>
+                  <div class="console-metric">
+                    <strong id="stat-pat-count" class="home-stat-val">--</strong>
+                    <span class="home-stat-label">摸摸次數</span>
+                  </div>
+                  <div class="console-metric">
+                    <strong id="stat-feed-pomo" class="home-stat-val">--</strong>
+                    <span class="home-stat-label">餵食／番茄</span>
+                  </div>
                 </div>
-                <div class="home-stat-box">
-                  <span class="home-stat-label">餵食／番茄</span>
-                  <strong id="stat-feed-pomo" class="home-stat-val">--</strong>
+
+                <div id="home-auth-box" class="home-auth-box is-hidden">
+                  <p class="home-auth-hint">輸入秘密基地通關密語，即可在電腦端同步手機／平板的桌寵存檔、倒數與便籤：</p>
+                  <div class="home-auth-row">
+                    <input id="home-auth-input" type="password" class="home-auth-input" placeholder="輸入通關密語…" autocomplete="current-password" />
+                    <button type="button" id="btn-home-auth-save" class="home-auth-submit">連線</button>
+                  </div>
                 </div>
-              </div>
 
-              <div id="home-auth-box" class="home-auth-box is-hidden">
-                <p class="home-auth-hint">🔑 輸入秘密基地通關密語，即可在電腦端同步手機／平板的桌寵存檔、倒數與便籤（與秘密基地共用，只需輸入一次）：</p>
-                <div class="home-auth-row">
-                  <input id="home-auth-input" type="password" class="home-auth-input" placeholder="輸入通關密語…" autocomplete="current-password" />
-                  <button type="button" id="btn-home-auth-save" class="home-auth-submit">連線</button>
+                <p id="home-sync-meta" class="home-sync-meta">尚未同步雲端</p>
+              </section>
+
+              <!-- Section 2: Countdowns & Quick Notes -->
+              <section class="console-sec console-brief" aria-label="倒數與隨手便籤">
+                <div class="console-sec-head">
+                  <h3 class="console-sec-title">倒數與隨手便籤</h3>
+                  <button type="button" class="console-link-btn" data-jump-app="xiaoai">秘密基地 →</button>
                 </div>
-              </div>
 
-              <p id="home-sync-meta" class="home-sync-meta">尚未同步雲端</p>
-            </article>
-
-            <!-- Card 2: Countdowns, QuickNote & Pet Memos -->
-            <article class="home-card">
-              <div class="home-card-head">
-                <div class="home-card-title-group">
-                  <span class="home-card-kicker">📌 跨裝置即時速覽</span>
-                  <h2 class="home-card-title">倒數與隨手便籤</h2>
+                <div id="home-countdowns-list" class="home-countdowns">
+                  <div class="home-empty-line">尚無同步倒數資料</div>
                 </div>
-                <button type="button" class="home-link-btn" data-jump-app="xiaoai">開啟基地 →</button>
-              </div>
 
-              <div id="home-countdowns-list" class="home-countdowns">
-                <div class="home-empty-line">尚無同步倒數資料</div>
-              </div>
-
-              <div id="home-note-wrap" class="home-note-wrap is-hidden">
-                <div class="home-note-head">
-                  <span class="home-note-label">📌 最新雲端便籤</span>
-                  <button type="button" id="btn-copy-home-note" class="home-mini-pill">📋 複製</button>
+                <div id="home-note-wrap" class="home-note-wrap is-hidden">
+                  <div class="home-note-head">
+                    <span class="home-note-label">最新雲端便籤</span>
+                    <button type="button" id="btn-copy-home-note" class="console-ghost-btn">複製</button>
+                  </div>
+                  <p id="home-note-text" class="home-note-text"></p>
                 </div>
-                <p id="home-note-text" class="home-note-text"></p>
-              </div>
 
-              <div id="home-pet-memos-wrap" class="home-pet-memos-wrap is-hidden">
-                <span class="home-note-label">📝 手機／平板桌寵便籤</span>
-                <div id="home-pet-memos-list" class="home-memo-chips"></div>
-              </div>
-            </article>
-
-            <!-- Card 2.5: Quick Credit Card Bookkeeping -->
-            <article class="home-card" id="home-quicktx-card">
-              <div class="home-card-head">
-                <div class="home-card-title-group">
-                  <span class="home-card-kicker">⚡ 直寫信用卡試算表</span>
-                  <h2 class="home-card-title">3 秒快速記帳</h2>
+                <div id="home-pet-memos-wrap" class="home-pet-memos-wrap is-hidden">
+                  <span class="home-note-label">桌寵便籤</span>
+                  <div id="home-pet-memos-list" class="home-memo-chips"></div>
                 </div>
-                <button type="button" class="home-link-btn" data-jump-app="card" data-jump-query="tab=bills">開啟帳本 →</button>
-              </div>
+              </section>
 
-              <div id="home-tx-chips" class="home-tx-chips is-hidden"></div>
+              <!-- Section 3: 3-Second Credit Card Bookkeeping -->
+              <section class="console-sec console-quicktx" id="home-quicktx-card" aria-label="3 秒快速記帳">
+                <div class="console-sec-head">
+                  <h3 class="console-sec-title">3 秒快速記帳</h3>
+                  <button type="button" class="console-link-btn" data-jump-app="card" data-jump-query="tab=bills">開啟帳本 →</button>
+                </div>
 
-              <div class="home-tx-form">
-                <div class="home-tx-row-top">
-                  <input id="home-tx-merchant" type="text" class="home-tx-input" placeholder="店家／項目（例：7-11、白銀之城）" autocomplete="off" />
-                  <input id="home-tx-amount" type="number" inputmode="decimal" class="home-tx-input home-tx-amt" placeholder="金額" />
-                  <button type="button" id="home-tx-curr" class="home-tx-curr-btn" title="切換台幣 / 日幣">NT$</button>
-                </div>
-                <div class="home-tx-row-bot">
-                  <select id="home-tx-card" class="home-tx-select" aria-label="選擇信用卡"></select>
-                  <button type="button" id="home-tx-submit" class="home-tx-submit">✓ 記帳</button>
-                </div>
-                <div id="home-tx-hint" class="home-tx-hint is-hidden"></div>
-              </div>
-            </article>
+                <div id="home-tx-chips" class="home-tx-chips is-hidden"></div>
 
-            <!-- Card 3: Quick Module Launchers -->
-            <article class="home-card home-card-compact">
-              <div class="home-card-head">
-                <div class="home-card-title-group">
-                  <span class="home-card-kicker">🚀 一鍵切換功能</span>
-                  <h2 class="home-card-title">小愛工具箱</h2>
+                <div class="home-tx-form">
+                  <div class="home-tx-row-top">
+                    <input id="home-tx-merchant" type="text" class="home-tx-input" placeholder="店家／項目（例：7-11、白銀之城）" autocomplete="off" />
+                    <input id="home-tx-amount" type="number" inputmode="decimal" class="home-tx-input home-tx-amt" placeholder="金額" />
+                    <button type="button" id="home-tx-curr" class="home-tx-curr-btn" title="切換台幣 / 日幣">NT$</button>
+                  </div>
+                  <div class="home-tx-row-bot">
+                    <select id="home-tx-card" class="home-tx-select" aria-label="選擇信用卡"></select>
+                    <button type="button" id="home-tx-submit" class="home-tx-submit">記帳</button>
+                  </div>
+                  <div id="home-tx-hint" class="home-tx-hint is-hidden"></div>
                 </div>
-              </div>
-              <div class="home-modules-grid">
-                <button type="button" class="home-mod-btn" data-jump-app="xiaoai">
-                  <span class="home-mod-ico">👻</span>
-                  <span class="home-mod-body">
-                    <strong>秘密基地</strong>
-                    <small id="badge-xiaoai">倒數・便籤・清單・日旅</small>
-                  </span>
-                </button>
-                <button type="button" class="home-mod-btn" data-jump-app="twjp-map">
-                  <span class="home-mod-ico">🗺️</span>
-                  <span class="home-mod-body">
-                    <strong>台日制縣地圖</strong>
-                    <small id="badge-twjp-map">日本 47・台灣 22 足跡</small>
-                  </span>
-                </button>
-                <button type="button" class="home-mod-btn" data-jump-app="flight">
-                  <span class="home-mod-ico">✈️</span>
-                  <span class="home-mod-body">
-                    <strong>日旅低價雷達</strong>
-                    <small id="badge-flight">31 機場監控・即時查價</small>
-                  </span>
-                </button>
-                <button type="button" class="home-mod-btn" data-jump-app="card">
-                  <span class="home-mod-ico">💳</span>
-                  <span class="home-mod-body">
-                    <strong>刷哪張？</strong>
-                    <small id="badge-card">台日回饋・帳務訂閱</small>
-                  </span>
-                </button>
-                <button type="button" class="home-mod-btn" data-jump-app="gym">
-                  <span class="home-mod-ico">💪</span>
-                  <span class="home-mod-body">
-                    <strong>健身戰情室</strong>
-                    <small id="badge-gym">課表・61 項器材・體重</small>
-                  </span>
-                </button>
-                <a class="home-mod-btn" href="../nature-atelier/" target="_blank" rel="noopener noreferrer" title="以獨立分頁開啟內恰的收藏室">
-                  <span class="home-mod-ico">🎨</span>
-                  <span class="home-mod-body">
-                    <strong>內恰的收藏室</strong>
-                    <small id="badge-atelier">雲端圖庫・AI 分類 ↗</small>
-                  </span>
-                </a>
-              </div>
-            </article>
+              </section>
+            </div>
           </div>
         </div>
       </section>
