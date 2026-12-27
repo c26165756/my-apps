@@ -123,14 +123,10 @@ html[data-xiaoai-embed="app"][data-xiaoai-has-bottom-inset="1"] .bottom-nav {
 /* --------------------------------------------------------------------------
    1. xiaoai (秘密基地 -> 桌寵日常工具模組)
    -------------------------------------------------------------------------- */
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header,
-html[data-xiaoai-embed="hub"][data-xiaoai-app="xiaoai"] header {
-  padding-top: 8px;
-  padding-bottom: 6px;
-}
-
-html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] .xiaoai-top-bar {
-  border-radius: 18px;
+html[data-xiaoai-embed="app"][data-xiaoai-app="xiaoai"] header.desk-masthead,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="xiaoai"] header.desk-masthead {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 /* --------------------------------------------------------------------------

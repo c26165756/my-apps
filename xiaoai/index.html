@@ -82,12 +82,14 @@
       margin: 0;
       padding: 0;
       min-height: 100%;
+      width: 100%;
+      max-width: 100%;
       font-family: 'Noto Sans TC', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       background: var(--bg-page);
       background-color: var(--bg-solid);
       background-attachment: fixed;
       color: var(--text-main);
-      overflow-x: hidden;
+      overflow-x: clip;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -224,6 +226,9 @@
     }
 
     .desk-sheet {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
       border-radius: 20px;
       padding: 20px 22px;
     }
@@ -231,7 +236,7 @@
     @media (max-width: 639px) {
       .desk-sheet {
         border-radius: 16px;
-        padding: 16px 16px;
+        padding: 15px 14px;
       }
     }
 
@@ -295,9 +300,10 @@
     /* Desktop Open-Notebook Two-Column Spread */
     .desk-spread {
       display: grid;
-      grid-template-columns: 1fr;
-      gap: 16px;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
       align-items: start;
+      width: 100%;
     }
 
     @media (min-width: 860px) {
@@ -318,10 +324,13 @@
     /* Focal Hero Countdown & Hairline Rows */
     .cd-hero {
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
       text-align: left;
       background: transparent;
       border: 0;
-      padding: 6px 2px 14px;
+      padding: 6px 0 14px;
       cursor: pointer;
       display: block;
       transition: opacity 0.15s ease;
@@ -332,7 +341,7 @@
     }
 
     .cd-hero-num {
-      font-size: 40px;
+      font-size: 34px;
       font-weight: 900;
       line-height: 1;
       letter-spacing: -0.04em;
@@ -340,18 +349,26 @@
       font-variant-numeric: tabular-nums;
     }
 
+    @media (min-width: 640px) {
+      .cd-hero-num {
+        font-size: 40px;
+      }
+    }
+
     .desk-row {
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
       text-align: left;
       background: transparent;
       border: 0;
       border-top: 1px solid var(--hairline);
-      padding: 12px 4px;
+      padding: 12px 2px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       transition: background-color 0.15s ease;
     }
 
@@ -515,7 +532,7 @@
   <!-- =========================================================================
        主內容區域（桌機展開雙頁案頭 ／ 手機俐落單欄）
        ========================================================================= -->
-  <main class="desk-container px-4 sm:px-6 pt-5 pb-12">
+  <main class="desk-container px-3 sm:px-6 pt-3.5 sm:pt-5 pb-12">
 
     <!-- ==================== 分頁 1：📋 日常（左：重要倒數 ｜ 右：隨手便籤） ==================== -->
     <section id="tab-daily" class="tab-section">
@@ -1500,11 +1517,11 @@
 
         const heroHtml = `
           <button type="button" onclick="openEditModal('Countdowns', '${escapeHtml(hero.id)}')" class="cd-hero">
-            <div class="flex items-end justify-between gap-3">
+            <div class="flex items-end justify-between gap-2.5 min-w-0">
               <div class="min-w-0 flex-1 space-y-1">
-                <div class="flex items-center gap-2">
-                  <span class="text-xl shrink-0">${escapeHtml(hero.icon || '⏳')}</span>
-                  <span class="font-black text-base sm:text-lg truncate">${escapeHtml(hero.title)}</span>
+                <div class="flex items-start gap-2 min-w-0">
+                  <span class="text-xl shrink-0 leading-snug">${escapeHtml(hero.icon || '⏳')}</span>
+                  <span class="font-black text-[15px] sm:text-lg leading-snug break-words min-w-0">${escapeHtml(hero.title)}</span>
                 </div>
                 <div class="text-xs font-mono-num truncate" style="color: var(--text-muted);">
                   ${escapeHtml(hero.target_date)}${hero.note ? ' · ' + escapeHtml(hero.note) : ''}
