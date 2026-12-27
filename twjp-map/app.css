@@ -1,11 +1,33 @@
 /* ==========================================================================
    昕 × 小愛・台日制縣地圖 主樣式表 (app.css)
+   主題客製：精裝旅人海圖室 (theme-sky) × 星海天文海圖 (theme-starry)
    ========================================================================== */
 
 :root {
-  --ocean-sky: #85B8FF;
-  --ocean-star-top: #0B1228;
-  --ocean-star-bottom: #1B2852;
+  --ocean-sky: #d7e4ef;
+  --ocean-star-top: #070c1b;
+  --ocean-star-bottom: #121e3e;
+  --atlas-bar: rgba(252, 249, 244, 0.86);
+  --atlas-plate: rgba(255, 252, 247, 0.86);
+  --atlas-hairline: rgba(45, 62, 80, 0.14);
+  --atlas-ink: #1e293b;
+  --atlas-muted: #5b6b7c;
+  --atlas-accent: #c84b62;
+  --atlas-accent-soft: rgba(200, 75, 98, 0.11);
+  --atlas-highlight: rgba(255, 255, 255, 0.72);
+  --atlas-shadow: 0 12px 30px -14px rgba(30, 45, 65, 0.18);
+}
+
+body.theme-starry {
+  --atlas-bar: rgba(8, 13, 28, 0.84);
+  --atlas-plate: rgba(11, 18, 36, 0.74);
+  --atlas-hairline: rgba(186, 214, 255, 0.14);
+  --atlas-ink: #f2f6ff;
+  --atlas-muted: #8ea4c6;
+  --atlas-accent: #f472b6;
+  --atlas-accent-soft: rgba(244, 114, 182, 0.16);
+  --atlas-highlight: rgba(255, 255, 255, 0.08);
+  --atlas-shadow: 0 18px 40px -16px rgba(2, 6, 18, 0.65);
 }
 
 * {
@@ -18,23 +40,133 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  overflow-x: hidden;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   font-family: "Noto Sans TC", Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* ==================== 雙主題海洋與星空層 ==================== */
+/* ==================== 雙主題海圖與星圖畫布 ==================== */
 body.theme-sky {
   background-color: var(--ocean-sky);
   background-image:
-    radial-gradient(circle at 24% 18%, rgba(255, 255, 255, 0.24) 0%, transparent 48%),
-    radial-gradient(circle at 82% 82%, rgba(59, 130, 246, 0.22) 0%, transparent 52%),
-    linear-gradient(165deg, #98C6FF 0%, #80B5FF 52%, #68A2F7 100%);
-  color: #111827;
+    radial-gradient(circle at 18% 12%, rgba(255, 250, 240, 0.56) 0%, transparent 48%),
+    radial-gradient(circle at 86% 84%, rgba(148, 184, 214, 0.34) 0%, transparent 52%),
+    linear-gradient(165deg, #e5eef5 0%, #d7e4ef 52%, #c9dae8 100%);
+  color: var(--atlas-ink);
 }
 
 body.theme-starry {
-  background: linear-gradient(160deg, var(--ocean-star-top) 0%, #131D3D 52%, var(--ocean-star-bottom) 100%);
-  color: #F8FAFC;
+  background-color: var(--ocean-star-top);
+  background-image:
+    radial-gradient(circle at 16% 12%, rgba(244, 114, 182, 0.12) 0%, transparent 44%),
+    radial-gradient(circle at 84% 18%, rgba(125, 211, 252, 0.11) 0%, transparent 46%),
+    linear-gradient(165deg, var(--ocean-star-top) 0%, #0d152c 54%, var(--ocean-star-bottom) 100%);
+  color: var(--atlas-ink);
+}
+
+/* ==================== 精裝海圖書眉與輕量面板 ==================== */
+#top-bar {
+  background: var(--atlas-bar) !important;
+  border-bottom: 1px solid var(--atlas-hairline) !important;
+  color: var(--atlas-ink) !important;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.atlas-country-seg {
+  background: color-mix(in srgb, var(--atlas-ink) 6%, transparent);
+  border: 1px solid var(--atlas-hairline);
+}
+
+.atlas-plate {
+  background: var(--atlas-plate);
+  border: 1px solid var(--atlas-hairline);
+  color: var(--atlas-ink);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--atlas-shadow), inset 0 1px 0 var(--atlas-highlight);
+}
+
+.atlas-ghost-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--atlas-ink);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.atlas-ghost-btn:hover {
+  background: color-mix(in srgb, var(--atlas-ink) 7%, transparent);
+}
+
+.atlas-ghost-btn.is-brush-active {
+  background: var(--atlas-accent);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--atlas-accent) 60%, transparent);
+}
+
+.atlas-score-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--atlas-muted);
+}
+
+.atlas-score-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  color: var(--atlas-ink);
+}
+
+body.theme-starry .atlas-score-num {
+  text-shadow: 0 2px 18px rgba(125, 211, 252, 0.36);
+}
+
+.atlas-score-meta {
+  border-top: 1px solid var(--atlas-hairline);
+  color: var(--atlas-muted);
+}
+
+.atlas-brush-bar {
+  background: var(--atlas-bar-bg);
+  color: var(--atlas-ink);
+  border-top: 1px solid var(--atlas-hairline);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.atlas-brush-chip {
+  background: var(--atlas-plate);
+  color: var(--atlas-ink);
+  border: 1px solid var(--atlas-hairline);
+}
+
+.atlas-brush-chip:hover {
+  border-color: color-mix(in srgb, var(--atlas-ink) 32%, transparent);
+}
+
+.atlas-brush-chip.is-active {
+  background: var(--atlas-ink);
+  color: var(--atlas-bg-start);
+  border-color: transparent;
+  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.35);
+}
+
+body.theme-starry .atlas-brush-chip.is-active {
+  background: var(--atlas-accent);
+  color: #0b1121;
+}
+
+.atlas-brush-chip.is-wish {
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.atlas-brush-chip.is-wish.is-active {
+  background: #f59e0b;
+  color: #0f172a;
+  border-color: transparent;
 }
 
 #starfield {
@@ -68,7 +200,7 @@ body.theme-starry #starfield {
   position: absolute;
   border-radius: 9999px;
   filter: blur(75px);
-  opacity: 0.24;
+  opacity: 0.2;
   pointer-events: none;
 }
 
@@ -93,7 +225,7 @@ body.theme-starry #starfield {
 
 .pref-group:hover .pref-shape,
 .pref-group:hover .map-callout-pill {
-  filter: brightness(0.93);
+  filter: brightness(0.94);
 }
 
 body.theme-starry .pref-group:hover .pref-shape,
@@ -102,15 +234,15 @@ body.theme-starry .pref-group:hover .map-callout-pill {
 }
 
 .pref-shape {
-  stroke: #1E293B;
-  stroke-width: 1.5;
+  stroke: #334155;
+  stroke-width: 1.25;
   stroke-linejoin: round;
   stroke-linecap: round;
   transition: fill 0.18s ease, filter 0.15s ease, stroke 0.15s ease, stroke-width 0.15s ease;
 }
 
 body.theme-starry .pref-shape {
-  stroke: #0F172A;
+  stroke: #090f20;
 }
 
 .pref-label {

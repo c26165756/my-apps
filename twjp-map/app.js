@@ -1137,14 +1137,12 @@
     document.body.classList.toggle('theme-starry', isStar);
 
     const metaTheme = document.getElementById('meta-theme-color');
-    if (metaTheme) metaTheme.setAttribute('content', isStar ? '#0B1228' : '#85B8FF');
+    if (metaTheme) metaTheme.setAttribute('content', isStar ? '#070C1B' : '#D7E4EF');
 
     const topBar = document.getElementById('top-bar');
-    topBar.className = isStar
-      ? 'sticky top-0 z-30 backdrop-blur-md transition-colors duration-300 border-b border-white/15 bg-slate-950/80 text-slate-100'
-      : 'sticky top-0 z-30 backdrop-blur-md transition-colors duration-300 border-b border-black/10 bg-white/90 text-slate-900';
+    topBar.className = 'sticky top-0 z-30 transition-colors duration-300';
 
-    document.getElementById('btn-theme').textContent = isStar ? '🌌 小愛星海' : '☀️ 晴空經典';
+    document.getElementById('btn-theme').textContent = isStar ? '🌌 星海圖' : '☀️ 旅人海圖';
 
     document.querySelectorAll('.tool-btn').forEach((btn) => {
       const isDesktopOnly =
@@ -1152,11 +1150,9 @@
       const displayCls = isDesktopOnly ? 'hidden sm:inline-flex' : 'inline-flex';
       const extraCls = btn.id === 'btn-achievements' ? ' relative' : '';
       if (btn.id === 'btn-brush' && ui.brushMode) {
-        btn.className = `tool-btn ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap bg-amber-400 text-slate-950 border-amber-500 shadow-sm`;
+        btn.className = `tool-btn atlas-ghost-btn is-brush-active ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition active:scale-95 whitespace-nowrap`;
       } else {
-        btn.className = isStar
-          ? `tool-btn ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap bg-white/10 border-white/15 text-slate-100 hover:bg-white/20${extraCls}`
-          : `tool-btn ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold border transition active:scale-95 whitespace-nowrap bg-white border-slate-300 text-slate-800 hover:bg-slate-100${extraCls}`;
+        btn.className = `tool-btn atlas-ghost-btn ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition active:scale-95 whitespace-nowrap${extraCls}`;
       }
     });
 
@@ -1164,12 +1160,12 @@
       const active = btn.dataset.country === prefs.country;
       if (active) {
         btn.className = isStar
-          ? 'country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap bg-cyan-400 text-slate-950 shadow-sm'
-          : 'country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap bg-slate-900 text-white shadow-sm';
+          ? 'country-btn px-2.5 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap bg-pink-400/20 text-pink-200 border border-pink-300/35'
+          : 'country-btn px-2.5 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap bg-slate-800 text-amber-50 shadow-sm';
       } else {
         btn.className = isStar
-          ? 'country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap text-slate-300 hover:text-white'
-          : 'country-btn px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg text-[11px] sm:text-sm font-bold transition whitespace-nowrap text-slate-600 hover:text-slate-900';
+          ? 'country-btn px-2.5 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold transition whitespace-nowrap text-slate-400 hover:text-slate-100 border border-transparent'
+          : 'country-btn px-2.5 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold transition whitespace-nowrap text-slate-600 hover:text-slate-900 border border-transparent';
       }
     });
 
@@ -1179,52 +1175,37 @@
     const achNavCount = document.getElementById('ach-nav-count');
     if (isStar) {
       cdPill.className =
-        'group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1 sm:py-2 rounded-full text-[11px] sm:text-sm font-bold shadow-lg border transition-all duration-200 active:scale-[0.98] max-w-full bg-slate-900/75 backdrop-blur-md border-cyan-300/35 text-slate-100 hover:border-pink-300/60 hover:bg-slate-900/90';
-      cdCountBadge.className =
-        'shrink-0 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full bg-cyan-400/20 text-cyan-200';
+        'group atlas-plate inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-[0.98] max-w-full hover:border-pink-300/45';
+      cdCountBadge.className = 'shrink-0 text-[11px] font-extrabold tabular-nums text-pink-300';
       filterPill.className =
-        'inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-2xl text-xs sm:text-sm font-extrabold shadow-lg border transition-all bg-slate-900/85 backdrop-blur-md border-amber-300/60 text-slate-100';
+        'atlas-plate inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all border-amber-300/50';
       if (achNavCount) {
-        achNavCount.className =
-          'px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums bg-amber-400/20 text-amber-200';
+        achNavCount.className = 'text-[10px] font-black tabular-nums text-amber-300/90';
       }
     } else {
       cdPill.className =
-        'group inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1 sm:py-2 rounded-full text-[11px] sm:text-sm font-bold shadow-sm border-2 transition-all duration-200 active:scale-[0.98] max-w-full bg-white/95 border-slate-800/85 text-slate-900 hover:bg-white';
-      cdCountBadge.className =
-        'shrink-0 text-[10px] sm:text-xs font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800';
+        'group atlas-plate inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-[0.98] max-w-full hover:border-rose-400/50';
+      cdCountBadge.className = 'shrink-0 text-[11px] font-extrabold tabular-nums text-rose-700';
       filterPill.className =
-        'inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-2xl text-xs sm:text-sm font-extrabold shadow-md border-2 transition-all bg-white/95 border-amber-500 text-slate-900';
+        'atlas-plate inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all border-amber-500/60';
       if (achNavCount) {
-        achNavCount.className =
-          'px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums bg-amber-100 text-amber-800';
+        achNavCount.className = 'text-[10px] font-black tabular-nums text-amber-700';
       }
     }
 
     const heading = document.getElementById('score-heading');
-    heading.className = isStar
-      ? 'text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-none text-white drop-shadow-[0_2px_12px_rgba(125,211,252,0.45)]'
-      : 'text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-none text-slate-950';
+    heading.className = 'flex items-baseline gap-2 leading-none';
 
     const sub = document.getElementById('score-sub');
-    sub.className = isStar
-      ? 'inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-1.5 sm:gap-x-2 gap-y-0.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold bg-slate-900/70 text-cyan-200 border border-cyan-400/30 backdrop-blur-md'
-      : 'inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-1.5 sm:gap-x-2 gap-y-0.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold bg-white/95 text-slate-800 border border-black/15 shadow-sm';
+    sub.className =
+      'atlas-score-meta pt-1 inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-bold tabular-nums';
 
     const labelBtn = document.getElementById('btn-toggle-labels');
     if (labelBtn) {
       labelBtn.textContent = prefs.showLabels ? '🏷️ 地名：開' : '🏷️ 地名：關';
-      labelBtn.className = isStar
-        ? `inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap ${
-            prefs.showLabels
-              ? 'bg-slate-900/75 text-cyan-200 border-cyan-400/40 backdrop-blur-md'
-              : 'bg-slate-800/80 text-slate-400 border-slate-600'
-          }`
-        : `inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-extrabold border shadow-sm transition active:scale-95 whitespace-nowrap ${
-            prefs.showLabels
-              ? 'bg-white/95 text-slate-800 border-slate-900/20'
-              : 'bg-slate-200 text-slate-600 border-slate-400'
-          }`;
+      labelBtn.className = `atlas-plate inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 whitespace-nowrap ${
+        prefs.showLabels ? 'opacity-100' : 'opacity-60'
+      }`;
     }
 
     const voiceBtn = document.getElementById('btn-toggle-voice');
@@ -1232,28 +1213,23 @@
       voiceBtn.textContent = prefs.voiceEnabled ? '🔊' : '🔇';
       voiceBtn.title = prefs.voiceEnabled ? '小愛語音彩蛋：開啟（點此靜音）' : '小愛語音彩蛋：靜音（點此開啟）';
       voiceBtn.className = prefs.voiceEnabled
-        ? '-mt-2 w-7 h-7 rounded-full bg-slate-900/85 hover:bg-slate-900 text-cyan-300 text-xs flex items-center justify-center shadow border border-white/25 transition active:scale-90'
-        : '-mt-2 w-7 h-7 rounded-full bg-slate-700/85 hover:bg-slate-700 text-slate-300 text-xs flex items-center justify-center shadow border border-white/20 transition active:scale-90 opacity-80';
+        ? '-mt-2 w-7 h-7 rounded-full atlas-plate text-xs flex items-center justify-center transition active:scale-90'
+        : '-mt-2 w-7 h-7 rounded-full atlas-plate text-xs flex items-center justify-center transition active:scale-90 opacity-55';
     }
 
     const legendCard = document.getElementById('legend-card');
-    const legendThemeClass = isStar
-      ? 'bg-slate-900/85 backdrop-blur-md border border-cyan-300/35 text-slate-100 shadow-xl'
-      : 'bg-white/95 border-2 border-slate-800 text-slate-950 shadow-md';
-
     if (ui.legendCollapsed) {
-      legendCard.className = `pointer-events-auto z-20 transition-all duration-300 absolute top-1 left-1 w-auto px-2.5 py-1.5 rounded-xl lg:top-[98px] lg:left-1 lg:w-[272px] lg:px-3.5 lg:py-3 lg:rounded-2xl ${legendThemeClass}`;
+      legendCard.className =
+        'pointer-events-auto z-20 atlas-plate transition-all duration-300 absolute top-1 left-1 w-auto h-7 sm:h-8 inline-flex items-center px-2.5 py-0 rounded-xl lg:h-auto lg:block lg:top-[104px] lg:left-1 lg:w-[258px] lg:px-3.5 lg:py-3 lg:rounded-2xl';
     } else {
-      legendCard.className = `pointer-events-auto z-20 transition-all duration-300 absolute top-1 left-1 w-[166px] sm:w-[216px] px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl lg:top-[98px] lg:left-1 lg:w-[272px] lg:px-3.5 lg:py-3 lg:rounded-2xl ${legendThemeClass}`;
+      legendCard.className =
+        'pointer-events-auto z-20 atlas-plate transition-all duration-300 absolute top-1 left-1 w-[162px] sm:w-[210px] px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl lg:top-[104px] lg:left-1 lg:w-[258px] lg:px-3.5 lg:py-3 lg:rounded-2xl';
     }
 
     const zoomControls = document.getElementById('map-zoom-controls');
     if (zoomControls) {
       const mobileDisplay = ui.legendCollapsed ? 'inline-flex' : 'hidden lg:inline-flex';
-      const ctrlTheme = isStar
-        ? 'bg-slate-900/85 border-cyan-300/35 text-cyan-100 backdrop-blur-md'
-        : 'bg-white/95 border-slate-800/80 text-slate-800';
-      zoomControls.className = `pointer-events-auto absolute top-1 left-[86px] sm:left-[92px] lg:left-auto lg:right-1 z-20 ${mobileDisplay} items-center gap-0.5 p-0.5 rounded-xl border shadow-sm transition-colors ${ctrlTheme}`;
+      zoomControls.className = `pointer-events-auto atlas-plate absolute top-1 left-[82px] sm:left-[92px] lg:left-auto lg:right-1 z-20 ${mobileDisplay} h-7 sm:h-8 items-center gap-0.5 p-0.5 rounded-xl transition-colors`;
 
       const resetBtn = document.getElementById('btn-zoom-reset');
       if (resetBtn) {
@@ -1261,11 +1237,9 @@
         resetBtn.className = `px-2 h-6 sm:h-7 rounded-lg text-[11px] font-black tabular-nums transition active:scale-95 whitespace-nowrap ${
           isZoomed
             ? isStar
-              ? 'bg-cyan-400 text-slate-950'
-              : 'bg-sky-600 text-white'
-            : isStar
-            ? 'hover:bg-white/10 text-cyan-200'
-            : 'hover:bg-slate-100 text-slate-700'
+              ? 'bg-pink-400/25 text-pink-200'
+              : 'bg-slate-800 text-amber-50'
+            : 'hover:bg-black/5'
         }`;
       }
     }
@@ -1274,21 +1248,14 @@
     const bubbleText = document.getElementById('xiaoai-text');
     const rankBadge = document.getElementById('xiaoai-rank-badge');
     const isHidden = bubble.classList.contains('hidden');
-    if (isStar) {
-      bubble.className = `pointer-events-auto relative rounded-2xl rounded-br-sm px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-xl border transition-all duration-200 bg-slate-900/90 backdrop-blur-md border-cyan-300/40 text-slate-100 mb-2 sm:mb-3 ${
-        isHidden ? 'hidden' : ''
-      }`;
-      bubbleText.className = 'text-xs sm:text-[13px] font-semibold leading-relaxed text-slate-100';
-      rankBadge.className =
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-cyan-400/20 text-cyan-200 border border-cyan-300/40';
-    } else {
-      bubble.className = `pointer-events-auto relative rounded-2xl rounded-br-sm px-2.5 py-2 sm:px-3.5 sm:py-2.5 shadow-xl border-2 transition-all duration-200 bg-white/95 border-slate-900/20 text-slate-800 mb-2 sm:mb-3 ${
-        isHidden ? 'hidden' : ''
-      }`;
-      bubbleText.className = 'text-xs sm:text-[13px] font-semibold leading-relaxed text-slate-700';
-      rankBadge.className =
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-800 border border-sky-200';
-    }
+    bubble.className = `pointer-events-auto atlas-plate relative rounded-xl rounded-br-sm px-3 py-2 sm:px-3.5 sm:py-2.5 transition-all duration-200 mb-2 sm:mb-3 ${
+      isHidden ? 'hidden' : ''
+    }`;
+    bubble.style.borderLeft = isStar ? '2.5px solid #f472b6' : '2.5px solid #c84b62';
+    bubbleText.className = 'text-xs sm:text-[13px] font-semibold leading-relaxed';
+    rankBadge.className = isStar
+      ? 'text-[11px] font-extrabold tracking-wide text-pink-300'
+      : 'text-[11px] font-extrabold tracking-wide text-rose-700';
 
     if (ui.xiaoaiMood === 'idle' || ui.xiaoaiMood === 'float') {
       setXiaoaiMood(isStar ? 'float' : 'idle', 0);
@@ -1811,12 +1778,10 @@
       const active = ui.brushValue === l.lv;
       return `
         <button type="button" data-brush-val="${l.lv}"
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold border-2 transition active:scale-95 ${
-            active
-              ? 'border-slate-950 ring-2 ring-sky-400 scale-105 bg-slate-900 text-white'
-              : 'border-slate-300 bg-white text-slate-800 hover:border-slate-500'
+          class="atlas-brush-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold transition active:scale-95 ${
+            active ? 'is-active' : ''
           }">
-          <span class="w-3.5 h-3.5 rounded-sm border border-black/25" style="background-color:${l.color};"></span>
+          <span class="w-3 h-3 rounded-sm border border-black/25" style="background-color:${l.color};"></span>
           <span>Lv.${l.lv} ${l.name}</span>
         </button>
       `;
@@ -1825,10 +1790,8 @@
     const wishActive = ui.brushValue === 'wish';
     const wishBtn = `
       <button type="button" data-brush-val="wish"
-        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold border-2 transition active:scale-95 ${
-          wishActive
-            ? 'border-amber-500 ring-2 ring-cyan-400 scale-105 bg-amber-400 text-slate-950'
-            : 'border-amber-300 bg-amber-50 text-amber-900 hover:border-amber-400'
+        class="atlas-brush-chip is-wish inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold transition active:scale-95 ${
+          wishActive ? 'is-active' : ''
         }">
         <span>⭐ 夢想星標</span>
       </button>
@@ -2244,11 +2207,11 @@
     const oceanLayer = document.getElementById('map-ocean-layer');
     if (oceanLayer) {
       oceanLayer.querySelectorAll('line').forEach((ln) => {
-        ln.setAttribute('stroke', isStar ? 'rgba(125, 211, 252, 0.10)' : 'rgba(15, 23, 42, 0.08)');
+        ln.setAttribute('stroke', isStar ? 'rgba(186, 214, 255, 0.085)' : 'rgba(51, 65, 85, 0.08)');
       });
       const compass = oceanLayer.querySelector('.map-compass');
       if (compass) {
-        const compCol = isStar ? '#7DD3FC' : '#1E293B';
+        const compCol = isStar ? '#93C5FD' : '#475569';
         compass.querySelectorAll('circle').forEach((c) => c.setAttribute('stroke', compCol));
         compass.querySelectorAll('polygon, text').forEach((el) => el.setAttribute('fill', compCol));
       }
@@ -2257,11 +2220,11 @@
     const insetsLayer = document.getElementById('map-insets-layer');
     if (insetsLayer) {
       insetsLayer.querySelectorAll('.map-inset-box').forEach((b) => {
-        b.setAttribute('fill', isStar ? 'rgba(15, 23, 42, 0.42)' : 'rgba(255, 255, 255, 0.38)');
-        b.setAttribute('stroke', isStar ? 'rgba(125, 211, 252, 0.45)' : 'rgba(30, 41, 59, 0.48)');
+        b.setAttribute('fill', isStar ? 'rgba(11, 18, 36, 0.45)' : 'rgba(255, 252, 247, 0.48)');
+        b.setAttribute('stroke', isStar ? 'rgba(186, 214, 255, 0.36)' : 'rgba(51, 65, 85, 0.34)');
       });
       insetsLayer.querySelectorAll('.map-inset-title').forEach((t) => {
-        t.setAttribute('fill', isStar ? '#BAE6FD' : '#1E293B');
+        t.setAttribute('fill', isStar ? '#CBD5E1' : '#334155');
       });
     }
 
