@@ -170,7 +170,7 @@
           <button id="btn-achievements" type="button"
             class="tool-btn atlas-ghost-btn inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition active:scale-95 whitespace-nowrap relative">
             <span>🏆<span class="hidden sm:inline"> 成就</span></span>
-            <span id="ach-nav-count" class="text-[10px] font-black tabular-nums opacity-80">0/18</span>
+            <span id="ach-nav-count" class="text-[10px] font-black tabular-nums opacity-80">0/38</span>
             <span id="ach-nav-dot" class="hidden w-2 h-2 rounded-full bg-amber-400 animate-ping absolute -top-0.5 -right-0.5"></span>
           </button>
 
@@ -503,12 +503,12 @@
 
       <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
         <!-- 秘密基地統一管理捷徑 -->
-        <div class="rounded-2xl bg-gradient-to-r from-pink-50 via-white to-sky-50 border border-pink-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
-          <div class="text-xs font-bold text-slate-700 leading-snug">
-            👻 倒數日程統一由「<strong>秘密基地</strong>」管理，這裡會自動同步顯示。
+        <div class="rounded-xl bg-slate-50 border border-slate-200/90 px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-slate-600 leading-snug">
+            👻 倒數日程統一由「<strong class="text-slate-900">秘密基地</strong>」管理，已結束項目會自動隱藏。
           </div>
           <button id="btn-cd-open-base" type="button"
-            class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold whitespace-nowrap active:scale-95 transition">
+            class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold whitespace-nowrap active:scale-95 transition">
             前往基地 ↗
           </button>
         </div>
@@ -783,7 +783,7 @@
         <div class="flex items-start justify-between gap-2">
           <div>
             <h2 class="text-lg sm:text-xl font-black text-slate-900">🏆 昕 × 小愛・專屬成就徽章牆</h2>
-            <p id="ach-summary" class="text-xs font-bold text-slate-500 mt-0.5">已解鎖 0 / 18（0.0%）</p>
+            <p id="ach-summary" class="text-xs font-bold text-slate-500 mt-0.5">已解鎖 0 / 38（0.0%）</p>
           </div>
           <button id="btn-close-ach" type="button" aria-label="關閉成就牆"
             class="w-9 h-9 rounded-full border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-100 flex items-center justify-center text-lg font-bold transition shrink-0">
@@ -795,7 +795,7 @@
         </div>
       </div>
 
-      <div id="ach-cat-bar" class="px-5 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
+      <div id="ach-cat-bar" class="px-5 py-2.5 bg-slate-50 border-b border-slate-100 flex sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
       <div id="ach-grid" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1"></div>
     </div>
   </div>

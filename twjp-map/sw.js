@@ -1,4 +1,4 @@
-const CACHE_NAME = 'twjp-map-shell-v8';
+const CACHE_NAME = 'twjp-map-shell-v9';
 const SHELL_ASSETS = [
   './',
   './index.html',

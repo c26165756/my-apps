@@ -324,7 +324,7 @@
   }
 
   // =========================================================================
-  // 3. 成就定義（12 枚公開成就 ＋ 6 枚神秘隱藏成就）
+  // 3. 成就定義（28 枚公開成就 ＋ 10 枚神秘隱藏成就，共 38 枚）
   // =========================================================================
   function countVisitedCodes(codes) {
     return codes.filter((c) => getRecord(c).level > 0).length;
@@ -344,7 +344,12 @@
     }).length;
   }
 
+  function countTotalTripLogs() {
+    return Object.keys(PLACE_MAP).reduce((sum, code) => sum + (getRecord(code).trips || []).length, 0);
+  }
+
   const ACHIEVEMENTS = [
+    // ---------- 🗺️ 區域制霸 (12) ----------
     {
       id: 'ach-islands',
       cat: 'region',
@@ -356,6 +361,54 @@
         const codes = ['tw-20', 'tw-21', 'tw-22'];
         const cur = countVisitedCodes(codes);
         return { unlocked: cur >= codes.length, cur, max: codes.length };
+      }
+    },
+    {
+      id: 'ach-tw-north',
+      cat: 'region',
+      icon: '🏙️',
+      title: '北台灣走透透',
+      desc: '點亮台灣北部全數 6 個縣市',
+      secret: false,
+      check: () => {
+        const r = countRegionByGroup('taiwan', '北部');
+        return { unlocked: r.cur >= r.max, cur: r.cur, max: r.max };
+      }
+    },
+    {
+      id: 'ach-tw-central',
+      cat: 'region',
+      icon: '⛰️',
+      title: '中台灣霸主',
+      desc: '點亮台灣中部全數 5 個縣市',
+      secret: false,
+      check: () => {
+        const r = countRegionByGroup('taiwan', '中部');
+        return { unlocked: r.cur >= r.max, cur: r.cur, max: r.max };
+      }
+    },
+    {
+      id: 'ach-tw-south',
+      cat: 'region',
+      icon: '☀️',
+      title: '南國熱情巡禮',
+      desc: '點亮台灣南部全數 5 個縣市',
+      secret: false,
+      check: () => {
+        const r = countRegionByGroup('taiwan', '南部');
+        return { unlocked: r.cur >= r.max, cur: r.cur, max: r.max };
+      }
+    },
+    {
+      id: 'ach-tw-east',
+      cat: 'region',
+      icon: '🌊',
+      title: '東海岸追風者',
+      desc: '點亮宜蘭、花蓮、台東三縣，擁抱太平洋',
+      secret: false,
+      check: () => {
+        const r = countRegionByGroup('taiwan', '東部');
+        return { unlocked: r.cur >= r.max, cur: r.cur, max: r.max };
       }
     },
     {
@@ -396,29 +449,56 @@
       }
     },
     {
-      id: 'ach-tw-central',
+      id: 'ach-jp-kanto',
       cat: 'region',
-      icon: '⛰️',
-      title: '中台灣霸主',
-      desc: '點亮台灣中部全數 5 個縣市',
+      icon: '🗼',
+      title: '關東首都圈制霸',
+      desc: '點亮關東地方全數 7 個都縣',
       secret: false,
       check: () => {
-        const r = countRegionByGroup('taiwan', '中部');
+        const r = countRegionByGroup('japan', '關東');
         return { unlocked: r.cur >= r.max, cur: r.cur, max: r.max };
       }
     },
     {
-      id: 'ach-tw-east',
+      id: 'ach-jp-chubu',
       cat: 'region',
-      icon: '🌊',
-      title: '東海岸追風者',
-      desc: '點亮宜蘭、花蓮、台東三縣，擁抱太平洋',
+      icon: '🗻',
+      title: '富士阿爾卑斯越嶺',
+      desc: '點亮日本中部地方全數 9 個縣',
       secret: false,
       check: () => {
-        const r = countRegionByGroup('taiwan', '東部');
+        const r = countRegionByGroup('japan', '中部');
         return { unlocked: r.cur >= r.max, cur: r.cur, max: r.max };
       }
     },
+    {
+      id: 'ach-jp-shikoku',
+      cat: 'region',
+      icon: '🍜',
+      title: '四國瀨戶內海環遊',
+      desc: '點亮四國地方全數 4 個縣',
+      secret: false,
+      check: () => {
+        const r = countRegionByGroup('japan', '四國');
+        return { unlocked: r.cur >= r.max, cur: r.cur, max: r.max };
+      }
+    },
+    {
+      id: 'ach-jp-north',
+      cat: 'region',
+      icon: '❄️',
+      title: '北國雪見探險',
+      desc: '點亮北海道與東北地方全數 7 個道縣',
+      secret: false,
+      check: () => {
+        const codes = ['jp-01', 'jp-02', 'jp-03', 'jp-04', 'jp-05', 'jp-06', 'jp-07'];
+        const cur = countVisitedCodes(codes);
+        return { unlocked: cur >= codes.length, cur, max: codes.length };
+      }
+    },
+
+    // ---------- ✨ 探索里程 (10) ----------
     {
       id: 'ach-cross-sea',
       cat: 'milestone',
@@ -434,6 +514,30 @@
       }
     },
     {
+      id: 'ach-tw-half',
+      cat: 'milestone',
+      icon: '🇹🇼',
+      title: '台灣半制霸',
+      desc: '台灣制縣地圖點亮達到 11 個縣市（過半達成）',
+      secret: false,
+      check: () => {
+        const cur = calcStats('taiwan').visited;
+        return { unlocked: cur >= 11, cur: Math.min(cur, 11), max: 11 };
+      }
+    },
+    {
+      id: 'ach-tw-full',
+      cat: 'milestone',
+      icon: '🏆',
+      title: '寶島全制霸',
+      desc: '點亮台灣全數 22 個縣市，完成環島大滿貫',
+      secret: false,
+      check: () => {
+        const cur = calcStats('taiwan').visited;
+        return { unlocked: cur >= 22, cur: Math.min(cur, 22), max: 22 };
+      }
+    },
+    {
       id: 'ach-jp-10',
       cat: 'milestone',
       icon: '🎒',
@@ -446,15 +550,51 @@
       }
     },
     {
-      id: 'ach-tw-half',
+      id: 'ach-jp-half',
       cat: 'milestone',
-      icon: '🇹🇼',
-      title: '台灣半制霸',
-      desc: '台灣制縣地圖點亮達到 11 個縣市（過半達成）',
+      icon: '🗾',
+      title: '日本半壁江山',
+      desc: '日本制縣地圖點亮達到 24 個都道府縣（過半達成）',
       secret: false,
       check: () => {
-        const cur = calcStats('taiwan').visited;
-        return { unlocked: cur >= 11, cur: Math.min(cur, 11), max: 11 };
+        const cur = calcStats('japan').visited;
+        return { unlocked: cur >= 24, cur: Math.min(cur, 24), max: 24 };
+      }
+    },
+    {
+      id: 'ach-jp-full',
+      cat: 'milestone',
+      icon: '👑',
+      title: '列島全制霸傳說',
+      desc: '點亮日本全數 47 個都道府縣，寫下終極旅人傳說',
+      secret: false,
+      check: () => {
+        const cur = calcStats('japan').visited;
+        return { unlocked: cur >= 47, cur: Math.min(cur, 47), max: 47 };
+      }
+    },
+    {
+      id: 'ach-stay-15',
+      cat: 'milestone',
+      icon: '🏨',
+      title: '深度慢旅職人',
+      desc: '累計 15 個以上「Lv.4 宿泊」或「Lv.5 住居」的深度停留縣市',
+      secret: false,
+      check: () => {
+        const cur = Object.keys(PLACE_MAP).filter((c) => getRecord(c).level >= 4).length;
+        return { unlocked: cur >= 15, cur: Math.min(cur, 15), max: 15 };
+      }
+    },
+    {
+      id: 'ach-trips-10',
+      cat: 'milestone',
+      icon: '📖',
+      title: '旅途護照收藏家',
+      desc: '在旅途護照中累積記錄 10 筆以上珍貴回憶日誌',
+      secret: false,
+      check: () => {
+        const cur = countTotalTripLogs();
+        return { unlocked: cur >= 10, cur: Math.min(cur, 10), max: 10 };
       }
     },
     {
@@ -469,6 +609,20 @@
         return { unlocked: total >= 100, cur: Math.min(total, 100), max: 100 };
       }
     },
+    {
+      id: 'ach-score-200',
+      cat: 'milestone',
+      icon: '🌌',
+      title: '銀河星圖繪師',
+      desc: '台日制縣總分突破 200 分大關',
+      secret: false,
+      check: () => {
+        const total = calcStats('taiwan').score + calcStats('japan').score;
+        return { unlocked: total >= 200, cur: Math.min(total, 200), max: 200 };
+      }
+    },
+
+    // ---------- 🏷️ 主題興趣 (6) ----------
     {
       id: 'ach-concert-3',
       cat: 'theme',
@@ -494,6 +648,56 @@
       }
     },
     {
+      id: 'ach-onsen-3',
+      cat: 'theme',
+      icon: '♨️',
+      title: '名湯巡禮師',
+      desc: '累計收集 3 個貼有「♨️ 溫泉」貼紙的縣市',
+      secret: false,
+      check: () => {
+        const cur = countTagPlaces('♨️ 溫泉');
+        return { unlocked: cur >= 3, cur: Math.min(cur, 3), max: 3 };
+      }
+    },
+    {
+      id: 'ach-drive-3',
+      cat: 'theme',
+      icon: '🚗',
+      title: '公路兜風玩家',
+      desc: '累計收集 3 個貼有「🚗 自駕」貼紙的縣市',
+      secret: false,
+      check: () => {
+        const cur = countTagPlaces('🚗 自駕');
+        return { unlocked: cur >= 3, cur: Math.min(cur, 3), max: 3 };
+      }
+    },
+    {
+      id: 'ach-hike-3',
+      cat: 'theme',
+      icon: '🥾',
+      title: '山林健行旅者',
+      desc: '累計收集 3 個貼有「🥾 登山步道」貼紙的縣市',
+      secret: false,
+      check: () => {
+        const cur = countTagPlaces('🥾 登山步道');
+        return { unlocked: cur >= 3, cur: Math.min(cur, 3), max: 3 };
+      }
+    },
+    {
+      id: 'ach-photo-5',
+      cat: 'theme',
+      icon: '📷',
+      title: '街景明信片獵人',
+      desc: '累計收集 5 個貼有「📷 觀光散策」貼紙的縣市',
+      secret: false,
+      check: () => {
+        const cur = countTagPlaces('📷 觀光散策');
+        return { unlocked: cur >= 5, cur: Math.min(cur, 5), max: 5 };
+      }
+    },
+
+    // ---------- 🔒 神秘隱藏 (10) ----------
+    {
       id: 'sec-twin-homes',
       cat: 'secret',
       icon: '🏡',
@@ -517,6 +721,32 @@
       check: () => {
         const cur = Math.min(achState.dreamUnlocks || 0, 1);
         return { unlocked: cur >= 1, cur, max: 1 };
+      }
+    },
+    {
+      id: 'sec-dream-master',
+      cat: 'secret',
+      icon: '🎇',
+      title: '夢想實踐家',
+      desc: '累計把 3 顆 ⭐ 夢想星標化為真實足跡',
+      secret: true,
+      xiaoaiLine: '🎇 隱藏成就「夢想實踐家」解鎖！連續實現三個旅行心願，昕的行動力真的太帥氣了✨',
+      check: () => {
+        const cur = Math.min(achState.dreamUnlocks || 0, 3);
+        return { unlocked: cur >= 3, cur, max: 3 };
+      }
+    },
+    {
+      id: 'sec-wishlist-architect',
+      cat: 'secret',
+      icon: '⭐',
+      title: '星海許願建築師',
+      desc: '同時在地圖上標記 5 個以上 ⭐ 夢想星標口袋名單',
+      secret: true,
+      xiaoaiLine: '⭐ 隱藏成就「星海許願建築師」解鎖！滿天都是想去的夢想座標，小愛幫你把機票雷達開到最大✨',
+      check: () => {
+        const cur = Object.keys(PLACE_MAP).filter((c) => getRecord(c).wish).length;
+        return { unlocked: cur >= 5, cur: Math.min(cur, 5), max: 5 };
       }
     },
     {
@@ -551,6 +781,35 @@
         const c = countTagPlaces('🚗 自駕') > 0 ? 1 : 0;
         const cur = a + b + c;
         return { unlocked: cur >= 3, cur, max: 3 };
+      }
+    },
+    {
+      id: 'sec-tag-collector',
+      cat: 'secret',
+      icon: '🎨',
+      title: '百變旅人圖鑑',
+      desc: '點亮並體驗過全部 8 種主題旅行貼紙',
+      secret: true,
+      xiaoaiLine: '🎨 隱藏成就「百變旅人圖鑑」解鎖！演唱會、燒肉、溫泉到獨旅全都玩過一輪，這就是滿分的旅行人生✨',
+      check: () => {
+        const cur = TRIP_TAGS.filter((t) => countTagPlaces(t.id) > 0).length;
+        return { unlocked: cur >= TRIP_TAGS.length, cur, max: TRIP_TAGS.length };
+      }
+    },
+    {
+      id: 'sec-return-visitor',
+      cat: 'secret',
+      icon: '🔁',
+      title: '念念不忘的回訪者',
+      desc: '在單一非住居縣市累計造訪達 5 次以上（或留下 3 筆以上回憶日誌）',
+      secret: true,
+      xiaoaiLine: '🔁 隱藏成就「念念不忘的回訪者」解鎖！有些地方就是去幾次都不會膩對吧，下次也要再回去看看✨',
+      check: () => {
+        const matched = Object.keys(PLACE_MAP).some((c) => {
+          const r = getRecord(c);
+          return r.level > 0 && r.level < 5 && ((r.visits || 0) >= 5 || (r.trips || []).length >= 3);
+        });
+        return { unlocked: matched, cur: matched ? 1 : 0, max: 1 };
       }
     },
     {
@@ -1273,19 +1532,14 @@
       const d = calcDaysDiff(c.date);
       return d !== null && d >= 0;
     });
-    const convertiblePast = unified.filter((c) => {
-      const d = calcDaysDiff(c.date);
-      return d !== null && d < 0 && c.places && c.places.length > 0;
-    });
 
-    const activePool = upcoming.length > 0 ? upcoming : convertiblePast;
-    if (activePool.length === 0) {
+    if (upcoming.length === 0) {
       if (wrapEl) wrapEl.classList.add('hidden');
       return;
     }
     if (wrapEl) wrapEl.classList.remove('hidden');
 
-    const target = activePool[0];
+    const target = upcoming[0];
     const diff = calcDaysDiff(target.date);
     iconEl.textContent = target.icon || '⏳';
 
@@ -1300,13 +1554,11 @@
       textEl.textContent = `🎉 就是今天！${target.title}${placesHint}`;
     } else if (diff > 0) {
       textEl.textContent = `距離【${target.title}】還有 ${diff} 天${placesHint}`;
-    } else if (diff !== null) {
-      textEl.textContent = `${target.title} 已結束（可一鍵點亮足跡🎉）`;
     } else {
       textEl.textContent = target.title;
     }
 
-    countEl.textContent = target.source === 'base' ? `基地同步・${unified.length} 項 ▸` : `${unified.length} 項 ▸`;
+    countEl.textContent = target.source === 'base' ? `基地同步・${upcoming.length} 項 ▸` : `${upcoming.length} 項 ▸`;
   }
 
   function renderMapFilterBanner() {
@@ -1830,7 +2082,7 @@
       achievementsCount: unlockedCount,
       unlockedCount: unlockedCount,
       achievementsUnlocked: unlockedCount,
-      achievementsTotal: Array.isArray(ACHIEVEMENTS) ? ACHIEVEMENTS.length : 18
+      achievementsTotal: Array.isArray(ACHIEVEMENTS) ? ACHIEVEMENTS.length : 38
     });
   }
 
@@ -2891,96 +3143,129 @@
       return;
     }
 
-    listEl.innerHTML = unified
-      .map((c) => {
-        const isBase = c.source === 'base';
-        const diff = calcDaysDiff(c.date);
-        let badgeHtml = '';
-        let cardTint = isBase ? 'bg-pink-50/35 border-pink-200/80' : 'bg-white border-slate-200';
-        if (diff === 0) {
-          badgeHtml = '<div class="text-sm sm:text-base font-black text-rose-600">🎉 就是今天！</div>';
-          cardTint = 'bg-rose-50/60 border-rose-300';
-        } else if (diff > 0) {
-          badgeHtml = `<div class="text-right"><div class="text-[11px] font-bold text-slate-500">還有</div><div class="text-2xl font-black tabular-nums text-sky-600 leading-none">${diff}<span class="text-xs font-extrabold ml-0.5 text-slate-600">天</span></div></div>`;
-        } else if (diff !== null) {
-          badgeHtml = `<div class="text-xs font-extrabold text-slate-400 text-right">已結束<br/>(${Math.abs(diff)} 天前)</div>`;
-          cardTint = 'bg-slate-50 border-slate-200';
-        }
+    const activeItems = [];
+    const pastItems = [];
+    unified.forEach((c) => {
+      const diff = calcDaysDiff(c.date);
+      if (diff !== null && diff < 0) pastItems.push(c);
+      else activeItems.push(c);
+    });
 
-        const places = parsePlacesList(c.places);
-        const placesHtml =
-          places.length > 0
-            ? `<div class="flex flex-wrap items-center gap-1 pt-1">
-                ${places
-                  .map((code) => {
-                    const m = PLACE_MAP[code];
-                    return m
-                      ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-50 text-indigo-800 border border-indigo-200">${
-                          m.country === 'taiwan' ? '🇹🇼' : '🇯🇵'
-                        } ${escapeHTML(m.short)}</span>`
-                      : '';
-                  })
-                  .join('')}
-              </div>`
-            : '';
+    const renderCountdownCard = (c, isPast) => {
+      const isBase = c.source === 'base';
+      const diff = calcDaysDiff(c.date);
+      let badgeHtml = '';
+      let cardTint = isPast
+        ? 'bg-slate-50/70 border-slate-200/75 opacity-80'
+        : 'bg-white border-slate-200/90 hover:border-slate-300';
+      if (diff === 0) {
+        badgeHtml = '<div class="text-sm sm:text-base font-black text-rose-600">🎉 就是今天！</div>';
+        cardTint = 'bg-rose-50/55 border-rose-300/80';
+      } else if (diff > 0) {
+        badgeHtml = `<div class="text-right"><div class="text-[10px] font-bold tracking-wider text-slate-400">還有</div><div class="text-2xl font-black tabular-nums text-slate-900 leading-none">${diff}<span class="text-xs font-bold ml-0.5 text-slate-500">天</span></div></div>`;
+      } else if (diff !== null) {
+        badgeHtml = `<div class="text-[11px] font-bold text-slate-400 text-right tabular-nums">已結束<br/>(${Math.abs(diff)} 天前)</div>`;
+      }
 
-        const actionBtnHtml = isBase
+      const places = parsePlacesList(c.places);
+      const placesHtml =
+        places.length > 0
+          ? `<div class="flex flex-wrap items-center gap-1 pt-1">
+              ${places
+                .map((code) => {
+                  const m = PLACE_MAP[code];
+                  return m
+                    ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200/80">${
+                        m.country === 'taiwan' ? '🇹🇼' : '🇯🇵'
+                      } ${escapeHTML(m.short)}</span>`
+                    : '';
+                })
+                .join('')}
+            </div>`
+          : '';
+
+      const actionBtnHtml = isBase
+        ? !isPast
           ? `<button type="button" data-cd-bind-base="${escapeHTML(c.id)}"
-              class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-black bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 transition active:scale-95">
-              🗺️ 綁定地圖縣市（回來可一鍵點亮）
+              class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/80 transition active:scale-95">
+              🗺️ 綁定地圖縣市
             </button>`
-          : places.length > 0
-            ? `<button type="button" data-cd-convert="${escapeHTML(c.id)}"
-                class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-black transition active:scale-95 ${
-                  diff !== null && diff <= 0
-                    ? 'bg-gradient-to-r from-amber-400 to-pink-500 text-white shadow-sm hover:brightness-110'
-                    : 'bg-sky-100 text-sky-800 border border-sky-200 hover:bg-sky-200'
-                }">
-                🎉 回來了！一鍵點亮足跡
-              </button>`
-            : '';
+          : ''
+        : places.length > 0
+          ? `<button type="button" data-cd-convert="${escapeHTML(c.id)}"
+              class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition active:scale-95 ${
+                diff !== null && diff <= 0
+                  ? 'bg-slate-900 text-white hover:bg-slate-800'
+                  : 'bg-sky-50 text-sky-800 border border-sky-200/90 hover:bg-sky-100'
+              }">
+              🎉 回來了！一鍵點亮足跡
+            </button>`
+          : '';
 
-        const rightActionsHtml = isBase
-          ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 border border-pink-200">👻 基地同步</span>`
-          : `<div class="flex items-center gap-1">
-              <button type="button" data-cd-edit="${escapeHTML(c.id)}"
-                class="px-2 py-0.5 rounded-lg text-xs font-bold text-sky-700 hover:bg-sky-100 transition">編輯</button>
-              <button type="button" data-cd-del="${escapeHTML(c.id)}"
-                class="px-2 py-0.5 rounded-lg text-xs font-bold text-rose-600 hover:bg-rose-100 transition">刪除</button>
-            </div>`;
+      const rightActionsHtml = isBase
+        ? `<span class="text-[10px] font-bold text-slate-400 tracking-wide">👻 基地同步</span>`
+        : `<div class="flex items-center gap-1">
+            <button type="button" data-cd-edit="${escapeHTML(c.id)}"
+              class="px-2 py-0.5 rounded-md text-[11px] font-bold text-slate-600 hover:bg-slate-100 transition">編輯</button>
+            <button type="button" data-cd-del="${escapeHTML(c.id)}"
+              class="px-2 py-0.5 rounded-md text-[11px] font-bold text-rose-600 hover:bg-rose-50 transition">刪除</button>
+          </div>`;
 
-        return `
-          <div class="rounded-2xl border p-3.5 flex items-start justify-between gap-3 ${cardTint}">
-            <div class="flex items-start gap-3 min-w-0 flex-1">
-              <div class="w-11 h-11 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-2xl shrink-0">
-                ${escapeHTML(c.icon || '✈️')}
-              </div>
-              <div class="min-w-0 space-y-0.5 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="font-black text-sm sm:text-base text-slate-900 break-words">${escapeHTML(c.title)}</span>
-                  ${
-                    !isBase && c.category
-                      ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">${escapeHTML(
-                          c.category
-                        )}</span>`
-                      : ''
-                  }
-                </div>
-                <div class="text-xs font-bold text-slate-500 tabular-nums">📅 ${escapeHTML(c.date || '未設定日期')}</div>
-                ${c.note ? `<div class="text-xs text-slate-600 break-words">${escapeHTML(c.note)}</div>` : ''}
-                ${placesHtml}
-                ${actionBtnHtml}
-              </div>
+      return `
+        <div class="rounded-xl border p-3.5 flex items-start justify-between gap-3 transition-colors ${cardTint}">
+          <div class="flex items-start gap-3 min-w-0 flex-1">
+            <div class="w-10 h-10 rounded-xl bg-slate-100/90 border border-slate-200/80 flex items-center justify-center text-xl shrink-0">
+              ${escapeHTML(c.icon || '✈️')}
             </div>
-
-            <div class="flex flex-col items-end gap-2 shrink-0">
-              ${badgeHtml}
-              ${rightActionsHtml}
+            <div class="min-w-0 space-y-0.5 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-black text-sm sm:text-[15px] text-slate-900 break-words">${escapeHTML(c.title)}</span>
+                ${
+                  !isBase && c.category
+                    ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200/80">${escapeHTML(
+                        c.category
+                      )}</span>`
+                    : ''
+                }
+              </div>
+              <div class="text-xs font-semibold text-slate-500 tabular-nums">${escapeHTML(c.date || '未設定日期')}</div>
+              ${c.note ? `<div class="text-xs text-slate-600 break-words leading-relaxed">${escapeHTML(c.note)}</div>` : ''}
+              ${placesHtml}
+              ${actionBtnHtml}
             </div>
           </div>
-        `;
-      })
-      .join('');
+
+          <div class="flex flex-col items-end justify-between gap-2 shrink-0">
+            ${badgeHtml}
+            ${rightActionsHtml}
+          </div>
+        </div>
+      `;
+    };
+
+    const activeHtml =
+      activeItems.length > 0
+        ? activeItems.map((c) => renderCountdownCard(c, false)).join('')
+        : '<div class="text-center py-5 text-xs sm:text-sm font-bold text-slate-400">目前沒有即將到來的旅程倒數，準備規劃下一趟冒險吧 ✈️</div>';
+
+    const pastLocalCount = pastItems.filter((c) => c.source !== 'base').length;
+    const pastSectionHtml =
+      pastLocalCount > 0
+        ? `<details class="pt-1">
+            <summary class="text-[11px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer select-none px-1 py-1 list-none flex items-center justify-between">
+              <span>🗂️ 已隱藏 ${pastLocalCount} 筆已結束的地圖倒數（如需補點亮足跡或清理可點此展開）</span>
+              <span>▾</span>
+            </summary>
+            <div class="mt-2 space-y-2">
+              ${pastItems
+                .filter((c) => c.source !== 'base')
+                .map((c) => renderCountdownCard(c, true))
+                .join('')}
+            </div>
+          </details>`
+        : '';
+
+    listEl.innerHTML = activeHtml + pastSectionHtml;
 
     listEl.querySelectorAll('[data-cd-bind-base]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4166,7 +4451,7 @@
       const active = ui.achCat === c.id;
       return `
         <button type="button" data-ach-cat="${c.id}"
-          class="px-3 py-1 rounded-full text-xs font-extrabold whitespace-nowrap border transition active:scale-95 ${
+          class="px-2.5 py-1 rounded-full text-xs font-extrabold whitespace-nowrap border transition active:scale-95 ${
             active
               ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
