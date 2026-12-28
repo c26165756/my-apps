@@ -1103,11 +1103,15 @@
     }
 
     const emvChipSvg = '<svg class="card-emv-chip" viewBox="0 0 36 26" fill="none" aria-hidden="true">'
-      + '<rect x="1" y="1" width="34" height="24" rx="4.5" fill="url(#emvGoldPk)" stroke="#f7dca0" stroke-opacity="0.7" stroke-width="1"/>'
-      + '<path d="M12 1v24M24 1v24M1 9h11M24 9h11M1 17h11M24 17h11" stroke="#5b3e0d" stroke-opacity="0.45" stroke-width="1"/>'
+      + '<rect x="1" y="1" width="34" height="24" rx="4.5" fill="url(#emvGoldPk)" stroke="#d9a646" stroke-opacity="0.8" stroke-width="1"/>'
+      + '<path d="M12 1v24M24 1v24M1 9h11M24 9h11M1 17h11M24 17h11" stroke="#6c4910" stroke-opacity="0.45" stroke-width="1"/>'
       + '<defs><linearGradient id="emvGoldPk" x1="0" y1="0" x2="36" y2="26" gradientUnits="userSpaceOnUse">'
-      + '<stop stop-color="#f7dca0"/><stop offset="0.5" stop-color="#d7a444"/><stop offset="1" stop-color="#f3d286"/>'
+      + '<stop stop-color="#f9e2ad"/><stop offset="0.5" stop-color="#d7a444"/><stop offset="1" stop-color="#f0cb78"/>'
       + '</linearGradient></defs></svg>';
+
+    const contactlessSvg = '<svg class="card-contactless" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+      + '<path d="M8.5 16.5a6.5 6.5 0 0 1 0-9"/><path d="M12 19a10 10 0 0 1 0-14"/><path d="M15.5 21.5a13.5 13.5 0 0 1 0-19"/>'
+      + '</svg>';
 
     const container = $('pickerResults');
     container.innerHTML = items.map(function (item, idx) {
@@ -1127,7 +1131,7 @@
       const rankBadge = full
         ? '<span class="badge badge-rose">已標記本月滿</span>'
         : (isTop
-            ? '<span class="badge badge-gold">★ TOP PICK · 首選推薦</span>'
+            ? '<span class="badge badge-gold">★ TOP PICK · 首選</span>'
             : '<span class="badge badge-rank">順位 #' + (idx + 1) + '</span>');
 
       const sheetFullBadge = (!full && sheetFull)
@@ -1172,12 +1176,59 @@
         amountBox = '<div class="sim-box ' + cls + '"><span>' + msg + '</span><strong class="mono">估賺約 $' + fmtNum(estReward) + '</strong></div>';
       }
 
+      if (isTop) {
+        return '' +
+          '<article class="card card-top hero-stage ' + bankStrip + '">' +
+            '<div class="hero-card-face">' +
+              '<div class="hero-face-top">' +
+                rankBadge +
+                '<div class="hero-chip-group">' + emvChipSvg + contactlessSvg + '</div>' +
+              '</div>' +
+              '<div class="hero-face-mid">' +
+                '<div style="min-width:0;">' +
+                  '<div class="hero-face-bank">' + esc(c.bank) + '</div>' +
+                  '<h2 class="card-name">' + esc(c.name) + '</h2>' +
+                '</div>' +
+                '<div class="card-rate-col">' +
+                  '<div class="rate-big mono">' + (effRate ? (esc(effRate) + '%') : '—') + '</div>' +
+                  '<div class="cap-small tabular">' + (item.hasOverride ? '此情境 · ' : '') + '上限 $' + fmtNum(capNum) + '</div>' +
+                '</div>' +
+              '</div>' +
+              renderQuotaBarHtml(c) +
+              '<div class="hero-face-cta">' +
+                '<button type="button" data-action="add-tx-picker" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆</button>' +
+                '<span class="hero-face-cycle">' + esc(c.billingCycle) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="hero-details">' +
+              '<div class="hero-details-top">' +
+                '<div class="badge-row" style="margin:0;">' +
+                  '<span class="section-kicker mono" style="margin:0;margin-right:4px;">BEST PICK BRIEF</span>' +
+                  sheetFullBadge + stateBadge + roleTag + expBadge +
+                '</div>' +
+              '</div>' +
+              '<div class="rate-pill-box" style="margin-top:0;">' + esc(c.rateText) + '</div>' +
+              fxHintHtml +
+              amountBox +
+              tierHtml +
+              '<p class="card-desc"><span class="card-desc-lbl">主力通路：</span>' + esc(c.channels) + '</p>' +
+              (c.notes ? '<p class="card-note">' + esc(c.notes) + '</p>' : '') +
+              '<div class="card-foot" style="margin-top:auto;">' +
+                '<div class="foot-actions">' +
+                  '<button type="button" data-action="edit-spent" data-card="' + esc(c.name) + '" class="mini-btn">改已刷</button>' +
+                  '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
+                '</div>' +
+                '<button type="button" data-action="web-card" data-bank="' + esc(c.bank) + '" data-card="' + esc(c.name) + '" class="mini-btn">查權益 ↗</button>' +
+              '</div>' +
+            '</div>' +
+          '</article>';
+      }
+
       return '' +
-        '<article class="card ' + (isTop ? 'card-top ' : '') + bankStrip + (full ? ' card-dimmed' : '') + '">' +
-          (isTop ? '<div class="card-metal-toprow"><div class="badge-row" style="margin:0;">' + rankBadge + sheetFullBadge + stateBadge + roleTag + '</div>' + emvChipSvg + '</div>' : '') +
+        '<article class="card ' + bankStrip + (full ? ' card-dimmed' : '') + '">' +
           '<div class="card-head">' +
             '<div style="min-width:0;">' +
-              (isTop ? '' : '<div class="badge-row">' + rankBadge + sheetFullBadge + stateBadge + roleTag + '</div>') +
+              '<div class="badge-row">' + rankBadge + sheetFullBadge + stateBadge + roleTag + '</div>' +
               '<div class="card-name-row">' +
                 '<h2 class="card-name">' + esc(c.name) + '</h2>' +
                 '<span class="card-bank">' + esc(c.bank) + '</span>' +
@@ -1338,11 +1389,15 @@
     }
 
     const emvChipSvg = '<svg class="card-emv-chip" viewBox="0 0 36 26" fill="none" aria-hidden="true">'
-      + '<rect x="1" y="1" width="34" height="24" rx="4.5" fill="url(#emvGoldJp)" stroke="#f7dca0" stroke-opacity="0.7" stroke-width="1"/>'
-      + '<path d="M12 1v24M24 1v24M1 9h11M24 9h11M1 17h11M24 17h11" stroke="#5b3e0d" stroke-opacity="0.45" stroke-width="1"/>'
+      + '<rect x="1" y="1" width="34" height="24" rx="4.5" fill="url(#emvGoldJp)" stroke="#d9a646" stroke-opacity="0.8" stroke-width="1"/>'
+      + '<path d="M12 1v24M24 1v24M1 9h11M24 9h11M1 17h11M24 17h11" stroke="#6c4910" stroke-opacity="0.45" stroke-width="1"/>'
       + '<defs><linearGradient id="emvGoldJp" x1="0" y1="0" x2="36" y2="26" gradientUnits="userSpaceOnUse">'
-      + '<stop stop-color="#f7dca0"/><stop offset="0.5" stop-color="#d7a444"/><stop offset="1" stop-color="#f3d286"/>'
+      + '<stop stop-color="#f9e2ad"/><stop offset="0.5" stop-color="#d7a444"/><stop offset="1" stop-color="#f0cb78"/>'
       + '</linearGradient></defs></svg>';
+
+    const contactlessSvg = '<svg class="card-contactless" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+      + '<path d="M8.5 16.5a6.5 6.5 0 0 1 0-9"/><path d="M12 19a10 10 0 0 1 0-14"/><path d="M15.5 21.5a13.5 13.5 0 0 1 0-19"/>'
+      + '</svg>';
 
     container.innerHTML = list.map(function (c, idx) {
       const full = isManuallyFull(c.name);
@@ -1355,15 +1410,61 @@
       const overCap = capTwd > 0 && baseTwd > capTwd;
       const bankStrip = getBankStripClass('', c.name);
 
+      if (isTop) {
+        return '' +
+          '<article class="card card-top hero-stage ' + bankStrip + '">' +
+            '<div class="hero-card-face">' +
+              '<div class="hero-face-top">' +
+                '<span class="badge badge-gold">★ JAPAN TOP PICK</span>' +
+                '<div class="hero-chip-group">' + emvChipSvg + contactlessSvg + '</div>' +
+              '</div>' +
+              '<div class="hero-face-mid">' +
+                '<div style="min-width:0;">' +
+                  '<div class="hero-face-bank">' + esc(c.rateText) + '</div>' +
+                  '<h3 class="card-name">' + esc(c.name) + '</h3>' +
+                '</div>' +
+                '<div class="card-rate-col">' +
+                  '<div class="rate-big-emerald mono">淨賺 ' + netRate.toFixed(1) + '%</div>' +
+                  '<div class="cap-small tabular">上限 ¥' + fmtNum(capJpyLive) + '</div>' +
+                '</div>' +
+              '</div>' +
+              (effectiveJpy > 0 ? (
+                '<div class="jp-compare">' +
+                  '<div>' +
+                    '<div class="jp-compare-lbl">' + (taxFreeOn ? '免稅＋扣手續費實付' : '扣手續費回饋實付') + '</div>' +
+                    '<div class="jp-compare-val mono">NT$ ' + fmtNum(effectiveTwd) + '</div>' +
+                  '</div>' +
+                  '<div style="text-align:right;">' +
+                    '<div class="jp-compare-lbl">比現金省</div>' +
+                    '<div class="jp-compare-save mono">+NT$ ' + fmtNum(netSavedTwd) + '</div>' +
+                  '</div>' +
+                '</div>'
+              ) : '') +
+              '<div class="hero-face-cta">' +
+                '<button type="button" data-action="add-tx-jp" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆日幣</button>' +
+                '<span class="hero-face-net mono">' + esc(c.netText) + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="hero-details">' +
+              '<div class="hero-details-top">' +
+                '<span class="section-kicker mono" style="margin:0;">JAPAN CARD BRIEFING</span>' +
+                '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
+              '</div>' +
+              (overCap ? '<div class="sim-box sim-warn" style="margin-top:0;"><span>⚠️ 此筆超過建議上限 NT$ ' + fmtNum(capTwd) + '（約 ¥' + fmtNum(capJpyLive) + '），建議拆刷下一順位卡</span></div>' : '') +
+              '<p class="card-desc" style="margin-top:0;">' + esc(c.desc) + '</p>' +
+              renderJapanStoreTags(c, jpTokens, matchParts) +
+            '</div>' +
+          '</article>';
+      }
+
       return '' +
-        '<article class="card ' + (isTop ? 'card-top ' : '') + bankStrip + (full ? ' card-dimmed' : '') + '">' +
-          (isTop ? '<div class="card-metal-toprow"><span class="badge badge-gold">★ JAPAN TOP PICK · 日本首選</span>' + emvChipSvg + '</div>' : '') +
+        '<article class="card ' + bankStrip + (full ? ' card-dimmed' : '') + '">' +
           '<div class="card-head">' +
             '<div style="min-width:0;">' +
               '<div class="badge-row">' +
-                (isTop ? '' : (full
+                (full
                   ? '<span class="badge badge-rose">本月已滿</span>'
-                  : '<span class="badge badge-rank">順位 #' + (idx + 1) + '</span>')) +
+                  : '<span class="badge badge-rank">順位 #' + (idx + 1) + '</span>') +
                 '<span class="txt-muted" style="font-size:11px;">' + esc(c.rateText) + '</span>' +
               '</div>' +
               '<h3 class="card-name">' + esc(c.name) + '</h3>' +

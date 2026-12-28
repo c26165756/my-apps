@@ -137,7 +137,7 @@
 
     <!-- ==================== TAB 1: PICKER ==================== -->
     <section id="panel-picker" class="stack">
-      <div class="panel picker-console">
+      <div class="command-dock">
         <div class="picker-inputs-grid">
           <div class="search-row">
             <div class="search-box">
@@ -162,15 +162,12 @@
           </div>
         </div>
 
-        <div id="recentSection" class="picker-strip-block hidden">
-          <div class="section-micro">
-            <span>最近查過</span>
-            <button id="clearRecentBtn" type="button" class="link-muted">清除</button>
+        <div class="dock-strips">
+          <div id="recentSection" class="recent-inline-bar hidden">
+            <span class="recent-inline-lbl">最近</span>
+            <div id="recentChips" class="chip-row-scroll"></div>
+            <button id="clearRecentBtn" type="button" class="link-muted" style="flex-shrink:0;">清除</button>
           </div>
-          <div id="recentChips" class="chip-row-scroll"></div>
-        </div>
-
-        <div class="picker-strip-block">
           <div id="quickChips" class="quick-strip"></div>
         </div>
       </div>
@@ -307,40 +304,46 @@
         <button type="button" class="subtab-btn" data-bills-sub="subs">🔁 固定訂閱</button>
       </div>
 
-      <!-- SUB 1: 本期記帳與雙幣應備 -->
-      <div id="billsPane-ledger" class="stack">
-        <div class="statement-hero">
-          <div class="statement-ticker">
-            <span class="mono">PRIVATE LEDGER · DUAL-CURRENCY STATEMENT</span>
-            <span id="billsTotalMonthly" class="mono"></span>
+      <!-- SUB 1: 本期記帳與雙幣應備（桌機左右雙欄帳本） -->
+      <div id="billsPane-ledger" class="bills-workbench">
+        <div class="bills-rail stack">
+          <div class="statement-hero">
+            <div class="statement-ticker">
+              <span class="mono">PRIVATE LEDGER · STATEMENT</span>
+              <span id="billsTotalMonthly" class="mono"></span>
+            </div>
+            <div id="dualCurrencySummary" class="dual-summary-grid"></div>
+            <div class="ledger-quick-actions">
+              <button id="billsAddTxBtn" type="button" class="stmt-btn stmt-btn-gold">＋ 記一筆消費</button>
+              <button id="billsImportSubsBtn" type="button" class="stmt-btn">🔁 帶入固定扣款</button>
+              <button id="billsOpenAiBtn" type="button" class="stmt-btn" title="AI 截圖 / 一句話對帳校正">✨ AI 對帳</button>
+              <button id="billsOpenManualBtn" type="button" class="stmt-btn" title="手動快速修改各卡已刷總額">✏️ 批次改</button>
+            </div>
           </div>
-          <div id="dualCurrencySummary" class="dual-summary-grid"></div>
-          <div class="ledger-quick-actions">
-            <button id="billsAddTxBtn" type="button" class="stmt-btn stmt-btn-gold">＋ 記一筆消費</button>
-            <button id="billsImportSubsBtn" type="button" class="stmt-btn">🔁 帶入固定扣款</button>
-            <button id="billsOpenAiBtn" type="button" class="stmt-btn" title="AI 截圖 / 一句話對帳校正">✨ AI 對帳</button>
-            <button id="billsOpenManualBtn" type="button" class="stmt-btn" title="手動快速修改各卡已刷總額">✏️ 批次改</button>
+
+          <div class="stack-sm">
+            <div class="result-bar">
+              <div>
+                <div class="section-kicker mono">BILLING CYCLES</div>
+                <div class="result-title">各銀行結帳與雙幣應備</div>
+              </div>
+              <span class="txt-muted" style="font-size:11px;">點擊篩選</span>
+            </div>
+            <div id="bankScheduleList" class="bills-bank-grid"></div>
           </div>
         </div>
 
-        <div class="result-bar">
-          <div>
-            <div class="section-kicker mono">BILLING CYCLES</div>
-            <div class="result-title">各銀行結帳、扣款與雙幣應備</div>
+        <div class="bills-main stack-sm">
+          <div class="result-bar">
+            <div>
+              <div class="section-kicker mono">TRANSACTIONS</div>
+              <div id="ledgerHeaderTitle" class="result-title">本期消費明細</div>
+            </div>
+            <button id="ledgerClearFilterBtn" type="button" class="link-gold hidden">顯示全部</button>
           </div>
-          <span class="txt-muted" style="font-size:11px;">點擊篩選明細</span>
+          <div id="ledgerFilterChips" class="chip-wrap"></div>
+          <div id="ledgerList" class="ledger-sheet"></div>
         </div>
-        <div id="bankScheduleList" class="card-grid-2"></div>
-
-        <div class="result-bar" style="margin-top:2px;">
-          <div>
-            <div class="section-kicker mono">TRANSACTIONS</div>
-            <div id="ledgerHeaderTitle" class="result-title">本期消費明細</div>
-          </div>
-          <button id="ledgerClearFilterBtn" type="button" class="link-gold hidden">顯示全部</button>
-        </div>
-        <div id="ledgerFilterChips" class="chip-wrap"></div>
-        <div id="ledgerList" class="ledger-sheet"></div>
       </div>
 
       <!-- SUB 2: 各銀行結算日與歸零設定 -->
