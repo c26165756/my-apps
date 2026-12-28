@@ -978,13 +978,13 @@
     const rem = Number(card.remaining);
     const pct = cap > 0 ? Math.min(100, Math.round((spent / cap) * 100)) : 0;
     const barCls = pct >= 100 ? 'quota-full' : (pct >= 80 ? 'quota-warn' : 'quota-ok');
-    const remColor = rem <= 0 && cap > 0 ? '#FDA4AF' : '#E2E8F0';
+    const remCls = rem <= 0 && cap > 0 ? 'quota-rem-full' : 'quota-rem-ok';
 
     return '' +
       '<div class="quota-wrap">' +
         '<div class="quota-meta tabular">' +
           '<span>試算表已刷 $' + fmtNum(spent) + ' / 上限 $' + fmtNum(cap) + '</span>' +
-          '<span>參考剩餘 <strong style="color:' + remColor + ';">$' + fmtNum(rem) + '</strong></span>' +
+          '<span>參考剩餘 <strong class="' + remCls + '">$' + fmtNum(rem) + '</strong></span>' +
         '</div>' +
         '<div class="quota-track"><div class="quota-fill ' + barCls + '" style="width:' + pct + '%;"></div></div>' +
       '</div>';
@@ -1032,16 +1032,16 @@
     el.innerHTML =
       '<div class="split-head">' +
         '<span>💡 建議拆刷組合（' + esc(limitLabel) + '）</span>' +
-        '<span class="tabular">合計估賺 $' + fmtNum(totalReward) + '</span>' +
+        '<span class="mono">合計估賺 $' + fmtNum(totalReward) + '</span>' +
       '</div>' +
       '<div class="split-steps tabular">' +
         '<div class="split-step">' +
           '<span>① 先刷 <strong>' + esc(first.card.name) + '</strong> (' + first.effectiveRate + '%)</span>' +
-          '<span>$' + fmtNum(part1) + ' → <strong style="color:#6EE7B7;">+$' + fmtNum(reward1) + '</strong></span>' +
+          '<span>$' + fmtNum(part1) + ' → <strong class="txt-emerald mono">+$' + fmtNum(reward1) + '</strong></span>' +
         '</div>' +
         '<div class="split-step">' +
           '<span>② 尾款改刷 <strong>' + esc(second.card.name) + '</strong> (' + second.effectiveRate + '%)</span>' +
-          '<span>$' + fmtNum(part2) + ' → <strong style="color:#6EE7B7;">+$' + fmtNum(reward2) + '</strong></span>' +
+          '<span>$' + fmtNum(part2) + ' → <strong class="txt-emerald mono">+$' + fmtNum(reward2) + '</strong></span>' +
         '</div>' +
       '</div>';
     el.classList.remove('hidden');
@@ -1102,6 +1102,13 @@
         : ('全部使用中卡片（' + items.length + ' 張 · 回饋率優先）');
     }
 
+    const emvChipSvg = '<svg class="card-emv-chip" viewBox="0 0 36 26" fill="none" aria-hidden="true">'
+      + '<rect x="1" y="1" width="34" height="24" rx="4.5" fill="url(#emvGoldPk)" stroke="#f7dca0" stroke-opacity="0.7" stroke-width="1"/>'
+      + '<path d="M12 1v24M24 1v24M1 9h11M24 9h11M1 17h11M24 17h11" stroke="#5b3e0d" stroke-opacity="0.45" stroke-width="1"/>'
+      + '<defs><linearGradient id="emvGoldPk" x1="0" y1="0" x2="36" y2="26" gradientUnits="userSpaceOnUse">'
+      + '<stop stop-color="#f7dca0"/><stop offset="0.5" stop-color="#d7a444"/><stop offset="1" stop-color="#f3d286"/>'
+      + '</linearGradient></defs></svg>';
+
     const container = $('pickerResults');
     container.innerHTML = items.map(function (item, idx) {
       const c = item.card;
@@ -1120,7 +1127,7 @@
       const rankBadge = full
         ? '<span class="badge badge-rose">已標記本月滿</span>'
         : (isTop
-            ? '<span class="badge badge-gold">首選推薦</span>'
+            ? '<span class="badge badge-gold">★ TOP PICK · 首選推薦</span>'
             : '<span class="badge badge-rank">順位 #' + (idx + 1) + '</span>');
 
       const sheetFullBadge = (!full && sheetFull)
@@ -1162,21 +1169,22 @@
           msg = '⚠️ 超過試算表參考剩餘 $' + fmtNum(remNum) + '（上限 $' + fmtNum(capNum) + '）';
           cls = 'sim-warn';
         }
-        amountBox = '<div class="sim-box ' + cls + '"><span>' + msg + '</span><strong class="tabular">估賺約 $' + fmtNum(estReward) + '</strong></div>';
+        amountBox = '<div class="sim-box ' + cls + '"><span>' + msg + '</span><strong class="mono">估賺約 $' + fmtNum(estReward) + '</strong></div>';
       }
 
       return '' +
         '<article class="card ' + (isTop ? 'card-top ' : '') + bankStrip + (full ? ' card-dimmed' : '') + '">' +
+          (isTop ? '<div class="card-metal-toprow"><div class="badge-row" style="margin:0;">' + rankBadge + sheetFullBadge + stateBadge + roleTag + '</div>' + emvChipSvg + '</div>' : '') +
           '<div class="card-head">' +
             '<div style="min-width:0;">' +
-              '<div class="badge-row">' + rankBadge + sheetFullBadge + stateBadge + roleTag + '</div>' +
+              (isTop ? '' : '<div class="badge-row">' + rankBadge + sheetFullBadge + stateBadge + roleTag + '</div>') +
               '<div class="card-name-row">' +
                 '<h2 class="card-name">' + esc(c.name) + '</h2>' +
                 '<span class="card-bank">' + esc(c.bank) + '</span>' +
               '</div>' +
             '</div>' +
             '<div class="card-rate-col">' +
-              '<div class="rate-big tabular">' + (effRate ? (esc(effRate) + '%') : '—') + '</div>' +
+              '<div class="rate-big mono">' + (effRate ? (esc(effRate) + '%') : '—') + '</div>' +
               '<div class="cap-small tabular">' + (item.hasOverride ? '此情境 · ' : '') + '上限 $' + fmtNum(capNum) + '</div>' +
             '</div>' +
           '</div>' +
@@ -1186,7 +1194,7 @@
           amountBox +
           tierHtml +
 
-          '<p class="card-desc"><span style="color:#94A3B8;">主力通路：</span>' + esc(c.channels) + '</p>' +
+          '<p class="card-desc"><span class="card-desc-lbl">主力通路：</span>' + esc(c.channels) + '</p>' +
           (c.notes ? '<p class="card-note">' + esc(c.notes) + '</p>' : '') +
 
           renderQuotaBarHtml(c) +
@@ -1329,6 +1337,13 @@
       return;
     }
 
+    const emvChipSvg = '<svg class="card-emv-chip" viewBox="0 0 36 26" fill="none" aria-hidden="true">'
+      + '<rect x="1" y="1" width="34" height="24" rx="4.5" fill="url(#emvGoldJp)" stroke="#f7dca0" stroke-opacity="0.7" stroke-width="1"/>'
+      + '<path d="M12 1v24M24 1v24M1 9h11M24 9h11M1 17h11M24 17h11" stroke="#5b3e0d" stroke-opacity="0.45" stroke-width="1"/>'
+      + '<defs><linearGradient id="emvGoldJp" x1="0" y1="0" x2="36" y2="26" gradientUnits="userSpaceOnUse">'
+      + '<stop stop-color="#f7dca0"/><stop offset="0.5" stop-color="#d7a444"/><stop offset="1" stop-color="#f3d286"/>'
+      + '</linearGradient></defs></svg>';
+
     container.innerHTML = list.map(function (c, idx) {
       const full = isManuallyFull(c.name);
       const isTop = idx === 0 && !full;
@@ -1342,18 +1357,19 @@
 
       return '' +
         '<article class="card ' + (isTop ? 'card-top ' : '') + bankStrip + (full ? ' card-dimmed' : '') + '">' +
+          (isTop ? '<div class="card-metal-toprow"><span class="badge badge-gold">★ JAPAN TOP PICK · 日本首選</span>' + emvChipSvg + '</div>' : '') +
           '<div class="card-head">' +
-            '<div>' +
+            '<div style="min-width:0;">' +
               '<div class="badge-row">' +
-                (full
+                (isTop ? '' : (full
                   ? '<span class="badge badge-rose">本月已滿</span>'
-                  : (isTop ? '<span class="badge badge-gold">日本首選</span>' : '<span class="badge badge-rank">順位 #' + (idx + 1) + '</span>')) +
-                '<span style="font-size:11px;color:#94A3B8;">' + esc(c.rateText) + '</span>' +
+                  : '<span class="badge badge-rank">順位 #' + (idx + 1) + '</span>')) +
+                '<span class="txt-muted" style="font-size:11px;">' + esc(c.rateText) + '</span>' +
               '</div>' +
               '<h3 class="card-name">' + esc(c.name) + '</h3>' +
             '</div>' +
             '<div class="card-rate-col">' +
-              '<div class="rate-big-emerald tabular">淨賺 ' + netRate.toFixed(1) + '%</div>' +
+              '<div class="rate-big-emerald mono">淨賺 ' + netRate.toFixed(1) + '%</div>' +
               '<div class="cap-small tabular">上限 ¥' + fmtNum(capJpyLive) + '</div>' +
             '</div>' +
           '</div>' +
@@ -1361,22 +1377,22 @@
           (effectiveJpy > 0 ? (
             '<div class="jp-compare">' +
               '<div>' +
-                '<div style="font-size:10px;color:#94A3B8;">' + (taxFreeOn ? '免稅＋扣手續費回饋實付' : '扣手續費與回饋後實付') + '</div>' +
-                '<div class="tabular" style="font-size:15px;font-weight:700;color:#FFFFFF;margin-top:2px;">NT$ ' + fmtNum(effectiveTwd) + '</div>' +
+                '<div class="jp-compare-lbl">' + (taxFreeOn ? '免稅＋扣手續費回饋實付' : '扣手續費與回饋後實付') + '</div>' +
+                '<div class="jp-compare-val mono">NT$ ' + fmtNum(effectiveTwd) + '</div>' +
               '</div>' +
               '<div style="text-align:right;">' +
-                '<div style="font-size:10px;color:#94A3B8;">比付日幣現金省</div>' +
-                '<div class="tabular" style="font-size:15px;font-weight:700;color:#34D399;margin-top:2px;">+NT$ ' + fmtNum(netSavedTwd) + '</div>' +
+                '<div class="jp-compare-lbl">比付日幣現金省</div>' +
+                '<div class="jp-compare-save mono">+NT$ ' + fmtNum(netSavedTwd) + '</div>' +
               '</div>' +
             '</div>'
           ) : '') +
 
-          (overCap ? '<div style="margin-top:8px;font-size:11px;color:#FDE68A;">⚠️ 此筆超過建議上限 NT$ ' + fmtNum(capTwd) + '（約 ¥' + fmtNum(capJpyLive) + '），建議拆刷下一順位卡</div>' : '') +
+          (overCap ? '<div class="txt-gold" style="margin-top:8px;font-size:11px;font-weight:600;">⚠️ 此筆超過建議上限 NT$ ' + fmtNum(capTwd) + '（約 ¥' + fmtNum(capJpyLive) + '），建議拆刷下一順位卡</div>' : '') +
 
           '<p class="card-desc">' + esc(c.desc) + '</p>' +
           renderJapanStoreTags(c, jpTokens, matchParts) +
           '<div class="card-foot">' +
-            '<span style="font-size:11px;color:#94A3B8;">' + esc(c.netText) + '</span>' +
+            '<span class="txt-muted" style="font-size:11px;">' + esc(c.netText) + '</span>' +
             '<div class="foot-actions">' +
               '<button type="button" data-action="add-tx-jp" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆</button>' +
               '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
@@ -1463,12 +1479,12 @@
       dualBox.innerHTML = '' +
         '<div class="dual-summary-tile">' +
           '<div class="dual-summary-lbl">💵 本期台幣帳戶合計</div>' +
-          '<div class="dual-summary-val tabular">NT$ ' + fmtNum(totalTwdAccount) + '</div>' +
+          '<div class="dual-summary-val mono">NT$ ' + fmtNum(totalTwdAccount) + '</div>' +
           '<div class="dual-summary-sub">本期已記 ' + activeTx.length + ' 筆 · 固定月扣約 $' + fmtNum(totalMonthlyFixed) + '</div>' +
         '</div>' +
         '<div class="dual-summary-tile is-jpy">' +
           '<div class="dual-summary-lbl">💴 本期日幣帳戶應備（永豐／玉山雙幣）</div>' +
-          '<div class="dual-summary-val tabular">¥' + fmtNum(totalJpyAccount) + '</div>' +
+          '<div class="dual-summary-val mono">¥' + fmtNum(totalJpyAccount) + '</div>' +
           '<div class="dual-summary-sub">' +
             (jpyBreakdownParts.length
               ? (esc(jpyBreakdownParts.join(' · ')) + '（≈ NT$' + fmtNum(totalJpyAccount / jpyRate) + '）')
@@ -1517,16 +1533,16 @@
           '<div class="bank-due-top">' +
             '<div>' +
               '<span class="bank-due-name">' + esc(b.bank) + '</span>' +
-              '<span style="font-size:11px;color:#94A3B8;margin-left:6px;">' + b.closingDay + '號結帳 · ' + b.dueDay + '號扣繳</span>' +
+              '<span class="txt-muted" style="font-size:11px;margin-left:6px;">' + b.closingDay + '號結帳 · ' + b.dueDay + '號扣繳</span>' +
             '</div>' +
             '<span class="badge ' + closeBadgeCls + ' tabular">' + esc(closeText) + '</span>' +
           '</div>' +
           '<div class="bank-due-meta tabular">' +
-            '台幣 <strong style="color:#F1F5F9;">$' + fmtNum(b.bankTwdAcct) + '</strong>' +
-            (b.hasDualJpy ? (' ｜ 日幣帳戶 <strong style="color:#6EE7B7;">¥' + fmtNum(b.bankJpyAcct) + '</strong>') : '') +
+            '台幣 <strong class="txt-main mono">$' + fmtNum(b.bankTwdAcct) + '</strong>' +
+            (b.hasDualJpy ? (' ｜ 日幣 <strong class="txt-emerald mono">¥' + fmtNum(b.bankJpyAcct) + '</strong>') : '') +
             (b.bankFixedMonthly > 0 ? (' · 固定約 $' + fmtNum(b.bankFixedMonthly)) : '') +
           '</div>' +
-          '<div style="font-size:10.5px;color:#64748B;margin-top:4px;">本期區間：' + esc(b.cycleLabel) + ' · 距扣繳剩 ' + b.dueDays + ' 天</div>' +
+          '<div class="txt-muted" style="font-size:10.5px;margin-top:4px;">本期區間：' + esc(b.cycleLabel) + ' · 距扣繳剩 ' + b.dueDays + ' 天</div>' +
         '</div>';
     }).join('');
 
@@ -1548,7 +1564,7 @@
 
     const titleEl = $('ledgerHeaderTitle');
     if (titleEl) {
-      titleEl.textContent = '🧾 ' + (ledgerFilterBank ? (ledgerFilterBank + ' · ') : '') + (ledgerFilterStatus === '本期' ? '本期消費明細' : '全部消費明細') + '（' + filtered.length + ' 筆）';
+      titleEl.textContent = (ledgerFilterBank ? (ledgerFilterBank + ' · ') : '') + (ledgerFilterStatus === '本期' ? '本期消費明細' : '全部消費明細') + '（' + filtered.length + ' 筆）';
     }
     const clearBtn = $('ledgerClearFilterBtn');
     if (clearBtn) clearBtn.classList.toggle('hidden', !ledgerFilterBank && ledgerFilterStatus === '本期');
@@ -1579,13 +1595,13 @@
             '<div class="tx-row-meta">' +
               '<span class="tabular">' + esc(t.date) + '</span>' +
               '<span>·</span>' +
-              '<span style="color:#CBD5E1;font-weight:600;">' + esc(t.cardName) + '</span>' +
+              '<span class="txt-sub" style="font-weight:700;">' + esc(t.cardName) + '</span>' +
               (t.cycleLabel ? ('<span>· ' + esc(t.cycleLabel) + '</span>') : '') +
               (t.note ? ('<span>· ' + esc(t.note) + '</span>') : '') +
             '</div>' +
           '</div>' +
           '<div class="tx-row-right tabular">' +
-            '<div class="tx-row-amt' + (isJpyAcct ? ' is-jpy' : '') + '">' +
+            '<div class="tx-row-amt mono' + (isJpyAcct ? ' is-jpy' : '') + '">' +
               (isJpy ? ('¥' + fmtNum(t.origAmount)) : ('NT$ ' + fmtNum(t.amountTwd))) +
             '</div>' +
             '<div class="tx-row-sub">' +
@@ -1625,18 +1641,18 @@
         return '' +
           '<div class="cycle-bank-card ' + strip + '">' +
             '<div class="row-between" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
-              '<strong style="font-size:14px;color:#FFFFFF;">' + esc(b.bank) + '</strong>' +
+              '<strong class="txt-main" style="font-size:14px;">' + esc(b.bank) + '</strong>' +
               '<span class="badge badge-sky tabular">本期 ' + esc(cy.label) + '</span>' +
             '</div>' +
-            (b.note ? '<div style="font-size:11px;color:#94A3B8;margin-top:4px;">' + esc(b.note) + '</div>' : '') +
+            (b.note ? '<div class="txt-muted" style="font-size:11px;margin-top:4px;">' + esc(b.note) + '</div>' : '') +
             '<div class="cycle-inputs-row">' +
               '<div>' +
                 '<label class="field-label" style="margin-bottom:4px;">每月結帳日</label>' +
-                '<div class="cycle-day-box"><input type="number" min="1" max="31" class="input-num tabular" data-cycle-bank-idx="' + idx + '" data-cycle-field="closingDay" value="' + esc(b.closingDay) + '"><span style="font-size:12px;color:#CBD5E1;">號結帳</span></div>' +
+                '<div class="cycle-day-box"><input type="number" min="1" max="31" class="input-num tabular" data-cycle-bank-idx="' + idx + '" data-cycle-field="closingDay" value="' + esc(b.closingDay) + '"><span class="txt-sub" style="font-size:12px;">號結帳</span></div>' +
               '</div>' +
               '<div>' +
                 '<label class="field-label" style="margin-bottom:4px;">每月扣繳日</label>' +
-                '<div class="cycle-day-box"><input type="number" min="1" max="31" class="input-num tabular" data-cycle-bank-idx="' + idx + '" data-cycle-field="dueDay" value="' + esc(b.dueDay) + '"><span style="font-size:12px;color:#CBD5E1;">號扣款</span></div>' +
+                '<div class="cycle-day-box"><input type="number" min="1" max="31" class="input-num tabular" data-cycle-bank-idx="' + idx + '" data-cycle-field="dueDay" value="' + esc(b.dueDay) + '"><span class="txt-sub" style="font-size:12px;">號扣款</span></div>' +
               '</div>' +
             '</div>' +
           '</div>';
@@ -1653,8 +1669,8 @@
         return '' +
           '<div class="cycle-card-item">' +
             '<div style="min-width:0;">' +
-              '<div style="font-size:13px;font-weight:700;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(r.name) + '</div>' +
-              '<div style="font-size:10.5px;color:#94A3B8;margin-top:2px;">' + esc(r.bank) + ' · 本期 ' + esc(cy.label) + '（剩 ' + cy.daysToSettle + ' 天）</div>' +
+              '<div class="txt-main" style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(r.name) + '</div>' +
+              '<div class="txt-muted" style="font-size:10.5px;margin-top:2px;">' + esc(r.bank) + ' · 本期 ' + esc(cy.label) + '（剩 ' + cy.daysToSettle + ' 天）</div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">' +
               '<div class="cycle-mode-btns">' +
@@ -1684,16 +1700,16 @@
         '<div class="settlement-card ' + strip + '">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
             '<div>' +
-              '<div style="font-size:13.5px;font-weight:700;color:#FFFFFF;">' + esc(st.cardName) + '</div>' +
-              '<div style="font-size:11px;color:#94A3B8;margin-top:2px;">' + esc(st.bank) + ' · ' + esc(st.cycleLabel) + '（' + esc(st.resetMode) + '）</div>' +
+              '<div class="txt-main" style="font-size:13.5px;font-weight:700;">' + esc(st.cardName) + '</div>' +
+              '<div class="txt-muted" style="font-size:11px;margin-top:2px;">' + esc(st.bank) + ' · ' + esc(st.cycleLabel) + '（' + esc(st.resetMode) + '）</div>' +
             '</div>' +
             '<span class="badge badge-emerald tabular">' + (st.txCount ? (st.txCount + ' 筆') : '結算') + '</span>' +
           '</div>' +
-          '<div class="tabular" style="margin-top:8px;font-size:13px;color:#E2E8F0;">' +
-            '台幣帳戶 <strong style="color:#FFFFFF;">NT$ ' + fmtNum(st.twdAccountTotal) + '</strong>' +
-            (st.jpyAccountTotal > 0 ? (' ｜ 日幣帳戶 <strong style="color:#6EE7B7;">¥' + fmtNum(st.jpyAccountTotal) + '</strong>') : '') +
+          '<div class="tabular txt-sub" style="margin-top:8px;font-size:13px;">' +
+            '台幣帳戶 <strong class="txt-main mono">NT$ ' + fmtNum(st.twdAccountTotal) + '</strong>' +
+            (st.jpyAccountTotal > 0 ? (' ｜ 日幣帳戶 <strong class="txt-emerald mono">¥' + fmtNum(st.jpyAccountTotal) + '</strong>') : '') +
           '</div>' +
-          '<div style="margin-top:4px;font-size:10.5px;color:#64748B;">結算時間：' + esc(st.settledAt) + ' · 總額折合 NT$' + fmtNum(st.totalTwd) + '</div>' +
+          '<div class="txt-muted" style="margin-top:4px;font-size:10.5px;">結算時間：' + esc(st.settledAt) + ' · 總額折合 NT$' + fmtNum(st.totalTwd) + '</div>' +
         '</div>';
     }).join('');
   }
@@ -1745,12 +1761,12 @@
               '<div class="badge-row">' + tag + rateBadge + loggedBadge + '</div>' +
               '<div class="sub-name">' + esc(s.item) + '</div>' +
             '</div>' +
-            '<div class="sub-amt tabular">' + esc(s.amountText) + '</div>' +
+            '<div class="sub-amt mono">' + esc(s.amountText) + '</div>' +
           '</div>' +
           '<div class="sub-meta">💳 <strong>' + esc(s.card) + '</strong>' + (s.benefit ? (' · ' + esc(s.benefit)) : '') + '</div>' +
           (s.note ? '<div class="sub-note">' + esc(s.note) + '</div>' : '') +
           '<div class="sub-actions-row">' +
-            '<span style="font-size:10.5px;color:' + (logged ? '#6EE7B7' : '#94A3B8') + ';">' +
+            '<span class="' + (logged ? 'txt-emerald' : 'txt-muted') + '" style="font-size:10.5px;">' +
               (logged ? '已計入本期卡費' : '可單獨加入本期卡費') +
             '</span>' +
             '<div class="sub-actions-btns">' +
@@ -2535,7 +2551,7 @@
     if (activeAllFilter === 'other') {
       const others = appData.otherCards || [];
       if (!others.length) {
-        container.innerHTML = '<div class="panel" style="text-align:center;font-size:12px;color:#94A3B8;">試算表《所有卡片》中目前沒有其他備用卡</div>';
+        container.innerHTML = '<div class="panel txt-muted" style="text-align:center;font-size:12px;">試算表《所有卡片》中目前沒有其他備用卡</div>';
         return;
       }
       container.innerHTML = others.map(function (o) {
@@ -2559,7 +2575,7 @@
     else if (activeAllFilter === 'expiring') filtered = expList;
 
     if (filtered.length === 0) {
-      container.innerHTML = '<div class="panel" style="text-align:center;font-size:12px;color:#94A3B8;">這個分類目前沒有卡片</div>';
+      container.innerHTML = '<div class="panel txt-muted" style="text-align:center;font-size:12px;">這個分類目前沒有卡片</div>';
       return;
     }
 
@@ -2588,17 +2604,17 @@
               '</div>' +
             '</div>' +
             '<div class="card-rate-col">' +
-              '<div style="font-size:16px;font-weight:700;color:#F5B942;" class="tabular">' + (c.rateNum ? esc(c.rateNum) + '%' : '—') + '</div>' +
+              '<div class="txt-gold mono" style="font-size:19px;font-weight:800;line-height:1.05;">' + (c.rateNum ? esc(c.rateNum) + '%' : '—') + '</div>' +
               '<div class="cap-small tabular">上限 $' + fmtNum(c.cap) + '</div>' +
             '</div>' +
           '</div>' +
 
-          '<div style="font-size:12px;color:#CBD5E1;margin-top:8px;">' + esc(c.rateText) + '</div>' +
-          (c.gamingRole && c.gamingRole.indexOf('非') !== 0 ? '<div style="font-size:11px;color:#A5B4FC;margin-top:4px;">🎮 課金定位：' + esc(c.gamingRole) + '</div>' : '') +
+          '<div class="txt-sub" style="font-size:12px;margin-top:8px;">' + esc(c.rateText) + '</div>' +
+          (c.gamingRole && c.gamingRole.indexOf('非') !== 0 ? '<div class="txt-indigo" style="font-size:11px;margin-top:4px;font-weight:600;">🎮 課金定位：' + esc(c.gamingRole) + '</div>' : '') +
           renderQuotaBarHtml(c) +
 
           '<div class="card-foot">' +
-            '<span style="font-size:10.5px;color:#94A3B8;">' + esc(cyMeta.label) + ' · 截止 ' + esc(c.expiry) + '</span>' +
+            '<span class="txt-muted" style="font-size:10.5px;">' + esc(cyMeta.label) + ' · 截止 ' + esc(c.expiry) + '</span>' +
             '<div class="foot-actions">' +
               '<button type="button" data-action="add-tx-card" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記帳</button>' +
               '<button type="button" data-action="edit-spent" data-card="' + esc(c.name) + '" class="mini-btn">改已刷</button>' +
@@ -2827,8 +2843,8 @@
       return '' +
         '<div class="batch-row">' +
           '<div style="min-width:0;">' +
-            '<div style="font-size:13px;font-weight:700;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(c.name) + '</div>' +
-            '<div style="font-size:10.5px;color:#94A3B8;" class="tabular">目前 $' + fmtNum(c.spent) + ' / 上限 $' + fmtNum(c.cap) + '</div>' +
+            '<div class="txt-main" style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(c.name) + '</div>' +
+            '<div class="txt-muted tabular" style="font-size:10.5px;">目前 $' + fmtNum(c.spent) + ' / 上限 $' + fmtNum(c.cap) + '</div>' +
           '</div>' +
           '<input type="number" inputmode="numeric" class="input-num tabular" data-batch-card="' + esc(c.name) + '" data-orig="' + Math.round(Number(c.spent) || 0) + '" value="' + Math.round(Number(c.spent) || 0) + '">' +
           '<button type="button" data-batch-zero="' + idx + '" class="mini-btn" style="padding:7px 0;text-align:center;">0</button>' +
@@ -2907,8 +2923,8 @@
             '<label style="display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1;cursor:pointer;">' +
               '<input type="checkbox" checked data-parsed-chk="' + idx + '" style="margin-top:3px;">' +
               '<div style="min-width:0;">' +
-                '<div style="font-size:13px;font-weight:700;color:#FFFFFF;">' + esc(it.cardName) + ' <span class="badge ' + modeCls + '">' + modeLbl + '</span></div>' +
-                '<div style="font-size:10.5px;color:#94A3B8;">原已刷 $' + fmtNum(it.currentSpent) + (it.note ? (' · ' + esc(it.note)) : '') + '</div>' +
+                '<div class="txt-main" style="font-size:13px;font-weight:700;">' + esc(it.cardName) + ' <span class="badge ' + modeCls + '">' + modeLbl + '</span></div>' +
+                '<div class="txt-muted" style="font-size:10.5px;">原已刷 $' + fmtNum(it.currentSpent) + (it.note ? (' · ' + esc(it.note)) : '') + '</div>' +
               '</div>' +
             '</label>' +
             '<input type="number" inputmode="numeric" data-parsed-amt="' + idx + '" value="' + Math.round(it.amount) + '" class="input-num tabular" style="width:92px;flex:none;">' +
