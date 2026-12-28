@@ -1176,12 +1176,21 @@
         amountBox = '<div class="sim-box ' + cls + '"><span>' + msg + '</span><strong class="mono">估賺約 $' + fmtNum(estReward) + '</strong></div>';
       }
 
+      const spentInfo = getCardCurrentLedger(c.name);
+      const detailLabel = spentInfo.count > 0 ? ('已刷 ' + spentInfo.count + ' 筆 · 詳情 ▸') : '詳情・已刷 ▸';
+
       if (isTop) {
+        const recentTxPreview = spentInfo.list.slice(0, 2).map(function (t) {
+          const isJpy = t.currency === 'JPY' || t.payAccount === '日幣帳戶';
+          const amt = isJpy ? ('¥' + fmtNum(t.origAmount || 0)) : ('$' + fmtNum(t.amountTwd || 0));
+          return '<span class="hero-mini-tx">' + esc(String(t.date || '').slice(5)) + ' ' + esc(t.merchant || '消費') + ' <strong class="mono">' + amt + '</strong></span>';
+        }).join('');
+
         return '' +
-          '<article class="card card-top hero-stage ' + bankStrip + '">' +
+          '<article class="card card-top hero-stage ' + bankStrip + '" data-open-card="' + esc(c.name) + '" data-detail-ctx="picker">' +
             '<div class="hero-card-face">' +
               '<div class="hero-face-top">' +
-                rankBadge +
+                '<div class="badge-row" style="margin:0;">' + rankBadge + sheetFullBadge + '</div>' +
                 '<div class="hero-chip-group">' + emvChipSvg + contactlessSvg + '</div>' +
               '</div>' +
               '<div class="hero-face-mid">' +
@@ -1194,25 +1203,27 @@
                   '<div class="cap-small tabular">' + (item.hasOverride ? '此情境 · ' : '') + '上限 $' + fmtNum(capNum) + '</div>' +
                 '</div>' +
               '</div>' +
+              '<div class="hero-rate-teaser">' + esc(c.rateText) + '</div>' +
+              fxHintHtml +
+              amountBox +
               renderQuotaBarHtml(c) +
               '<div class="hero-face-cta">' +
                 '<button type="button" data-action="add-tx-picker" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆</button>' +
-                '<span class="hero-face-cycle">' + esc(c.billingCycle) + '</span>' +
+                '<button type="button" data-action="open-detail" data-card="' + esc(c.name) + '" data-context="picker" class="hero-detail-pill">' + detailLabel + '</button>' +
               '</div>' +
             '</div>' +
-            '<div class="hero-details">' +
+            '<div class="hero-details hero-details-desktop-only">' +
               '<div class="hero-details-top">' +
                 '<div class="badge-row" style="margin:0;">' +
                   '<span class="section-kicker mono" style="margin:0;margin-right:4px;">BEST PICK BRIEF</span>' +
-                  sheetFullBadge + stateBadge + roleTag + expBadge +
+                  stateBadge + roleTag + expBadge +
                 '</div>' +
+                '<button type="button" data-action="open-detail" data-card="' + esc(c.name) + '" data-context="picker" class="detail-trigger-btn">完整詳情與已刷 ▸</button>' +
               '</div>' +
               '<div class="rate-pill-box" style="margin-top:0;">' + esc(c.rateText) + '</div>' +
-              fxHintHtml +
-              amountBox +
               tierHtml +
               '<p class="card-desc"><span class="card-desc-lbl">主力通路：</span>' + esc(c.channels) + '</p>' +
-              (c.notes ? '<p class="card-note">' + esc(c.notes) + '</p>' : '') +
+              (recentTxPreview ? '<div class="hero-mini-tx-row"><span class="card-desc-lbl">本期已刷：</span>' + recentTxPreview + '</div>' : '') +
               '<div class="card-foot" style="margin-top:auto;">' +
                 '<div class="foot-actions">' +
                   '<button type="button" data-action="edit-spent" data-card="' + esc(c.name) + '" class="mini-btn">改已刷</button>' +
@@ -1225,10 +1236,10 @@
       }
 
       return '' +
-        '<article class="card ' + bankStrip + (full ? ' card-dimmed' : '') + '">' +
+        '<article class="card card-compact ' + bankStrip + (full ? ' card-dimmed' : '') + '" data-open-card="' + esc(c.name) + '" data-detail-ctx="picker">' +
           '<div class="card-head">' +
             '<div style="min-width:0;">' +
-              '<div class="badge-row">' + rankBadge + sheetFullBadge + stateBadge + roleTag + '</div>' +
+              '<div class="badge-row">' + rankBadge + sheetFullBadge + stateBadge + roleTag + expBadge + '</div>' +
               '<div class="card-name-row">' +
                 '<h2 class="card-name">' + esc(c.name) + '</h2>' +
                 '<span class="card-bank">' + esc(c.bank) + '</span>' +
@@ -1240,25 +1251,15 @@
             '</div>' +
           '</div>' +
 
-          '<div class="rate-pill-box">' + esc(c.rateText) + '</div>' +
+          '<div class="compact-teaser">' + esc(c.rateText) + '</div>' +
           fxHintHtml +
           amountBox +
-          tierHtml +
-
-          '<p class="card-desc"><span class="card-desc-lbl">主力通路：</span>' + esc(c.channels) + '</p>' +
-          (c.notes ? '<p class="card-note">' + esc(c.notes) + '</p>' : '') +
-
           renderQuotaBarHtml(c) +
 
-          '<div class="card-foot">' +
-            '<div class="foot-actions">' +
-              '<button type="button" data-action="add-tx-picker" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆</button>' +
-              '<button type="button" data-action="edit-spent" data-card="' + esc(c.name) + '" class="mini-btn">改已刷</button>' +
-              '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
-            '</div>' +
-            '<button type="button" data-action="web-card" data-bank="' + esc(c.bank) + '" data-card="' + esc(c.name) + '" class="mini-btn">查權益 ↗</button>' +
+          '<div class="card-foot card-foot-compact">' +
+            '<button type="button" data-action="add-tx-picker" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆</button>' +
+            '<button type="button" data-action="open-detail" data-card="' + esc(c.name) + '" data-context="picker" class="detail-trigger-btn">' + detailLabel + '</button>' +
           '</div>' +
-          (expBadge ? '<div class="expiry-bar">' + expBadge + '<span>' + esc(c.billingCycle) + '</span></div>' : '') +
         '</article>';
     }).join('');
   }
@@ -1409,10 +1410,15 @@
       const effectiveTwd = Math.max(0, baseTwd - netSavedTwd);
       const overCap = capTwd > 0 && baseTwd > capTwd;
       const bankStrip = getBankStripClass('', c.name);
+      const spentInfo = getCardCurrentLedger(c.name);
+      const storeCount = String(c.scenes || '').split(/[,，、]/).filter(function (s) { return s.trim(); }).length;
+      const detailLabel = spentInfo.count > 0
+        ? ('已刷 ' + spentInfo.count + ' 筆 · 店家 ▸')
+        : (storeCount > 0 ? (storeCount + ' 店家 · 詳情 ▸') : '詳情 ▸');
 
       if (isTop) {
         return '' +
-          '<article class="card card-top hero-stage ' + bankStrip + '">' +
+          '<article class="card card-top hero-stage ' + bankStrip + '" data-open-card="' + esc(c.name) + '" data-detail-ctx="japan">' +
             '<div class="hero-card-face">' +
               '<div class="hero-face-top">' +
                 '<span class="badge badge-gold">★ JAPAN TOP PICK</span>' +
@@ -1442,13 +1448,13 @@
               ) : '') +
               '<div class="hero-face-cta">' +
                 '<button type="button" data-action="add-tx-jp" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆日幣</button>' +
-                '<span class="hero-face-net mono">' + esc(c.netText) + '</span>' +
+                '<button type="button" data-action="open-detail" data-card="' + esc(c.name) + '" data-context="japan" class="hero-detail-pill">' + detailLabel + '</button>' +
               '</div>' +
             '</div>' +
-            '<div class="hero-details">' +
+            '<div class="hero-details hero-details-desktop-only">' +
               '<div class="hero-details-top">' +
                 '<span class="section-kicker mono" style="margin:0;">JAPAN CARD BRIEFING</span>' +
-                '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
+                '<button type="button" data-action="open-detail" data-card="' + esc(c.name) + '" data-context="japan" class="detail-trigger-btn">完整詳情與已刷 ▸</button>' +
               '</div>' +
               (overCap ? '<div class="sim-box sim-warn" style="margin-top:0;"><span>⚠️ 此筆超過建議上限 NT$ ' + fmtNum(capTwd) + '（約 ¥' + fmtNum(capJpyLive) + '），建議拆刷下一順位卡</span></div>' : '') +
               '<p class="card-desc" style="margin-top:0;">' + esc(c.desc) + '</p>' +
@@ -1457,8 +1463,24 @@
           '</article>';
       }
 
+      // Show only matched store chips inline when searching on compact cards
+      let matchedStoreHtml = '';
+      if (jpTokens.length > 0 || matchParts.length > 0) {
+        const hits = String(c.scenes || '').split(/[,，、]/).map(function (t) { return t.trim(); }).filter(function (t) {
+          if (!t) return false;
+          const tl = t.toLowerCase();
+          if (jpTokens.length > 0) return jpTokens.some(function (tk) { return tl.indexOf(tk) >= 0 || tk.indexOf(tl) >= 0; });
+          return matchParts.some(function (p) { return tl.indexOf(p.toLowerCase()) >= 0; });
+        }).slice(0, 4);
+        if (hits.length) {
+          matchedStoreHtml = '<div class="store-tags" style="margin-top:6px;">' + hits.map(function (h) {
+            return '<span class="store-tag store-tag-hit">' + esc(h) + '</span>';
+          }).join('') + '</div>';
+        }
+      }
+
       return '' +
-        '<article class="card ' + bankStrip + (full ? ' card-dimmed' : '') + '">' +
+        '<article class="card card-compact ' + bankStrip + (full ? ' card-dimmed' : '') + '" data-open-card="' + esc(c.name) + '" data-detail-ctx="japan">' +
           '<div class="card-head">' +
             '<div style="min-width:0;">' +
               '<div class="badge-row">' +
@@ -1478,26 +1500,22 @@
           (effectiveJpy > 0 ? (
             '<div class="jp-compare">' +
               '<div>' +
-                '<div class="jp-compare-lbl">' + (taxFreeOn ? '免稅＋扣手續費回饋實付' : '扣手續費與回饋後實付') + '</div>' +
+                '<div class="jp-compare-lbl">' + (taxFreeOn ? '免稅＋扣手續費實付' : '扣手續費回饋實付') + '</div>' +
                 '<div class="jp-compare-val mono">NT$ ' + fmtNum(effectiveTwd) + '</div>' +
               '</div>' +
               '<div style="text-align:right;">' +
-                '<div class="jp-compare-lbl">比付日幣現金省</div>' +
+                '<div class="jp-compare-lbl">比現金省</div>' +
                 '<div class="jp-compare-save mono">+NT$ ' + fmtNum(netSavedTwd) + '</div>' +
               '</div>' +
             '</div>'
           ) : '') +
 
-          (overCap ? '<div class="txt-gold" style="margin-top:8px;font-size:11px;font-weight:600;">⚠️ 此筆超過建議上限 NT$ ' + fmtNum(capTwd) + '（約 ¥' + fmtNum(capJpyLive) + '），建議拆刷下一順位卡</div>' : '') +
-
-          '<p class="card-desc">' + esc(c.desc) + '</p>' +
-          renderJapanStoreTags(c, jpTokens, matchParts) +
-          '<div class="card-foot">' +
-            '<span class="txt-muted" style="font-size:11px;">' + esc(c.netText) + '</span>' +
-            '<div class="foot-actions">' +
-              '<button type="button" data-action="add-tx-jp" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆</button>' +
-              '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
-            '</div>' +
+          (overCap ? '<div class="txt-gold" style="margin-top:6px;font-size:11px;font-weight:600;">⚠️ 超過建議上限，建議拆刷</div>' : '') +
+          '<div class="compact-teaser">' + esc(c.desc) + '</div>' +
+          matchedStoreHtml +
+          '<div class="card-foot card-foot-compact">' +
+            '<button type="button" data-action="add-tx-jp" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記這筆</button>' +
+            '<button type="button" data-action="open-detail" data-card="' + esc(c.name) + '" data-context="japan" class="detail-trigger-btn">' + detailLabel + '</button>' +
           '</div>' +
         '</article>';
     }).join('');
@@ -2680,7 +2698,6 @@
       return;
     }
 
-    const nextYear = new Date().getFullYear() + 1;
     container.innerHTML = filtered.map(function (c) {
       const full = isManuallyFull(c.name);
       const expInfo = getExpiryInfo(c.expiry);
@@ -2688,9 +2705,11 @@
       const stateCls = c.cardState === '使用中' ? 'badge-emerald' : (c.cardState === '評估剪卡' ? 'badge-amber' : 'badge-slate');
       const cyMeta = getCardCycleMeta(c);
       const dualBadge = isDualJpyCard(c) ? '<span class="badge badge-sky">雙幣日圓</span>' : '';
+      const spentInfo = getCardCurrentLedger(c.name);
+      const detailLabel = spentInfo.count > 0 ? ('已刷 ' + spentInfo.count + ' 筆 · 詳情 ▸') : '詳情 ▸';
 
       return '' +
-        '<div class="card ' + bankStrip + (!isActiveCard(c.cardState) ? ' card-dimmed' : '') + '">' +
+        '<div class="card card-compact ' + bankStrip + (!isActiveCard(c.cardState) ? ' card-dimmed' : '') + '" data-open-card="' + esc(c.name) + '" data-detail-ctx="all">' +
           '<div class="card-head">' +
             '<div style="min-width:0;">' +
               '<div class="badge-row">' +
@@ -2705,25 +2724,20 @@
               '</div>' +
             '</div>' +
             '<div class="card-rate-col">' +
-              '<div class="txt-gold mono" style="font-size:19px;font-weight:800;line-height:1.05;">' + (c.rateNum ? esc(c.rateNum) + '%' : '—') + '</div>' +
+              '<div class="txt-gold mono" style="font-size:20px;font-weight:800;line-height:1.05;">' + (c.rateNum ? esc(c.rateNum) + '%' : '—') + '</div>' +
               '<div class="cap-small tabular">上限 $' + fmtNum(c.cap) + '</div>' +
             '</div>' +
           '</div>' +
 
-          '<div class="txt-sub" style="font-size:12px;margin-top:8px;">' + esc(c.rateText) + '</div>' +
-          (c.gamingRole && c.gamingRole.indexOf('非') !== 0 ? '<div class="txt-indigo" style="font-size:11px;margin-top:4px;font-weight:600;">🎮 課金定位：' + esc(c.gamingRole) + '</div>' : '') +
+          '<div class="compact-teaser">' + esc(c.rateText) + '</div>' +
           renderQuotaBarHtml(c) +
 
-          '<div class="card-foot">' +
-            '<span class="txt-muted" style="font-size:10.5px;">' + esc(cyMeta.label) + ' · 截止 ' + esc(c.expiry) + '</span>' +
+          '<div class="card-foot card-foot-compact">' +
             '<div class="foot-actions">' +
               '<button type="button" data-action="add-tx-card" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-gold">＋ 記帳</button>' +
-              '<button type="button" data-action="edit-spent" data-card="' + esc(c.name) + '" class="mini-btn">改已刷</button>' +
-              '<button type="button" data-action="renewal-ai" data-card="' + esc(c.name) + '" class="mini-btn mini-btn-indigo">✨ AI ' + nextYear + '</button>' +
-              (isActiveCard(c.cardState)
-                ? '<button type="button" data-action="toggle-full" data-card="' + esc(c.name) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '已滿 ✓' : '標記已滿') + '</button>'
-                : '') +
+              (full ? '<span class="badge badge-rose">本月已滿</span>' : '') +
             '</div>' +
+            '<button type="button" data-action="open-detail" data-card="' + esc(c.name) + '" data-context="all" class="detail-trigger-btn">' + detailLabel + '</button>' +
           '</div>' +
         '</div>';
     }).join('');
@@ -3285,6 +3299,217 @@
     }
   }
 
+  /* ==================== Card Detail Sheet（卡片詳情與本期已刷明細） ==================== */
+  let detailModalCardName = '';
+  let detailModalContext = '';
+
+  function findCardByName(cardName) {
+    const target = normalizeCardKey(cardName || '');
+    if (!target) return null;
+    const list = appData.cards || [];
+    return list.find(function (c) { return normalizeCardKey(c.name) === target; })
+      || list.find(function (c) {
+        const k = normalizeCardKey(c.name);
+        return k && (k.indexOf(target) >= 0 || target.indexOf(k) >= 0);
+      })
+      || null;
+  }
+
+  function findJapanCardByName(cardName) {
+    const target = normalizeCardKey(cardName || '');
+    if (!target) return null;
+    const list = appData.japanCards || [];
+    return list.find(function (c) { return normalizeCardKey(c.name) === target; })
+      || list.find(function (c) {
+        const k = normalizeCardKey(c.name);
+        return k && (k.indexOf(target) >= 0 || target.indexOf(k) >= 0);
+      })
+      || null;
+  }
+
+  function getCardCurrentLedger(cardName) {
+    const target = normalizeCardKey(cardName || '');
+    const ledger = Array.isArray(appData.ledger) ? appData.ledger : [];
+    const list = ledger.filter(function (t) {
+      if (t.status !== '本期') return false;
+      const k = normalizeCardKey(t.cardName || '');
+      if (!k || !target) return false;
+      return k === target || k.indexOf(target) >= 0 || target.indexOf(k) >= 0;
+    });
+    list.sort(function (a, b) {
+      const da = String(a.date || '');
+      const db = String(b.date || '');
+      if (db !== da) return db.localeCompare(da);
+      return String(b.id || '').localeCompare(String(a.id || ''));
+    });
+    let twdTotal = 0;
+    let jpyTotal = 0;
+    list.forEach(function (t) {
+      if (t.payAccount === '日幣帳戶') jpyTotal += Number(t.origAmount) || 0;
+      else twdTotal += Number(t.amountTwd) || 0;
+    });
+    return { list: list, count: list.length, twdTotal: twdTotal, jpyTotal: jpyTotal };
+  }
+
+  function openCardDetailModal(cardName, ctx) {
+    if (!cardName) return;
+    detailModalCardName = cardName;
+    detailModalContext = ctx || '';
+    renderCardDetailModal();
+    const modal = $('cardDetailModal');
+    if (modal) modal.classList.remove('hidden');
+  }
+
+  function closeCardDetailModal() {
+    detailModalCardName = '';
+    detailModalContext = '';
+    const modal = $('cardDetailModal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function renderCardDetailModal() {
+    const box = $('cardDetailContent');
+    if (!box || !detailModalCardName) return;
+
+    const card = findCardByName(detailModalCardName);
+    const jpCard = findJapanCardByName(detailModalCardName);
+    const displayName = (card && card.name) || (jpCard && jpCard.name) || detailModalCardName;
+    const bank = (card && card.bank) || '';
+    const full = isManuallyFull(displayName);
+    const bankStrip = getBankStripClass(bank, displayName);
+    const expInfo = card ? getExpiryInfo(card.expiry) : null;
+    const cyMeta = card ? getCardCycleMeta(card) : null;
+    const spentInfo = getCardCurrentLedger(displayName);
+    const nextYear = new Date().getFullYear() + 1;
+    const addAction = detailModalContext === 'japan' ? 'add-tx-jp' : 'add-tx-card';
+
+    const badges = [];
+    if (full) badges.push('<span class="badge badge-rose">已標記本月滿</span>');
+    else if (card && Number(card.cap) > 0 && Number(card.remaining) <= 0) badges.push('<span class="badge badge-amber">試算表參考已滿</span>');
+    if (card && isDualJpyCard(card)) badges.push('<span class="badge badge-sky">雙幣日圓</span>');
+    if (cyMeta) badges.push('<span class="badge badge-slate tabular">剩 ' + cyMeta.daysToSettle + ' 天結算</span>');
+    if (expInfo && expInfo.type !== 'ok') {
+      badges.push('<span class="badge ' + (expInfo.type === 'expired' ? 'badge-rose' : 'badge-amber') + '">⚠️ ' + esc(expInfo.text) + '</span>');
+    }
+
+    // Current-cycle ledger rows
+    let txHtml = '';
+    if (spentInfo.count > 0) {
+      txHtml = '<div class="detail-tx-list">' + spentInfo.list.map(function (t) {
+        const isJpy = t.currency === 'JPY' || t.payAccount === '日幣帳戶';
+        const amtLabel = isJpy
+          ? ('¥' + fmtNum(t.origAmount || 0) + (t.payAccount === '日幣帳戶' ? '' : (' ≈ $' + fmtNum(t.amountTwd || 0))))
+          : ('$' + fmtNum(t.amountTwd || 0));
+        const dStr = String(t.date || '').slice(5);
+        return '<button type="button" class="detail-tx-row" data-detail-edit-tx="' + esc(t.id) + '">' +
+          '<div class="detail-tx-left">' +
+            '<span class="detail-tx-date mono">' + esc(dStr || '本期') + '</span>' +
+            '<div style="min-width:0;">' +
+              '<div class="detail-tx-merchant">' + esc(t.merchant || '未命名消費') + '</div>' +
+              (t.note ? '<div class="detail-tx-note">' + esc(t.note) + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="detail-tx-right">' +
+            '<span class="detail-tx-amt mono ' + (t.payAccount === '日幣帳戶' ? 'txt-emerald' : 'txt-main') + '">' + esc(amtLabel) + '</span>' +
+            '<span class="detail-tx-edit">編輯 ›</span>' +
+          '</div>' +
+        '</button>';
+      }).join('') + '</div>';
+    } else {
+      const sheetSpent = card ? (Number(card.spent) || 0) : 0;
+      txHtml = '<div class="detail-tx-empty">' +
+        (sheetSpent > 0
+          ? ('試算表本月參考已刷 <strong class="mono">$' + fmtNum(sheetSpent) + '</strong>，目前尚無站內逐筆紀錄；點右上「＋記一筆」後就能在這裡看到每筆消費！')
+          : '這張卡本期尚無消費紀錄，點右上「＋記一筆」即可快速記帳並寫入試算表。') +
+      '</div>';
+    }
+
+    const totalParts = [];
+    if (spentInfo.twdTotal > 0) totalParts.push('NT$ ' + fmtNum(spentInfo.twdTotal));
+    if (spentInfo.jpyTotal > 0) totalParts.push('¥' + fmtNum(spentInfo.jpyTotal));
+
+    // Japan tags inside detail sheet if this card is in japanCards
+    let jpBlockHtml = '';
+    if (jpCard) {
+      const allTags = String(jpCard.scenes || '').split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean);
+      const netRate = Number(jpCard.netRate) || 0;
+      jpBlockHtml = '' +
+        '<div class="detail-section">' +
+          '<div class="detail-sec-head">' +
+            '<span class="detail-sec-title">🇯🇵 日本旅遊淨賺與適用店家</span>' +
+            '<span class="badge badge-emerald mono">淨賺 ' + netRate.toFixed(1) + '%</span>' +
+          '</div>' +
+          '<p class="card-desc" style="margin:0 0 6px;">' + esc(jpCard.desc) + '</p>' +
+          (allTags.length
+            ? ('<div class="store-tags" style="margin-top:4px;">' + allTags.map(function (t) {
+                return '<span class="store-tag">' + esc(t) + '</span>';
+              }).join('') + '</div>')
+            : '') +
+        '</div>';
+    }
+
+    const rateHeadline = card && card.rateNum
+      ? (esc(card.rateNum) + '%')
+      : (jpCard ? ('淨賺 ' + (Number(jpCard.netRate) || 0).toFixed(1) + '%') : '—');
+    const capHeadline = card && Number(card.cap) > 0
+      ? ('上限 $' + fmtNum(card.cap))
+      : (jpCard && Number(jpCard.capTwd) > 0 ? ('建議上限 $' + fmtNum(jpCard.capTwd)) : '');
+
+    box.innerHTML = '' +
+      '<div class="detail-hero ' + bankStrip + '">' +
+        '<div class="detail-hero-top">' +
+          '<div style="min-width:0;">' +
+            '<div class="detail-hero-bank">' + esc(bank || '信用卡詳情') + '</div>' +
+            '<h2 class="detail-hero-name">' + esc(displayName) + '</h2>' +
+          '</div>' +
+          '<div class="detail-hero-right">' +
+            '<div style="text-align:right;">' +
+              '<div class="detail-hero-rate mono">' + rateHeadline + '</div>' +
+              (capHeadline ? '<div class="cap-small tabular">' + capHeadline + '</div>' : '') +
+            '</div>' +
+            '<button type="button" data-detail-close class="modal-close" aria-label="關閉">✕</button>' +
+          '</div>' +
+        '</div>' +
+        (badges.length ? '<div class="badge-row" style="margin-top:8px;margin-bottom:0;">' + badges.join('') + '</div>' : '') +
+        (card ? renderQuotaBarHtml(card) : '') +
+      '</div>' +
+
+      '<div class="detail-section">' +
+        '<div class="detail-sec-head">' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+            '<span class="detail-sec-title">🧾 本期已刷明細 (' + spentInfo.count + ' 筆)</span>' +
+            (totalParts.length ? '<span class="detail-sec-sum mono">' + esc(totalParts.join(' · ')) + '</span>' : '') +
+          '</div>' +
+          '<button type="button" data-action="' + addAction + '" data-card="' + esc(displayName) + '" class="mini-btn mini-btn-gold">＋ 記一筆</button>' +
+        '</div>' +
+        txHtml +
+      '</div>' +
+
+      (card ? (
+        '<div class="detail-section">' +
+          '<div class="detail-sec-head"><span class="detail-sec-title">📋 回饋規則與主力通路</span></div>' +
+          '<div class="rate-pill-box" style="margin-top:0;">' + esc(card.rateText) + '</div>' +
+          '<p class="card-desc"><span class="card-desc-lbl">主力通路：</span>' + esc(card.channels) + '</p>' +
+          (card.notes ? '<p class="card-note">' + esc(card.notes) + '</p>' : '') +
+          (card.gamingRole && card.gamingRole.indexOf('非') !== 0 ? '<div class="txt-indigo" style="font-size:11.5px;margin-top:6px;font-weight:600;">🎮 課金定位：' + esc(card.gamingRole) + '</div>' : '') +
+          (card.fallbackRole && card.fallbackRole !== '無' ? '<div class="txt-emerald" style="font-size:11.5px;margin-top:4px;font-weight:600;">🛡️ 保底定位：' + esc(card.fallbackRole) + '</div>' : '') +
+          '<div class="detail-meta-line">' +
+            '<span>' + esc(card.billingCycle || (cyMeta ? cyMeta.label : '')) + '</span>' +
+            (card.expiry ? '<span>權益截止 ' + esc(card.expiry) + '</span>' : '') +
+          '</div>' +
+        '</div>'
+      ) : '') +
+
+      jpBlockHtml +
+
+      '<div class="detail-actions-bar">' +
+        '<button type="button" data-action="edit-spent" data-card="' + esc(displayName) + '" class="mini-btn">改已刷</button>' +
+        '<button type="button" data-action="toggle-full" data-card="' + esc(displayName) + '" class="mini-btn ' + (full ? 'mini-btn-full' : '') + '">' + (full ? '取消已滿' : '標記已滿') + '</button>' +
+        '<button type="button" data-action="renewal-ai" data-card="' + esc(displayName) + '" class="mini-btn mini-btn-indigo">✨ AI ' + nextYear + '</button>' +
+        '<button type="button" data-action="web-card" data-bank="' + esc(bank) + '" data-card="' + esc(displayName) + '" class="mini-btn">查權益 ↗</button>' +
+      '</div>';
+  }
+
   function renderAllViews() {
     updateSyncMeta();
     updateV5UpgradeBanner();
@@ -3297,6 +3522,7 @@
     renderBills();
     renderAllFilters();
     renderAllCards();
+    if (detailModalCardName) renderCardDetailModal();
   }
 
   /* ==================== 事件綁定 ==================== */
@@ -3641,15 +3867,17 @@
       showLockScreen('已登出，請重新輸入存取暗號');
     });
 
-    // Card list delegated actions (picker, japan, all)
-    document.querySelector('main').addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-action]');
-      if (!btn) return;
+    // Shared card action dispatcher (used by main card lists and #cardDetailModal)
+    function handleCardAction(btn) {
       const action = btn.getAttribute('data-action');
       const card = btn.getAttribute('data-card') || '';
-      if (action === 'toggle-full') toggleManualFull(card);
-      else if (action === 'edit-spent') openQuickEditModal(card);
-      else if (action === 'add-tx-picker') {
+      if (action === 'open-detail') {
+        openCardDetailModal(card, btn.getAttribute('data-context') || '');
+      } else if (action === 'toggle-full') {
+        toggleManualFull(card);
+      } else if (action === 'edit-spent') {
+        openQuickEditModal(card);
+      } else if (action === 'add-tx-picker') {
         openTxModal({
           cardName: card,
           merchant: ($('searchInput').value || '').trim(),
@@ -3671,14 +3899,70 @@
         });
       } else if (action === 'add-tx-card') {
         openTxModal({ cardName: card, currency: 'TWD' });
-      } else if (action === 'web-card') openWebSearchCard(btn.getAttribute('data-bank') || '', card);
-      else if (action === 'renewal-ai') runAiRenewal(card);
-      else if (action === 'toggle-jp-stores') {
+      } else if (action === 'web-card') {
+        openWebSearchCard(btn.getAttribute('data-bank') || '', card);
+      } else if (action === 'renewal-ai') {
+        runAiRenewal(card);
+      } else if (action === 'toggle-jp-stores') {
         if (expandedJapanStores.has(card)) expandedJapanStores.delete(card);
         else expandedJapanStores.add(card);
         renderJapan();
       }
+    }
+
+    // Card list delegated actions (picker, japan, all) + tap card body to open detail sheet
+    document.querySelector('main').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-action]');
+      if (btn) {
+        handleCardAction(btn);
+        return;
+      }
+      if (e.target.closest('button, a, input, select, textarea, label')) return;
+      const cardEl = e.target.closest('[data-open-card]');
+      if (cardEl) {
+        openCardDetailModal(
+          cardEl.getAttribute('data-open-card') || '',
+          cardEl.getAttribute('data-detail-ctx') || ''
+        );
+      }
     });
+
+    // Card Detail Bottom Sheet (#cardDetailModal)
+    if ($('cardDetailModal')) {
+      $('cardDetailModal').addEventListener('click', function (e) {
+        if (e.target === this) {
+          closeCardDetailModal();
+          return;
+        }
+        if (e.target.closest('[data-detail-close]')) {
+          closeCardDetailModal();
+          return;
+        }
+        const txRow = e.target.closest('[data-detail-edit-tx]');
+        if (txRow) {
+          const id = txRow.getAttribute('data-detail-edit-tx');
+          const tx = (appData.ledger || []).find(function (t) { return t.id === id; });
+          if (tx) {
+            openTxModal({
+              id: tx.id,
+              cardName: tx.cardName,
+              date: tx.date,
+              merchant: tx.merchant,
+              currency: tx.currency,
+              amount: tx.currency === 'JPY' ? tx.origAmount : tx.amountTwd,
+              origAmountTwd: tx.amountTwd,
+              payAccount: tx.payAccount,
+              note: tx.note
+            });
+          }
+          return;
+        }
+        const btn = e.target.closest('[data-action]');
+        if (btn) {
+          handleCardAction(btn);
+        }
+      });
+    }
 
     // Quick Add / Edit Transaction Modal (#txModal)
     $('closeTxModalBtn').addEventListener('click', closeTxModal);

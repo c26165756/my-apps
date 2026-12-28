@@ -1,4 +1,4 @@
-const CACHE_NAME = 'card-app-shell-v61';
+const CACHE_NAME = 'card-app-shell-v62';
 const SHELL_ASSETS = [
   './',
   './index.html',

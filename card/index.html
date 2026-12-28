@@ -145,7 +145,7 @@
                 <circle cx="11" cy="11" r="7"></circle>
                 <path d="M20 20l-3.5-3.5"></path>
               </svg>
-              <input id="searchInput" type="text" class="input-text" placeholder="買什麼或在哪消費？（7-11、全聯、屈臣氏、課金…）">
+              <input id="searchInput" type="text" class="input-text" placeholder="買什麼或在哪消費？（7-11、全聯、課金…）">
             </div>
             <button id="clearSearchBtn" type="button" class="btn-ghost">清除</button>
           </div>
@@ -153,7 +153,7 @@
           <div class="amount-inline-row">
             <div class="amount-box">
               <span class="amount-prefix mono">NT$</span>
-              <input id="amountInput" type="number" inputmode="numeric" class="input-num-inline tabular" placeholder="預計金額（自動算回饋與拆刷）">
+              <input id="amountInput" type="number" inputmode="numeric" class="input-num-inline tabular" placeholder="預計消費金額（算回饋與拆刷）">
             </div>
             <div class="ai-actions-compact">
               <button id="aiOnlineBtn" type="button" class="btn-ai-online">✨ AI 連網</button>
@@ -711,6 +711,14 @@
       </div>
       <div id="renewalModalBody" class="ai-card-body"></div>
       <div id="renewalModalSources" class="ai-sources"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: CARD DETAIL & CURRENT-CYCLE SPENT SHEET -->
+  <div id="cardDetailModal" class="modal-backdrop hidden">
+    <div class="modal-sheet card-detail-sheet">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      <div id="cardDetailContent"></div>
     </div>
   </div>
 
