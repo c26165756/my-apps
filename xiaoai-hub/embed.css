@@ -326,18 +326,11 @@ html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .embed-top-tabs {
 html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] body,
 html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] body {
   padding-bottom: calc(24px + var(--safe-bottom)) !important;
-  background: var(--bg-canvas);
 }
 
 html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .toast,
 html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .toast {
   bottom: calc(18px + var(--safe-bottom)) !important;
-}
-
-html[data-xiaoai-embed="app"][data-xiaoai-app="gym"] .app-header,
-html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .app-header {
-  background: var(--bg-header);
-  border-bottom-color: var(--border-subtle);
 }
 
 

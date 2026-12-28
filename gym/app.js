@@ -576,64 +576,62 @@
       const isExceeded = it.status === '超標完成';
       const isCompleted = isDone || isExceeded;
 
-      const statusBadge = isExceeded
-        ? '<span class="badge badge-accent">🔥 超標完成</span>'
-        : (isDone
-          ? '<span class="badge badge-emerald">✓ 已完成</span>'
-          : (isRest ? '<span class="badge badge-indigo">☕ 休兵日</span>' : '<span class="badge badge-slate">未開始</span>'));
+      const dayTag = activeDay === 0 && it.dayLabel
+        ? '<span class="badge badge-slate">' + esc(it.dayLabel) + '</span>'
+        : '';
 
-      const matched = isRest ? null : findMatchedMachine(it.exercise);
+      if (isRest) {
+        return '' +
+          '<article class="workout-row is-rest ' + catCls + '">' +
+            '<div class="rest-icon-dot" aria-hidden="true">☕</div>' +
+            '<div class="wr-main">' +
+              '<div class="wr-meta-row">' + dayTag + '<span class="badge badge-indigo">休兵充能</span></div>' +
+              '<h3 class="wr-title">' + esc(it.exercise) + '</h3>' +
+              (it.focusNote ? '<div class="wr-note">' + esc(it.focusNote) + '</div>' : '') +
+            '</div>' +
+          '</article>';
+      }
+
+      const matched = findMatchedMachine(it.exercise);
       const prHint = matched
-        ? ('<div class="pr-inline-hint tabular">📌 器材表紀錄：' + esc(matched.weightText || '—') + (matched.weightNum ? ' kg' : '') +
+        ? ('<div class="wr-pr-hint mono">PR ' + esc(matched.weightText || '—') + (matched.weightNum ? 'kg' : '') +
            (matched.sets ? (' · ' + esc(matched.sets) + '組') : '') +
            (matched.reps ? (' × ' + esc(matched.reps)) : '') +
            (matched.brand ? (' · ' + esc(matched.brand)) : '') + '</div>')
         : '';
 
-      const dayTag = activeDay === 0 && it.dayLabel
-        ? '<span class="badge badge-slate">' + esc(it.dayLabel) + '</span>'
-        : '';
+      const nextCheckStatus = isCompleted ? '未開始' : '已完成';
+      const checkBtnCls = isExceeded ? 'is-exceeded' : (isDone ? 'is-done' : '');
+      const checkGlyph = isExceeded ? '🔥' : '✓';
+      const statusPill = isExceeded
+        ? '<span class="badge badge-accent">🔥 超標完成</span>'
+        : (isDone ? '<span class="badge badge-emerald">✓ 已完成</span>' : '');
 
-      const actionsHtml = isRest ? '' : (
-        '<div class="card-foot">' +
-          '<div class="foot-group">' +
-            (isCompleted
-              ? '<button type="button" class="mini-btn" data-plan-status="' + it.rowIndex + '" data-next-status="未開始">↺ 改未開始</button>'
-              : '<button type="button" class="mini-btn mini-btn-emerald" data-plan-status="' + it.rowIndex + '" data-next-status="已完成">✓ 完成</button>') +
-            (!isExceeded
-              ? '<button type="button" class="mini-btn mini-btn-accent" data-plan-status="' + it.rowIndex + '" data-next-status="超標完成">🔥 超標</button>'
-              : '') +
-          '</div>' +
-          '<div class="foot-group">' +
-            '<button type="button" class="mini-btn" data-open-alt="' + it.rowIndex + '">🔄 客滿找替代</button>' +
-            '<button type="button" class="mini-btn tabular" data-start-rest="90" data-rest-name="' + esc(it.exercise) + '">⏱️ 90s</button>' +
-          '</div>' +
-        '</div>'
-      );
+      const setsReps = [it.sets ? (esc(it.sets) + ' 組') : '', it.reps ? esc(it.reps) : ''].filter(Boolean).join(' × ');
+      const specParts = [];
+      if (setsReps) specParts.push(setsReps);
+      if (it.equipType) specParts.push(esc(it.equipType));
 
       return '' +
-        '<article class="gym-card ' + catCls + (isCompleted ? ' is-completed' : '') + '">' +
-          '<div class="card-body-spacer">' +
-            '<div class="card-head">' +
-              '<div style="min-width:0;">' +
-                '<div class="badge-row">' + dayTag + '<span class="badge ' + catBadgeCls + '">' + esc(it.category || '訓練') + '</span>' + statusBadge + '</div>' +
-                '<h3 class="card-title">' + esc(it.exercise) + '</h3>' +
-                (it.equipType ? '<div class="card-sub">' + esc(it.equipType) + '</div>' : '') +
-              '</div>' +
-              (it.targetWeight && !isRest
-                ? '<div class="weight-big tabular">' + esc(it.targetWeight) + '<small>建議重量 (Kg)</small></div>'
-                : '') +
-            '</div>' +
-            (!isRest ? (
-              '<div class="metrics-strip tabular">' +
-                (it.sets ? '<span class="metric-pill"><span>組數</span>' + esc(it.sets) + '</span>' : '') +
-                (it.reps ? '<span class="metric-pill"><span>次數</span>' + esc(it.reps) + '</span>' : '') +
-              '</div>'
-            ) : '') +
+        '<article class="workout-row ' + catCls + (isCompleted ? ' is-completed' : '') + '">' +
+          '<button type="button" class="check-circle ' + checkBtnCls + '" data-plan-status="' + it.rowIndex + '" data-next-status="' + nextCheckStatus + '" aria-label="切換完成狀態">' + checkGlyph + '</button>' +
+          '<div class="wr-main">' +
+            '<div class="wr-meta-row">' + dayTag + '<span class="badge ' + catBadgeCls + '">' + esc(it.category || '訓練') + '</span>' + statusPill + '</div>' +
+            '<h3 class="wr-title">' + esc(it.exercise) + '</h3>' +
+            (specParts.length ? '<div class="wr-spec-line mono">' + specParts.join(' · ') + '</div>' : '') +
             prHint +
-            (it.focusNote ? '<div class="focus-note">' + esc(it.focusNote) + '</div>' : '') +
+            (it.focusNote ? '<div class="wr-note">' + esc(it.focusNote) + '</div>' : '') +
           '</div>' +
-          actionsHtml +
+          '<div class="wr-right">' +
+            (it.targetWeight
+              ? '<div class="wr-weight-val"><span class="wr-weight-num display-num">' + esc(it.targetWeight) + '</span><span class="wr-weight-unit mono">kg</span></div>'
+              : '') +
+            '<div class="wr-actions">' +
+              '<button type="button" class="icon-action-btn is-fire ' + (isExceeded ? 'active' : '') + '" data-plan-status="' + it.rowIndex + '" data-next-status="' + (isExceeded ? '已完成' : '超標完成') + '" title="標記超標完成">🔥</button>' +
+              '<button type="button" class="icon-action-btn mono" data-start-rest="90" data-rest-name="' + esc(it.exercise) + '" title="啟動 90s 休息倒數">⏱️</button>' +
+              '<button type="button" class="icon-action-btn" data-open-alt="' + it.rowIndex + '" title="客滿找替代器材">🔄</button>' +
+            '</div>' +
+          '</div>' +
         '</article>';
     }).join('');
   }
@@ -855,54 +853,81 @@
       const catCls = getCategoryClass(m.category);
       const catBadgeCls = getCategoryBadgeClass(m.category);
       const logs = parseHistoryEntries(m.notes);
-      const isExpanded = expandedHistoryRows.has(m.rowIndex);
-      const shownLogs = isExpanded ? logs : logs.slice(0, 2);
-
-      const historyHtml = shownLogs.length ? (
-        '<div class="history-list">' +
-          shownLogs.map(function (line) {
-            return '<div class="history-item">' + esc(line) + '</div>';
-          }).join('') +
-        '</div>' +
-        (logs.length > 2
-          ? '<button type="button" class="mini-btn" style="margin-top:6px;align-self:flex-start;" data-toggle-hist="' + m.rowIndex + '">' +
-              (isExpanded ? '收合歷史紀錄 ▴' : ('展開全部 ' + logs.length + ' 筆突破紀錄 ▾')) +
-            '</button>'
-          : '')
-      ) : '';
-
-      const footMetaText = logs.length > 0
-        ? ('📈 ' + logs.length + ' 筆紀錄')
-        : (m.equipType ? esc(m.equipType) : '');
+      const latestLog = logs.length ? logs[0] : '';
+      const specText = [m.sets ? (m.sets + ' 組') : '', m.reps ? ('× ' + m.reps) : ''].filter(Boolean).join(' ');
 
       return '' +
-        '<article class="gym-card ' + catCls + '">' +
-          '<div class="card-body-spacer">' +
-            '<div class="card-head">' +
-              '<div style="min-width:0;">' +
-                '<div class="badge-row">' +
-                  '<span class="badge ' + catBadgeCls + '">' + esc(m.category.replace(/^\d+\.\s*/, '')) + '</span>' +
-                  (m.equipType ? '<span class="badge badge-slate">' + esc(m.equipType) + '</span>' : '') +
-                  (m.brand ? '<span class="badge badge-accent">' + esc(m.brand) + '</span>' : '') +
-                '</div>' +
-                '<h3 class="card-title">' + esc(m.name) + '</h3>' +
-              '</div>' +
-              '<div class="weight-big tabular">' +
-                esc(m.weightText || '—') + (m.weightNum ? ' kg' : '') +
-                '<small>' + (m.sets ? (esc(m.sets) + ' 組') : '') + (m.reps ? (' · ' + esc(m.reps)) : '') + '</small>' +
-              '</div>' +
+        '<article class="pr-row ' + catCls + '" data-open-machine="' + m.rowIndex + '">' +
+          '<div class="pr-col-info">' +
+            '<div class="badge-row">' +
+              '<span class="badge ' + catBadgeCls + '">' + esc(m.category.replace(/^\d+\.\s*/, '')) + '</span>' +
+              (m.equipType ? '<span class="badge badge-slate">' + esc(m.equipType) + '</span>' : '') +
+              (m.brand ? '<span class="badge badge-accent">' + esc(m.brand) + '</span>' : '') +
+              (logs.length ? '<span class="badge badge-emerald mono">📈 ' + logs.length + '</span>' : '') +
             '</div>' +
-            historyHtml +
+            '<h3 class="pr-name">' + esc(m.name) + '</h3>' +
+            (latestLog ? '<div class="pr-log-preview">' + esc(latestLog) + '</div>' : '') +
           '</div>' +
-          '<div class="card-foot">' +
-            '<span class="foot-meta">' + footMetaText + '</span>' +
-            '<div class="foot-group">' +
-              '<button type="button" class="mini-btn" data-start-rest="90" data-rest-name="' + esc(m.name) + '">⏱️ 90s</button>' +
-              '<button type="button" class="mini-btn mini-btn-accent" data-edit-machine="' + m.rowIndex + '">✏️ 更新重量 / PR</button>' +
-            '</div>' +
+          '<div class="pr-col-spec mono">' + esc(specText || '—') + '</div>' +
+          '<div class="pr-col-weight">' +
+            '<div class="pr-weight-big display-num">' + esc(m.weightText || '—') + (m.weightNum ? '<span class="wr-weight-unit">kg</span>' : '') + '</div>' +
+            '<div class="pr-weight-sub mono">' + esc(specText || '點看詳情 ›') + '</div>' +
+          '</div>' +
+          '<div class="pr-col-acts">' +
+            '<button type="button" class="icon-action-btn mono" data-start-rest="90" data-rest-name="' + esc(m.name) + '" title="90s 休息倒數">⏱️ 90s</button>' +
+            '<button type="button" class="icon-action-btn" data-edit-machine="' + m.rowIndex + '" title="更新重量與 PR">✏️ 更新</button>' +
           '</div>' +
         '</article>';
     }).join('');
+  }
+
+  function openMachineDetailModal(rowIndex) {
+    const m = (appData.machines || []).find(function (x) { return x.rowIndex === rowIndex; });
+    const box = $('machineDetailContent');
+    if (!m || !box) return;
+    const catCls = getCategoryClass(m.category);
+    const catBadgeCls = getCategoryBadgeClass(m.category);
+    const logs = parseHistoryEntries(m.notes);
+
+    const historyHtml = logs.length
+      ? ('<div class="md-history-list">' + logs.map(function (line) {
+          return '<div class="md-history-row">' + esc(line) + '</div>';
+        }).join('') + '</div>')
+      : '<div class="empty-box" style="padding:14px 10px;">目前尚未記錄突破筆記，點下方「✏️ 更新重量 / PR」即可追加至試算表。</div>';
+
+    box.innerHTML = '' +
+      '<div class="md-hero ' + catCls + '">' +
+        '<div class="md-hero-top">' +
+          '<div style="min-width:0;">' +
+            '<div class="badge-row">' +
+              '<span class="badge ' + catBadgeCls + '">' + esc(m.category.replace(/^\d+\.\s*/, '')) + '</span>' +
+              (m.equipType ? '<span class="badge badge-slate">' + esc(m.equipType) + '</span>' : '') +
+              (m.brand ? '<span class="badge badge-accent">' + esc(m.brand) + '</span>' : '') +
+            '</div>' +
+            '<h2 class="md-name">' + esc(m.name) + '</h2>' +
+          '</div>' +
+          '<button type="button" data-md-close class="modal-close" aria-label="關閉">✕</button>' +
+        '</div>' +
+        '<div class="md-stats-bar">' +
+          '<div><div class="md-stat-lbl">目前重量</div><div class="md-stat-val mono is-accent">' + esc(m.weightText || '—') + (m.weightNum ? ' kg' : '') + '</div></div>' +
+          '<div><div class="md-stat-lbl">組數</div><div class="md-stat-val mono">' + esc(m.sets || '—') + '</div></div>' +
+          '<div><div class="md-stat-lbl">次數 / 時間</div><div class="md-stat-val mono" style="font-size:14px;">' + esc(m.reps || '—') + '</div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="md-history-sec">' +
+        '<div class="kicker-tag mono">PR &amp; PROGRESS TIMELINE (' + logs.length + ')</div>' +
+        historyHtml +
+      '</div>' +
+      '<div class="md-actions-bar">' +
+        '<button type="button" class="mini-btn" data-start-rest="90" data-rest-name="' + esc(m.name) + '">⏱️ 啟動 90s 計時</button>' +
+        '<button type="button" class="mini-btn mini-btn-accent" data-edit-machine="' + m.rowIndex + '">✏️ 更新重量 / PR</button>' +
+      '</div>';
+
+    $('machineDetailModal').classList.remove('hidden');
+  }
+
+  function closeMachineDetailModal() {
+    if ($('machineDetailModal')) $('machineDetailModal').classList.add('hidden');
   }
 
   function openMachineModal(rowIndex) {
@@ -995,19 +1020,27 @@
     const polyStr = pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
     const areaStr = pts[0].x.toFixed(1) + ',' + (padT + innerH) + ' ' + polyStr + ' ' + pts[pts.length - 1].x.toFixed(1) + ',' + (padT + innerH);
 
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark'
+      || document.documentElement.getAttribute('data-xiaoai-scene') === 'observatory';
+    const strokeCol = isDark ? '#C8FF2E' : '#F24C1E';
+    const dotLastCol = isDark ? '#34D399' : '#0C9469';
+    const dotStrokeCol = isDark ? '#111720' : '#FFFFFF';
+    const gridCol = isDark ? 'rgba(242,246,250,0.10)' : 'rgba(17,22,28,0.09)';
+    const tickCol = isDark ? '#7F8FA3' : '#687482';
+
     const midY = (minY + maxY) / 2;
     const gridVals = [maxY, midY, minY];
     const gridHtml = gridVals.map(function (val) {
       const y = padT + innerH - ((val - minY) / spanY) * innerH;
-      return '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="rgba(15,23,42,0.1)" stroke-dasharray="3,3" />' +
-             '<text x="' + (padL - 5) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" font-weight="600" fill="#64748B">' + val.toFixed(1) + '</text>';
+      return '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="' + gridCol + '" stroke-dasharray="3,3" />' +
+             '<text x="' + (padL - 5) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="10" font-weight="700" fill="' + tickCol + '">' + val.toFixed(1) + '</text>';
     }).join('');
 
     const dotsHtml = pts.map(function (p, i) {
       const isLast = i === pts.length - 1;
-      const r = isLast ? 4.4 : 2.5;
-      const fill = isLast ? '#10B981' : '#F97316';
-      return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + fill + '" stroke="#FFFFFF" stroke-width="1.4">' +
+      const r = isLast ? 4.6 : 2.6;
+      const fill = isLast ? dotLastCol : strokeCol;
+      return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + fill + '" stroke="' + dotStrokeCol + '" stroke-width="1.5">' +
                '<title>' + esc(p.w.date + ' ' + p.w.kg.toFixed(1) + 'kg') + '</title>' +
              '</circle>';
     }).join('');
@@ -1020,21 +1053,21 @@
       '<svg viewBox="0 0 ' + W + ' ' + H + '" aria-label="體重趨勢折線圖">' +
         '<defs>' +
           '<linearGradient id="wAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
-            '<stop offset="0%" stop-color="#F97316" stop-opacity="0.26" />' +
-            '<stop offset="100%" stop-color="#F97316" stop-opacity="0.02" />' +
+            '<stop offset="0%" stop-color="' + strokeCol + '" stop-opacity="0.26" />' +
+            '<stop offset="100%" stop-color="' + strokeCol + '" stop-opacity="0.01" />' +
           '</linearGradient>' +
         '</defs>' +
         gridHtml +
         '<polygon points="' + areaStr + '" fill="url(#wAreaGrad)" />' +
-        '<polyline points="' + polyStr + '" fill="none" stroke="#F97316" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />' +
+        '<polyline points="' + polyStr + '" fill="none" stroke="' + strokeCol + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />' +
         dotsHtml +
-        '<text x="' + (W - padR).toFixed(1) + '" y="13" text-anchor="end" font-size="11" font-weight="800" fill="#059669">最新 ' + lastPt.w.kg.toFixed(1) + ' kg</text>' +
-        '<text x="' + padL + '" y="' + (H - 6) + '" font-size="10" font-weight="600" fill="#64748B">' + esc(firstDate) + '</text>' +
-        '<text x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end" font-size="10" font-weight="600" fill="#64748B">' + esc(lastDate) + '</text>' +
+        '<text x="' + (W - padR).toFixed(1) + '" y="13" text-anchor="end" font-size="11" font-weight="800" fill="' + dotLastCol + '">最新 ' + lastPt.w.kg.toFixed(1) + ' kg</text>' +
+        '<text x="' + padL + '" y="' + (H - 6) + '" font-size="10" font-weight="700" fill="' + tickCol + '">' + esc(firstDate) + '</text>' +
+        '<text x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end" font-size="10" font-weight="700" fill="' + tickCol + '">' + esc(lastDate) + '</text>' +
       '</svg>';
 
     if (cap) {
-      cap.innerHTML = '<span>區間最低 ' + rawMin.toFixed(1) + ' kg</span><span>區間最高 ' + rawMax.toFixed(1) + ' kg</span>';
+      cap.innerHTML = '<span>MIN ' + rawMin.toFixed(1) + ' kg</span><span>MAX ' + rawMax.toFixed(1) + ' kg</span>';
     }
   }
 
@@ -1067,21 +1100,21 @@
 
     let html = shown.map(function (w) {
       return '' +
-        '<div class="weight-card">' +
-          '<div class="weight-card-top">' +
-            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-              '<strong class="tabular" style="font-size:13px;color:var(--text-main);">' + esc(w.date) + '</strong>' +
+        '<div class="wt-entry">' +
+          '<div class="wt-top">' +
+            '<div class="wt-date-group">' +
+              '<span class="wt-date mono">' + esc(w.date) + '</span>' +
               (w.weekday ? '<span class="badge badge-slate">週' + esc(w.weekday) + '</span>' : '') +
               (w.period ? '<span class="badge badge-sky">' + esc(w.period) + '</span>' : '') +
             '</div>' +
-            '<div class="weight-kg-val tabular">' + Number(w.kg).toFixed(1) + ' kg</div>' +
+            '<div class="wt-kg display-num">' + Number(w.kg).toFixed(1) + ' <span style="font-size:12px;font-style:normal;">kg</span></div>' +
           '</div>' +
-          (w.note ? '<div class="weight-note">' + esc(w.note) + '</div>' : '') +
+          (w.note ? '<div class="wt-note">' + esc(w.note) + '</div>' : '') +
         '</div>';
     }).join('');
 
     if (!showAllWeights && rev.length > 24) {
-      html += '<button type="button" id="showAllWeightsBtn" class="btn-ghost" style="grid-column:1 / -1;">顯示全部 ' + rev.length + ' 筆紀錄 ▾</button>';
+      html += '<button type="button" id="showAllWeightsBtn" class="btn-ghost" style="margin-top:10px;padding:9px;width:100%;">顯示全部 ' + rev.length + ' 筆紀錄 ▾</button>';
     }
     listEl.innerHTML = html;
   }
@@ -1248,7 +1281,39 @@
       if (e.target && e.target.id === 'showAllWeightsBtn') {
         showAllWeights = true;
         renderWeight();
+        return;
       }
+      if (e.target.closest('button, a, input, select, textarea, label')) return;
+      const openMRow = e.target.closest('[data-open-machine]');
+      if (openMRow) {
+        openMachineDetailModal(parseInt(openMRow.getAttribute('data-open-machine'), 10));
+      }
+    });
+
+    // Machine Detail Bottom Sheet (#machineDetailModal)
+    if ($('machineDetailModal')) {
+      $('machineDetailModal').addEventListener('click', function (e) {
+        if (e.target === this || e.target.closest('[data-md-close]')) {
+          closeMachineDetailModal();
+          return;
+        }
+        const restBtn = e.target.closest('[data-start-rest]');
+        if (restBtn) {
+          startRestTimer(restBtn.getAttribute('data-start-rest'), restBtn.getAttribute('data-rest-name') || '');
+          closeMachineDetailModal();
+          return;
+        }
+        const editBtn = e.target.closest('[data-edit-machine]');
+        if (editBtn) {
+          const r = parseInt(editBtn.getAttribute('data-edit-machine'), 10);
+          closeMachineDetailModal();
+          openMachineModal(r);
+        }
+      });
+    }
+
+    window.addEventListener('gym-theme-change', function () {
+      renderWeightSvgChart(appData.weights || []);
     });
 
     // Machines search, sort, multi-select category & sub-filter chips

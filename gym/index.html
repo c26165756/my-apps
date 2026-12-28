@@ -1,18 +1,40 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#EDF6FF">
+  <meta name="theme-color" content="#F6F7F3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>健身戰情室 · 課表與器材快查</title>
+  <title>健身戰情室 · 運動場計時誌與課表手帳</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.png">
   <link rel="apple-touch-icon" href="./icon.png">
   <meta name="xiaoai-app-id" content="gym">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../xiaoai-hub/embed.css">
   <script src="../xiaoai-hub/embed.js"></script>
+  <script>
+    (function () {
+      function applySceneTheme(sc) {
+        var root = document.documentElement;
+        var scene = sc || root.getAttribute('data-xiaoai-scene') || '';
+        var theme = (scene === 'observatory') ? 'dark' : 'light';
+        root.setAttribute('data-theme', theme);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#090D12' : '#F6F7F3');
+      }
+      applySceneTheme(window.XiaoaiEmbed && window.XiaoaiEmbed.scene);
+      if (window.XiaoaiEmbed && typeof window.XiaoaiEmbed.onSceneChange === 'function') {
+        window.XiaoaiEmbed.onSceneChange(function (sc) {
+          applySceneTheme(sc);
+          window.dispatchEvent(new CustomEvent('gym-theme-change', { detail: sc }));
+        });
+      }
+    })();
+  </script>
   <script>
     window.GYM_GAS_URL = 'https://script.google.com/macros/s/AKfycbzvtAE0jkAakdVTNhJkA2vu00qd_wzLzg_fCQqteVAxjaL8YY6L4o2labSiQKBJK5ILag/exec';
     (function () {
@@ -98,73 +120,86 @@
       <button id="dismissUpgradeBtn" type="button" class="modal-close" aria-label="關閉">✕</button>
     </div>
 
-    <!-- ACTIVE REST TIMER BAR (floating when running) -->
+    <!-- ACTIVE REST TIMER BAR (Precision Chrono Ribbon when running) -->
     <div id="restTimerActive" class="timer-active-bar hidden" role="status" aria-live="polite">
       <div class="timer-active-top">
         <div class="timer-active-left">
-          <span class="timer-pulse">⏱️</span>
+          <span class="timer-dot" aria-hidden="true"></span>
           <span id="timerLabel" class="timer-lbl">組間休息倒數</span>
         </div>
-        <div id="timerDisplay" class="timer-clock tabular">01:30</div>
+        <div id="timerDisplay" class="timer-clock mono">01:30</div>
         <div class="timer-active-btns">
-          <button type="button" id="timerPlusBtn" class="mini-btn">+30s</button>
-          <button type="button" id="timerStopBtn" class="mini-btn mini-btn-danger">結束</button>
+          <button type="button" id="timerPlusBtn" class="chrono-btn">+30s</button>
+          <button type="button" id="timerStopBtn" class="chrono-btn chrono-btn-stop">結束</button>
         </div>
       </div>
       <div class="timer-track"><div id="timerFill" class="timer-fill" style="width:100%;"></div></div>
     </div>
 
-    <!-- ==================== TAB 1: WEEKLY PLAN ==================== -->
+    <!-- ==================== TAB 1: WEEKLY PLAN (TRACK SCOREBOARD + LINEAR CHECKLIST) ==================== -->
     <section id="panel-plan" class="stack">
-      <div class="panel hero-panel">
-        <div class="hero-top">
+      <div class="track-masthead">
+        <div class="masthead-top">
           <div style="min-width:0;">
-            <div id="planRangeBadge" class="badge badge-accent">本週課表</div>
-            <h2 id="planTitleText" class="hero-title">本週訓練計畫</h2>
+            <div class="masthead-kicker-row">
+              <span class="kicker-tag mono">TRAINING LOG</span>
+              <span id="planRangeBadge" class="range-tag mono">本週課表</span>
+            </div>
+            <h2 id="planTitleText" class="masthead-title">本週訓練計畫</h2>
+            <p id="planFocusText" class="masthead-desc"></p>
           </div>
-          <div class="hero-pct-box tabular">
-            <div id="planPctVal" class="hero-pct-num">0%</div>
-            <div id="planPctSub" class="hero-pct-sub">0 / 0 完成</div>
+          <div class="masthead-score">
+            <div id="planPctVal" class="score-big display-num">0%</div>
+            <div id="planPctSub" class="score-sub mono">0 / 0 完成</div>
           </div>
-        </div>
-        <p id="planFocusText" class="hero-desc"></p>
-        <div class="progress-track">
-          <div id="planProgressFill" class="progress-fill" style="width:0%;"></div>
         </div>
 
-        <!-- Quick Rest Timer Controls -->
-        <div class="rest-quick-row">
-          <span class="rest-quick-label">⏱️ 組間休息</span>
-          <div class="rest-quick-btns">
-            <button type="button" class="chip-btn tabular" data-start-rest="60">60s</button>
-            <button type="button" class="chip-btn tabular" data-start-rest="90">90s</button>
-            <button type="button" class="chip-btn tabular" data-start-rest="120">120s</button>
+        <div class="track-bar-wrap">
+          <div class="progress-track">
+            <div id="planProgressFill" class="progress-fill" style="width:0%;"></div>
+          </div>
+        </div>
+
+        <!-- Precision Chrono Quick Bar -->
+        <div class="chrono-dock">
+          <span class="chrono-dock-lbl mono">REST CHRONO · 組間休息</span>
+          <div class="chrono-dock-btns">
+            <button type="button" class="chrono-chip mono" data-start-rest="60">60s</button>
+            <button type="button" class="chrono-chip mono" data-start-rest="90">90s</button>
+            <button type="button" class="chrono-chip mono" data-start-rest="120">120s</button>
           </div>
         </div>
       </div>
 
-      <!-- Day Picker Pills -->
-      <div id="planDayPills" class="day-pills-row"></div>
+      <!-- Desktop Split: Left Mon-Sun Vertical Rail / Right Linear Workout Checklist -->
+      <div class="plan-workbench">
+        <aside class="plan-day-rail" aria-label="本週日期切換">
+          <div id="planDayPills" class="day-pills-row"></div>
+        </aside>
 
-      <div class="result-bar">
-        <div id="planDayHeading" class="result-title">今日課表</div>
-        <span id="planDayCount" class="result-sub tabular"></span>
+        <div class="plan-track-main">
+          <div class="section-bar">
+            <div style="min-width:0;">
+              <div class="kicker-tag mono">SESSION CHECKLIST</div>
+              <div id="planDayHeading" class="section-title">今日課表</div>
+            </div>
+            <span id="planDayCount" class="section-sub mono"></span>
+          </div>
+          <div id="planList" class="workout-rail"></div>
+        </div>
       </div>
-
-      <div id="planList" class="card-grid-2"></div>
     </section>
 
-    <!-- ==================== TAB 2: MACHINES QUICK LOOKUP ==================== -->
+    <!-- ==================== TAB 2: MACHINES PR INDEX ==================== -->
     <section id="panel-machines" class="stack hidden">
-      <div class="panel filter-panel">
-        <label for="machineSearchInput" class="field-label">快搜動作、肌群或品牌（空白分隔可疊加，例：hoist 腿、啞鈴 胸）</label>
+      <div class="filter-dock">
         <div class="search-row">
           <div class="search-box">
-            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
               <circle cx="11" cy="11" r="7"></circle>
               <path d="M20 20l-3.5-3.5"></path>
             </svg>
-            <input id="machineSearchInput" type="text" class="input-text" placeholder="輸入關鍵字，例：hoist 胸、腿推...">
+            <input id="machineSearchInput" type="text" class="input-text" placeholder="搜尋動作、肌群或品牌（空白疊加，例：hoist 腿）">
           </div>
           <select id="machineSortSelect" class="input-text sort-select" aria-label="排序方式">
             <option value="default">預設順序</option>
@@ -174,67 +209,96 @@
           <button id="clearMachineSearchBtn" type="button" class="btn-ghost">重設</button>
         </div>
 
-        <div class="filter-group">
-          <span class="filter-group-lbl">肌群（可複選）</span>
-          <div id="machineCatChips" class="chip-wrap"></div>
-        </div>
-
-        <div class="filter-group">
-          <span class="filter-group-lbl">類型 / 品牌（可疊加）</span>
-          <div id="machineSubChips" class="chip-wrap"></div>
+        <div class="filter-strips">
+          <div class="filter-inline-row">
+            <span class="filter-inline-lbl">肌群</span>
+            <div id="machineCatChips" class="chip-scroll"></div>
+          </div>
+          <div class="filter-inline-row">
+            <span class="filter-inline-lbl">篩選</span>
+            <div id="machineSubChips" class="chip-scroll"></div>
+          </div>
         </div>
       </div>
 
-      <div class="result-bar">
-        <div id="machineListTitle" class="result-title">全部健身器材</div>
-        <span id="machineListCount" class="result-sub tabular"></span>
+      <div class="section-bar">
+        <div style="min-width:0;">
+          <div class="kicker-tag mono">EQUIPMENT PR INDEX</div>
+          <div id="machineListTitle" class="section-title">全部健身器材</div>
+        </div>
+        <span id="machineListCount" class="section-sub mono"></span>
       </div>
 
-      <div id="machineList" class="card-grid-2"></div>
+      <div class="pr-ledger-wrap">
+        <div class="pr-ledger-head mono" aria-hidden="true">
+          <span>器材 · 肌群 / 品牌</span>
+          <span style="text-align:center;">組數 × 次數</span>
+          <span style="text-align:right;">目前重量</span>
+          <span style="text-align:right;">操作</span>
+        </div>
+        <div id="machineList" class="pr-ledger"></div>
+      </div>
     </section>
 
-    <!-- ==================== TAB 3: WEIGHT & TREND ==================== -->
+    <!-- ==================== TAB 3: WEIGHT TELEMETRY & TIMELINE ==================== -->
     <section id="panel-weight" class="stack hidden">
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div id="statLatestKg" class="stat-num tabular" style="color:var(--accent-soft);">--</div>
-          <div id="statLatestDelta" class="stat-lbl">最新體重</div>
+      <div class="telemetry-strip">
+        <div class="telemetry-hero-cell">
+          <div class="kicker-tag mono">BODYWEIGHT TELEMETRY</div>
+          <div class="telemetry-hero-val-row">
+            <div id="statLatestKg" class="telemetry-hero-num display-num">--</div>
+            <div id="statLatestDelta" class="telemetry-delta mono">最新體重</div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div id="statMinKg" class="stat-num tabular" style="color:var(--emerald);">--</div>
-          <div class="stat-lbl">歷史最低</div>
-        </div>
-        <div class="stat-card">
-          <div id="statAvgKg" class="stat-num tabular" style="color:var(--sky);">--</div>
-          <div class="stat-lbl">歷史平均</div>
-        </div>
-        <div class="stat-card">
-          <div id="statDaysCnt" class="stat-num tabular">--</div>
-          <div class="stat-lbl">追蹤天數</div>
+
+        <div class="telemetry-kpis">
+          <div class="telemetry-kpi">
+            <div class="telemetry-kpi-lbl">歷史最低</div>
+            <div id="statMinKg" class="telemetry-kpi-val mono is-emerald">--</div>
+          </div>
+          <div class="telemetry-kpi">
+            <div class="telemetry-kpi-lbl">歷史平均</div>
+            <div id="statAvgKg" class="telemetry-kpi-val mono is-sky">--</div>
+          </div>
+          <div class="telemetry-kpi">
+            <div class="telemetry-kpi-lbl">追蹤筆數</div>
+            <div id="statDaysCnt" class="telemetry-kpi-val mono">--</div>
+          </div>
         </div>
       </div>
 
-      <div class="panel">
-        <div class="result-bar" style="margin-bottom:8px;">
-          <div class="result-title">📈 近期體重變化趨勢（近 30 筆）</div>
-          <button id="weightAddMainBtn" type="button" class="mini-btn mini-btn-accent">＋ 記今日體重</button>
+      <div class="weight-workbench">
+        <div class="weight-chart-col stack">
+          <div class="chart-stage">
+            <div class="section-bar" style="margin-bottom:8px;">
+              <div>
+                <div class="kicker-tag mono">30-ENTRY TREND</div>
+                <div class="section-title">近期體重變化曲線</div>
+              </div>
+              <button id="weightAddMainBtn" type="button" class="mini-btn mini-btn-accent">＋ 記今日體重</button>
+            </div>
+            <div id="weightChartBox" class="chart-box"></div>
+            <div id="weightChartCaption" class="chart-caption mono"></div>
+          </div>
+
+          <div class="utility-strip">
+            <span class="utility-lbl mono">SYSTEM TOOLS</span>
+            <div class="utility-btns">
+              <button id="forceSyncBtn" type="button" class="mini-btn">🔄 強制重新同步</button>
+              <button id="logoutKeyBtn" type="button" class="mini-btn mini-btn-danger">🔑 重設暗號</button>
+            </div>
+          </div>
         </div>
-        <div id="weightChartBox" class="chart-box"></div>
-        <div id="weightChartCaption" class="chart-caption tabular"></div>
-      </div>
 
-      <div class="result-bar">
-        <div id="weightHistoryTitle" class="result-title">📝 體態與教練筆記紀錄</div>
-        <span id="weightHistorySub" class="result-sub tabular"></span>
-      </div>
-      <div id="weightList" class="card-grid-2"></div>
-
-      <!-- Tools & Auth Card -->
-      <div class="panel">
-        <div class="result-title" style="margin-bottom:10px;">⚙️ 連線與工具</div>
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          <button id="forceSyncBtn" type="button" class="mini-btn mini-btn-accent">🔄 強制重新同步試算表</button>
-          <button id="logoutKeyBtn" type="button" class="mini-btn mini-btn-danger">🔑 重設存取暗號</button>
+        <div class="weight-timeline-col stack-sm">
+          <div class="section-bar">
+            <div>
+              <div class="kicker-tag mono">LOGBOOK TIMELINE</div>
+              <div id="weightHistoryTitle" class="section-title">體態與教練筆記</div>
+            </div>
+            <span id="weightHistorySub" class="section-sub mono"></span>
+          </div>
+          <div id="weightList" class="weight-timeline"></div>
         </div>
       </div>
     </section>
@@ -270,6 +334,7 @@
   <!-- MODAL 1: BUSY MACHINE ALTERNATIVES -->
   <div id="altModal" class="modal-backdrop hidden">
     <div class="modal-sheet">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
       <div class="modal-head">
         <div>
           <h2 id="altModalTitle" class="modal-title">🔄 客滿替代器材速查</h2>
@@ -284,6 +349,7 @@
   <!-- MODAL 2: EDIT MACHINE WEIGHT / PR LOG -->
   <div id="machineModal" class="modal-backdrop hidden">
     <div class="modal-sheet">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
       <div class="modal-head">
         <div>
           <h2 id="machineModalTitle" class="modal-title">✏️ 更新器材重量與突破紀錄</h2>
@@ -295,15 +361,15 @@
         <div class="form-row-3">
           <div>
             <label for="mWeightInput" class="field-label">重量 (Kg)</label>
-            <input id="mWeightInput" type="text" class="input-text tabular" placeholder="例：75">
+            <input id="mWeightInput" type="text" class="input-text mono" placeholder="例：75">
           </div>
           <div>
             <label for="mSetsInput" class="field-label">組數</label>
-            <input id="mSetsInput" type="text" class="input-text tabular" placeholder="例：4">
+            <input id="mSetsInput" type="text" class="input-text mono" placeholder="例：4">
           </div>
           <div>
             <label for="mRepsInput" class="field-label">次數 / 時間</label>
-            <input id="mRepsInput" type="text" class="input-text tabular" placeholder="例：12,12,12,12">
+            <input id="mRepsInput" type="text" class="input-text mono" placeholder="例：12,12,12,12">
           </div>
         </div>
         <div>
@@ -322,6 +388,7 @@
   <!-- MODAL 3: ADD / UPDATE WEIGHT -->
   <div id="weightModal" class="modal-backdrop hidden">
     <div class="modal-sheet" style="max-width:440px;">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
       <div class="modal-head">
         <h2 class="modal-title">⚖️ 記錄體重與訓練筆記</h2>
         <button id="closeWeightModalBtn" type="button" class="modal-close">✕</button>
@@ -330,7 +397,7 @@
         <div class="form-row-2">
           <div>
             <label for="wDateInput" class="field-label">日期</label>
-            <input id="wDateInput" type="date" class="input-text tabular">
+            <input id="wDateInput" type="date" class="input-text mono">
           </div>
           <div>
             <label for="wPeriodInput" class="field-label">狀態與時段</label>
@@ -345,11 +412,11 @@
         <div>
           <label for="wKgInput" class="field-label">體重 (kg)</label>
           <div class="weight-stepper">
-            <button type="button" class="mini-btn tabular" data-w-delta="-0.5">-0.5</button>
-            <button type="button" class="mini-btn tabular" data-w-delta="-0.1">-0.1</button>
-            <input id="wKgInput" type="number" step="0.1" inputmode="decimal" class="input-num tabular" style="font-size:20px;text-align:center;" placeholder="70.0">
-            <button type="button" class="mini-btn tabular" data-w-delta="0.1">+0.1</button>
-            <button type="button" class="mini-btn tabular" data-w-delta="0.5">+0.5</button>
+            <button type="button" class="mini-btn mono" data-w-delta="-0.5">-0.5</button>
+            <button type="button" class="mini-btn mono" data-w-delta="-0.1">-0.1</button>
+            <input id="wKgInput" type="number" step="0.1" inputmode="decimal" class="input-num mono" style="font-size:20px;text-align:center;" placeholder="70.0">
+            <button type="button" class="mini-btn mono" data-w-delta="0.1">+0.1</button>
+            <button type="button" class="mini-btn mono" data-w-delta="0.5">+0.5</button>
           </div>
         </div>
         <div>
@@ -358,6 +425,14 @@
         </div>
         <button id="weightSaveBtn" type="button" class="btn-primary">✓ 寫入試算表（並同步更新儀表板）</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: MACHINE DETAIL & PR TIMELINE SHEET -->
+  <div id="machineDetailModal" class="modal-backdrop hidden">
+    <div class="modal-sheet machine-detail-sheet">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      <div id="machineDetailContent"></div>
     </div>
   </div>
 
