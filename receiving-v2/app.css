@@ -1,9 +1,12 @@
 :root {
-  --bg-page: #f3f6f9;
+  --bg-page: #f2f3ef;
   --surface: #ffffff;
-  --border-soft: rgba(226, 232, 240, 0.9);
-  --text-main: #0f172a;
-  --text-muted: #64748b;
+  --surface-inset: #f7f8f5;
+  --border-soft: #e2e5de;
+  --border-strong: #cfd4ca;
+  --text-main: #181c18;
+  --text-muted: #5f665f;
+  --role-accent: #15803d;
 }
 
 * {
@@ -24,15 +27,15 @@ body {
 }
 
 body.theme-prep {
-  background-image: radial-gradient(circle at top center, rgba(217, 119, 6, 0.06), transparent 46%);
+  --role-accent: #15803d;
 }
 
 body.theme-qc {
-  background-image: radial-gradient(circle at top center, rgba(2, 132, 199, 0.06), transparent 46%);
+  --role-accent: #0e7490;
 }
 
 body.theme-all {
-  background-image: radial-gradient(circle at top center, rgba(5, 150, 105, 0.06), transparent 46%);
+  --role-accent: #1f2937;
 }
 
 .tabular-nums {
@@ -51,29 +54,30 @@ body.theme-all {
 .card-surface {
   background: var(--surface);
   border: 1px solid var(--border-soft);
-  border-radius: 1.125rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 20px -12px rgba(15, 23, 42, 0.08);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(24, 28, 24, 0.03);
 }
 
 .sticky-bar-blur {
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(226, 232, 240, 0.95);
-  box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.06);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border-soft);
+  box-shadow: 0 -2px 12px rgba(24, 28, 24, 0.04);
 }
 
 .header-blur {
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-soft);
+  border-top: 2.5px solid var(--role-accent);
 }
 
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -82,7 +86,7 @@ body.theme-all {
 }
 
 .animate-fade {
-  animation: fadeSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: fadeSlideUp 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ==================== 紙本電子表單 A4 橫式 14 欄擬真樣式 ==================== */
