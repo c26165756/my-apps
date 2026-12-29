@@ -346,8 +346,39 @@
     return Math.round((target.getTime() - today.getTime()) / 86400000);
   }
 
-  /* ==================== Unified Dual-Scene Sync ==================== */
+  /* ==================== Unified 5-Scene + Auto Time-of-Day Sync ==================== */
+  var BG_MODE_KEY = 'xiaoai_hub_bg_mode_v1';
+  var HUB_BG_DEFS = {
+    sakura:      { icon: '🌸', label: '櫻花', themeScene: 'sunset',      name: '櫻花晴空陽台' },
+    cafe:        { icon: '☕', label: '書房', themeScene: 'sunset',      name: '午後咖啡書房' },
+    sunset:      { icon: '🌇', label: '夕陽', themeScene: 'sunset',      name: '夕陽教室' },
+    rainy_night: { icon: '🌃', label: '雨夜', themeScene: 'observatory', name: '雨夜霓虹窗景' },
+    observatory: { icon: '🌌', label: '星海', themeScene: 'observatory', name: '星海觀測室' }
+  };
+  var HUB_BG_CYCLE = ['auto', 'sakura', 'cafe', 'sunset', 'rainy_night', 'observatory'];
+  var bgMode = (function () {
+    var saved = readLocal(BG_MODE_KEY);
+    if (saved && HUB_BG_CYCLE.indexOf(saved) >= 0) return saved;
+    return 'auto';
+  })();
+
+  function resolveAutoBgKey() {
+    var h = new Date().getHours();
+    if (h >= 6 && h < 12) return 'sakura';
+    if (h >= 12 && h < 17) return 'cafe';
+    if (h >= 17 && h < 19) return 'sunset';
+    if (h >= 19 && h < 23) return 'rainy_night';
+    return 'observatory';
+  }
+
+  function getActiveBgKey() {
+    return bgMode === 'auto' ? resolveAutoBgKey() : (HUB_BG_DEFS[bgMode] ? bgMode : 'observatory');
+  }
+
   function syncSceneUI() {
+    var bgKey = getActiveBgKey();
+    var def = HUB_BG_DEFS[bgKey] || HUB_BG_DEFS.observatory;
+    currentScene = def.themeScene;
     var isSunset = currentScene === 'sunset';
     document.documentElement.setAttribute('data-hub-scene', currentScene);
     document.documentElement.setAttribute('data-shell-theme', isSunset ? 'light' : 'dark');
@@ -355,11 +386,15 @@
     var meta = document.getElementById('hub-theme-color');
     if (meta) meta.setAttribute('content', isSunset ? '#FDF4EF' : '#0D131F');
 
-    if (bgObsEl) bgObsEl.classList.toggle('is-active', !isSunset);
-    if (bgSunEl) bgSunEl.classList.toggle('is-active', isSunset);
+    Object.keys(HUB_BG_DEFS).forEach(function (k) {
+      var el = document.getElementById('home-bg-' + k);
+      if (el) el.classList.toggle('is-active', k === bgKey);
+    });
+    var fgSp = document.getElementById('home-fg-sparkles');
+    if (fgSp) fgSp.style.opacity = (bgKey === 'cafe' || bgKey === 'sunset') ? '0.25' : '0.85';
 
-    var icon = isSunset ? '🌅' : '🌌';
-    var label = isSunset ? '夕陽' : '星海';
+    var icon = bgMode === 'auto' ? '🕒' : def.icon;
+    var label = bgMode === 'auto' ? ('自動·' + def.label) : def.label;
     if (sceneIconDesktop) sceneIconDesktop.textContent = icon;
     if (sceneLabelDesktop) sceneLabelDesktop.textContent = label;
     if (sceneIconMobile) sceneIconMobile.textContent = icon;
@@ -385,20 +420,39 @@
   }
 
   function setScene(nextScene, announce) {
-    var normalized = nextScene === 'sunset' ? 'sunset' : 'observatory';
-    currentScene = normalized;
-    writeLocal(SCENE_KEY, normalized);
-    writeLocal(LEGACY_THEME_KEY, normalized === 'sunset' ? 'light' : 'dark');
+    if (nextScene === 'auto' || HUB_BG_DEFS[nextScene]) {
+      bgMode = nextScene;
+      writeLocal(BG_MODE_KEY, bgMode);
+    } else {
+      bgMode = nextScene === 'sunset' ? 'sunset' : 'observatory';
+      writeLocal(BG_MODE_KEY, bgMode);
+    }
+    var bgKey = getActiveBgKey();
+    var def = HUB_BG_DEFS[bgKey] || HUB_BG_DEFS.observatory;
+    currentScene = def.themeScene;
+    writeLocal(SCENE_KEY, currentScene);
+    writeLocal(LEGACY_THEME_KEY, currentScene === 'sunset' ? 'light' : 'dark');
     syncSceneUI();
-    broadcastSceneToFrames(normalized);
+    broadcastSceneToFrames(currentScene);
     if (announce) {
-      showToast(normalized === 'sunset' ? '🌅 已切換為「夕陽暖光」並同步各模組' : '🌌 已切換為「星海夜空」並同步各模組');
+      showToast(bgMode === 'auto'
+        ? ('🕒 已開啟「隨時間自動切換」（目前：' + def.icon + ' ' + def.name + '）')
+        : (def.icon + ' 已切換背景「' + def.name + '」並同步各模組'));
     }
   }
 
   function toggleScene() {
-    setScene(currentScene === 'sunset' ? 'observatory' : 'sunset', true);
+    var idx = HUB_BG_CYCLE.indexOf(bgMode);
+    var next = HUB_BG_CYCLE[(idx + 1) % HUB_BG_CYCLE.length];
+    setScene(next, true);
   }
+  setInterval(function () {
+    if (bgMode === 'auto') {
+      var prevTheme = currentScene;
+      syncSceneUI();
+      if (currentScene !== prevTheme) broadcastSceneToFrames(currentScene);
+    }
+  }, 60000);
 
   /* ==================== Live2D Stage Runtime ==================== */
   function stopLipSync() {

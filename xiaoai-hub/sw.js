@@ -1,4 +1,4 @@
-const CACHE_NAME = 'xiaoai-hub-shell-v16';
+const CACHE_NAME = 'xiaoai-hub-shell-v17';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,9 @@ const SHELL_ASSETS = [
   './live2d/player/static.webp',
   './live2d/bg/observatory.webp',
   './live2d/bg/sunset.webp',
+  './live2d/bg/sakura.webp',
+  './live2d/bg/cafe.webp',
+  './live2d/bg/rainy_night.webp',
   './live2d/bg/foreground.webp'
 ];
 
