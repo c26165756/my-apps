@@ -505,12 +505,30 @@
 
   /* ==================== Tab 1: 本週課表 ==================== */
 
+  function fmtSetsText(v) {
+    const s = String(v || '').trim();
+    if (!s) return '';
+    return /組$/.test(s) ? s : (s + ' 組');
+  }
+
   function renderPlan() {
     const meta = appData.planMeta || DEFAULT_DATA.planMeta;
     const items = appData.planItems || [];
 
-    $('planRangeBadge').textContent = meta.cycleRange || '本週課表';
-    $('planTitleText').textContent = (meta.title || '本週專屬訓練計畫').replace(/^🏋️\s*/, '');
+    const rawRange = String(meta.cycleRange || '本週課表').trim();
+    const rangeMain = rawRange
+      .replace(/\s*[（(][^）)]*[）)]\s*/g, '')
+      .replace(/\s*~\s*/g, ' – ')
+      .trim() || rawRange;
+    const rawTitle = String(meta.title || '本週專屬訓練計畫').replace(/^🏋️\s*/, '').trim();
+    let cleanTitle = rawTitle
+      .replace(/^健身器材訓練計畫表\s*[|｜\-–—]\s*/, '')
+      .replace(/\s*[（(]\s*\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}[^）)]*[）)]\s*$/, '')
+      .trim();
+    if (!cleanTitle) cleanTitle = '本週專屬課表';
+
+    $('planRangeBadge').textContent = rangeMain;
+    $('planTitleText').textContent = cleanTitle;
     $('planFocusText').textContent = meta.focus || '';
 
     const activeItems = items.filter(function (x) { return x.status !== '休兵' && x.category !== '身心充能'; });
@@ -593,9 +611,10 @@
       }
 
       const matched = findMatchedMachine(it.exercise);
+      const prSets = matched ? fmtSetsText(matched.sets) : '';
       const prHint = matched
         ? ('<div class="wr-pr-hint mono">PR ' + esc(matched.weightText || '—') + (matched.weightNum ? 'kg' : '') +
-           (matched.sets ? (' · ' + esc(matched.sets) + '組') : '') +
+           (prSets ? (' · ' + esc(prSets)) : '') +
            (matched.reps ? (' × ' + esc(matched.reps)) : '') +
            (matched.brand ? (' · ' + esc(matched.brand)) : '') + '</div>')
         : '';
@@ -607,10 +626,12 @@
         ? '<span class="badge badge-accent">🔥 超標完成</span>'
         : (isDone ? '<span class="badge badge-emerald">✓ 已完成</span>' : '');
 
-      const setsReps = [it.sets ? (esc(it.sets) + ' 組') : '', it.reps ? esc(it.reps) : ''].filter(Boolean).join(' × ');
+      const setsReps = [fmtSetsText(it.sets), it.reps ? esc(it.reps) : ''].filter(Boolean).join(' × ');
       const specParts = [];
       if (setsReps) specParts.push(setsReps);
       if (it.equipType) specParts.push(esc(it.equipType));
+      const wtStr = String(it.targetWeight || '').trim();
+      const wtRangeCls = wtStr.length > 4 ? ' is-range' : '';
 
       return '' +
         '<article class="workout-row ' + catCls + (isCompleted ? ' is-completed' : '') + '">' +
@@ -623,8 +644,8 @@
             (it.focusNote ? '<div class="wr-note">' + esc(it.focusNote) + '</div>' : '') +
           '</div>' +
           '<div class="wr-right">' +
-            (it.targetWeight
-              ? '<div class="wr-weight-val"><span class="wr-weight-num display-num">' + esc(it.targetWeight) + '</span><span class="wr-weight-unit mono">kg</span></div>'
+            (wtStr
+              ? '<div class="wr-weight-val"><span class="wr-weight-num display-num' + wtRangeCls + '">' + esc(wtStr) + '</span><span class="wr-weight-unit mono">kg</span></div>'
               : '') +
             '<div class="wr-actions">' +
               '<button type="button" class="icon-action-btn is-fire ' + (isExceeded ? 'active' : '') + '" data-plan-status="' + it.rowIndex + '" data-next-status="' + (isExceeded ? '已完成' : '超標完成') + '" title="標記超標完成">🔥</button>' +
@@ -854,7 +875,7 @@
       const catBadgeCls = getCategoryBadgeClass(m.category);
       const logs = parseHistoryEntries(m.notes);
       const latestLog = logs.length ? logs[0] : '';
-      const specText = [m.sets ? (m.sets + ' 組') : '', m.reps ? ('× ' + m.reps) : ''].filter(Boolean).join(' ');
+      const specText = [fmtSetsText(m.sets), m.reps ? ('× ' + m.reps) : ''].filter(Boolean).join(' ');
 
       return '' +
         '<article class="pr-row ' + catCls + '" data-open-machine="' + m.rowIndex + '">' +
