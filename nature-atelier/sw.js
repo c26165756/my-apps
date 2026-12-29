@@ -1,10 +1,10 @@
-const CACHE_NAME = 'nature-atelier-shell-v13';
+const CACHE_NAME = 'nature-atelier-shell-v14';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=13',
-  './app.js?v=13',
-  './db.js?v=12',
+  './styles.css?v=14',
+  './app.js?v=14',
+  './db.js?v=14',
   './ai.js?v=12',
   './firebase-cloud.js?v=12',
   './drive.js?v=12',

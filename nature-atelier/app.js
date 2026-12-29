@@ -25,7 +25,7 @@ import {
   getCachedThumb,
   putCachedThumb,
   clearThumbCache
-} from './db.js?v=12';
+} from './db.js?v=14';
 
 import {
   getCurrentUser,
@@ -1036,14 +1036,44 @@ function resetLocalThumbObserver() {
   );
 }
 
+function syncAtelierThemeUI() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'darkroom';
+  const sideBtn = $('sideThemeBtn');
+  if (sideBtn) {
+    sideBtn.textContent = isDark ? '☀️' : '🌙';
+    sideBtn.title = isDark ? '目前：深夜暗房畫廊（點此切換日間美術館）' : '目前：日間美術館（點此切換深夜暗房）';
+  }
+  const topBtn = $('themeToggleBtn');
+  if (topBtn) {
+    topBtn.textContent = isDark ? '☀️ 日間' : '🌙 暗房';
+  }
+  const meta = $('atelierThemeMeta');
+  if (meta) meta.setAttribute('content', isDark ? '#0b100e' : '#f4efe6');
+}
+
+function applyAtelierTheme(theme, persist = true) {
+  const safe = theme === 'darkroom' ? 'darkroom' : 'atelier-light';
+  document.documentElement.setAttribute('data-theme', safe);
+  if (persist) {
+    try {
+      localStorage.setItem('nature_atelier_theme_v1', safe);
+    } catch (_) {}
+  }
+  syncAtelierThemeUI();
+}
+
 function syncDensityUI() {
-  const isPure = settings.galleryDensity === 'pure';
+  const mode = settings.galleryDensity || 'masonry';
   const grid = $('grid');
-  if (grid) grid.classList.toggle('pure-wall', isPure);
+  if (grid) {
+    grid.classList.toggle('masonry-wall', mode === 'masonry');
+    grid.classList.toggle('pure-wall', mode === 'pure');
+  }
   const btn = $('densityToggleBtn');
   if (btn) {
-    btn.classList.toggle('density-on', isPure);
-    btn.textContent = isPure ? '▦ 標準卡片' : '🖼️ 純圖牆';
+    btn.classList.toggle('density-on', mode !== 'normal');
+    btn.textContent =
+      mode === 'masonry' ? '🏛️ 瀑布流' : mode === 'pure' ? '🖼️ 純圖牆' : '▦ 詳細卡片';
   }
 }
 
@@ -1074,8 +1104,12 @@ function buildPhotoCard(p, ver) {
   card.className = 'card' + (selected.has(p.id) ? ' selected' : '');
   card.dataset.photoId = p.id;
   card.dataset.ver = String(ver);
+  const ratioStyle =
+    p.width && p.height
+      ? ` style="--card-ratio:${Math.max(0.5, Math.min(2.2, p.width / p.height)).toFixed(3)}"`
+      : '';
   card.innerHTML =
-    `<button class="photo-button loading" aria-label="查看 ${esc(p.title)}"><img alt="${esc(p.title)}" loading="lazy" decoding="async"></button>` +
+    `<button class="photo-button loading"${ratioStyle} aria-label="查看 ${esc(p.title)}"><img alt="${esc(p.title)}" loading="lazy" decoding="async"></button>` +
     `<button class="card-fav" aria-label="${p.favorite ? '取消收藏' : '加入收藏'}">${p.favorite ? '♥' : '♡'}</button>` +
     (selecting
       ? `<input type="checkbox" class="select-box" aria-label="選取 ${esc(p.title)}" ${selected.has(p.id) ? 'checked' : ''}>`
@@ -1100,6 +1134,12 @@ function buildPhotoCard(p, ver) {
   if (cloudMode && (p.thumbUrl || p.origUrl)) {
     let triedFallback = false;
     img.onload = () => {
+      if (!p.width && img.naturalWidth && img.naturalHeight) {
+        photoBtn.style.setProperty(
+          '--card-ratio',
+          Math.max(0.5, Math.min(2.2, img.naturalWidth / img.naturalHeight)).toFixed(3)
+        );
+      }
       img.classList.add('loaded');
       photoBtn.classList.remove('loading', 'img-err');
     };
@@ -4208,12 +4248,37 @@ $('moreBtn').onclick = () => {
 
 if ($('densityToggleBtn')) {
   $('densityToggleBtn').onclick = () => {
-    const next = settings.galleryDensity === 'pure' ? 'normal' : 'pure';
+    const cur = settings.galleryDensity || 'masonry';
+    const order = ['masonry', 'pure', 'normal'];
+    const next = order[(order.indexOf(cur) + 1) % order.length];
     settings = saveSettings({ ...settings, galleryDensity: next });
     syncDensityUI();
-    toast(next === 'pure' ? '🖼️ 已切換為純圖密集牆（點圖直接欣賞）' : '▦ 已切換回標準資訊卡片', 2000);
+    const msg =
+      next === 'masonry'
+        ? '🏛️ 已切換為「藝廊瀑布流」（直圖橫圖原比例自然排布）'
+        : next === 'pure'
+          ? '🖼️ 已切換為「純圖密集牆」（點圖直接欣賞）'
+          : '▦ 已切換為「詳細資訊卡片」';
+    toast(msg, 2200);
   };
 }
+
+function toggleAtelierTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') === 'darkroom' ? 'darkroom' : 'atelier-light';
+  const next = cur === 'darkroom' ? 'atelier-light' : 'darkroom';
+  applyAtelierTheme(next, true);
+  toast(next === 'darkroom' ? '🌙 已進入「深夜墨綠暗房畫廊」' : '☀️ 已切換回「日間和紙美術館」', 2000);
+}
+
+if ($('sideThemeBtn')) $('sideThemeBtn').onclick = toggleAtelierTheme;
+if ($('themeToggleBtn')) $('themeToggleBtn').onclick = toggleAtelierTheme;
+syncAtelierThemeUI();
+
+window.addEventListener('message', (ev) => {
+  if (!ev || !ev.data || ev.data.type !== 'xiaoai:set_scene') return;
+  const s = String(ev.data.scene || '').toLowerCase();
+  applyAtelierTheme(s === 'sunset' ? 'atelier-light' : 'darkroom', false);
+});
 
 $('selectMode').onclick = () => {
   selecting = !selecting;
@@ -4379,14 +4444,12 @@ window.addEventListener('beforeunload', (e) => {
   }
 });
 
-const FILTER_PANEL_KEY = 'nature-atelier-filter-open-v1';
+const FILTER_PANEL_KEY = 'nature-atelier-filter-open-v2';
 const savedFilterOpen = localStorage.getItem(FILTER_PANEL_KEY);
 if (savedFilterOpen === '1') {
   $('filterPanel').setAttribute('open', '');
-} else if (savedFilterOpen === '0') {
+} else {
   $('filterPanel').removeAttribute('open');
-} else if (!window.matchMedia('(max-width: 720px)').matches) {
-  $('filterPanel').setAttribute('open', '');
 }
 $('filterPanel').addEventListener('toggle', () => {
   try {

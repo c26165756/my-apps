@@ -57,7 +57,7 @@ const DEFAULT_SETTINGS = {
   aiUsdToTwd: 32.5,
   aiAutoStopAtBudget: true,
   autoSaveDetail: false,
-  galleryDensity: 'normal', // 'normal' | 'pure'
+  galleryDensity: 'masonry', // 'masonry' | 'pure' | 'normal'
   customGroups: null
 };
 

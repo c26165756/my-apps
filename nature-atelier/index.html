@@ -5,10 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>內恰的收藏室 · 雲端極速 AI 版</title>
   <meta name="description" content="專為賽馬娘優秀素質（內恰）AI 生成圖打造的純私人雲端圖庫，支援 Firebase 永久登入、CDN 極速滑圖與 Gemini AI 併發自動打標籤。">
-  <meta name="theme-color" content="#3b5f4f">
+  <meta name="theme-color" content="#2c5242" id="atelierThemeMeta">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=13">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var sp = new URLSearchParams(window.location.search || '');
+        var urlScene = String(sp.get('scene') || '').trim().toLowerCase();
+        var saved = localStorage.getItem('nature_atelier_theme_v1');
+        var theme = 'atelier-light';
+        if (urlScene === 'observatory' || urlScene === 'dark' || urlScene === 'darkroom') {
+          theme = 'darkroom';
+        } else if (urlScene === 'sunset' || urlScene === 'light') {
+          theme = 'atelier-light';
+        } else if (saved === 'darkroom' || saved === 'atelier-light') {
+          theme = saved;
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          theme = 'darkroom';
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.getElementById('atelierThemeMeta');
+        if (meta) meta.setAttribute('content', theme === 'darkroom' ? '#0b100e' : '#f5f1e8');
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=14">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
 </head>
@@ -17,20 +42,21 @@
     <aside class="sidebar">
       <div class="brand">
         <div class="mark" aria-hidden="true">❧</div>
-        <div>
+        <div style="flex:1;min-width:0">
           <b>內恰的收藏室</b>
-          <small>NATURE ATELIER PRO</small>
+          <small>NATURE ATELIER</small>
         </div>
+        <button id="sideThemeBtn" class="theme-icon-btn" type="button" title="切換日間美術館／深夜暗房畫廊" aria-label="切換深淺主題">🌙</button>
       </div>
 
-      <div class="nav-title">我的圖庫</div>
+      <div class="nav-title">我的畫廊</div>
       <nav class="nav" aria-label="圖庫分類">
         <button data-view="all" class="active">
-          <span>▦ 所有圖片</span>
+          <span>▦ 所有收藏</span>
           <span id="nAll" class="nav-count">0</span>
         </button>
         <button data-view="favorites">
-          <span>♡ 我的收藏</span>
+          <span>♡ 心愛精選</span>
           <span id="nFav" class="nav-count">0</span>
         </button>
         <button data-view="untagged">
@@ -39,7 +65,7 @@
         </button>
       </nav>
 
-      <div class="nav-title">雲端與工具</div>
+      <div class="nav-title">策展與工具</div>
       <nav class="nav" aria-label="快捷工具">
         <button id="sideUploadBtn"><span>＋ 上傳／搬家匯入</span></button>
         <button id="sideAiBatchBtn"><span>✨ AI 極速分類</span></button>
@@ -62,7 +88,7 @@
           <span id="cloudDot" class="status-dot"></span>
           <span id="cloudStatusTitle">目前：本機模式</span>
         </div>
-        <p id="cloudStatusDesc">登入 Google 帳號即可啟用 Firebase 永久登入、手機電腦跨裝置即時同步與 CDN 極速看圖。</p>
+        <p id="cloudStatusDesc">登入 Google 帳號即可啟用 Firebase 永久登入、跨裝置同步與 CDN 極速賞圖。</p>
         <div class="stack">
           <button id="connectCloudBtn" class="primary">Google 登入（永久保持）</button>
           <button id="syncCloudBtn" hidden>重新整理雲端圖庫</button>
@@ -73,69 +99,73 @@
 
     <main class="main">
       <header class="topbar">
-        <div>
-          <div class="eyebrow">YOUR PRIVATE ARCHIVE</div>
-          <small id="topSubtitle">讓喜歡的每一張收藏，在手機、平板與電腦都能秒開欣賞。</small>
+        <div class="topbar-title-wrap">
+          <div class="eyebrow">PRIVATE GALLERY · NICE NATURE ARCHIVE</div>
+          <small id="topSubtitle">日間和紙美術館 × 深夜墨綠暗房，專屬於你的私人插畫展廳。</small>
         </div>
         <div class="actions">
+          <button id="themeToggleBtn" class="theme-pill desktop-hide-dup" type="button" title="切換日間美術館／深夜暗房畫廊">🌙 暗房</button>
           <button id="quotaBtn" class="quota-pill desktop-hide-dup" type="button" title="查看本月 AI 已用與剩餘額度">📊 剩 NT$ 330</button>
           <button id="settingsBtn" class="desktop-hide-dup">⚙ 設定</button>
           <button id="manageTagsBtn">🏷️ 管理標籤</button>
           <button id="helpBtn">說明</button>
-          <button id="backupBtn" class="desktop-hide-dup">⬇ 下載／備份</button>
-          <button class="primary desktop-hide-dup" id="uploadBtn">＋ 上傳圖片</button>
+          <button id="backupBtn" class="desktop-hide-dup">⬇ 備份</button>
+          <button class="primary desktop-hide-dup" id="uploadBtn">＋ 上傳</button>
         </div>
       </header>
 
       <section id="heroSection" class="hero">
         <div>
-          <div class="eyebrow" style="margin-bottom:6px">PERMANENT LOGIN · CDN GALLERY · TURBO AI</div>
-          <h1>把每一種內恰，好好收藏。</h1>
-          <p>Firebase 私人永久登入、CDN 秒開純賞圖，支援內恰・杏目・潘朵拉 5 併發 Gemini AI 分類與相似圖清理。</p>
+          <div class="eyebrow" style="margin-bottom:8px">PRIVATE ARCHIVE · CDN GALLERY · TURBO AI</div>
+          <h1>把每一種內恰，收進私人展廳。</h1>
+          <p>Firebase 私人永久登入、CDN 秒開純賞圖，支援內恰・杏目・潘朵拉 5 併發 Gemini AI 自動分類、藝廊瀑布流與相似圖清理。</p>
         </div>
         <div class="hero-symbol" aria-hidden="true">❦</div>
       </section>
 
       <div id="modeBanner" class="mode-banner">
-        <span id="modeBannerText">尚未登入雲端：點擊右側「Google 登入」即可啟用永久保持登入，手機與電腦跨裝置同步。</span>
+        <span id="modeBannerText">尚未登入雲端：點擊「Google 登入」即可啟用永久保持登入，手機與電腦跨裝置同步。</span>
         <div class="row">
           <button id="bannerMigrateBtn" hidden>☁ 從 Drive 搬家</button>
           <button id="bannerConnectBtn" class="primary">Google 登入（永久保持）</button>
         </div>
       </div>
 
-      <div class="search-row">
-        <input id="search" type="search" aria-label="搜尋圖片" placeholder="搜尋名稱、標籤或生圖描述…">
-        <select id="aspectFilter" aria-label="圖片比例">
-          <option value="">所有比例</option>
-          <option value="portrait">📱 直圖（手機桌布）</option>
-          <option value="landscape">🖥️ 橫圖（電腦／平板）</option>
-          <option value="square">⬜ 方形圖</option>
-        </select>
-        <select id="sourceFilter" aria-label="來源">
-          <option value="">所有來源</option>
-          <option value="GPT">GPT</option>
-          <option value="Gemini">Gemini</option>
-          <option value="其他">其他</option>
-        </select>
-        <select id="match" aria-label="標籤比對方式">
-          <option value="all">同時符合所有標籤</option>
-          <option value="any">符合任一標籤</option>
-        </select>
-      </div>
-
-      <details id="filterPanel" class="filter-panel">
-        <summary>
-          <span>🏷️ 標籤篩選 <small id="filterSummary" class="muted is-default" style="font-weight:400;margin-left:8px">點選標籤，自由組合（右鍵可排除）</small></span>
-          <span class="muted" style="font-size:12px">展開／收合</span>
-        </summary>
-        <div id="filters" style="margin-top:8px"></div>
-        <div class="row" style="margin-top:12px">
-          <button id="clearFilters" class="chip" type="button">清除篩選</button>
-          <button id="excludeModeBtn" class="chip exclude-toggle" type="button" aria-pressed="false" title="開啟後點選標籤會變成「排除」條件">🚫 排除模式：關</button>
-          <div id="activeFilters" class="chips"></div>
+      <!-- 畫廊優先：極簡搜尋與篩選控制帶 -->
+      <div class="studio-filter-shell">
+        <div class="search-row">
+          <input id="search" type="search" aria-label="搜尋圖片" placeholder="搜尋名稱、標籤或生圖描述…">
+          <select id="aspectFilter" aria-label="圖片比例">
+            <option value="">所有比例</option>
+            <option value="portrait">📱 直圖（手機桌布）</option>
+            <option value="landscape">🖥️ 橫圖（電腦／平板）</option>
+            <option value="square">⬜ 方形圖</option>
+          </select>
+          <select id="sourceFilter" aria-label="來源">
+            <option value="">所有來源</option>
+            <option value="GPT">GPT</option>
+            <option value="Gemini">Gemini</option>
+            <option value="其他">其他</option>
+          </select>
+          <select id="match" aria-label="標籤比對方式">
+            <option value="all">符合全部標籤</option>
+            <option value="any">符合任一標籤</option>
+          </select>
         </div>
-      </details>
+
+        <details id="filterPanel" class="filter-panel">
+          <summary>
+            <span>🏷️ 標籤策展篩選 <small id="filterSummary" class="muted is-default" style="font-weight:400;margin-left:8px">點選標籤自由組合（右鍵可排除）</small></span>
+            <span class="muted" style="font-size:12px">展開 ▾</span>
+          </summary>
+          <div id="filters" style="margin-top:8px"></div>
+          <div class="row" style="margin-top:12px">
+            <button id="clearFilters" class="chip" type="button">清除篩選</button>
+            <button id="excludeModeBtn" class="chip exclude-toggle" type="button" aria-pressed="false" title="開啟後點選標籤會變成「排除」條件">🚫 排除模式：關</button>
+            <div id="activeFilters" class="chips"></div>
+          </div>
+        </details>
+      </div>
 
       <div class="toolbar">
         <h2 id="galleryHeading">所有圖片 <small>0 張</small></h2>
@@ -146,11 +176,11 @@
             <option value="name">名稱排序</option>
             <option value="random">🎲 隨機探索</option>
           </select>
-          <button id="densityToggleBtn" type="button" title="切換「標準卡片」或「純圖密集牆」">🖼️ 純圖牆</button>
+          <button id="densityToggleBtn" type="button" title="循環切換「藝廊瀑布流 / 密集純圖牆 / 詳細卡片」">🏛️ 瀑布流</button>
           <button id="shuffleBtn" type="button" title="隨機洗牌目前圖庫">🔀 洗牌</button>
           <button id="randomPickBtn" type="button" title="從目前結果隨機抽一張欣賞">🎲 隨機看</button>
           <button id="similarOpenBtn" class="desktop-hide-dup" type="button">🔍 相似圖</button>
-          <button id="aiBatchOpenBtn" class="ai-btn desktop-hide-dup" type="button">✨ AI 極速分類</button>
+          <button id="aiBatchOpenBtn" class="ai-btn desktop-hide-dup" type="button">✨ AI 分類</button>
           <button id="undoBatch" hidden type="button">復原最近批次</button>
           <button id="selectMode" type="button">批次選取</button>
         </div>
@@ -776,7 +806,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script type="module" src="./app.js?v=13"></script>
+  <script type="module" src="./app.js?v=14"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

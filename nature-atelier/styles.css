@@ -2125,3 +2125,556 @@ button.density-on:hover:not(:disabled) {
   color: var(--muted);
 }
 
+/* ==========================================================================
+   NATURE ATELIER 2.0 — 日間和紙美術館 × 深夜墨綠暗房畫廊
+   Nice Nature Spruce Green · Ribbon Crimson · Trophy Champagne Gold
+   ========================================================================== */
+:root,
+html[data-theme="atelier-light"] {
+  --bg: #f4efe6;
+  --paper: #fffdf8;
+  --paper-alt: #ede7db;
+  --ink: #223029;
+  --muted: #66736b;
+  --line: rgba(34, 48, 41, 0.11);
+  --line-strong: rgba(34, 48, 41, 0.22);
+  --green: #2c5242;
+  --green-hover: #214033;
+  --soft: rgba(44, 82, 66, 0.09);
+  --rose: #c1544a;
+  --rose-soft: rgba(193, 84, 74, 0.12);
+  --gold: #b68c3c;
+  --gold-soft: rgba(182, 140, 60, 0.14);
+  --glass: rgba(255, 253, 248, 0.84);
+  --glass-border: rgba(34, 48, 41, 0.10);
+  --shadow-sm: 0 4px 16px -6px rgba(24, 38, 30, 0.08);
+  --shadow-md: 0 14px 36px -12px rgba(24, 38, 30, 0.16);
+  --shadow-lg: 0 28px 72px -16px rgba(14, 24, 19, 0.30);
+}
+
+html[data-theme="darkroom"] {
+  --bg: #0b100e;
+  --paper: #131b18;
+  --paper-alt: #192420;
+  --ink: #efece4;
+  --muted: #8ea197;
+  --line: rgba(176, 214, 194, 0.13);
+  --line-strong: rgba(176, 214, 194, 0.26);
+  --green: #5bb689;
+  --green-hover: #71ca9e;
+  --soft: rgba(91, 182, 137, 0.14);
+  --rose: #eb7d72;
+  --rose-soft: rgba(235, 125, 114, 0.16);
+  --gold: #dfb968;
+  --gold-soft: rgba(223, 185, 104, 0.14);
+  --glass: rgba(19, 27, 24, 0.84);
+  --glass-border: rgba(176, 214, 194, 0.14);
+  --shadow-sm: 0 6px 20px -6px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 18px 44px -14px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 32px 84px -16px rgba(0, 0, 0, 0.85);
+  color-scheme: dark;
+}
+
+body {
+  font-family: "Plus Jakarta Sans", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 68% 45% at 18% 0%, rgba(182, 140, 60, 0.08) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 42% at 88% 8%, rgba(44, 82, 66, 0.07) 0%, transparent 62%);
+  background-attachment: fixed;
+  transition: background-color 0.28s ease, color 0.28s ease;
+}
+
+html[data-theme="darkroom"] body {
+  background-image:
+    radial-gradient(ellipse 64% 44% at 15% 0%, rgba(91, 182, 137, 0.09) 0%, transparent 62%),
+    radial-gradient(ellipse 56% 42% at 86% 6%, rgba(223, 185, 104, 0.06) 0%, transparent 58%);
+}
+
+h1,
+.toolbar h2,
+.brand b,
+.dialog-head h2 {
+  font-family: "Noto Serif TC", Georgia, serif;
+  letter-spacing: 0.02em;
+}
+
+/* Editorial Sidebar */
+.sidebar {
+  background: var(--glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right: 1px solid var(--line);
+  padding: 22px 18px;
+}
+
+.brand {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mark {
+  background: linear-gradient(145deg, var(--green) 0%, #1f3c30 100%);
+  box-shadow: 0 6px 16px -6px rgba(44, 82, 66, 0.45);
+}
+
+html[data-theme="darkroom"] .mark {
+  background: linear-gradient(145deg, #2d624a 0%, #173528 100%);
+  color: #f5f1e8;
+}
+
+.theme-icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper-alt);
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.theme-icon-btn:hover {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+}
+
+.nav button {
+  border-radius: 11px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+}
+
+.nav button.active {
+  background: var(--soft);
+  color: var(--green);
+  box-shadow: inset 2.5px 0 0 var(--green);
+}
+
+html[data-theme="darkroom"] .nav-count {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+html[data-theme="darkroom"] .nav button.active .nav-count {
+  background: rgba(91, 182, 137, 0.22);
+  color: var(--green);
+}
+
+.quota-card {
+  background: var(--paper-alt);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+
+.cloud-card {
+  background: var(--paper-alt);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+/* Gallery-First Main Workspace */
+.main {
+  padding: 20px 30px 96px;
+}
+
+.topbar {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.hero {
+  background: linear-gradient(135deg, rgba(44, 82, 66, 0.09) 0%, rgba(182, 140, 60, 0.08) 100%);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px 24px;
+  margin-bottom: 14px;
+}
+
+.hero p {
+  color: var(--muted);
+}
+
+.hero-symbol {
+  color: var(--gold);
+  opacity: 0.45;
+}
+
+/* Unified Frosted Filter Shell (Eliminates Stacked Form Boxes) */
+.studio-filter-shell {
+  background: var(--glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+.studio-filter-shell .search-row {
+  margin-bottom: 0;
+  gap: 8px;
+}
+
+.studio-filter-shell input[type="search"],
+.studio-filter-shell select {
+  background: var(--paper);
+  border-color: var(--line);
+  border-radius: 11px;
+  padding: 8px 12px;
+  font-size: 13.5px;
+}
+
+.studio-filter-shell .filter-panel {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 8px 2px 2px;
+  margin: 8px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+.studio-filter-shell .filter-panel summary {
+  font-size: 13px;
+}
+
+/* Darkroom Inputs, Buttons, Chips & Dialogs */
+html[data-theme="darkroom"] input[type="text"],
+html[data-theme="darkroom"] input[type="search"],
+html[data-theme="darkroom"] input[type="password"],
+html[data-theme="darkroom"] input[type="number"],
+html[data-theme="darkroom"] select,
+html[data-theme="darkroom"] textarea {
+  background: #0e1512;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="darkroom"] button {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+html[data-theme="darkroom"] button:hover:not(:disabled) {
+  background: var(--paper-alt);
+  border-color: var(--line-strong);
+}
+
+html[data-theme="darkroom"] button.primary {
+  background: var(--green);
+  color: #08120e;
+  border-color: var(--green);
+  font-weight: 700;
+}
+
+html[data-theme="darkroom"] button.primary:hover:not(:disabled) {
+  background: var(--green-hover);
+  border-color: var(--green-hover);
+}
+
+html[data-theme="darkroom"] button.ai-btn {
+  background: rgba(223, 185, 104, 0.14);
+  border-color: rgba(223, 185, 104, 0.36);
+  color: #f3d796;
+}
+
+html[data-theme="darkroom"] button.ai-btn:hover:not(:disabled) {
+  background: rgba(223, 185, 104, 0.24);
+  border-color: var(--gold);
+}
+
+html[data-theme="darkroom"] button.danger {
+  background: rgba(235, 125, 114, 0.12);
+  border-color: rgba(235, 125, 114, 0.34);
+  color: #f5a39b;
+}
+
+html[data-theme="darkroom"] .chip {
+  background: var(--paper-alt);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="darkroom"] .chip.on {
+  background: var(--green);
+  color: #08120e;
+  border-color: var(--green);
+  font-weight: 700;
+}
+
+html[data-theme="darkroom"] .chip.tag {
+  background: rgba(91, 182, 137, 0.14);
+  color: #b7dcc8;
+}
+
+html[data-theme="darkroom"] .mode-banner {
+  background: rgba(223, 185, 104, 0.11);
+  border-color: rgba(223, 185, 104, 0.28);
+  color: var(--ink);
+}
+
+html[data-theme="darkroom"] .mode-banner.cloud-active {
+  background: rgba(91, 182, 137, 0.10);
+  border-color: rgba(91, 182, 137, 0.26);
+}
+
+html[data-theme="darkroom"] .hint,
+html[data-theme="darkroom"] .drop,
+html[data-theme="darkroom"] .example,
+html[data-theme="darkroom"] .empty {
+  background: var(--paper-alt);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="darkroom"] code {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f3d796;
+}
+
+html[data-theme="darkroom"] .photo-button {
+  background: linear-gradient(110deg, #16201c 25%, #1e2c26 50%, #16201c 75%);
+  background-size: 200% 100%;
+}
+
+html[data-theme="darkroom"] .card-fav {
+  background: rgba(11, 16, 14, 0.72);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--rose);
+  backdrop-filter: blur(8px);
+}
+
+html[data-theme="darkroom"] dialog {
+  background: var(--paper);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+html[data-theme="darkroom"] dialog::backdrop {
+  background: rgba(3, 6, 5, 0.72);
+}
+
+html[data-theme="darkroom"] .detail-editor,
+html[data-theme="darkroom"] .detail-header,
+html[data-theme="darkroom"] .detail-footer,
+html[data-theme="darkroom"] .detail-meta-box {
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="darkroom"] .quota-pill {
+  background: var(--paper-alt);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+html[data-theme="darkroom"] .toast {
+  background: #1a2b23;
+  color: #f4efe6;
+  border: 1px solid rgba(91, 182, 137, 0.35);
+}
+
+html[data-theme="darkroom"] .batch {
+  background: #1d3c2e;
+  border: 1px solid rgba(91, 182, 137, 0.35);
+}
+
+/* ==================== Gallery Wall Modes: Masonry / Pure / Standard ==================== */
+.toolbar {
+  margin: 12px 0 14px;
+}
+
+.toolbar h2 {
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.card {
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--line-strong);
+}
+
+.photo-button img {
+  transition: opacity 0.22s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card:hover .photo-button img.loaded {
+  transform: scale(1.03);
+}
+
+/* 1. Museum Masonry Wall (Natural Aspect Ratio!) */
+.grid.masonry-wall {
+  display: block;
+  column-count: 5;
+  column-gap: 14px;
+}
+
+@media (max-width: 1480px) {
+  .grid.masonry-wall {
+    column-count: 4;
+  }
+}
+
+@media (max-width: 1120px) {
+  .grid.masonry-wall {
+    column-count: 3;
+  }
+}
+
+@media (max-width: 720px) {
+  .grid.masonry-wall {
+    column-count: 2;
+    column-gap: 8px;
+  }
+}
+
+.grid.masonry-wall .empty {
+  column-span: all;
+}
+
+.grid.masonry-wall .card {
+  display: inline-block;
+  width: 100%;
+  break-inside: avoid;
+  margin-bottom: 14px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+@media (max-width: 720px) {
+  .grid.masonry-wall .card {
+    margin-bottom: 8px;
+    border-radius: 11px;
+  }
+}
+
+.grid.masonry-wall .photo-button {
+  aspect-ratio: var(--card-ratio, 3 / 4);
+}
+
+.grid.masonry-wall .card-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 26px 12px 11px;
+  background: linear-gradient(180deg, transparent 0%, rgba(10, 16, 13, 0.78) 58%, rgba(10, 16, 13, 0.92) 100%);
+  color: #f5f2eb;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.grid.masonry-wall .card:hover .card-body {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.grid.masonry-wall .card-source {
+  color: rgba(245, 242, 235, 0.72);
+}
+
+.grid.masonry-wall .card-title {
+  color: #fff;
+  margin-bottom: 5px;
+}
+
+.grid.masonry-wall .card-body .chip.tag {
+  background: rgba(255, 255, 255, 0.16);
+  color: #f5f2eb;
+  backdrop-filter: blur(4px);
+}
+
+@media (max-width: 720px) {
+  .grid.masonry-wall .card-body {
+    display: none;
+  }
+}
+
+.grid.masonry-wall .card-fav {
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  top: 8px;
+  right: 8px;
+  opacity: 0.9;
+}
+
+/* Active View Mode Button */
+button.density-on,
+button.density-on:hover:not(:disabled) {
+  background: var(--green);
+  color: #fff;
+  border-color: var(--green);
+}
+
+html[data-theme="darkroom"] button.density-on,
+html[data-theme="darkroom"] button.density-on:hover:not(:disabled) {
+  background: var(--green);
+  border-color: var(--green);
+  color: #08120e;
+  font-weight: 700;
+}
+
+/* ==================== Mobile Floating Glass Navigation Pill ==================== */
+@media (max-width: 720px) {
+  .main {
+    padding: 10px 10px calc(86px + var(--safe-bottom));
+  }
+
+  .studio-filter-shell {
+    padding: 8px 9px;
+    border-radius: 14px;
+    margin-bottom: 8px;
+  }
+
+  .studio-filter-shell .filter-panel {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+
+  #themeToggleBtn {
+    order: -3;
+  }
+
+  .mobile-nav {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + var(--safe-bottom));
+    padding: 5px 6px;
+    border-radius: 18px;
+    background: var(--glass);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-md);
+  }
+
+  .mobile-nav button {
+    border-radius: 13px;
+    padding: 6px 4px;
+    background: transparent;
+    border: none;
+  }
+
+  .mobile-nav button.active {
+    background: var(--soft);
+    color: var(--green);
+  }
+}
+
+
