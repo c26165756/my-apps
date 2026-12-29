@@ -1660,7 +1660,7 @@
   function getBaseViewBox(country = prefs.country) {
     const isMobile = window.innerWidth < 1024;
     if (country === 'taiwan') {
-      return isMobile ? { x: 14, y: 16, w: 620, h: 752 } : { x: 0, y: 0, w: 660, h: 800 };
+      return isMobile ? { x: 10, y: -22, w: 636, h: 800 } : { x: 0, y: 0, w: 660, h: 800 };
     }
     return isMobile ? { x: 96, y: 8, w: 848, h: 818 } : { x: 0, y: 0, w: 1000, h: 840 };
   }

@@ -126,8 +126,8 @@
     </div>
   </main>
 
-  <!-- ==================== 左上角精裝海圖標牌（Atlas Cartouche） ==================== -->
-  <header id="top-bar" class="atlas-cartouche-wrap fixed top-2.5 left-2.5 sm:top-4 sm:left-5 z-30 pointer-events-none">
+  <!-- ==================== 左上角精裝海圖標牌＋倒數＋桌面圖例直列（零重疊流式排版） ==================== -->
+  <header id="top-bar" class="atlas-cartouche-wrap fixed top-2.5 left-2.5 sm:top-4 sm:left-5 z-30 flex flex-col items-start gap-2 pointer-events-none">
     <div id="score-panel" class="atlas-cartouche atlas-plate pointer-events-auto rounded-2xl px-3 py-2 sm:px-4 sm:py-3 transition-all duration-300">
       <!-- 頂列：手繪標題印記 ＋ 國家切換分段器 -->
       <div class="flex items-center justify-between gap-2">
@@ -168,13 +168,18 @@
     </div>
 
     <!-- 整合旅程倒數條（緊貼標牌下方，有即將出發行程時才出現） -->
-    <div id="countdown-pill-wrap" class="hidden mt-2 pointer-events-auto">
+    <div id="countdown-pill-wrap" class="hidden pointer-events-auto">
       <button id="countdown-pill" type="button"
-        class="group atlas-plate inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all duration-200 active:scale-[0.98] max-w-[230px] sm:max-w-[310px]">
+        class="group atlas-plate inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all duration-200 active:scale-[0.98] max-w-[236px] sm:max-w-[300px]">
         <span id="countdown-pill-icon" class="text-xs shrink-0">⏳</span>
         <span id="countdown-pill-text" class="truncate">載入旅程倒數中…</span>
         <span id="countdown-pill-count" class="shrink-0 text-[10px] font-extrabold tabular-nums">▸</span>
       </button>
+    </div>
+
+    <!-- 浮動圖例卡（桌面自然流排在倒數條下方絕不重疊；手機點擊📋後從右上角展開） -->
+    <div id="legend-card" class="pointer-events-auto atlas-plate transition-all duration-250 rounded-2xl px-3 py-2.5">
+      <div id="legend-items"></div>
     </div>
   </header>
 
@@ -194,55 +199,50 @@
     </div>
   </div>
 
-  <!-- ==================== 右上角垂直製圖儀表條（Instrument Rail） ==================== -->
-  <aside id="atlas-rail" class="fixed top-2.5 right-2.5 sm:top-4 sm:right-5 z-30 flex flex-col items-end gap-2 pointer-events-none" aria-label="海圖儀表控制">
-    <!-- 縮放控制直列 -->
-    <div id="map-zoom-controls"
-      class="pointer-events-auto atlas-plate flex flex-col items-center p-1 rounded-2xl gap-0.5 transition-colors">
-      <button id="btn-zoom-in" type="button" aria-label="放大地圖" title="放大地圖"
-        class="atlas-rail-btn w-8 h-8 rounded-xl text-sm font-black flex items-center justify-center transition active:scale-90 disabled:opacity-35 disabled:pointer-events-none">
-        ＋
-      </button>
-      <button id="btn-zoom-reset" type="button" title="切換放大或還原"
-        class="atlas-rail-btn w-8 h-6 rounded-lg text-[10px] font-black tabular-nums flex items-center justify-center transition active:scale-95">
-        1.0×
-      </button>
-      <button id="btn-zoom-out" type="button" aria-label="縮小地圖" title="縮小地圖"
-        class="atlas-rail-btn w-8 h-8 rounded-xl text-sm font-black flex items-center justify-center transition active:scale-90 disabled:opacity-35 disabled:pointer-events-none">
-        −
-      </button>
-    </div>
-
-    <!-- 地圖輔助工具直列（地名、圖例、存圖、主題、雲端同步） -->
-    <div class="pointer-events-auto atlas-plate flex flex-col items-center p-1 rounded-2xl gap-0.5">
+  <!-- ==================== 右上角製圖儀表條（手機橫排省高閃開台灣東北角；桌面俐落直排） ==================== -->
+  <aside id="atlas-rail" class="fixed top-2.5 right-2.5 sm:top-4 sm:right-5 z-30 flex flex-col items-end gap-1.5 sm:gap-2 pointer-events-none" aria-label="海圖儀表控制">
+    <!-- 地圖輔助工具列（手機放第一排橫向不遮地圖；桌面直列） -->
+    <div class="pointer-events-auto atlas-plate flex flex-row sm:flex-col items-center p-1 rounded-2xl gap-0.5 sm:order-2">
       <button id="btn-toggle-labels" type="button" title="開關地圖地名"
-        class="atlas-rail-btn w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
+        class="atlas-rail-btn w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
         🏷️
       </button>
       <button id="btn-legend-expand" type="button" title="展開／收合制縣圖例"
-        class="atlas-rail-btn w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
+        class="atlas-rail-btn w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
         📋
       </button>
       <button id="btn-export-png" type="button" title="匯出地圖紀念圖"
-        class="tool-btn atlas-rail-btn w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
+        class="tool-btn atlas-rail-btn w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
         📸
       </button>
       <button id="btn-theme" type="button" title="切換和紙海圖／星海星圖"
-        class="tool-btn atlas-rail-btn w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
+        class="tool-btn atlas-rail-btn w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
         ☀️
       </button>
       <button id="btn-open-sync" type="button" title="試算表同步與設定"
-        class="tool-btn atlas-rail-btn relative w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
+        class="tool-btn atlas-rail-btn relative w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-90">
         <span>☁️</span>
-        <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 absolute top-1.5 right-1.5 ring-1 ring-white/50"></span>
+        <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 absolute top-1 right-1 sm:top-1.5 sm:right-1.5 ring-1 ring-white/50"></span>
+      </button>
+    </div>
+
+    <!-- 縮放控制列（手機精巧橫向；桌面置頂直向） -->
+    <div id="map-zoom-controls"
+      class="pointer-events-auto atlas-plate flex flex-row sm:flex-col items-center p-1 rounded-2xl gap-0.5 transition-colors sm:order-1">
+      <button id="btn-zoom-out" type="button" aria-label="縮小地圖" title="縮小地圖"
+        class="atlas-rail-btn w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-sm font-black flex items-center justify-center transition active:scale-90 disabled:opacity-35 disabled:pointer-events-none sm:order-3">
+        −
+      </button>
+      <button id="btn-zoom-reset" type="button" title="切換放大或還原"
+        class="atlas-rail-btn px-1.5 sm:px-0 sm:w-8 h-6 rounded-lg text-[10px] font-black tabular-nums flex items-center justify-center transition active:scale-95 sm:order-2">
+        1.0×
+      </button>
+      <button id="btn-zoom-in" type="button" aria-label="放大地圖" title="放大地圖"
+        class="atlas-rail-btn w-7 h-7 sm:w-8 sm:h-8 rounded-xl text-sm font-black flex items-center justify-center transition active:scale-90 disabled:opacity-35 disabled:pointer-events-none sm:order-1">
+        ＋
       </button>
     </div>
   </aside>
-
-  <!-- ==================== 浮動圖例卡（桌面固定左下標牌下、手機從右儀表條旁展開） ==================== -->
-  <div id="legend-card" class="pointer-events-auto fixed z-30 atlas-plate transition-all duration-250 rounded-2xl px-3 py-2.5">
-    <div id="legend-items"></div>
-  </div>
 
   <!-- ==================== 快刷筆刷浮動色盤（開快刷時浮於底部工具條上方） ==================== -->
   <div id="brush-bar" class="hidden fixed z-30 left-2.5 right-2.5 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 atlas-brush-bar atlas-plate rounded-2xl px-3 py-2">
