@@ -1,33 +1,35 @@
 /* ==========================================================================
-   昕 × 小愛・台日制縣地圖 主樣式表 (app.css)
-   主題客製：精裝旅人海圖室 (theme-sky) × 星海天文海圖 (theme-starry)
+   昕 × 小愛・台日制縣地圖 全景海圖工作台樣式 (app.css)
+   主題客製：和紙印章海圖 (theme-sky) × 深夜天文星海圖 (theme-starry)
    ========================================================================== */
 
 :root {
-  --ocean-sky: #d7e4ef;
-  --ocean-star-top: #070c1b;
-  --ocean-star-bottom: #121e3e;
-  --atlas-bar: rgba(252, 249, 244, 0.86);
-  --atlas-plate: rgba(255, 252, 247, 0.86);
-  --atlas-hairline: rgba(45, 62, 80, 0.14);
-  --atlas-ink: #1e293b;
-  --atlas-muted: #5b6b7c;
-  --atlas-accent: #c84b62;
-  --atlas-accent-soft: rgba(200, 75, 98, 0.11);
-  --atlas-highlight: rgba(255, 255, 255, 0.72);
-  --atlas-shadow: 0 12px 30px -14px rgba(30, 45, 65, 0.18);
+  --ocean-sky: #d5e3ee;
+  --ocean-star-top: #060b18;
+  --ocean-star-bottom: #122042;
+  --atlas-bar: rgba(253, 250, 244, 0.90);
+  --atlas-plate: rgba(253, 250, 244, 0.90);
+  --atlas-plate-solid: #fcf9f4;
+  --atlas-hairline: rgba(24, 39, 58, 0.13);
+  --atlas-ink: #18273a;
+  --atlas-muted: #5a6b7d;
+  --atlas-accent: #c84848;
+  --atlas-accent-soft: rgba(200, 72, 72, 0.12);
+  --atlas-highlight: rgba(255, 255, 255, 0.80);
+  --atlas-shadow: 0 14px 32px -14px rgba(24, 39, 58, 0.22);
 }
 
 body.theme-starry {
-  --atlas-bar: rgba(8, 13, 28, 0.84);
-  --atlas-plate: rgba(11, 18, 36, 0.74);
-  --atlas-hairline: rgba(186, 214, 255, 0.14);
-  --atlas-ink: #f2f6ff;
-  --atlas-muted: #8ea4c6;
+  --atlas-bar: rgba(10, 17, 34, 0.86);
+  --atlas-plate: rgba(10, 17, 34, 0.84);
+  --atlas-plate-solid: #0f172a;
+  --atlas-hairline: rgba(148, 197, 255, 0.16);
+  --atlas-ink: #f1f6ff;
+  --atlas-muted: #90a6ca;
   --atlas-accent: #f472b6;
-  --atlas-accent-soft: rgba(244, 114, 182, 0.16);
+  --atlas-accent-soft: rgba(244, 114, 182, 0.18);
   --atlas-highlight: rgba(255, 255, 255, 0.08);
-  --atlas-shadow: 0 18px 40px -16px rgba(2, 6, 18, 0.65);
+  --atlas-shadow: 0 18px 42px -16px rgba(2, 6, 18, 0.72);
 }
 
 * {
@@ -39,10 +41,10 @@ html,
 body {
   margin: 0;
   padding: 0;
-  min-height: 100%;
+  height: 100%;
   width: 100%;
   max-width: 100%;
-  overflow-x: clip;
+  overflow: hidden;
   font-family: "Noto Sans TC", Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -51,66 +53,57 @@ body {
 body.theme-sky {
   background-color: var(--ocean-sky);
   background-image:
-    radial-gradient(circle at 18% 12%, rgba(255, 250, 240, 0.56) 0%, transparent 48%),
-    radial-gradient(circle at 86% 84%, rgba(148, 184, 214, 0.34) 0%, transparent 52%),
-    linear-gradient(165deg, #e5eef5 0%, #d7e4ef 52%, #c9dae8 100%);
+    radial-gradient(circle at 16% 14%, rgba(255, 251, 242, 0.62) 0%, transparent 46%),
+    radial-gradient(circle at 86% 84%, rgba(142, 182, 214, 0.36) 0%, transparent 52%),
+    linear-gradient(165deg, #e7eff6 0%, #d5e3ee 52%, #c6d8e8 100%);
   color: var(--atlas-ink);
 }
 
 body.theme-starry {
   background-color: var(--ocean-star-top);
   background-image:
-    radial-gradient(circle at 16% 12%, rgba(244, 114, 182, 0.12) 0%, transparent 44%),
-    radial-gradient(circle at 84% 18%, rgba(125, 211, 252, 0.11) 0%, transparent 46%),
-    linear-gradient(165deg, var(--ocean-star-top) 0%, #0d152c 54%, var(--ocean-star-bottom) 100%);
+    radial-gradient(circle at 14% 12%, rgba(244, 114, 182, 0.13) 0%, transparent 42%),
+    radial-gradient(circle at 86% 18%, rgba(125, 211, 252, 0.12) 0%, transparent 44%),
+    linear-gradient(165deg, var(--ocean-star-top) 0%, #0b152c 54%, var(--ocean-star-bottom) 100%);
   color: var(--atlas-ink);
 }
 
-/* ==================== 精裝海圖書眉與輕量面板 ==================== */
-#top-bar {
-  background: var(--atlas-bar) !important;
-  border-bottom: 1px solid var(--atlas-hairline) !important;
-  color: var(--atlas-ink) !important;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-}
-
-.atlas-country-seg {
-  background: color-mix(in srgb, var(--atlas-ink) 6%, transparent);
-  border: 1px solid var(--atlas-hairline);
-}
-
+/* ==================== 全景海圖浮動玻璃元件 ==================== */
 .atlas-plate {
   background: var(--atlas-plate);
   border: 1px solid var(--atlas-hairline);
   color: var(--atlas-ink);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   box-shadow: var(--atlas-shadow), inset 0 1px 0 var(--atlas-highlight);
 }
 
-.atlas-ghost-btn {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--atlas-ink);
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+.atlas-cartouche {
+  min-width: 168px;
+  max-width: 248px;
+  border-top: 2.5px solid var(--atlas-accent);
 }
 
-.atlas-ghost-btn:hover {
+@media (min-width: 640px) {
+  .atlas-cartouche {
+    min-width: 238px;
+    max-width: 288px;
+  }
+}
+
+.atlas-brand-stamp {
+  color: var(--atlas-accent);
+}
+
+.atlas-country-seg {
   background: color-mix(in srgb, var(--atlas-ink) 7%, transparent);
-}
-
-.atlas-ghost-btn.is-brush-active {
-  background: var(--atlas-accent);
-  color: #ffffff;
-  border-color: transparent;
-  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--atlas-accent) 60%, transparent);
+  border: 1px solid var(--atlas-hairline);
 }
 
 .atlas-score-kicker {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   color: var(--atlas-muted);
 }
 
@@ -121,24 +114,91 @@ body.theme-starry {
 }
 
 body.theme-starry .atlas-score-num {
-  text-shadow: 0 2px 18px rgba(125, 211, 252, 0.36);
+  text-shadow: 0 2px 18px rgba(125, 211, 252, 0.34);
+}
+
+.atlas-progress-track {
+  background: color-mix(in srgb, var(--atlas-ink) 10%, transparent);
+}
+
+.atlas-progress-fill {
+  background: linear-gradient(90deg, var(--atlas-accent), #f59e0b);
+}
+
+body.theme-starry .atlas-progress-fill {
+  background: linear-gradient(90deg, #38bdf8, #f472b6);
 }
 
 .atlas-score-meta {
-  border-top: 1px solid var(--atlas-hairline);
   color: var(--atlas-muted);
 }
 
-.atlas-brush-bar {
-  background: var(--atlas-bar-bg);
+/* ==================== 右側垂直儀表條與底部工具膠囊 ==================== */
+.atlas-rail-btn {
   color: var(--atlas-ink);
-  border-top: 1px solid var(--atlas-hairline);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.atlas-rail-btn:hover {
+  background: color-mix(in srgb, var(--atlas-ink) 8%, transparent);
+}
+
+.atlas-rail-btn.is-active {
+  background: var(--atlas-accent-soft);
+  color: var(--atlas-accent);
+  border-color: color-mix(in srgb, var(--atlas-accent) 35%, transparent);
+}
+
+.atlas-dock-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--atlas-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.atlas-dock-btn:hover {
+  background: color-mix(in srgb, var(--atlas-ink) 8%, transparent);
+}
+
+.atlas-dock-btn.is-brush-active {
+  background: var(--atlas-accent);
+  color: #ffffff !important;
+  border-color: transparent;
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--atlas-accent) 70%, transparent);
+}
+
+@media (max-width: 639px) {
+  #twjp-primary-tools {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    width: 100%;
+    gap: 2px;
+  }
+
+  #twjp-primary-tools .atlas-dock-btn {
+    padding-left: 3px;
+    padding-right: 3px;
+    font-size: 11px;
+  }
+}
+
+/* 快刷筆刷浮動色盤：浮在底部工具列正上方 */
+#brush-bar {
+  bottom: 62px;
+}
+
+@media (min-width: 640px) {
+  #brush-bar {
+    bottom: 68px;
+  }
 }
 
 .atlas-brush-chip {
-  background: var(--atlas-plate);
+  background: color-mix(in srgb, var(--atlas-ink) 6%, transparent);
   color: var(--atlas-ink);
   border: 1px solid var(--atlas-hairline);
 }
@@ -149,9 +209,9 @@ body.theme-starry .atlas-score-num {
 
 .atlas-brush-chip.is-active {
   background: var(--atlas-ink);
-  color: var(--atlas-bg-start);
+  color: var(--atlas-plate-solid);
   border-color: transparent;
-  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.35);
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.35);
 }
 
 body.theme-starry .atlas-brush-chip.is-active {
@@ -160,7 +220,7 @@ body.theme-starry .atlas-brush-chip.is-active {
 }
 
 .atlas-brush-chip.is-wish {
-  border-color: rgba(245, 158, 11, 0.42);
+  border-color: rgba(245, 158, 11, 0.45);
 }
 
 .atlas-brush-chip.is-wish.is-active {
@@ -169,6 +229,66 @@ body.theme-starry .atlas-brush-chip.is-active {
   border-color: transparent;
 }
 
+/* ==================== 頂部安全距（獨立瀏覽器避開 Suite Topbar；App/Hub 滿版貼頂） ==================== */
+:root {
+  --atlas-top: 10px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --atlas-top: 16px;
+  }
+}
+
+html:not([data-xiaoai-embed="app"]):not([data-xiaoai-embed="hub"]) {
+  --atlas-top: 50px;
+}
+
+@media (min-width: 640px) {
+  html:not([data-xiaoai-embed="app"]):not([data-xiaoai-embed="hub"]) {
+    --atlas-top: 54px;
+  }
+}
+
+#top-bar,
+#atlas-rail {
+  top: var(--atlas-top) !important;
+}
+
+#map-filter-banner {
+  top: calc(var(--atlas-top) + 124px) !important;
+}
+
+@media (min-width: 640px) {
+  #map-filter-banner {
+    top: var(--atlas-top) !important;
+  }
+}
+
+/* ==================== 浮動圖例卡位置 ==================== */
+#legend-card {
+  top: calc(var(--atlas-top) + 126px);
+  right: 54px;
+  width: 196px;
+}
+
+@media (min-width: 1024px) {
+  #legend-card {
+    top: calc(var(--atlas-top) + 160px);
+    left: 20px;
+    right: auto;
+    width: 242px;
+  }
+}
+
+#legend-card.is-collapsed {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* ==================== 星空背景層 ==================== */
 #starfield {
   position: fixed;
   inset: 0;
@@ -186,7 +306,7 @@ body.theme-starry #starfield {
 .bg-star {
   position: absolute;
   border-radius: 9999px;
-  background: #FFFFFF;
+  background: #ffffff;
   animation: twinkle var(--dur, 3.2s) ease-in-out infinite alternate;
   animation-delay: var(--delay, 0s);
 }
@@ -260,7 +380,7 @@ body.theme-starry .pref-shape {
 }
 
 .map-callout-pill {
-  stroke: #1E293B;
+  stroke: #1e293b;
   stroke-width: 1.3;
   transition: fill 0.18s ease, stroke 0.15s ease, filter 0.15s ease;
 }
@@ -307,7 +427,7 @@ body.theme-starry .pref-shape {
 
 .pref-group.pref-highlighted .pref-shape,
 .pref-group.pref-highlighted .map-callout-pill {
-  stroke: #FACC15;
+  stroke: #facc15;
   stroke-width: 2.6;
   animation: highlightPulse 2s ease-in-out infinite;
 }
@@ -325,7 +445,7 @@ body.theme-starry .pref-shape {
 
 .pref-group.pref-gap-missing .pref-shape,
 .pref-group.pref-gap-missing .map-callout-pill {
-  stroke: #F59E0B;
+  stroke: #f59e0b;
   stroke-width: 2.6;
   stroke-dasharray: 5 3;
   animation: gapMissingPulse 1.8s ease-in-out infinite;
@@ -350,11 +470,10 @@ body.theme-starry .pref-shape {
 
 /* ==================== 地圖自由拖曳與縮放舞台 ==================== */
 #map-stage {
-  touch-action: pan-y;
+  touch-action: none;
 }
 
 #map-stage.is-zoomed {
-  touch-action: none;
   cursor: grab;
 }
 
@@ -362,10 +481,31 @@ body.theme-starry .pref-shape {
   cursor: grabbing;
 }
 
-/* ==================== 右下角像素風小愛（多表情） ==================== */
+/* ==================== 左下角像素風小愛航行夥伴（徹底避開展開球） ==================== */
+.atlas-xiaoai-widget {
+  bottom: 64px;
+  transition: bottom 0.25s ease;
+}
+
+@media (min-width: 640px) {
+  .atlas-xiaoai-widget {
+    bottom: 18px;
+  }
+}
+
+body.brush-open .atlas-xiaoai-widget {
+  bottom: 126px;
+}
+
+@media (min-width: 640px) {
+  body.brush-open .atlas-xiaoai-widget {
+    bottom: 18px;
+  }
+}
+
 @keyframes floatXiaoai {
   0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-7px); }
+  50% { transform: translateY(-6px); }
 }
 
 @keyframes xiaoaiMoodPop {
@@ -375,8 +515,8 @@ body.theme-starry .pref-shape {
 }
 
 .xiaoai-sprite {
-  width: 66px;
-  height: 66px;
+  width: 58px;
+  height: 58px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   animation: floatXiaoai 3.4s ease-in-out infinite;
@@ -388,8 +528,8 @@ body.theme-starry .pref-shape {
 
 @media (min-width: 640px) {
   .xiaoai-sprite {
-    width: 88px;
-    height: 88px;
+    width: 82px;
+    height: 82px;
   }
 }
 
@@ -402,7 +542,7 @@ body.theme-starry .pref-shape {
 }
 
 #xiaoai-bubble {
-  transform-origin: bottom right;
+  transform-origin: bottom left;
   transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
 }
 
@@ -411,22 +551,6 @@ body.theme-starry .pref-shape {
   transform: translateY(8px) scale(0.93);
   pointer-events: none;
   visibility: hidden;
-}
-
-@media (max-width: 639px) {
-  #twjp-primary-tools {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    width: 100%;
-    gap: 4px;
-  }
-
-  #twjp-primary-tools .tool-btn {
-    justify-content: center;
-    padding-left: 4px;
-    padding-right: 4px;
-    font-size: 11px;
-  }
 }
 
 /* 星光點擊粒子 */
@@ -440,6 +564,93 @@ body.theme-starry .pref-shape {
   pointer-events: none;
   z-index: 65;
   animation: sparkleFly 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ==================== 彈窗雙主題系統（和紙亮色 × 深夜曜石暗色） ==================== */
+body.theme-sky [role="dialog"] > div {
+  background-color: #fcf9f4 !important;
+  border-color: rgba(24, 39, 58, 0.14) !important;
+}
+
+body.theme-starry [role="dialog"] > div {
+  background-color: #0e172b !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 197, 255, 0.22) !important;
+  box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.82) !important;
+}
+
+body.theme-starry [role="dialog"] .bg-white,
+body.theme-starry [role="dialog"] .bg-white\/90,
+body.theme-starry [role="dialog"] .bg-white\/80 {
+  background-color: #15213b !important;
+  color: #f1f5f9 !important;
+}
+
+body.theme-starry [role="dialog"] .bg-slate-50,
+body.theme-starry [role="dialog"] .bg-slate-50\/90,
+body.theme-starry [role="dialog"] .bg-slate-50\/80,
+body.theme-starry [role="dialog"] .bg-slate-100 {
+  background-color: #111b31 !important;
+}
+
+body.theme-starry [role="dialog"] .bg-gradient-to-r.from-sky-50,
+body.theme-starry [role="dialog"] .bg-gradient-to-r.from-indigo-50,
+body.theme-starry [role="dialog"] .bg-gradient-to-r.from-amber-50,
+body.theme-starry [role="dialog"] .bg-gradient-to-r.from-rose-50,
+body.theme-starry [role="dialog"] .bg-gradient-to-br.from-sky-50,
+body.theme-starry [role="dialog"] .bg-gradient-to-br.from-indigo-50,
+body.theme-starry [role="dialog"] .bg-gradient-to-br.from-amber-50,
+body.theme-starry [role="dialog"] .bg-gradient-to-br.from-rose-50 {
+  background-image: linear-gradient(135deg, #13203b 0%, #162442 52%, #1a2442 100%) !important;
+}
+
+body.theme-starry [role="dialog"] .border-slate-100,
+body.theme-starry [role="dialog"] .border-slate-200,
+body.theme-starry [role="dialog"] .border-slate-200\/80,
+body.theme-starry [role="dialog"] .border-slate-300 {
+  border-color: rgba(148, 197, 255, 0.18) !important;
+}
+
+body.theme-starry [role="dialog"] .text-slate-900,
+body.theme-starry [role="dialog"] .text-slate-800 {
+  color: #f8fafc !important;
+}
+
+body.theme-starry [role="dialog"] .text-slate-700,
+body.theme-starry [role="dialog"] .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+body.theme-starry [role="dialog"] .text-slate-500,
+body.theme-starry [role="dialog"] .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+body.theme-starry [role="dialog"] input,
+body.theme-starry [role="dialog"] textarea,
+body.theme-starry [role="dialog"] select {
+  background-color: #0b1325 !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 197, 255, 0.24) !important;
+}
+
+body.theme-starry [role="dialog"] input::placeholder,
+body.theme-starry [role="dialog"] textarea::placeholder {
+  color: #64748b !important;
+}
+
+body.theme-starry [role="dialog"] .bg-sky-50,
+body.theme-starry [role="dialog"] .bg-indigo-50,
+body.theme-starry [role="dialog"] .bg-amber-50,
+body.theme-starry [role="dialog"] .bg-rose-50,
+body.theme-starry [role="dialog"] .bg-emerald-50 {
+  background-color: rgba(24, 38, 68, 0.82) !important;
+  border-color: rgba(148, 197, 255, 0.22) !important;
+}
+
+body.theme-starry [role="dialog"] .trip-editing-card {
+  background-color: rgba(14, 165, 233, 0.16) !important;
+  border-color: #38bdf8 !important;
 }
 
 /* ==================== 彈窗、編輯態與成就動畫 ==================== */
@@ -463,12 +674,12 @@ body.theme-starry .pref-shape {
 }
 
 .secret-locked-card {
-  background: linear-gradient(145deg, #0F172A 0%, #1E1B4B 100%);
+  background: linear-gradient(145deg, #0f172a 0%, #1e1b4b 100%);
 }
 
 .trip-editing-card {
-  border-color: #0284C7 !important;
-  background-color: #F0F9FF !important;
+  border-color: #0284c7 !important;
+  background-color: #f0f9ff !important;
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
 }
 
@@ -479,7 +690,7 @@ body.theme-starry .pref-shape {
 /* ==================== 電子幽靈雷達與小愛彩蛋特效 ==================== */
 .pref-group.pref-radar-scan .pref-shape,
 .pref-group.pref-radar-scan .map-callout-pill {
-  stroke: #38BDF8;
+  stroke: #38bdf8;
   stroke-width: 3.2;
   filter: brightness(1.18) drop-shadow(0 0 10px rgba(56, 189, 248, 0.95));
 }
@@ -495,7 +706,7 @@ body.theme-starry .pref-shape {
 
 .pref-group.pref-radar-lock .pref-shape,
 .pref-group.pref-radar-lock .map-callout-pill {
-  stroke: #FACC15;
+  stroke: #facc15;
   stroke-width: 3.5;
   animation: radarLockPulse 0.9s ease-in-out infinite;
 }

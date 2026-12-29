@@ -130,9 +130,10 @@ html[data-xiaoai-embed="hub"][data-xiaoai-app="xiaoai"] header.desk-masthead {
 }
 
 /* --------------------------------------------------------------------------
-   2. twjp-map (台日制縣地圖 -> 桌寵／總控台旅途地圖功能)
-   - Keep bottom-right #xiaoai-widget (bubble auto-hides after speaking)
-   - Hide redundant website brand title, PWA install guide & duplicate theme button in app/hub embed modes
+   2. twjp-map (台日制縣地圖 -> 全景海圖工作台)
+   - Bottom-left #xiaoai-widget clears Android bottom-right FAB orb completely
+   - Reserve right clearance on mobile #atlas-dock & #brush-bar in app embed mode
+   - Hide redundant website brand title, PWA install guide & duplicate theme button
    -------------------------------------------------------------------------- */
 html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #brand-title,
 html[data-xiaoai-embed="hub"][data-xiaoai-app="twjp-map"] #brand-title,
@@ -143,10 +144,12 @@ html[data-xiaoai-embed="hub"][data-xiaoai-app="twjp-map"] #btn-theme {
   display: none !important;
 }
 
-html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #top-bar > div:first-child,
-html[data-xiaoai-embed="hub"][data-xiaoai-app="twjp-map"] #top-bar > div:first-child {
-  padding-top: 6px;
-  padding-bottom: 6px;
+@media (max-width: 639px) {
+  html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #atlas-dock,
+  html[data-xiaoai-embed="app"][data-xiaoai-app="twjp-map"] #brush-bar {
+    right: 76px !important;
+    justify-content: flex-start;
+  }
 }
 
 html[data-xiaoai-hide-pet="1"][data-xiaoai-app="twjp-map"] #xiaoai-widget {

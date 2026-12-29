@@ -1394,37 +1394,32 @@
     const isStar = prefs.theme === 'starry';
     document.body.classList.toggle('theme-sky', !isStar);
     document.body.classList.toggle('theme-starry', isStar);
+    document.body.classList.toggle('brush-open', Boolean(ui.brushMode));
 
     const metaTheme = document.getElementById('meta-theme-color');
-    if (metaTheme) metaTheme.setAttribute('content', isStar ? '#070C1B' : '#D7E4EF');
+    if (metaTheme) metaTheme.setAttribute('content', isStar ? '#060B18' : '#D5E3EE');
 
-    const topBar = document.getElementById('top-bar');
-    topBar.className = 'sticky top-0 z-30 transition-colors duration-300';
+    const themeBtn = document.getElementById('btn-theme');
+    if (themeBtn) {
+      themeBtn.textContent = isStar ? '🌌' : '☀️';
+      themeBtn.title = isStar ? '目前：深夜星海圖（點此切換和紙海圖）' : '目前：和紙印章海圖（點此切換星海圖）';
+    }
 
-    document.getElementById('btn-theme').textContent = isStar ? '🌌 星海圖' : '☀️ 旅人海圖';
-
-    document.querySelectorAll('.tool-btn').forEach((btn) => {
-      const isDesktopOnly =
-        btn.id === 'btn-export-png' || btn.id === 'btn-theme' || btn.id === 'btn-open-sync';
-      const displayCls = isDesktopOnly ? 'hidden sm:inline-flex' : 'inline-flex';
-      const extraCls = btn.id === 'btn-achievements' ? ' relative' : '';
-      if (btn.id === 'btn-brush' && ui.brushMode) {
-        btn.className = `tool-btn atlas-ghost-btn is-brush-active ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-extrabold transition active:scale-95 whitespace-nowrap`;
-      } else {
-        btn.className = `tool-btn atlas-ghost-btn ${displayCls} items-center justify-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-bold transition active:scale-95 whitespace-nowrap${extraCls}`;
-      }
-    });
+    const brushBtn = document.getElementById('btn-brush');
+    if (brushBtn) {
+      brushBtn.classList.toggle('is-brush-active', Boolean(ui.brushMode));
+    }
 
     document.querySelectorAll('.country-btn').forEach((btn) => {
       const active = btn.dataset.country === prefs.country;
       if (active) {
         btn.className = isStar
-          ? 'country-btn px-2.5 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap bg-pink-400/20 text-pink-200 border border-pink-300/35'
-          : 'country-btn px-2.5 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-extrabold transition whitespace-nowrap bg-slate-800 text-amber-50 shadow-sm';
+          ? 'country-btn px-2 py-0.5 rounded-md text-[11px] font-extrabold transition whitespace-nowrap bg-pink-400/20 text-pink-200 border border-pink-300/35'
+          : 'country-btn px-2 py-0.5 rounded-md text-[11px] font-extrabold transition whitespace-nowrap bg-slate-800 text-amber-50 shadow-sm';
       } else {
         btn.className = isStar
-          ? 'country-btn px-2.5 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold transition whitespace-nowrap text-slate-400 hover:text-slate-100 border border-transparent'
-          : 'country-btn px-2.5 py-0.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-bold transition whitespace-nowrap text-slate-600 hover:text-slate-900 border border-transparent';
+          ? 'country-btn px-2 py-0.5 rounded-md text-[11px] font-bold transition whitespace-nowrap text-slate-400 hover:text-slate-100 border border-transparent'
+          : 'country-btn px-2 py-0.5 rounded-md text-[11px] font-bold transition whitespace-nowrap text-slate-600 hover:text-slate-900 border border-transparent';
       }
     });
 
@@ -1434,83 +1429,65 @@
     const achNavCount = document.getElementById('ach-nav-count');
     if (isStar) {
       cdPill.className =
-        'group atlas-plate inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-[0.98] max-w-full hover:border-pink-300/45';
-      cdCountBadge.className = 'shrink-0 text-[11px] font-extrabold tabular-nums text-pink-300';
+        'group atlas-plate inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all duration-200 active:scale-[0.98] max-w-[230px] sm:max-w-[310px] hover:border-pink-300/45';
+      cdCountBadge.className = 'shrink-0 text-[10px] font-extrabold tabular-nums text-pink-300';
       filterPill.className =
-        'atlas-plate inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all border-amber-300/50';
+        'pointer-events-auto atlas-plate inline-flex flex-wrap items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all border-amber-300/50';
       if (achNavCount) {
         achNavCount.className = 'text-[10px] font-black tabular-nums text-amber-300/90';
       }
     } else {
       cdPill.className =
-        'group atlas-plate inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-bold transition-all duration-200 active:scale-[0.98] max-w-full hover:border-rose-400/50';
-      cdCountBadge.className = 'shrink-0 text-[11px] font-extrabold tabular-nums text-rose-700';
+        'group atlas-plate inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all duration-200 active:scale-[0.98] max-w-[230px] sm:max-w-[310px] hover:border-rose-400/50';
+      cdCountBadge.className = 'shrink-0 text-[10px] font-extrabold tabular-nums text-rose-700';
       filterPill.className =
-        'atlas-plate inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all border-amber-500/60';
+        'pointer-events-auto atlas-plate inline-flex flex-wrap items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all border-amber-500/60';
       if (achNavCount) {
         achNavCount.className = 'text-[10px] font-black tabular-nums text-amber-700';
       }
     }
 
-    const heading = document.getElementById('score-heading');
-    heading.className = 'flex items-baseline gap-2 leading-none';
-
-    const sub = document.getElementById('score-sub');
-    sub.className =
-      'atlas-score-meta pt-1 inline-flex flex-wrap items-center justify-center lg:justify-start gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-bold tabular-nums';
-
     const labelBtn = document.getElementById('btn-toggle-labels');
     if (labelBtn) {
-      labelBtn.textContent = prefs.showLabels ? '🏷️ 地名：開' : '🏷️ 地名：關';
-      labelBtn.className = `atlas-plate inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition active:scale-95 whitespace-nowrap ${
-        prefs.showLabels ? 'opacity-100' : 'opacity-60'
-      }`;
+      labelBtn.textContent = '🏷️';
+      labelBtn.title = prefs.showLabels ? '地圖地名：開啟（點此隱藏）' : '地圖地名：隱藏（點此顯示）';
+      labelBtn.classList.toggle('is-active', Boolean(prefs.showLabels));
+      labelBtn.style.opacity = prefs.showLabels ? '1' : '0.52';
+    }
+
+    const legendToggleBtn = document.getElementById('btn-legend-expand');
+    if (legendToggleBtn) {
+      legendToggleBtn.classList.toggle('is-active', !ui.legendCollapsed);
+      legendToggleBtn.title = ui.legendCollapsed ? '展開制縣圖例' : '收合制縣圖例';
+    }
+
+    const legendCard = document.getElementById('legend-card');
+    if (legendCard) {
+      legendCard.classList.toggle('is-collapsed', Boolean(ui.legendCollapsed));
     }
 
     const voiceBtn = document.getElementById('btn-toggle-voice');
     if (voiceBtn) {
       voiceBtn.textContent = prefs.voiceEnabled ? '🔊' : '🔇';
       voiceBtn.title = prefs.voiceEnabled ? '小愛語音彩蛋：開啟（點此靜音）' : '小愛語音彩蛋：靜音（點此開啟）';
-      voiceBtn.className = prefs.voiceEnabled
-        ? '-mt-2 w-7 h-7 rounded-full atlas-plate text-xs flex items-center justify-center transition active:scale-90'
-        : '-mt-2 w-7 h-7 rounded-full atlas-plate text-xs flex items-center justify-center transition active:scale-90 opacity-55';
+      voiceBtn.style.opacity = prefs.voiceEnabled ? '1' : '0.55';
     }
 
-    const legendCard = document.getElementById('legend-card');
-    if (ui.legendCollapsed) {
-      legendCard.className =
-        'pointer-events-auto z-20 atlas-plate transition-all duration-300 absolute top-1 left-1 w-auto h-7 sm:h-8 inline-flex items-center px-2.5 py-0 rounded-xl lg:h-auto lg:block lg:top-[104px] lg:left-1 lg:w-[258px] lg:px-3.5 lg:py-3 lg:rounded-2xl';
-    } else {
-      legendCard.className =
-        'pointer-events-auto z-20 atlas-plate transition-all duration-300 absolute top-1 left-1 w-[162px] sm:w-[210px] px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-xl sm:rounded-2xl lg:top-[104px] lg:left-1 lg:w-[258px] lg:px-3.5 lg:py-3 lg:rounded-2xl';
-    }
-
-    const zoomControls = document.getElementById('map-zoom-controls');
-    if (zoomControls) {
-      const mobileDisplay = ui.legendCollapsed ? 'inline-flex' : 'hidden lg:inline-flex';
-      zoomControls.className = `pointer-events-auto atlas-plate absolute top-1 left-[82px] sm:left-[92px] lg:left-auto lg:right-1 z-20 ${mobileDisplay} h-7 sm:h-8 items-center gap-0.5 p-0.5 rounded-xl transition-colors`;
-
-      const resetBtn = document.getElementById('btn-zoom-reset');
-      if (resetBtn) {
-        const isZoomed = ui.mapZoom > 1.02;
-        resetBtn.className = `px-2 h-6 sm:h-7 rounded-lg text-[11px] font-black tabular-nums transition active:scale-95 whitespace-nowrap ${
-          isZoomed
-            ? isStar
-              ? 'bg-pink-400/25 text-pink-200'
-              : 'bg-slate-800 text-amber-50'
-            : 'hover:bg-black/5'
-        }`;
-      }
+    const resetBtn = document.getElementById('btn-zoom-reset');
+    if (resetBtn) {
+      const isZoomed = ui.mapZoom > 1.02;
+      resetBtn.classList.toggle('is-active', isZoomed);
     }
 
     const bubble = document.getElementById('xiaoai-bubble');
     const bubbleText = document.getElementById('xiaoai-text');
     const rankBadge = document.getElementById('xiaoai-rank-badge');
-    const isHidden = bubble.classList.contains('hidden');
-    bubble.className = `pointer-events-auto atlas-plate relative rounded-xl rounded-br-sm px-3 py-2 sm:px-3.5 sm:py-2.5 transition-all duration-200 mb-2 sm:mb-3 ${
-      isHidden ? 'hidden' : ''
-    }`;
-    bubble.style.borderLeft = isStar ? '2.5px solid #f472b6' : '2.5px solid #c84b62';
+    const wasHidden = bubble.classList.contains('hidden');
+    const wasSoftHidden = bubble.classList.contains('xiaoai-bubble-hidden');
+    bubble.className = `pointer-events-auto atlas-plate relative rounded-2xl rounded-bl-sm px-3 py-2 sm:px-3.5 sm:py-2.5 transition-all duration-200 mb-2 sm:mb-3 ${
+      wasHidden ? 'hidden' : ''
+    } ${wasSoftHidden ? 'xiaoai-bubble-hidden' : ''}`.trim();
+    bubble.style.borderLeft = isStar ? '2.5px solid #f472b6' : '2.5px solid #c84848';
     bubbleText.className = 'text-xs sm:text-[13px] font-semibold leading-relaxed';
     rankBadge.className = isStar
       ? 'text-[11px] font-extrabold tracking-wide text-pink-300'
@@ -1636,51 +1613,46 @@
   // 8. 渲染圖例、快刷列、統計資訊與真實海圖 SVG
   // =========================================================================
   function renderLegend() {
-    const expandBtn = document.getElementById('btn-legend-expand');
     const container = document.getElementById('legend-items');
+    container.className = 'grid grid-cols-1 gap-y-1.5 text-[11px] sm:text-xs font-bold';
 
-    expandBtn.className = ui.legendCollapsed
-      ? 'inline-flex lg:hidden items-center gap-1 text-[11px] font-extrabold whitespace-nowrap'
-      : 'hidden';
-    container.className = `${
-      ui.legendCollapsed ? 'hidden lg:grid' : 'grid'
-    } grid-cols-1 gap-y-1 sm:gap-y-1.5 text-[10px] leading-tight sm:text-xs lg:text-[13px] font-bold`;
+    const headerRow = `
+      <div class="flex items-center justify-between pb-1 mb-0.5 border-b border-current/10">
+        <span class="text-[10.5px] font-black tracking-widest opacity-65">制縣圖例</span>
+        <button id="btn-legend-collapse" type="button" class="text-[10.5px] font-extrabold opacity-65 hover:opacity-100">收合 ✕</button>
+      </div>
+    `;
 
     const levelRows = LEVELS.map(
       (l) => `
-      <div class="flex items-center justify-between gap-1 sm:gap-2">
-        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <span class="w-3 h-2.5 sm:w-4 sm:h-3 lg:w-5 lg:h-3.5 rounded-[3px] sm:rounded-[4px] shrink-0 border ${
-            l.lv === 0 ? 'border-slate-800' : 'border-black/25'
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-3.5 h-3 rounded-[4px] shrink-0 border ${
+            l.lv === 0 ? 'border-slate-700' : 'border-black/25'
           }" style="background-color:${l.color};"></span>
           <span class="truncate">${l.name}（${l.shortDesc}）</span>
         </div>
-        <span class="opacity-75 tabular-nums shrink-0 text-[9px] sm:text-[11px] lg:text-[13px]">
-          <span class="lg:hidden">Lv.${l.lv}</span>
-          <span class="hidden lg:inline">等級：${l.lv}</span>
-        </span>
+        <span class="opacity-70 tabular-nums shrink-0 text-[10.5px]">Lv.${l.lv}</span>
       </div>
     `
     ).join('');
 
     const starRow = `
-      <div class="pt-1 mt-0.5 sm:pt-1.5 border-t border-current/15 flex items-center justify-between gap-1 sm:gap-2">
-        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <span class="w-3 h-3 sm:w-4 sm:h-4 lg:w-5 lg:h-4 flex items-center justify-center shrink-0 text-amber-400 text-xs sm:text-sm lg:text-base leading-none drop-shadow-[0_0_4px_rgba(56,189,248,0.8)]">★</span>
-          <span class="truncate">夢想星標<span class="hidden sm:inline">（計畫想去）</span></span>
+      <div class="pt-1.5 mt-0.5 border-t border-current/15 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-3.5 h-3.5 flex items-center justify-center shrink-0 text-amber-400 text-sm leading-none drop-shadow-[0_0_4px_rgba(56,189,248,0.8)]">★</span>
+          <span class="truncate">夢想星標（計畫想去）</span>
         </div>
-        <button id="btn-legend-collapse" type="button" class="lg:hidden text-[10px] sm:text-[11px] font-extrabold opacity-75 hover:opacity-100 shrink-0 underline">收合 ▴</button>
-        <span class="opacity-75 text-[11px] shrink-0 hidden lg:inline">口袋名單</span>
+        <span class="opacity-65 text-[10px] shrink-0">口袋</span>
       </div>
     `;
-    container.innerHTML = levelRows + starRow;
+    container.innerHTML = headerRow + levelRows + starRow;
 
     const collapseBtn = document.getElementById('btn-legend-collapse');
     if (collapseBtn) {
       collapseBtn.addEventListener('click', () => {
         ui.legendCollapsed = true;
         applyThemeUI();
-        renderLegend();
       });
     }
   }
@@ -2096,6 +2068,10 @@
     document.getElementById('visited-summary').textContent = `已踏足 ${cur.visited} / ${cur.total} (${cur.pct}%)`;
     document.getElementById('wish-summary').textContent = `⭐ ${cur.wishCount} 星標`;
     document.getElementById('total-combined-score').textContent = `台日總分 ${totalCombined}`;
+    const progressEl = document.getElementById('atlas-progress-fill');
+    if (progressEl) {
+      progressEl.style.width = `${Math.max(0, Math.min(100, Number(cur.pct) || 0))}%`;
+    }
     document.getElementById('xiaoai-rank-badge').textContent = getRankInfo(totalCombined);
     publishTwjpBrief(tw, jp, totalCombined);
   }
@@ -5763,7 +5739,7 @@
 
     // 圖例、地名開關與自由縮放拖曳控制
     document.getElementById('btn-legend-expand').addEventListener('click', () => {
-      ui.legendCollapsed = false;
+      ui.legendCollapsed = !ui.legendCollapsed;
       applyThemeUI();
       renderLegend();
     });
