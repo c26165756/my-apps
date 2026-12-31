@@ -1,4 +1,4 @@
-const CACHE_NAME = "brix-app-shell-v46";
+const CACHE_NAME = "brix-app-shell-v47";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
