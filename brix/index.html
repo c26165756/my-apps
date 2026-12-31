@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f766e" />
   <title>每日糖鹽度快記</title>
   <link rel="manifest" href="./manifest.json" />
@@ -35,10 +35,33 @@
       background-color: #f3f6f9;
       background-image: radial-gradient(circle at top center, rgba(20, 184, 166, 0.06), transparent 48%);
     }
+    button, input, select, textarea {
+      touch-action: manipulation;
+    }
     .card-soft {
       background: #ffffff;
       border: 1px solid rgba(226, 232, 240, 0.85);
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 16px -8px rgba(15, 23, 42, 0.06);
+    }
+    .safe-main-pb {
+      padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+    }
+    .safe-bottom-bar {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .safe-toast-bottom {
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 768px) {
+      .safe-main-pb {
+        padding-bottom: 1.5rem;
+      }
+      .safe-bottom-bar {
+        padding-bottom: 0;
+      }
+      .safe-toast-bottom {
+        bottom: 1.5rem;
+      }
     }
     input[type="number"]::-webkit-inner-spin-button,
     input[type="number"]::-webkit-outer-spin-button {
@@ -146,7 +169,7 @@
       </div>
     </header>
 
-    <main class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-5 pt-3 md:pt-3.5 lg:pt-3 pb-24 md:pb-6 lg:pb-4 space-y-2.5 md:space-y-3 lg:space-y-2.5">
+    <main class="max-w-xl md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-5 pt-3 md:pt-3.5 lg:pt-3 safe-main-pb lg:pb-4 space-y-2.5 md:space-y-3 lg:space-y-2.5">
 
       <!-- 離線待補送佇列提示列（弱網送出失敗時自動出現） -->
       <div id="pendingQueueBanner" class="hidden rounded-2xl px-3.5 md:px-4 py-2.5 md:py-3 bg-amber-50 border border-amber-300 shadow-sm flex items-center justify-between gap-2 text-xs md:text-sm">
@@ -285,6 +308,7 @@
                   id="brixInput"
                   type="number"
                   inputmode="decimal"
+                  enterkeyhint="next"
                   step="0.5"
                   placeholder="16"
                   class="w-full h-10 md:h-12 lg:h-10 text-center text-lg md:text-2xl lg:text-xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-amber-400 focus:bg-white transition"
@@ -309,6 +333,7 @@
                   id="saltInput"
                   type="number"
                   inputmode="decimal"
+                  enterkeyhint="done"
                   step="0.5"
                   placeholder="14"
                   class="w-full h-10 md:h-12 lg:h-10 text-center text-lg md:text-2xl lg:text-xl font-extrabold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-sky-400 focus:bg-white transition"
@@ -333,6 +358,7 @@
                   id="potInput"
                   type="number"
                   inputmode="numeric"
+                  enterkeyhint="done"
                   min="1"
                   step="1"
                   value="1"
@@ -352,6 +378,7 @@
                 <input
                   id="noteInput"
                   type="text"
+                  enterkeyhint="done"
                   placeholder="選填（異常或調整時補充）"
                   class="flex-1 px-2.5 md:px-3 py-1.5 md:py-2 lg:py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 focus:bg-white transition"
                 />
@@ -365,8 +392,8 @@
             </div>
           </div>
 
-          <!-- 送出寫入操作列：手機貼底固定免滑動；平板就地緊接在操作區下方好順手按 -->
-          <div id="stickySubmitBar" class="fixed bottom-0 inset-x-0 z-30 bg-white/92 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] md:static md:inset-auto md:z-auto md:rounded-2xl md:border md:border-teal-200/80 md:bg-gradient-to-r md:from-white md:to-teal-50/60 md:shadow-sm md:backdrop-blur-none">
+          <!-- 送出寫入操作列：手機貼底固定免滑動（含底部手勢條安全區）；平板就地緊接在操作區下方好順手按 -->
+          <div id="stickySubmitBar" class="fixed bottom-0 inset-x-0 z-30 safe-bottom-bar bg-white/92 backdrop-blur-md border-t border-slate-200/80 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] md:static md:inset-auto md:z-auto md:rounded-2xl md:border md:border-teal-200/80 md:bg-gradient-to-r md:from-white md:to-teal-50/60 md:shadow-sm md:backdrop-blur-none">
             <div class="max-w-xl md:max-w-none mx-auto px-3.5 md:px-4 py-2.5 md:py-3 lg:py-2.5 flex items-center justify-between gap-3">
               <div class="min-w-0 tabular-nums">
                 <div id="submitPreviewTitle" class="text-xs md:text-sm font-extrabold text-slate-900 truncate">肉燥 #1鍋</div>
@@ -620,7 +647,7 @@
   </div>
 
   <!-- Toast 通知 -->
-  <div id="toast" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition"></div>
+  <div id="toast" class="fixed safe-toast-bottom left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition"></div>
 
   <!-- 超標數值送出二次確認視窗 -->
   <div id="specAlertModal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -654,25 +681,26 @@
             <label for="editBrix" class="font-semibold text-slate-600">糖度</label>
             <span id="editBrixBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500"></span>
           </div>
-          <input id="editBrix" type="number" inputmode="decimal" step="0.5" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-center" />
+          <input id="editBrix" type="number" inputmode="decimal" enterkeyhint="next" step="0.5" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-center" />
         </div>
         <div>
           <div class="flex items-center justify-between mb-1">
             <label for="editSalt" class="font-semibold text-slate-600">鹽度</label>
             <span id="editSaltBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500"></span>
           </div>
-          <input id="editSalt" type="number" inputmode="decimal" step="0.5" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-center" />
+          <input id="editSalt" type="number" inputmode="decimal" enterkeyhint="done" step="0.5" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-center" />
         </div>
         <div>
           <label for="editPot" class="font-semibold text-slate-600 block mb-1">鍋號</label>
-          <input id="editPot" type="number" inputmode="numeric" min="1" step="1" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-center" />
+          <input id="editPot" type="number" inputmode="numeric" enterkeyhint="done" min="1" step="1" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-center" />
         </div>
         <div>
           <label for="editNote" class="font-semibold text-slate-600 block mb-1">備註</label>
-          <input id="editNote" type="text" placeholder="選填" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
+          <input id="editNote" type="text" enterkeyhint="done" placeholder="選填" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm" />
         </div>
       </div>
-      <div class="flex gap-2 pt-1">
+      <div class="flex items-center gap-2 pt-1">
+        <button id="editDeleteBtn" type="button" class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-sm transition shrink-0">刪除</button>
         <button id="editCancelBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm">取消</button>
         <button id="editSaveBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-sm">儲存修改</button>
       </div>
@@ -1054,6 +1082,7 @@
         editSaltBadge: document.getElementById("editSaltBadge"),
         editPot: document.getElementById("editPot"),
         editNote: document.getElementById("editNote"),
+        editDeleteBtn: document.getElementById("editDeleteBtn"),
         editCancelBtn: document.getElementById("editCancelBtn"),
         editSaveBtn: document.getElementById("editSaveBtn"),
         confirmModal: document.getElementById("confirmModal"),
@@ -1070,12 +1099,34 @@
         cleanupCloseOnlyBtn: document.getElementById("cleanupCloseOnlyBtn")
       };
 
+      function haptic(pattern) {
+        try {
+          if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+            navigator.vibrate(pattern);
+          }
+        } catch (_) {}
+      }
+
+      function attachAutoSelectOnFocus(inputEl) {
+        if (!inputEl) return;
+        inputEl.addEventListener("focus", () => {
+          setTimeout(() => {
+            try {
+              inputEl.select();
+            } catch (_) {}
+          }, 0);
+        });
+        inputEl.addEventListener("mouseup", e => {
+          if (document.activeElement === inputEl) e.preventDefault();
+        });
+      }
+
       let toastTimer = null;
       function showToast(msg, type) {
         if (toastTimer) clearTimeout(toastTimer);
         el.toast.textContent = msg;
         el.toast.className =
-          "fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition " +
+          "fixed safe-toast-bottom left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-semibold text-white max-w-[90vw] text-center transition " +
           (type === "error" ? "bg-rose-600" : type === "warn" ? "bg-amber-600" : "bg-teal-700");
         el.toast.classList.remove("hidden");
         toastTimer = setTimeout(() => el.toast.classList.add("hidden"), 3000);
@@ -1807,6 +1858,7 @@
             el.potInput.value = String(rec.pot);
             updateSelectedProductContext({ autoUpdatePot: false, autoFillLast: false });
           }
+          haptic(15);
           showToast(`已撤銷待補送：${rec.product} #${rec.pot}鍋`, "ok");
           return;
         }
@@ -1835,6 +1887,7 @@
               el.potInput.value = String(rec.pot);
               updateSelectedProductContext({ autoUpdatePot: false, autoFillLast: false });
             }
+            haptic(15);
             showToast(`✓ 已撤銷：${rec.product} #${rec.pot}鍋`, "ok");
           } else {
             if (res && res.notFound) state.lastSubmittedRec = null;
@@ -2366,16 +2419,19 @@
           return;
         }
         if (brix === "" || Number.isNaN(Number(brix))) {
+          haptic([30, 40, 30]);
           showToast("請輸入正確的糖度數值", "error");
           el.brixInput.focus();
           return;
         }
         if (salt === "" || Number.isNaN(Number(salt))) {
+          haptic([30, 40, 30]);
           showToast("請輸入正確的鹽度數值", "error");
           el.saltInput.focus();
           return;
         }
         if (pot === "" || Number.isNaN(Number(pot)) || Number(pot) < 1) {
+          haptic([30, 40, 30]);
           showToast("請輸入正確的鍋號（至少為 1）", "error");
           el.potInput.focus();
           return;
@@ -2393,6 +2449,7 @@
             warnings.push(`• 鹽度 ${salt}（標準 ${spec.sMin}–${spec.sMax}）`);
           }
           if (warnings.length) {
+            haptic([35, 45, 35]);
             el.specAlertMsg.textContent =
               `「${product}」第 ${pot} 鍋輸入數值超出標準範圍：\n` +
               warnings.join("\n") +
@@ -2438,8 +2495,10 @@
           const targetAfter = Number(specAfter.targetPot || 0);
           const doneAfter = getDoneCountFor(product, dateISO);
           if (targetAfter > 0 && doneBefore < targetAfter && doneAfter >= targetAfter) {
+            haptic([20, 50, 30]);
             showToast(`🎉 ${product} 今日 ${doneAfter}/${targetAfter} 鍋已全部達標！`, "ok");
           } else {
+            haptic(18);
             showToast(`✓ 已寫入：${product} #${pot}鍋（糖 ${brix} / 鹽 ${salt}）`, "ok");
           }
         } catch (err) {
@@ -2491,8 +2550,10 @@
             renderProductPotsAndUndo();
             el.potInput.value = String(getNextPotFor(product, dateISO));
             updateSelectedProductContext({ autoUpdatePot: false, autoFillLast: false });
+            haptic([25, 40, 25]);
             showToast(`網路異常，已暫存待補送：${product} #${pot}鍋`, "warn");
           } else if (err && err.message !== "AUTH_FAILED") {
+            haptic([30, 40, 30]);
             showToast((err && err.message) ? err.message : "寫入試算表失敗，請檢查網路後重試", "error");
           }
         } finally {
@@ -2766,6 +2827,7 @@
         el.productGrid.addEventListener("click", e => {
           const btn = e.target.closest("button[data-product]");
           if (!btn) return;
+          haptic(10);
           selectProductAndAutoFill(btn.dataset.product);
         });
 
@@ -2799,6 +2861,7 @@
           el.brixInput.value = String(lastRec.brix);
           el.saltInput.value = String(lastRec.salt);
           updateSpecBadges();
+          haptic(10);
           showToast(`已帶入 ${state.selectedProduct} 上次數值`, "ok");
         });
 
@@ -2807,24 +2870,43 @@
           el.brixInput.value = "";
           el.saltInput.value = "";
           updateSpecBadges();
+          haptic(10);
         });
+
+        [el.brixInput, el.saltInput, el.potInput, el.editBrix, el.editSalt, el.editPot].forEach(attachAutoSelectOnFocus);
 
         el.brixInput.addEventListener("input", () => { userEditedInputs = true; updateSpecBadges(); });
         el.saltInput.addEventListener("input", () => { userEditedInputs = true; updateSpecBadges(); });
         el.potInput.addEventListener("input", updateDuplicatePotWarning);
         el.noteInput.addEventListener("input", syncQuickNoteChipStates);
 
-        el.brixMinusBtn.addEventListener("click", () => { userEditedInputs = true; stepNumber(el.brixInput, -0.5, 0); });
-        el.brixPlusBtn.addEventListener("click", () => { userEditedInputs = true; stepNumber(el.brixInput, 0.5, 0); });
-        el.saltMinusBtn.addEventListener("click", () => { userEditedInputs = true; stepNumber(el.saltInput, -0.5, 0); });
-        el.saltPlusBtn.addEventListener("click", () => { userEditedInputs = true; stepNumber(el.saltInput, 0.5, 0); });
-        el.potMinusBtn.addEventListener("click", () => stepNumber(el.potInput, -1, 1));
-        el.potPlusBtn.addEventListener("click", () => stepNumber(el.potInput, 1, 1));
+        el.brixInput.addEventListener("keydown", e => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            el.saltInput.focus();
+          }
+        });
+        [el.saltInput, el.potInput, el.noteInput].forEach(inp => {
+          inp.addEventListener("keydown", e => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              inp.blur();
+            }
+          });
+        });
+
+        el.brixMinusBtn.addEventListener("click", () => { userEditedInputs = true; haptic(10); stepNumber(el.brixInput, -0.5, 0); });
+        el.brixPlusBtn.addEventListener("click", () => { userEditedInputs = true; haptic(10); stepNumber(el.brixInput, 0.5, 0); });
+        el.saltMinusBtn.addEventListener("click", () => { userEditedInputs = true; haptic(10); stepNumber(el.saltInput, -0.5, 0); });
+        el.saltPlusBtn.addEventListener("click", () => { userEditedInputs = true; haptic(10); stepNumber(el.saltInput, 0.5, 0); });
+        el.potMinusBtn.addEventListener("click", () => { haptic(10); stepNumber(el.potInput, -1, 1); });
+        el.potPlusBtn.addEventListener("click", () => { haptic(10); stepNumber(el.potInput, 1, 1); });
 
         el.brixQuickChips.addEventListener("click", e => {
           const btn = e.target.closest("button[data-quick-brix]");
           if (!btn) return;
           userEditedInputs = true;
+          haptic(10);
           el.brixInput.value = btn.dataset.quickBrix;
           updateSpecBadges();
         });
@@ -2833,6 +2915,7 @@
           const btn = e.target.closest("button[data-quick-salt]");
           if (!btn) return;
           userEditedInputs = true;
+          haptic(10);
           el.saltInput.value = btn.dataset.quickSalt;
           updateSpecBadges();
         });
@@ -2840,6 +2923,7 @@
         el.quickNoteChips.addEventListener("click", e => {
           const btn = e.target.closest("button.quick-note");
           if (!btn) return;
+          haptic(10);
           const text = btn.dataset.note;
           const tokens = el.noteInput.value
             .split(/[、,，]/)
@@ -3074,6 +3158,31 @@
         el.editProduct.addEventListener("change", updateEditModalBadges);
         el.editBrix.addEventListener("input", updateEditModalBadges);
         el.editSalt.addEventListener("input", updateEditModalBadges);
+        el.editBrix.addEventListener("keydown", e => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            el.editSalt.focus();
+          }
+        });
+        [el.editSalt, el.editPot, el.editNote].forEach(inp => {
+          inp.addEventListener("keydown", e => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              inp.blur();
+            }
+          });
+        });
+        el.editDeleteBtn.addEventListener("click", () => {
+          const rec = state.editingRec;
+          if (!rec) return;
+          haptic(15);
+          state.editingRec = null;
+          el.editModal.classList.add("hidden");
+          state.pendingDeleteRec = rec;
+          el.confirmModalMsg.textContent =
+            `即將刪除「${formatDisplayDate(rec.date)} ${rec.product} #${rec.pot}鍋（糖 ${rec.brix} / 鹽 ${rec.salt}）」，將同步從試算表移除。`;
+          el.confirmModal.classList.remove("hidden");
+        });
         el.editCancelBtn.addEventListener("click", () => {
           state.editingRec = null;
           el.editModal.classList.add("hidden");
