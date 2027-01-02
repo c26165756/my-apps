@@ -65,9 +65,15 @@
       title: '健身戰情室 · 課表與器材快查',
       shortTitle: '健身戰情室',
       path: '../gym/'
+    },
+    'uma-cm': {
+      id: 'uma-cm',
+      title: '特雷森大賽備戰台 · 繁中 CM・LoH',
+      shortTitle: '大賽備戰台',
+      path: '../uma-cm/'
     }
   };
-  var APP_ORDER = ['home', 'xiaoai', 'twjp-map', 'flight', 'card', 'gym'];
+  var APP_ORDER = ['home', 'xiaoai', 'twjp-map', 'flight', 'card', 'gym', 'uma-cm'];
 
   var AFFECTION_LEVELS = [
     { min: 0, title: '星海初遇' },
@@ -987,6 +993,15 @@
           gParts.push('最新 ' + g.latestWeight.toFixed(1) + 'kg');
         }
         if (gParts.length) gymEl.textContent = gParts.join('・');
+      }
+
+      var umaEl = document.getElementById('badge-uma-cm');
+      if (umaEl && all['uma-cm']) {
+        var u = all['uma-cm'];
+        var uParts = [];
+        if (u.raceName) uParts.push(u.raceName);
+        if (u.totalCards > 0) uParts.push('持有 ' + (u.ownedCount || 0) + '/' + u.totalCards);
+        if (uParts.length) umaEl.textContent = uParts.join('・');
       }
     } catch (_) {}
   }

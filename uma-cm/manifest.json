@@ -1,0 +1,17 @@
+{
+  "id": "/my-apps/uma-cm/",
+  "name": "特雷森大賽備戰台 · 繁中 CM・LoH 技能與支援卡",
+  "short_name": "大賽備戰台",
+  "start_url": "/my-apps/uma-cm/",
+  "scope": "/my-apps/uma-cm/",
+  "display": "standalone",
+  "background_color": "#144936",
+  "theme_color": "#144936",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
