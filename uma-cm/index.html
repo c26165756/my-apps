@@ -9157,10 +9157,13 @@
     /* ============================================================
        專屬暗號解鎖與 Google Apps Script 雙向雲端同步（對齊 my-apps 慣例）
        ============================================================ */
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycby9esKp6VWFgBPqvw54Z1K8yHHZEBfQ0_MrrkcZCyZuYuLMej-4RXCDGIN5778WJPPc/exec';
     function getGasUrl() {
-      const fromWin = String(window.UMA_GAS_URL || '').trim();
-      if (fromWin) return fromWin;
-      try { return String(localStorage.getItem(STORAGE_KEY_GAS_URL) || '').trim(); } catch (_) { return ''; }
+      try {
+        const saved = String(localStorage.getItem(STORAGE_KEY_GAS_URL) || '').trim();
+        if (saved) return saved;
+      } catch (_) {}
+      return String(window.UMA_GAS_URL || DEFAULT_GAS_URL || '').trim();
     }
     function setGasUrl(url) {
       const clean = String(url || '').trim();
