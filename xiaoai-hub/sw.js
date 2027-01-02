@@ -1,4 +1,4 @@
-const CACHE_NAME = 'xiaoai-hub-shell-v18';
+const CACHE_NAME = 'xiaoai-hub-shell-v19';
 const SHELL_ASSETS = [
   './',
   './index.html',

@@ -21,7 +21,8 @@
     'twjp_map_auth_v1',
     'flight_app_key',
     'card_app_secret_key',
-    'gym_app_secret_key'
+    'gym_app_secret_key',
+    'uma_cm_secret_key'
   ];
 
   var APPS = [
@@ -29,7 +30,8 @@
     { id: 'twjp-map', icon: '🗺️', short: '地圖', label: '台日地圖',   path: '../twjp-map/' },
     { id: 'flight',   icon: '✈️', short: '機票', label: '機票雷達',   path: '../flight/' },
     { id: 'card',     icon: '💳', short: '刷卡', label: '刷哪張',     path: '../card/' },
-    { id: 'gym',      icon: '💪', short: '健身', label: '健身戰情室', path: '../gym/' }
+    { id: 'gym',      icon: '💪', short: '健身', label: '健身戰情室', path: '../gym/' },
+    { id: 'uma-cm',   icon: '🏇', short: '賽馬', label: '大賽備戰台', path: '../uma-cm/' }
   ];
   var APP_IDS = APPS.map(function (a) { return a.id; });
 

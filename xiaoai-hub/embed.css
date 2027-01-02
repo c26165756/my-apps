@@ -337,6 +337,18 @@ html[data-xiaoai-embed="hub"][data-xiaoai-app="gym"] .toast {
 }
 
 
+/* --------------------------------------------------------------------------
+   6. uma-cm (特雷森大賽備戰台 -> Hub / 桌寵內嵌時精簡頂欄留出更多實戰空間)
+   -------------------------------------------------------------------------- */
+html[data-xiaoai-embed="app"][data-xiaoai-app="uma-cm"] .brand-sub,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="uma-cm"] .brand-sub {
+  display: none !important;
+}
+html[data-xiaoai-embed="app"][data-xiaoai-app="uma-cm"] .topbar-inner,
+html[data-xiaoai-embed="hub"][data-xiaoai-app="uma-cm"] .topbar-inner {
+  padding-block: 0.48rem !important;
+}
+
 /* Optional ?hideHeader=1 flag for ultra-clean WebView shells */
 html[data-xiaoai-hide-header="1"] header,
 html[data-xiaoai-hide-header="1"] #top-bar,
